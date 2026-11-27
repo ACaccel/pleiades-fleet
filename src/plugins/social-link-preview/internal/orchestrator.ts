@@ -37,6 +37,7 @@ import { extractUrls } from './extract-urls';
 import { renderPreview } from './render';
 import { applyOriginalMessageStrategy } from './suppress';
 import type { PreviewWithdrawal } from './preview-withdrawal';
+import type { LateEmbedGuard } from './late-embed-guard';
 
 /** Operator-facing debug line for the withdrawn-message race (no scattered literals). */
 const LOG_MESSAGE_WITHDRAWN =
@@ -64,6 +65,8 @@ interface RunSocialLinkPreviewDeps {
   readonly galleryReader?: GalleryReader;
   /** Absent in callers that never withdraw previews. */
   readonly withdrawal?: Pick<PreviewWithdrawal, 'recordReply'>;
+  /** Absent in callers that never re-suppress late auto-embeds. */
+  readonly lateEmbeds?: Pick<LateEmbedGuard, 'watch' | 'forget'>;
 }
 
 type ReplyObserver = ((reply: Message) => void) | undefined;
@@ -148,7 +151,12 @@ export const runSocialLinkPreview = async (
           onReply,
         });
       }
-      await applyOriginalMessageStrategy(message, deps.config.originalMessageStrategy, deps.logger);
+      await applyOriginalMessageStrategy(
+        message,
+        deps.config.originalMessageStrategy,
+        deps.logger,
+        deps.lateEmbeds,
+      );
       previewed += 1;
     } catch (err: unknown) {
       // The author (or a moderator) removed the message while the probe

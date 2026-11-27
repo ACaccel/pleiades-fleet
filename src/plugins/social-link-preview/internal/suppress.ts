@@ -8,13 +8,16 @@
  * reply-only rather than failing. Every Discord call is wrapped so a
  * permission or race failure can never throw out of the event handler.
  *
- * Timing: Discord generates the auto-embed asynchronously, often after
- * `messageCreate` fires, but the SUPPRESS_EMBEDS flag also hides embeds that
- * load afterward, so suppressing immediately is correct.
+ * Timing: Discord generates the auto-embed asynchronously, sometimes after
+ * the preview is posted, and setting SUPPRESS_EMBEDS before that does not
+ * reliably hide the late embed. A suppressed message is therefore handed to
+ * the {@link LateEmbedGuard}, which suppresses it again when the embed
+ * arrives.
  */
 import { PermissionFlagsBits, type Message } from 'discord.js';
 
 import { logError, type Logger } from '../../../core/logger';
+import type { LateEmbedGuard } from './late-embed-guard';
 
 type OriginalMessageStrategy = 'suppress' | 'delete' | 'leave';
 
@@ -26,6 +29,7 @@ export const applyOriginalMessageStrategy = async (
   message: Message,
   strategy: OriginalMessageStrategy,
   logger: Logger,
+  lateEmbeds?: Pick<LateEmbedGuard, 'watch' | 'forget'>,
 ): Promise<void> => {
   if (strategy === 'leave') return;
 
@@ -43,7 +47,14 @@ export const applyOriginalMessageStrategy = async (
     }
 
     if (strategy === 'suppress') {
-      await message.suppressEmbeds(true);
+      // Watch before the request: the embed can arrive while it is in flight.
+      lateEmbeds?.watch(message.id);
+      try {
+        await message.suppressEmbeds(true);
+      } catch (err: unknown) {
+        lateEmbeds?.forget(message.id);
+        throw err;
+      }
     } else {
       await message.delete();
     }

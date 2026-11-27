@@ -6,7 +6,8 @@
  *
  * `messageDelete` / `messageDeleteBulk` withdraw the preview of a deleted
  * original through {@link PreviewWithdrawal}, which `init` builds on the
- * plugin clock.
+ * plugin clock. `messageUpdate` lets {@link LateEmbedGuard} suppress an
+ * original again when its auto-embed arrives after the first suppression.
  *
  * Per-bot settings are parsed once in the factory. The provider registry is
  * built only when the feature is enabled, because the embed-proxy host lists
@@ -43,10 +44,11 @@ import {
 import { parseSocialLinkPreviewConfig } from './config';
 import { runSocialLinkPreview } from './internal/orchestrator';
 import { PreviewWithdrawal } from './internal/preview-withdrawal';
+import { LateEmbedGuard } from './internal/late-embed-guard';
 import type { GuildSettingsRuntime } from '../../core/guild-settings';
 
 const PLUGIN_ID = 'social-link-preview';
-const PLUGIN_VERSION = '1.1.0';
+const PLUGIN_VERSION = '1.2.0';
 /** Staged pages are kept a day, about as long as Discord's signed attachment URLs last. */
 const STAGING_RETENTION_MS = 24 * 60 * 60 * 1000;
 
@@ -73,6 +75,7 @@ export const createSocialLinkPreviewPlugin = (
   let galleryReader: GalleryReaderService | undefined;
   let galleryStaging: DiscordGalleryStaging | undefined;
   let withdrawal: PreviewWithdrawal | undefined;
+  let lateEmbeds: LateEmbedGuard | undefined;
   const registry =
     deps.registry ??
     (config.enabled
@@ -118,6 +121,7 @@ export const createSocialLinkPreviewPlugin = (
       resolvedPolicy = ctx.resolve(TOKENS.PermissionRankPolicy);
       if (config.enabled) {
         withdrawal = new PreviewWithdrawal({ clock: ctx.clock, logger: ctx.logger });
+        lateEmbeds = new LateEmbedGuard({ clock: ctx.clock, logger: ctx.logger });
       }
       if (galleryHttp !== undefined) {
         const stagingChannelId = config.gallery.stagingChannelId;
@@ -218,6 +222,7 @@ export const createSocialLinkPreviewPlugin = (
               logger: ctx.logger,
               ...(galleryReader === undefined ? {} : { galleryReader }),
               ...(withdrawal === undefined ? {} : { withdrawal }),
+              ...(lateEmbeds === undefined ? {} : { lateEmbeds }),
             },
             message,
           );
@@ -225,6 +230,15 @@ export const createSocialLinkPreviewPlugin = (
           // Inner code already swallows per-URL failures; this is the
           // belt-and-suspenders guard for anything unexpected.
           logError(ctx.logger, message.guildId, err);
+        }
+      },
+
+      messageUpdate: async (ctx, before, after): Promise<void> => {
+        if (lateEmbeds === undefined || after.guildId === null) return;
+        try {
+          await lateEmbeds.handleUpdate(before, after);
+        } catch (err: unknown) {
+          logError(ctx.logger, after.guildId, err);
         }
       },
 

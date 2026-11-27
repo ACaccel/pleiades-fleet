@@ -396,6 +396,10 @@ Other bot messages are ignored, and the preview bot always ignores its own messa
 even if its ID is listed. Allowed bot messages still require enabled previews and
 must pass the existing guild, channel privacy and Discord permission checks.
 
+Under the `suppress` strategy, Discord may attach the original's own embed after
+the bot has already suppressed it. The bot watches each suppressed original for
+60 seconds and suppresses it again when an embed arrives, at most three times.
+
 Deleting a previewed message also deletes every preview reply the bot posted
 for it, including gallery readers, so a wrong link can be withdrawn by deleting
 it. Bulk deletions are covered too. Limits:

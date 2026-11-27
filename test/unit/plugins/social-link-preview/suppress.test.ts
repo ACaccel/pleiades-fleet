@@ -97,6 +97,28 @@ describe('applyOriginalMessageStrategy', () => {
     expect(calls.suppress).toBe(0);
   });
 
+  it('watches a suppressed message for a late auto-embed', async () => {
+    const { message } = makeMessage({ hasPerm: true });
+    const lateEmbeds = { watch: vi.fn(), forget: vi.fn() };
+    await applyOriginalMessageStrategy(message, 'suppress', silentLogger(), lateEmbeds);
+    expect(lateEmbeds.watch).toHaveBeenCalledWith(message.id);
+    expect(lateEmbeds.forget).not.toHaveBeenCalled();
+  });
+
+  it('stops watching when the suppression fails', async () => {
+    const { message } = makeMessage({ hasPerm: true, suppressThrows: true });
+    const lateEmbeds = { watch: vi.fn(), forget: vi.fn() };
+    await applyOriginalMessageStrategy(message, 'suppress', silentLogger(), lateEmbeds);
+    expect(lateEmbeds.forget).toHaveBeenCalledWith(message.id);
+  });
+
+  it('watches nothing under the delete strategy', async () => {
+    const { message } = makeMessage({ hasPerm: true });
+    const lateEmbeds = { watch: vi.fn(), forget: vi.fn() };
+    await applyOriginalMessageStrategy(message, 'delete', silentLogger(), lateEmbeds);
+    expect(lateEmbeds.watch).not.toHaveBeenCalled();
+  });
+
   it('swallows a Discord error and logs it (no throw)', async () => {
     const { message } = makeMessage({ hasPerm: true, suppressThrows: true });
     const logger = spyLogger();

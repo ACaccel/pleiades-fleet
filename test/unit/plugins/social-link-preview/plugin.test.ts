@@ -443,7 +443,16 @@ describe('createSocialLinkPreviewPlugin preview withdrawal', () => {
         {} as Parameters<typeof handler>[2],
       );
     };
-    return { create, remove, purge };
+    const update = async (before: Message, after: Message): Promise<void> => {
+      const handler = events.messageUpdate;
+      if (handler === undefined) return;
+      await handler(
+        context,
+        before as Parameters<typeof handler>[1],
+        after as Parameters<typeof handler>[2],
+      );
+    };
+    return { create, remove, purge, update };
   };
 
   it('deletes the preview when its original message is deleted', async () => {
@@ -488,5 +497,28 @@ describe('createSocialLinkPreviewPlugin preview withdrawal', () => {
     await plugin.remove(message);
 
     expect(deleteReply).not.toHaveBeenCalled();
+  });
+
+  it('suppresses the original again when its auto-embed arrives late', async () => {
+    const plugin = await started(enabledConfig({ originalMessageStrategy: 'suppress' }));
+    const { message } = previewedMessage();
+    const suppressEmbeds = vi.fn(async () => undefined);
+    Object.assign(message, {
+      inGuild: () => true,
+      suppressEmbeds,
+      channel: { ...message.channel, permissionsFor: () => ({ has: () => true }) },
+    });
+
+    await plugin.create(message);
+    const withEmbed = buildMessage({
+      id: 'm1',
+      guildId: 'g1',
+      channelId: 'c1',
+      embeds: [{}],
+      suppressEmbeds,
+    });
+    await plugin.update(buildMessage({ id: 'm1', guildId: 'g1', embeds: [] }), withEmbed);
+
+    expect(suppressEmbeds).toHaveBeenCalledTimes(2);
   });
 });

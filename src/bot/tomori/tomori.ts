@@ -94,8 +94,8 @@ export class Tomori extends BaseBot<TomoriConfig> {
     // `messageDelete` / `guildMemberUpdate` / `guildCreate`; without
     // it the ClientEventBridge never wires those Discord events for
     // auditing and no audit log / channel mirror is produced.
-    // (`social-link-preview` also listens to deletions, only to
-    // withdraw its own previews.)
+    // (`social-link-preview` also listens to edits and deletions, only to
+    // re-suppress late auto-embeds and withdraw its own previews.)
     this.use(createAutoReplyPlugin(this.config.auto_reply, this.guildSettings));
     this.use(createGuildEventsPlugin(this.config.guild_events, { settings: this.guildSettings }));
     // Social-link preview: detect share links, post a richer preview,
