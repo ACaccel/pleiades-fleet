@@ -2,8 +2,8 @@
  * Unit tests for {@link runSocialLinkPreview}: provider routing, the
  * preview cap, and the silent-failure contract (Err logged + skipped,
  * null skipped, unmatched ignored, a withdrawn message ends the pass at
- * debug level). Uses a fake registry and a fake Message that records
- * replies and suppression calls.
+ * debug level) and reply recording for preview withdrawal. Uses a fake
+ * registry and a fake Message that records replies and suppression calls.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { DiscordAPIError } from 'discord.js';
@@ -42,7 +42,7 @@ const makeMessage = (content: string, opts: MessageOpts = {}) => {
       const failure = opts.failReply?.(attempts);
       if (failure !== undefined) throw failure;
       replies.push(payload);
-      return {};
+      return { id: `r${attempts}` };
     }),
     inGuild: () => true,
     client: { user: { id: 'bot' } },
@@ -207,6 +207,48 @@ describe('runSocialLinkPreview', () => {
   });
 });
 
+describe('runSocialLinkPreview reply recording', () => {
+  const recorder = () => ({ recordReply: vi.fn() });
+
+  it('records each preview reply against the original message', async () => {
+    const { message } = makeMessage('https://x.com/a/status/1 https://x.com/b/status/2');
+    const withdrawal = recorder();
+    await runSocialLinkPreview(
+      {
+        registry: registryReturning(stubProvider(ok(rewritten))),
+        config: { ...config, maxUrlsPerMessage: 2 },
+        translator,
+        logger: silentLogger(),
+        withdrawal,
+      },
+      message,
+    );
+
+    expect(withdrawal.recordReply.mock.calls).toEqual([
+      [message, { id: 'r1' }],
+      [message, { id: 'r2' }],
+    ]);
+  });
+
+  it('records nothing when the strategy deletes the original itself', async () => {
+    const { message, replies } = makeMessage('see https://x.com/a/status/1');
+    const withdrawal = recorder();
+    await runSocialLinkPreview(
+      {
+        registry: registryReturning(stubProvider(ok(rewritten))),
+        config: { ...config, originalMessageStrategy: 'delete' },
+        translator,
+        logger: silentLogger(),
+        withdrawal,
+      },
+      message,
+    );
+
+    expect(replies).toHaveLength(1);
+    expect(withdrawal.recordReply).not.toHaveBeenCalled();
+  });
+});
+
 describe('runSocialLinkPreview gallery links', () => {
   const gallery: Gallery = {
     source: 'nhentai',
@@ -248,6 +290,7 @@ describe('runSocialLinkPreview gallery links', () => {
   it('posts a reader message with the page attached in an age-restricted channel', async () => {
     const { message, replies, calls } = galleryMessage(true);
     const reader = fakeReader(loaded);
+    const withdrawal = { recordReply: vi.fn() };
     await runSocialLinkPreview(
       {
         registry: registryReturning(galleryProvider()),
@@ -255,11 +298,13 @@ describe('runSocialLinkPreview gallery links', () => {
         translator,
         logger: silentLogger(),
         galleryReader: reader,
+        withdrawal,
       },
       message,
     );
 
     expect(reader.remember).toHaveBeenCalledWith(gallery);
+    expect(withdrawal.recordReply).toHaveBeenCalledWith(message, { id: 'r1' });
     expect(reader.loadPage).toHaveBeenCalledWith('nhentai', '1', 1);
     expect(replies).toHaveLength(1);
     expect((replies[0] as { files: unknown[] }).files).toHaveLength(1);

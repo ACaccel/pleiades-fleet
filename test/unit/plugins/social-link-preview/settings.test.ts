@@ -70,7 +70,8 @@ const setup = async (snapshots: GuildSettingsSnapshot[], enabled = true) => {
   });
   await plugin.init?.(ctx);
   const deliver = async (guildId: string, fields: Record<string, unknown> = {}) => {
-    const reply = vi.fn(async (_payload: unknown) => undefined);
+    // `message.reply` resolves to the posted Message; withdrawal records its id.
+    const reply = vi.fn(async (_payload: unknown) => ({ id: `${guildId}-preview` }));
     const message = buildMessage({
       content: 'https://x.com/a/status/1 https://x.com/a/status/2 https://x.com/a/status/3',
       guildId,

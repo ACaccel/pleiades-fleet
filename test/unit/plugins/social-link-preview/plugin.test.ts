@@ -9,12 +9,15 @@
  * The `social_preview` default ceiling is unbounded, so a channel previews
  * unless an operator sets a finite ceiling.
  *
+ * The delete subscriptions are driven through one initialised plugin, since
+ * a withdrawal needs the reply recorded by an earlier `messageCreate`.
+ *
  * Enabling the feature obliges the operator to supply all six embed-proxy host
  * lists, so every enabled fixture here is built from {@link enabledConfig}; a
  * disabled one carries none of them and must never reach the registry factory.
  */
 import { describe, expect, it, vi, type MockInstance } from 'vitest';
-import type { Message } from 'discord.js';
+import { Collection, type Message } from 'discord.js';
 
 import { createSocialLinkPreviewPlugin } from '../../../../src/plugins/social-link-preview';
 import {
@@ -267,7 +270,7 @@ describe('createSocialLinkPreviewPlugin guards', () => {
   });
 
   it('posts a preview for an allow-listed bot', async () => {
-    const reply = vi.fn().mockResolvedValue(undefined);
+    const reply = vi.fn().mockResolvedValue({ id: 'r1' });
     const build = vi.fn().mockResolvedValue({
       ok: true,
       value: { kind: 'rewritten-url', url: 'https://proxy.example/a/status/1' },
@@ -380,5 +383,110 @@ describe('createSocialLinkPreviewPlugin guards', () => {
     const { registry, findProvider } = makeRegistry();
     await fire(enabledConfig(), makeMessage({ sendable: false }), { registry });
     expect(findProvider).not.toHaveBeenCalled();
+  });
+});
+
+describe('createSocialLinkPreviewPlugin preview withdrawal', () => {
+  const rewritingRegistry = (): LinkPreviewProviderRegistry =>
+    new LinkPreviewProviderRegistry([
+      {
+        name: 'twitter',
+        canHandle: () => true,
+        build: vi.fn().mockResolvedValue({
+          ok: true,
+          value: { kind: 'rewritten-url', url: 'https://proxy.example/a/status/1' },
+        }),
+      },
+    ]);
+
+  /** A previewed message whose channel records the replies deleted from it. */
+  const previewedMessage = (id = 'm1') => {
+    const deleteReply = vi.fn(async (_id: string) => undefined);
+    const message = buildMessage({
+      id,
+      content: 'see https://x.com/a/status/1',
+      author: { bot: false, id: '111111111111111111' },
+      client: { user: { id: '222222222222222222' } },
+      guildId: 'g1',
+      channelId: 'c1',
+      channel: {
+        isSendable: () => true,
+        parentId: null,
+        messages: { delete: deleteReply },
+      },
+      guild: { channels: { cache: { get: () => undefined } } },
+      reply: vi.fn().mockResolvedValue({ id: `${id}-preview` }),
+    });
+    return { message, deleteReply };
+  };
+
+  const started = async (rawConfig: unknown) => {
+    const plugin = createSocialLinkPreviewPlugin(rawConfig, { registry: rewritingRegistry() });
+    const context = ctx(emptyPolicy);
+    await plugin.init?.(context);
+    const events = plugin.events ?? {};
+    const create = async (message: Message): Promise<void> => {
+      const handler = events.messageCreate;
+      if (handler !== undefined) await handler(context, message as Parameters<typeof handler>[1]);
+    };
+    const remove = async (message: Message): Promise<void> => {
+      const handler = events.messageDelete;
+      if (handler !== undefined) await handler(context, message as Parameters<typeof handler>[1]);
+    };
+    const purge = async (messages: readonly Message[]): Promise<void> => {
+      const handler = events.messageDeleteBulk;
+      if (handler === undefined) return;
+      const collection = new Collection(messages.map((m) => [m.id, m] as const));
+      await handler(
+        context,
+        collection as unknown as Parameters<typeof handler>[1],
+        {} as Parameters<typeof handler>[2],
+      );
+    };
+    return { create, remove, purge };
+  };
+
+  it('deletes the preview when its original message is deleted', async () => {
+    const plugin = await started(enabledConfig({ originalMessageStrategy: 'leave' }));
+    const { message, deleteReply } = previewedMessage();
+
+    await plugin.create(message);
+    await plugin.remove(message);
+
+    expect(deleteReply).toHaveBeenCalledWith('m1-preview');
+  });
+
+  it('withdraws the previews of purged originals, skipping purged previews', async () => {
+    const plugin = await started(enabledConfig({ originalMessageStrategy: 'leave' }));
+    const first = previewedMessage('m1');
+    const second = previewedMessage('m2');
+    await plugin.create(first.message);
+    await plugin.create(second.message);
+    const purgedPreview = buildMessage({ id: 'm2-preview', guildId: 'g1' });
+
+    await plugin.purge([first.message, second.message, purgedPreview]);
+
+    expect(first.deleteReply).toHaveBeenCalledWith('m1-preview');
+    expect(second.deleteReply).not.toHaveBeenCalled();
+  });
+
+  it('keeps the preview when the delete strategy removed the original itself', async () => {
+    const plugin = await started(enabledConfig({ originalMessageStrategy: 'delete' }));
+    const { message, deleteReply } = previewedMessage();
+    Object.assign(message, { inGuild: () => false, delete: vi.fn() });
+
+    await plugin.create(message);
+    await plugin.remove(message);
+
+    expect(deleteReply).not.toHaveBeenCalled();
+  });
+
+  it('withdraws nothing while the feature is disabled', async () => {
+    const plugin = await started({ enabled: false });
+    const { message, deleteReply } = previewedMessage();
+
+    await plugin.remove(message);
+
+    expect(deleteReply).not.toHaveBeenCalled();
   });
 });

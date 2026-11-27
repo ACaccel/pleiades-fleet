@@ -14,6 +14,10 @@
  * Gallery links (nhentai, wnacg) are skipped outside age-restricted
  * channels before any request is made, and otherwise become a paged reader
  * message posted through the shared {@link GalleryReaderService}.
+ *
+ * Every reply is recorded with {@link PreviewWithdrawal}, so deleting the
+ * original also deletes its preview, except under the `delete` strategy:
+ * there the bot removes the original itself and the preview replaces it.
  */
 import type { Message } from 'discord.js';
 
@@ -32,6 +36,7 @@ import type { SocialLinkPreviewPluginConfig } from '../config';
 import { extractUrls } from './extract-urls';
 import { renderPreview } from './render';
 import { applyOriginalMessageStrategy } from './suppress';
+import type { PreviewWithdrawal } from './preview-withdrawal';
 
 /** Operator-facing debug line for the withdrawn-message race (no scattered literals). */
 const LOG_MESSAGE_WITHDRAWN =
@@ -57,7 +62,11 @@ interface RunSocialLinkPreviewDeps {
   readonly videoEnabled?: boolean;
   /** Absent when gallery previews are off; gallery links are then ignored. */
   readonly galleryReader?: GalleryReader;
+  /** Absent in callers that never withdraw previews. */
+  readonly withdrawal?: Pick<PreviewWithdrawal, 'recordReply'>;
 }
+
+type ReplyObserver = ((reply: Message) => void) | undefined;
 
 /** Post a gallery's reader message; `false` when its page could not be loaded. */
 const postGallery = async (
@@ -65,6 +74,7 @@ const postGallery = async (
   preview: Extract<LinkPreviewResult, { readonly kind: 'gallery' }>,
   reader: GalleryReader,
   deps: Pick<RunSocialLinkPreviewDeps, 'translator' | 'logger'>,
+  onReply: ReplyObserver,
 ): Promise<boolean> => {
   const { gallery } = preview;
   reader.remember(gallery);
@@ -76,7 +86,7 @@ const postGallery = async (
     );
     return false;
   }
-  await message.reply(
+  const reply = await message.reply(
     buildGalleryMessage(
       outcome.gallery,
       outcome.page,
@@ -84,6 +94,7 @@ const postGallery = async (
       bindTranslator(deps.translator),
     ),
   );
+  onReply?.(reply);
   return true;
 };
 
@@ -93,6 +104,12 @@ export const runSocialLinkPreview = async (
 ): Promise<void> => {
   const urls = extractUrls(message.content);
   if (urls.length === 0) return;
+
+  const { withdrawal } = deps;
+  const onReply: ReplyObserver =
+    withdrawal === undefined || deps.config.originalMessageStrategy === 'delete'
+      ? undefined
+      : (reply) => withdrawal.recordReply(message, reply);
 
   let previewed = 0;
   for (const url of urls) {
@@ -122,12 +139,13 @@ export const runSocialLinkPreview = async (
     try {
       if (preview.kind === 'gallery') {
         if (deps.galleryReader === undefined) continue;
-        if (!(await postGallery(message, preview, deps.galleryReader, deps))) continue;
+        if (!(await postGallery(message, preview, deps.galleryReader, deps, onReply))) continue;
       } else {
         await renderPreview(message, preview, deps.translator, {
           maxVideoBytes: deps.config.maxVideoBytes,
           videoTimeoutMs: deps.config.videoTimeoutMs,
           videoEnabled: deps.videoEnabled,
+          onReply,
         });
       }
       await applyOriginalMessageStrategy(message, deps.config.originalMessageStrategy, deps.logger);

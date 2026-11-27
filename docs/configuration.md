@@ -396,6 +396,17 @@ Other bot messages are ignored, and the preview bot always ignores its own messa
 even if its ID is listed. Allowed bot messages still require enabled previews and
 must pass the existing guild, channel privacy and Discord permission checks.
 
+Deleting a previewed message also deletes every preview reply the bot posted
+for it, including gallery readers, so a wrong link can be withdrawn by deleting
+it. Bulk deletions are covered too. Limits:
+
+- The `delete` original-message strategy is excluded: there the bot removes the
+  original itself and the preview replaces it.
+- Records are kept in memory for 24 hours and lost on restart; older previews
+  stay.
+- Discord.js reports a deletion only for messages still in its per-channel
+  cache, so a message deleted long after many newer ones may keep its preview.
+
 #### Feed subscriptions
 
 `/feed subscribe`, `/feed unsubscribe` and `/feed list` manage database-backed
