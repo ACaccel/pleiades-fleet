@@ -74,6 +74,9 @@
   "menu_give_score": {
     "name": "幫這則訊息打分"
   },
+  "menu_delete_msg": {
+    "name": "刪除這則 bot 訊息"
+  },
   "random_restaurant": {
     "description": "隨機推薦餐廳(台北/部分新北地區)",
     "options": {

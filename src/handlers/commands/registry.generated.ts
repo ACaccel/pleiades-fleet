@@ -18,17 +18,18 @@ import { default as Handler_10 } from './giveaway';
 import { default as Handler_11 } from './help';
 import { default as Handler_12 } from './level_detail';
 import { default as Handler_13 } from './menu_author_avatar';
-import { default as Handler_14 } from './menu_get_avatar';
-import { default as Handler_15 } from './menu_get_sticker';
-import { default as Handler_16 } from './menu_give_score';
-import { default as Handler_17 } from './random_restaurant';
-import { default as Handler_18 } from './reply';
-import { default as Handler_19 } from './role';
-import { default as Handler_20 } from './roll_call';
-import { default as Handler_21 } from './settings';
-import { default as Handler_22 } from './talk';
-import { default as Handler_23 } from './thread';
-import { default as Handler_24 } from './traffic';
+import { default as Handler_14 } from './menu_delete_msg';
+import { default as Handler_15 } from './menu_get_avatar';
+import { default as Handler_16 } from './menu_get_sticker';
+import { default as Handler_17 } from './menu_give_score';
+import { default as Handler_18 } from './random_restaurant';
+import { default as Handler_19 } from './reply';
+import { default as Handler_20 } from './role';
+import { default as Handler_21 } from './roll_call';
+import { default as Handler_22 } from './settings';
+import { default as Handler_23 } from './talk';
+import { default as Handler_24 } from './thread';
+import { default as Handler_25 } from './traffic';
 export const COMMAND_REGISTRY = {
   activity: Handler_0,
   ai: Handler_1,
@@ -44,15 +45,16 @@ export const COMMAND_REGISTRY = {
   help: Handler_11,
   level_detail: Handler_12,
   menu_author_avatar: Handler_13,
-  menu_get_avatar: Handler_14,
-  menu_get_sticker: Handler_15,
-  menu_give_score: Handler_16,
-  random_restaurant: Handler_17,
-  reply: Handler_18,
-  role: Handler_19,
-  roll_call: Handler_20,
-  settings: Handler_21,
-  talk: Handler_22,
-  thread: Handler_23,
-  traffic: Handler_24,
+  menu_delete_msg: Handler_14,
+  menu_get_avatar: Handler_15,
+  menu_get_sticker: Handler_16,
+  menu_give_score: Handler_17,
+  random_restaurant: Handler_18,
+  reply: Handler_19,
+  role: Handler_20,
+  roll_call: Handler_21,
+  settings: Handler_22,
+  talk: Handler_23,
+  thread: Handler_24,
+  traffic: Handler_25,
 } as const satisfies Readonly<Record<string, new () => Command>>;

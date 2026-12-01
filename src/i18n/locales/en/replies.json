@@ -45,6 +45,14 @@
     "lottie_note": "This is an animated (Lottie) sticker that cannot be shown as an image; open the title link for the source file.",
     "more_omitted": "Showing the first {{count}} only."
   },
+  "menu_delete_msg": {
+    "deleted": "Message deleted.",
+    "not_own": "I didn't send that message; I can only delete my own.",
+    "forbidden": "Only the member who triggered this message, the member it replies to, members who manage messages, or bot admins can delete it.",
+    "protected": "This message has feature buttons, and deleting it could break something in progress. Close it through its feature, or ask a member who manages messages.",
+    "gone": "That message no longer exists.",
+    "failed": "I couldn't delete that message. Please try again later. (error code: {{traceId}})"
+  },
   "auto_reply": {
     "goodnight_reply": "Not good for your health! <:ave_mortis_bad_for_health:1333052644368846878>",
     "long_hair_line": "Go to the spa"
@@ -225,6 +233,7 @@
       "menu_author_avatar": "Shows the message author's avatar, preferring their server avatar.",
       "menu_get_sticker": "Shows a message's stickers and custom emoji, including forwarded ones, with links to the files.",
       "menu_give_score": "Scores a message for fun; each message keeps its score for the day.",
+      "menu_delete_msg": "Deletes a message this bot sent. Available to the member who triggered it, the member it replies to, members who manage messages and bot admins; messages with feature buttons (other than page turns) are left to the last two. In DMs, any bot message can be deleted.",
       "random_restaurant": "Suggests a random restaurant in Taipei and parts of New Taipei.",
       "reply": "After `add`, the bot answers any message **exactly** matching the keyword; the keyword `[*]` makes the bot interject at random. Replies never ping anyone. `delete` removes your own pairs; members who manage messages can remove any.",
       "role": "`panel` posts role buttons (requires Manage Roles; only ordinary roles below you and the bot); `temp` creates notification roles that expire, up to three active per member; `sync` syncs MEE6 level roles, at most once every ten minutes.",

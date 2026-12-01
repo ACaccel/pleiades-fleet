@@ -18,7 +18,7 @@
       }
     }
   },
-  "commands": ["help", "ai"],
+  "commands": ["help", "ai", "menu_delete_msg"],
   "ai": {
     "models": {
       "default": {

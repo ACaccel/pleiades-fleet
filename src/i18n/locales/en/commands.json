@@ -74,6 +74,9 @@
   "menu_give_score": {
     "name": "Score this message"
   },
+  "menu_delete_msg": {
+    "name": "Delete bot message"
+  },
   "random_restaurant": {
     "description": "Random restaurant picker (Taipei / parts of New Taipei)",
     "options": {

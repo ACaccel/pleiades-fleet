@@ -65,6 +65,7 @@
     "menu_get_avatar",
     "menu_get_sticker",
     "menu_give_score",
+    "menu_delete_msg",
     "random_restaurant",
     "reply",
     "role",

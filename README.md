@@ -159,7 +159,7 @@ lists that command's paths and options. Admin-only paths are hidden from non-adm
 | Bot persona       | `/talk`, `/change_avatar`                                                                                   |
 | Utilities and fun | `/help`, `/bug_report`, `/random_restaurant`, `/give_score`, `/gay`                                         |
 | Administration    | `/db stats`, `schema`, `list`, `get` (nijika only)                                                          |
-| Context menus     | Get avatar (from a member or a message author), get sticker, score a message                                |
+| Context menus     | Get avatar (from a member or a message author), get sticker, score a message, delete a bot message          |
 
 Upgrading from standalone commands such as `/feed_subscribe`, or from the removed
 `/emoji_frequency`, `/sticker_frequency` and `/db_list_message`? See
