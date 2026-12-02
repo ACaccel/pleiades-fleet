@@ -80,21 +80,21 @@ describe('snapshot ledger schema', () => {
     created_by: 'user',
     created_at: 1,
   };
-  it('leaves absent ledgers unseeded and preserves seeded empty arrays', () => {
+  it('leaves absent ledgers unseeded and preserves seeded empty arrays', async () => {
     expect(new Model(fields).seen_ids).toBeUndefined();
     expect(new Model({ ...fields, seen_ids: [] }).seen_ids).toEqual([]);
-    expect(new Model({ ...fields, seen_ids: [] }).validateSync()).toBeUndefined();
+    await expect(new Model({ ...fields, seen_ids: [] }).validate()).resolves.toBeUndefined();
   });
-  it('rejects oversized ledgers and invalid native ID lengths', () => {
-    expect(
+  it('rejects oversized ledgers and invalid native ID lengths', async () => {
+    await expect(
       new Model({
         ...fields,
         seen_ids: Array.from({ length: MAX_FEED_SEEN_IDS + 1 }, (_, i) => String(i)),
-      }).validateSync(),
-    ).toBeDefined();
-    expect(
-      new Model({ ...fields, seen_ids: ['x'.repeat(MAX_FEED_SEEN_ID_LENGTH + 1)] }).validateSync(),
-    ).toBeDefined();
-    expect(new Model({ ...fields, seen_ids: [''] }).validateSync()).toBeDefined();
+      }).validate(),
+    ).rejects.toThrow();
+    await expect(
+      new Model({ ...fields, seen_ids: ['x'.repeat(MAX_FEED_SEEN_ID_LENGTH + 1)] }).validate(),
+    ).rejects.toThrow();
+    await expect(new Model({ ...fields, seen_ids: [''] }).validate()).rejects.toThrow();
   });
 });

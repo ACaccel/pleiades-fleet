@@ -76,7 +76,7 @@ const GallerySchema = z
   })
   .strict()
   .refine((gallery) => gallery.cacheMaxBytes >= gallery.maxImageBytes, {
-    message: 'gallery.cacheMaxBytes must be at least gallery.maxImageBytes',
+    error: 'gallery.cacheMaxBytes must be at least gallery.maxImageBytes',
     path: ['cacheMaxBytes'],
   })
   .prefault({});
@@ -114,10 +114,7 @@ const commonShape = {
    */
   twitterApiBaseUrls: z
     .array(
-      z
-        .string()
-        .url()
-        .refine((value) => value.startsWith('https://'), 'twitterApiBaseUrls must use https'),
+      z.url().refine((value) => value.startsWith('https://'), 'twitterApiBaseUrls must use https'),
     )
     .nonempty('twitterApiBaseUrls must list at least one API base when set')
     .optional(),
@@ -129,10 +126,7 @@ const commonShape = {
    */
   twitterGifBaseUrls: z
     .array(
-      z
-        .string()
-        .url()
-        .refine((value) => value.startsWith('https://'), 'twitterGifBaseUrls must use https'),
+      z.url().refine((value) => value.startsWith('https://'), 'twitterGifBaseUrls must use https'),
     )
     .nonempty('twitterGifBaseUrls must list at least one conversion base when set')
     .optional(),

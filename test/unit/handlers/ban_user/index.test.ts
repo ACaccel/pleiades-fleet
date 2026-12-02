@@ -6,7 +6,7 @@
  * detached `unhandledRejection`. Also covers the hybrid punishment: a
  * timeout when Discord allows one, a message ban otherwise.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Collection, MessageFlags, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import {

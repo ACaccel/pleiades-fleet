@@ -56,7 +56,7 @@ const PolicySchema = z
       .strict()
       .optional(),
   })
-  .passthrough();
+  .loose();
 
 interface ModelRef {
   readonly provider: Provider;
@@ -125,8 +125,7 @@ const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
 
 export type Admission =
-  | { readonly admitted: true }
-  | { readonly admitted: false; readonly retryAt: number };
+  { readonly admitted: true } | { readonly admitted: false; readonly retryAt: number };
 
 /**
  * Admit and record one request, or report when the member may try again.

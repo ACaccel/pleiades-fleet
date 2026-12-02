@@ -1,7 +1,7 @@
 import type { ButtonInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 
-import { createCustomIdDispatcher, createHandlerRegistrar, type HandlerBarrelSpec } from 'handlers';
+import { createCustomIdDispatcher, createHandlerRegistrar, type HandlerBarrelSpec } from '..';
 // `./button-handler` is imported BEFORE `./registry.generated` so the
 // abstract class is on `module.exports` by the time the generated
 // registry pulls in handler subclasses (which import the class back

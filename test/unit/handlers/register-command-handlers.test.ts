@@ -10,7 +10,7 @@
  * so the test drives the real `registerCommands` control flow without
  * loading every command module.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../../src/handlers/commands/registry.generated', async () => {

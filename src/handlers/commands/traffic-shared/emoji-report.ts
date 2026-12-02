@@ -72,15 +72,13 @@ export const buildEmojiReport = async (
   const rest = ranked.used.slice(shown.length);
   const [rankRows, unusedItems] = await Promise.all([
     Promise.all(
-      shown.map(
-        async (row): Promise<EmojiRankRow> => ({
-          label: row.label,
-          image: await context.images.load(customEmojiUrl(row.id)),
-          animated: row.animated,
-          inContent: row.inContent,
-          inReactions: row.inReactions,
-        }),
-      ),
+      shown.map(async (row): Promise<EmojiRankRow> => ({
+        label: row.label,
+        image: await context.images.load(customEmojiUrl(row.id)),
+        animated: row.animated,
+        inContent: row.inContent,
+        inReactions: row.inReactions,
+      })),
     ),
     Promise.all(
       ranked.unused.slice(0, UNUSED_ART_LIMIT).map(async (row) => ({

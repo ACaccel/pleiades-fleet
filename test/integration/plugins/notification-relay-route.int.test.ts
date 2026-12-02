@@ -45,7 +45,13 @@ afterEach(async () => {
 });
 
 const start = async (
-  options: { ready?: boolean; guildId?: string; storeThrows?: boolean; now?: Date } = {},
+  options: {
+    ready?: boolean;
+    guildId?: string;
+    storeThrows?: boolean;
+    now?: Date;
+    port?: number;
+  } = {},
 ): Promise<Harness> => {
   let sent = 0;
   const send = vi.fn(async () => ({ id: `message-${(sent += 1)}` }));
@@ -90,7 +96,7 @@ const start = async (
     ...(now === undefined ? {} : { clock: { now: () => now.getTime(), nowDate: () => now } }),
   });
   const plugin = createNotificationRelayPlugin(
-    { botId: 'konata', port: 0, apiKey: KEY, routes: ROUTES },
+    { botId: 'konata', port: options.port ?? 0, apiKey: KEY, routes: ROUTES },
     { store: async () => repo },
   );
   await plugin.start?.(ctx);
@@ -122,6 +128,13 @@ const put = (
 const DEPLOY = '/notifications/card-together-deploy/b5ffd42abc12-1760500000';
 
 describe('notification relay HTTP API', () => {
+  it('fails startup when its port is already bound', async () => {
+    const h = await start();
+    await expect(start({ port: Number(new URL(h.base).port) })).rejects.toMatchObject({
+      code: 'EADDRINUSE',
+    });
+  });
+
   it('posts on the first PUT and edits the same message on the next', async () => {
     const h = await start();
 

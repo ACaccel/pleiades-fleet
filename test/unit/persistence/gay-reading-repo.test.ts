@@ -14,14 +14,14 @@ const fixture = () => {
 };
 
 describe('daily snapshot query boundaries', () => {
-  it('sets native server and client limits for snapshot reads and atomic writes', async () => {
+  it('sets server and client limits for snapshot reads and a server limit for atomic writes', async () => {
     const { repo, findOne, findOneAndUpdate } = fixture();
     expect(await repo.find('key')).toEqual({ ok: true, value: READING });
     expect(findOne).toHaveBeenCalledWith(
       { _id: 'key' },
       {
         maxTimeMS: 500,
-        timeoutMS: 500,
+        signal: expect.any(AbortSignal),
         projection: { percent: 1, commentKey: 1 },
       },
     );
@@ -32,7 +32,6 @@ describe('daily snapshot query boundaries', () => {
       { $setOnInsert: { ...READING, expiresAt } },
       {
         maxTimeMS: 500,
-        timeoutMS: 500,
         upsert: true,
         returnDocument: 'after',
       },

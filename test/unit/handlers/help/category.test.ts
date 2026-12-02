@@ -102,8 +102,7 @@ describe('/help category menu', () => {
     expect(text).toContain('## Test Bot · Command Help');
     expect(text).toContain('Personality introduction');
     const menu = ofType(expectV2Edit(sink.updates[0] ?? {}), ComponentType.StringSelect)[0] as
-      | { options: { value: string }[] }
-      | undefined;
+      { options: { value: string }[] } | undefined;
     expect(menu?.options.map((option) => option.value)).toEqual(['overview', 'community']);
   });
 

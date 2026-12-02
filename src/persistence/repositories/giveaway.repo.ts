@@ -73,7 +73,10 @@ export class MongoGiveawayRepo implements GiveawayRepo {
 
   public async create(input: GiveawayInput): Promise<Result<GiveawayDoc, DatabaseError>> {
     try {
-      const created = await this.conn.models.Giveaway.create({ ...input });
+      const created = await this.conn.models.Giveaway.create({
+        ...input,
+        participants: [...input.participants],
+      });
       return ok(created.toObject<GiveawayDoc>());
     } catch (rawErr: unknown) {
       return err(

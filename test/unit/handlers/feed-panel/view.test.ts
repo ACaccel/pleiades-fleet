@@ -37,8 +37,9 @@ describe('platform-specific feed editor', () => {
       draft: { filter: { media: 'any', keyword: 'live OR album' } },
     });
     const modal = buildFeedKeywordModal(session, 'nonce', bindTranslator(bot.translator)).toJSON();
-    const row = modal.components[0];
-    const field = row && 'components' in row ? row.components[0] : undefined;
+    const label = modal.components[0];
+    const field = label && 'component' in label ? label.component : undefined;
+    expect(label).toMatchObject({ label: 'replies:feed.panel.keyword_label' });
     expect(field).toMatchObject({
       custom_id: 'keyword',
       value: 'live OR album',

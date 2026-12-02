@@ -13,6 +13,7 @@ import {
   encodeGalleryJumpButtonId,
   encodeGalleryJumpModalId,
   encodeGalleryPageButtonId,
+  GALLERY_JUMP_INPUT_ID,
 } from '../../../../src/application/gallery-reader/custom-id';
 import {
   buildGalleryEdit,
@@ -152,6 +153,10 @@ describe('buildGalleryMessage', () => {
     const modal = buildGalleryJumpModal(gallery, 3, (key) => key).toJSON();
     expect(decodeGalleryModalId(modal.custom_id)).toEqual({ source: 'wnacg', id: '100000' });
     expect(modal.custom_id).toBe(encodeGalleryJumpModalId(gallery));
+    expect(modal.components[0]).toMatchObject({
+      label: 'replies:gallery_preview.jump_label',
+      component: { custom_id: GALLERY_JUMP_INPUT_ID, min_length: 1, max_length: 4 },
+    });
   });
 });
 

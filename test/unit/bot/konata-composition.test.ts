@@ -3,7 +3,7 @@
  * notification relay API, which receives the env port and key and the
  * `notificationRoutes` block, and fails construction on a malformed block.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildInertClient } from '../../fixtures/discord/client-builder';

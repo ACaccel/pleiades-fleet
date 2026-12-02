@@ -76,7 +76,7 @@ const ConfigSchema = z
     // leaving an operator to wonder why nothing is ever forwarded.
     if (value.enabled && Object.keys(value.platforms).length === 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['platforms'],
         message: 'platforms must not be empty when enabled is true',
       });

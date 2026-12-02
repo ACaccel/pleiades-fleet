@@ -1,4 +1,4 @@
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const attempts = vi.hoisted(() => ({ failures: 0, calls: 0 }));

@@ -32,7 +32,7 @@ const AttachmentCacheSchema = z
      * recent attachment — not only deleted ones — sits on the bot host,
      * so it is the operator's privacy / disk trade-off to set.
      */
-    ttlHours: z.number().finite().positive().max(MAX_TTL_HOURS).default(24),
+    ttlHours: z.number().positive().max(MAX_TTL_HOURS).default(24),
     /**
      * Free space, in MiB, the cache volume must keep available. Below
      * it the cache stops writing new entries until space returns; the

@@ -23,8 +23,7 @@ export default class help_category extends SSMHandler {
       return;
     }
     const category = CATEGORY_ORDER.find((candidate) => candidate === chosen) as
-      | CommandCategory
-      | undefined;
+      CommandCategory | undefined;
     if (category === undefined) return;
     // The overview is ephemeral, so whoever picks is the member who asked.
     await interaction.update(

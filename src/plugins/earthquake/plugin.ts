@@ -116,7 +116,9 @@ export const createEarthquakePlugin = (
       });
 
       await new Promise<void>((resolve, reject) => {
-        const listening = app.listen(alertPort, LISTEN_HOST, () => {
+        const listening = app.listen(alertPort, LISTEN_HOST, (error?: Error) => {
+          // Express also reports a bind failure here; the 'error' listener rejects.
+          if (error !== undefined) return;
           // Report the bound port: it differs from the configured one when that is 0.
           const bound = (listening.address() as AddressInfo).port;
           logSystem(ctx.logger, `earthquake alert API is listening on ${LISTEN_HOST}:${bound}`);

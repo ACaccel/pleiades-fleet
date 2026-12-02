@@ -9,7 +9,7 @@
  * Coverage rationale:
  *   - Discord/auth: token, authorization, bearer, cookie, set-cookie, x-api-key, proxy-authorization
  *   - Generic: apiKey, password, secret, client_secret, refresh_token, access_token, private_key
- *   - LLM providers in dependency graph (@anthropic-ai/sdk, openai, @google/generative-ai,
+ *   - LLM providers in dependency graph (@anthropic-ai/sdk, openai, @google/genai,
  *     xAI via the OpenAI-compatible client): anthropic*, openai*, google*, gemini*, xai*
  *   - Data store: mongoURI, mongo_inspect_uri
  *   - Other keys carried in the typed Env: cwa_api_key, notify_api_key,
@@ -49,7 +49,7 @@ export const REDACT_FIELD_NAMES = Object.freeze([
   'mongo_inspect_uri',
   'mongoInspectUri',
 
-  // LLM provider keys (project uses @anthropic-ai/sdk, openai, @google/generative-ai)
+  // LLM provider keys (project uses @anthropic-ai/sdk, openai, @google/genai)
   'anthropic_api_key',
   'anthropicApiKey',
   'openai_api_key',

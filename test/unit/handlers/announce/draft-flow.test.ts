@@ -1,4 +1,4 @@
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { ButtonStyle, MessageFlags, type ModalBuilder } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

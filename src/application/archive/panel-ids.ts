@@ -12,8 +12,7 @@ export type ArchivePanelAction =
   | { readonly kind: 'status' | 'records' };
 /** Where a gap page returns to: the status panel or a full-backup panel. */
 export type ArchivePanelOrigin =
-  | { readonly kind: 'status' }
-  | { readonly kind: 'job'; readonly jobId: string };
+  { readonly kind: 'status' } | { readonly kind: 'job'; readonly jobId: string };
 
 const TOKEN = /^[A-Za-z0-9_-]{24}$/;
 const JOB = ARCHIVE_JOB_ID_PATTERN;

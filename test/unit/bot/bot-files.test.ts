@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -38,6 +38,27 @@ describe('bot files', () => {
     expect(() => loadBotConfig('konata')).toThrow(/bad\.json/);
     writeFileSync(bad, '[]');
     expect(() => loadBotConfig('konata')).toThrow('must be a JSON object');
+  });
+
+  it('loads the bot .env without overriding variables the process already has', () => {
+    const botDir = join(dir, 'src', 'bot', 'fixture');
+    mkdirSync(botDir, { recursive: true });
+    writeFileSync(
+      join(botDir, '.env'),
+      'PLEIADES_TEST_FROM_FILE="from file"\nPLEIADES_TEST_PRESET=from-file\n',
+    );
+    process.env.PLEIADES_TEST_PRESET = 'from-process';
+    const cwd = process.cwd();
+    try {
+      process.chdir(dir);
+      loadBotEnvFile('fixture');
+      expect(process.env.PLEIADES_TEST_FROM_FILE).toBe('from file');
+      expect(process.env.PLEIADES_TEST_PRESET).toBe('from-process');
+    } finally {
+      process.chdir(cwd);
+      delete process.env.PLEIADES_TEST_FROM_FILE;
+      delete process.env.PLEIADES_TEST_PRESET;
+    }
   });
 
   it('treats a missing .env file as absent so process env alone can satisfy the schema', () => {

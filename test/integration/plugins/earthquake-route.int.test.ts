@@ -53,7 +53,9 @@ afterEach(async () => {
   shutdown = undefined;
 });
 
-const start = async (options: { ready?: boolean; broken?: boolean } = {}): Promise<Harness> => {
+const start = async (
+  options: { ready?: boolean; broken?: boolean; port?: number } = {},
+): Promise<Harness> => {
   const edit = vi.fn(async () => ({}));
   const send = vi.fn(async () => ({ edit, reply: vi.fn(async () => ({})), delete: vi.fn() }));
   const channel = { isSendable: () => true, send } as unknown as Channel;
@@ -81,7 +83,7 @@ const start = async (options: { ready?: boolean; broken?: boolean } = {}): Promi
     clock: createFakeClock(NOW_SECONDS * 1000),
     resolve: container.resolve.bind(container),
   });
-  const plugin = createEarthquakePlugin({ alertPort: 0, alertKey: KEY });
+  const plugin = createEarthquakePlugin({ alertPort: options.port ?? 0, alertKey: KEY });
   await plugin.start?.(ctx);
   shutdown = async () => {
     await plugin.onShutdown?.(ctx);
@@ -109,6 +111,13 @@ const post = (
   });
 
 describe('earthquake alert HTTP API', () => {
+  it('fails startup when its port is already bound', async () => {
+    const h = await start();
+    await expect(start({ port: Number(new URL(h.base).port) })).rejects.toMatchObject({
+      code: 'EADDRINUSE',
+    });
+  });
+
   it('posts a live alert and edits it for an update of the same quake', async () => {
     const h = await start();
 

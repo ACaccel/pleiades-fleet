@@ -280,7 +280,7 @@ export class MongoArchiveRepo implements ArchiveRepo {
     // the page, which reads the new images.
     const result = await target.bulkWrite(writes, {
       ordered: true,
-      writeConcern: { w: 1, j: true },
+      writeConcern: { w: 1, journal: true },
     });
     if (result.matchedCount + result.insertedCount !== mutations.length)
       throw new Error('Archive write conflict');

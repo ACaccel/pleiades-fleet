@@ -128,8 +128,7 @@ const checkpointOf = async (
 ) =>
   (
     (await connection.collection('archive_channels').findOne({ channelId }))?.['checkpoints'] as
-      | Record<string, Record<string, unknown>>
-      | undefined
+      Record<string, Record<string, unknown>> | undefined
   )?.[kind];
 /** A queued full backup as the control service creates it. */
 const queueFullBackup = (connection: Db, requestId = 'backup', cutoff = Date.now()) =>

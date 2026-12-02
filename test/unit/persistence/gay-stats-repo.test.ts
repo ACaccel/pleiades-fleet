@@ -25,7 +25,7 @@ describe('MongoGayStatsRepo query budgets', () => {
     const [pipeline, options] = aggregate.mock.calls[0]!;
     expect(options.maxTimeMS).toBeGreaterThan(0);
     expect(options.maxTimeMS).toBeLessThanOrEqual(500);
-    expect(options.timeoutMS).toBe(options.maxTimeMS);
+    expect(options.signal).toBeInstanceOf(AbortSignal);
     expect(options.hint).toEqual({ channelId: 1, createdTimestamp: 1 });
     expect(options.allowDiskUse).toBe(false);
     expect(pipeline[0].$match.channelId).toEqual({ $in: ['visible'] });
@@ -40,14 +40,19 @@ describe('MongoGayStatsRepo query budgets', () => {
     await repo.summarize(query);
     expect(aggregate).toHaveBeenCalledTimes(2);
     expect(aggregate.mock.calls[1]![1].hint).toBeUndefined();
-    expect(aggregate.mock.calls[1]![1].timeoutMS).toBeLessThanOrEqual(
-      aggregate.mock.calls[0]![1].timeoutMS,
+    expect(aggregate.mock.calls[1]![1].maxTimeMS).toBeLessThanOrEqual(
+      aggregate.mock.calls[0]![1].maxTimeMS,
     );
+    expect(aggregate.mock.calls[1]![1].signal).not.toBe(aggregate.mock.calls[0]![1].signal);
   });
 
   it.each([
     [{ code: 50 }, 'DATABASE_QUERY_TIMEOUT'],
     [{ name: 'MongoOperationTimeoutError', message: 'Operation timeout' }, 'DATABASE_TIMEOUT'],
+    [
+      AbortSignal.abort(new DOMException('signal timed out', 'TimeoutError')).reason,
+      'DATABASE_TIMEOUT',
+    ],
     [{ code: 2, message: 'Invalid pipeline' }, 'DATABASE_UNKNOWN'],
   ])('maps a failed query without retrying unrelated failures', async (failure, code) => {
     const { repo, aggregate, toArray } = fixture();
@@ -73,7 +78,7 @@ describe('MongoGayStatsRepo query budgets', () => {
           everyoneCanView: 1,
         },
         maxTimeMS: 500,
-        timeoutMS: 500,
+        signal: expect.any(AbortSignal),
       },
     );
   });

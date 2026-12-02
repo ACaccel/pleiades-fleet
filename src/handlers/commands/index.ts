@@ -5,7 +5,7 @@ import type {
 } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { logError, logSystem, ops } from '../../core/logger';
-import { HandlerFactory } from 'handlers';
+import { HandlerFactory } from '..';
 import { replyTranslated } from '../reply-translated';
 // `./command` and `./command-builder` are imported BEFORE
 // `./registry.generated` so that the `Command` class binding lands on

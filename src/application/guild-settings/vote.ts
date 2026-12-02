@@ -24,9 +24,12 @@ export const countEligibleVotes = async (
         }
       } catch (error: unknown) {
         // Departed members are ineligible; permission/network errors must stop judgement.
-        if (
-          !(error !== null && typeof error === 'object' && 'code' in error && error.code === 10007)
-        )
+        if (!(
+          error !== null &&
+          typeof error === 'object' &&
+          'code' in error &&
+          error.code === 10007
+        ))
           throw error;
       }
     }

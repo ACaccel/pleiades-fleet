@@ -5,24 +5,24 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "CommonJS",
-    "moduleResolution": "Node",
+    "moduleResolution": "Bundler",
     "rootDir": ".",
-    "baseUrl": "src",
     "paths": {
-      "@bot": ["bot/index"],
-      "@cmd": ["handlers/commands/index"],
-      "@button": ["handlers/buttons/index"],
-      "@select-menu": ["handlers/select-menus/index"],
-      "@modal": ["handlers/modals/index"],
-      "@core/*": ["core/*"],
-      "@plugins": ["plugins/index"]
+      "@bot": ["./src/bot/index"],
+      "@cmd": ["./src/handlers/commands/index"],
+      "@button": ["./src/handlers/buttons/index"],
+      "@select-menu": ["./src/handlers/select-menus/index"],
+      "@modal": ["./src/handlers/modals/index"],
+      "@core/*": ["./src/core/*"],
+      "@plugins": ["./src/plugins/index"]
     },
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
     "skipDefaultLibCheck": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "types": ["node"]
   },
   "include": ["src/**/*", "scripts/**/*", "test/**/*"],
   "exclude": ["node_modules", "dist"]

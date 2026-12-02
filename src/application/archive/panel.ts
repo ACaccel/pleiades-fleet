@@ -78,13 +78,7 @@ const addButtonRow = (container: ContainerBuilder, buttons: readonly PanelButton
 
 /** Display state of a full backup; `gaps` is complete with only known gaps left. */
 export type ArchiveBackupState =
-  | 'queued'
-  | 'running'
-  | 'stopping'
-  | 'complete'
-  | 'gaps'
-  | 'stopped'
-  | 'failed';
+  'queued' | 'running' | 'stopping' | 'complete' | 'gaps' | 'stopped' | 'failed';
 
 const hasGaps = (job: ArchiveJob): boolean => (job.result?.gaps?.length ?? 0) > 0;
 

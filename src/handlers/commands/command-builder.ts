@@ -1,5 +1,10 @@
-import { ApplicationCommandType, type RESTPostAPIApplicationCommandsJSONBody } from 'discord.js';
-import { ContextMenuCommandBuilder, SlashCommandBuilder } from '@discordjs/builders';
+import {
+  ApplicationCommandType,
+  ContextMenuCommandBuilder,
+  InteractionContextType,
+  SlashCommandBuilder,
+  type RESTPostAPIApplicationCommandsJSONBody,
+} from 'discord.js';
 import type { LocalizedCommandConfig } from './command';
 import { addCommandOptions } from './command-options';
 
@@ -29,7 +34,7 @@ export const buildCommandJsonBody = (
   if (config.defaultMemberPermissions !== undefined) {
     slashCommand.setDefaultMemberPermissions(config.defaultMemberPermissions);
   }
-  if (config.guildOnly === true) slashCommand.setDMPermission(false);
+  if (config.guildOnly === true) slashCommand.setContexts(InteractionContextType.Guild);
   if (config.subcommandGroups !== undefined || config.subcommands !== undefined) {
     if (config.options !== undefined) {
       throw new TypeError(

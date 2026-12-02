@@ -1,5 +1,8 @@
-import { ChannelType } from 'discord.js';
-import type { SlashCommandBuilder, SlashCommandSubcommandBuilder } from '@discordjs/builders';
+import {
+  ChannelType,
+  type SlashCommandBuilder,
+  type SlashCommandSubcommandBuilder,
+} from 'discord.js';
 import type { LocalizedCommandConfig, LocalizedCommandOption } from './command';
 
 /**

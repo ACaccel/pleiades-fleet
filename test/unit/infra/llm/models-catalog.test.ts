@@ -13,6 +13,7 @@
  * The catalog's HTTP-fetch behaviour is covered elsewhere; here we
  * only care about the DI hop.
  */
+import nock from 'nock';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createContainer } from '../../../../src/core/ioc';
@@ -29,6 +30,7 @@ import { ModelCatalog } from '../../../../src/infra/llm/models-catalog';
 import { DEFAULT_RATE_LIMIT } from '../../../../src/application/ai/policy';
 import { createLlmChatPlugin } from '../../../../src/plugins/llm-chat';
 import { echoTranslator, silentLogger } from '../../../fixtures/runtime';
+import { setupNock } from '../../../contract/llm/_helpers';
 
 const silent = silentLogger();
 
@@ -98,10 +100,10 @@ describe('ModelCatalog DI wiring', () => {
   });
 });
 
+const GEMINI = 'https://generativelanguage.googleapis.com';
+
 describe('ModelCatalog.listLive (uncapped vs cached cap)', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
+  setupNock();
 
   it('returns the full live list while the cache stays capped to the menu limit', async () => {
     // 30 distinct Gemini models — above the 25-option select-menu cap.
@@ -109,10 +111,16 @@ describe('ModelCatalog.listLive (uncapped vs cached cap)', () => {
       name: `models/gemini-test-${String(i).padStart(2, '0')}`,
       supportedGenerationMethods: ['generateContent'],
     }));
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({ ok: true, json: async () => ({ models }) }) as unknown as Response),
-    );
+    // Keyed so a list request left over from the DI tests above cannot take the stub.
+    nock(GEMINI, { reqheaders: { 'x-goog-api-key': 'test-key' } })
+      .get('/v1/models')
+      .query(true)
+      .reply(200, {
+        models: [
+          ...models,
+          { name: 'models/embedding-test', supportedGenerationMethods: ['embedContent'] },
+        ],
+      });
 
     const catalog = new ModelCatalog({ gemini: 'test-key' });
 
@@ -120,6 +128,7 @@ describe('ModelCatalog.listLive (uncapped vs cached cap)', () => {
     // not an alphabetical top-25 slice (the cheapest could sit past #25).
     const live = await catalog.listLive('gemini');
     expect(live).toHaveLength(30);
+    expect(live).not.toContain('embedding-test');
 
     // The synchronous cache view feeds the Discord select menu and must
     // stay within the 25-option hard limit.
@@ -127,18 +136,14 @@ describe('ModelCatalog.listLive (uncapped vs cached cap)', () => {
   });
 
   it('sends the Gemini key as a header, never in the query string', async () => {
-    const fetchSpy = vi.fn(
-      async () => ({ ok: true, json: async () => ({ models: [] }) }) as unknown as Response,
-    );
-    vi.stubGlobal('fetch', fetchSpy);
-
-    await new ModelCatalog({ gemini: 'super-secret-key' }).listLive('gemini');
-
-    const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
     // A URL reaches request logs and error messages verbatim, where the
     // log redactor cannot reach inside it.
-    expect(url).not.toContain('super-secret-key');
-    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('super-secret-key');
+    nock(GEMINI, { reqheaders: { 'x-goog-api-key': 'super-secret-key' } })
+      .get('/v1/models')
+      .query((query) => !Object.values(query).includes('super-secret-key'))
+      .reply(200, { models: [] });
+
+    await new ModelCatalog({ gemini: 'super-secret-key' }).listLive('gemini');
   });
 });
 
@@ -183,16 +188,17 @@ describe('ModelCatalog background fetch resilience', () => {
     const catalog = new ModelCatalog({ gemini: 'test-key' });
 
     expect(catalog.list('gemini')).toEqual([]);
-    expect(calls).toBe(1);
+    await vi.waitFor(() => expect(calls).toBe(1));
     // A second call while the first is genuinely in flight must not
     // start a duplicate fetch.
     expect(catalog.list('gemini')).toEqual([]);
+    await vi.advanceTimersByTimeAsync(0);
     expect(calls).toBe(1);
 
     // Once the bounded fetch times out, the marker clears and the next
     // call is free to retry.
     await vi.advanceTimersByTimeAsync(11_000);
     expect(catalog.list('gemini')).toEqual([]);
-    expect(calls).toBe(2);
+    await vi.waitFor(() => expect(calls).toBe(2));
   });
 });

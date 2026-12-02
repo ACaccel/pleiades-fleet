@@ -82,7 +82,7 @@ export class MongoGuildSettingsRepo implements GuildSettingsRepo {
               updatedBy: null,
             },
           },
-          { upsert: true, new: true, runValidators: true },
+          { upsert: true, returnDocument: 'after', runValidators: true },
         )
           .lean<GuildSettingsSnapshot>()
           .exec();
@@ -130,7 +130,7 @@ export class MongoGuildSettingsRepo implements GuildSettingsRepo {
           $inc: { revision: 1 },
           $push: { audit: { $each: [audit], $slice: -50 } },
         },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
         .lean<GuildSettingsSnapshot>()
         .exec();
@@ -159,7 +159,7 @@ export class MongoGuildSettingsRepo implements GuildSettingsRepo {
         const doc = await this.conn.models.GuildSettingsMigration.findOneAndUpdate(
           { botId },
           { $setOnInsert: { botId, guildIds: [...new Set(guildIds)], createdAt: Date.now() } },
-          { upsert: true, new: true, runValidators: true },
+          { upsert: true, returnDocument: 'after', runValidators: true },
         )
           .lean<GuildSettingsMigrationDoc>()
           .exec();
@@ -198,7 +198,7 @@ export class MongoGuildSettingsRepo implements GuildSettingsRepo {
             lastOperationId: document.lastOperationId,
           },
           { $set: { schemaVersion: GUILD_SETTINGS_SCHEMA_VERSION, settings } },
-          { new: true, runValidators: true },
+          { returnDocument: 'after', runValidators: true },
         )
           .lean<GuildSettingsSnapshot>()
           .exec();

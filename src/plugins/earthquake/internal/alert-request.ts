@@ -22,7 +22,7 @@ export const intensityAtLeast = (intensity: Intensity, threshold: Intensity): bo
  */
 const REMAINING_SECONDS_BOUND = 600;
 
-const finite = (min: number, max: number) => z.number().finite().min(min).max(max);
+const finite = (min: number, max: number) => z.number().min(min).max(max);
 
 export const EarthquakeAlertSchema = z
   .object({

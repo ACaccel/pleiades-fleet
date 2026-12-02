@@ -316,7 +316,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
         .findOneAndUpdate(
           { _id: id, bot_id: botId, status: 'scheduled' },
           { $set: { status: 'publishing', claimed_by: processId, updated_at: now } },
-          { new: true, runValidators: true },
+          { returnDocument: 'after', runValidators: true },
         )
         .lean<AnnouncementDoc>()
         .exec();
@@ -449,7 +449,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
         .findOneAndUpdate(
           { _id: id, bot_id: botId, revision, status: { $in: [...statuses] } },
           { $set: set, $inc: { revision: 1 } },
-          { new: true, runValidators: true, projection: WITHOUT_BYTES },
+          { returnDocument: 'after', runValidators: true, projection: WITHOUT_BYTES },
         )
         .lean<AnnouncementDoc>()
         .exec();
@@ -477,7 +477,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
             $unset: { failure: '' },
             $inc: { revision: 1 },
           },
-          { new: true, runValidators: true, projection: WITHOUT_BYTES },
+          { returnDocument: 'after', runValidators: true, projection: WITHOUT_BYTES },
         )
         .lean<AnnouncementDoc>()
         .exec();

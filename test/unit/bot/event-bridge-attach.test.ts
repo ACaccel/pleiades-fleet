@@ -8,7 +8,7 @@
  * the live client — so one real Discord event fired at the client must
  * come out of the interaction router.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { Events } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from 'discord.js';

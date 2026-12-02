@@ -14,9 +14,7 @@ import {
 import type { BaseBot } from '@bot';
 
 export type SelectMenuInteraction =
-  | StringSelectMenuInteraction
-  | RoleSelectMenuInteraction
-  | ChannelSelectMenuInteraction;
+  StringSelectMenuInteraction | RoleSelectMenuInteraction | ChannelSelectMenuInteraction;
 
 export abstract class SSMHandler<T extends SelectMenuInteraction = StringSelectMenuInteraction> {
   public readonly componentTypes: readonly ComponentType[] = [ComponentType.StringSelect];

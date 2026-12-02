@@ -62,9 +62,9 @@ const buildCard = (
         t(`${K}.line_winner_count`, { count: view.winner_num }),
         state.kind === 'open'
           ? t(`${K}.line_end`, {
-              time: `${time(end, TimestampStyles.LongDateTime)} (${time(end, TimestampStyles.RelativeTime)})`,
+              time: `${time(end, TimestampStyles.FullDateShortTime)} (${time(end, TimestampStyles.RelativeTime)})`,
             })
-          : t(`${K}.line_end`, { time: time(end, TimestampStyles.LongDateTime) }),
+          : t(`${K}.line_end`, { time: time(end, TimestampStyles.FullDateShortTime) }),
       ),
     )
     .addSeparatorComponents(divider());

@@ -29,14 +29,14 @@ export const archiveRuntimeSchema = z
   .superRefine((value, ctx) => {
     if (value.storage.background_limit_bytes >= value.storage.budget_bytes) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['storage', 'background_limit_bytes'],
         message: 'Background limit must be below the project budget',
       });
     }
     if (value.storage.reserve_bytes >= value.storage.background_limit_bytes) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['storage', 'reserve_bytes'],
         message: 'Reserve must be below the background limit',
       });

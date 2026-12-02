@@ -10,7 +10,7 @@
  * test pins the contract by spying on `BaseBot.prototype.use` and
  * asserting the registered plugin ids.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from 'discord.js';
 import { ActivityType, Events } from 'discord.js';

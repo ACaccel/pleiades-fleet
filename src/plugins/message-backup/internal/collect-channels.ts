@@ -55,7 +55,7 @@ export async function collectChannels(
     {
       async channels(): Promise<DiscoveryLocation[]> {
         let locations: DiscoveryLocation[] = [];
-        let rawNeeded = false;
+        let rawNeeded: boolean;
         try {
           const fresh = await request(`discovery:${guild.id}:sdk-channels`, () =>
             guild.channels.fetch(),

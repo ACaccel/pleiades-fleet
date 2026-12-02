@@ -40,14 +40,7 @@ import type { Translator } from '../../core/i18n';
  * that omits `category` falls into `'other'`.
  */
 export type CommandCategory =
-  | 'fun'
-  | 'events'
-  | 'stats'
-  | 'community'
-  | 'utility'
-  | 'admin'
-  | 'ai'
-  | 'other';
+  'fun' | 'events' | 'stats' | 'community' | 'utility' | 'admin' | 'ai' | 'other';
 
 export interface CommandConfig {
   name: string; // command name for handler lookup and Discord registration
@@ -298,14 +291,12 @@ export const localizeCommandConfig = (
   const isContextMenu = config.type !== undefined;
   const localizeOption = (opt: CommandOption, prefix: string): LocalizedCommandOption => {
     const { choices, ...rest } = opt;
-    const localizedChoices = choices?.map(
-      (choice): LocalizedCommandChoice => ({
-        value: choice.value,
-        // A choice that already carries a `name` (data-file sourced)
-        // keeps it; otherwise the label is resolved by stable `value`.
-        name: choice.name ?? t(`${prefix}.options.${opt.name}.choices.${choice.value}`),
-      }),
-    );
+    const localizedChoices = choices?.map((choice): LocalizedCommandChoice => ({
+      value: choice.value,
+      // A choice that already carries a `name` (data-file sourced)
+      // keeps it; otherwise the label is resolved by stable `value`.
+      name: choice.name ?? t(`${prefix}.options.${opt.name}.choices.${choice.value}`),
+    }));
     return {
       ...rest,
       description: t(`${prefix}.options.${opt.name}.description`),

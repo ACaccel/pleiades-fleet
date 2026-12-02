@@ -218,7 +218,7 @@ export const guildSettingsDraftSchema = z
         random: z.boolean(),
         dice: z.boolean(),
         reactions: z.boolean(),
-        probability: z.number().finite().min(0).max(1),
+        probability: z.number().min(0).max(1),
         cooldownSeconds: z.number().int().min(0).max(86400),
       })
       .strict(),
@@ -388,12 +388,7 @@ export interface GuildSettingsRuntime {
   ): boolean;
 }
 export type GuildSettingsErrorCode =
-  | 'forbidden'
-  | 'expired'
-  | 'invalid'
-  | 'conflict'
-  | 'unavailable'
-  | 'pending';
+  'forbidden' | 'expired' | 'invalid' | 'conflict' | 'unavailable' | 'pending';
 export class GuildSettingsError extends Error {
   constructor(
     public readonly code: GuildSettingsErrorCode,

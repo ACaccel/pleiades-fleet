@@ -161,11 +161,7 @@ export interface ArchiveSnapshot {
 }
 /** Fields every observation carries; they identify and date the message. */
 type ArchiveIdentityField =
-  | '_id'
-  | 'schemaVersion'
-  | 'channelId'
-  | 'createdTimestamp'
-  | 'observedAt';
+  '_id' | 'schemaVersion' | 'channelId' | 'createdTimestamp' | 'observedAt';
 /** Observed fields a policy may deliberately leave out. */
 export type ArchiveExcludableField = Exclude<
   keyof ArchiveSnapshot,
@@ -229,9 +225,7 @@ interface ArchiveSnapshotPayload {
  * one type when `type` is set), every list (`all`), or only the poll counts (`poll`).
  */
 export type ArchiveReactionTarget =
-  | { scope: 'emoji'; emojiKey: string; type?: 0 | 1 }
-  | { scope: 'all' }
-  | { scope: 'poll' };
+  { scope: 'emoji'; emojiKey: string; type?: 0 | 1 } | { scope: 'all' } | { scope: 'poll' };
 /** Delivery state the inbox keeps for every event. */
 export interface ArchiveInboxDelivery {
   eventId: string;
@@ -357,8 +351,11 @@ export interface ArchiveHistoryCheckpoint {
   };
 }
 
-/** The fixed upper bound of a full backup, kept across stops and restarts. */
-interface ArchiveFullBackupOptions {
+/**
+ * The fixed upper bound of a full backup, kept across stops and restarts.
+ * @public Named by the declaration output of the persistence schemas.
+ */
+export interface ArchiveFullBackupOptions {
   cutoff: number;
 }
 /** A finished full backup. */
@@ -373,8 +370,11 @@ export interface ArchiveFullBackupResult {
   reason?: ArchiveGapReason;
   progress?: ArchiveProgressSnapshot;
 }
-/** The public panel that follows a full backup. */
-interface ArchiveJobNotification {
+/**
+ * The public panel that follows a full backup.
+ * @public Named by the declaration output of the persistence schemas.
+ */
+export interface ArchiveJobNotification {
   channelId: string;
   messageId?: string;
   /** A detail page shown on the panel; progress updates leave it alone. */
@@ -413,7 +413,11 @@ export interface ArchiveFullBackupJob extends ArchiveJobBase {
   leaseUntil?: number;
   notification?: ArchiveJobNotification;
 }
-interface ArchivePeriodicRecordResult {
+/**
+ * The stored result of a periodic run.
+ * @public Named by the declaration output of the persistence schemas.
+ */
+export interface ArchivePeriodicRecordResult {
   cutoff: number;
   counts?: Record<string, number>;
   gaps?: string[];

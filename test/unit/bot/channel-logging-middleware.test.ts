@@ -8,7 +8,7 @@
  * (`logGuildEvent`) ALWAYS fires — even for a suppressed channel and even
  * when the dispatched handler threw (the try/finally invariant).
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import * as path from 'node:path';
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';

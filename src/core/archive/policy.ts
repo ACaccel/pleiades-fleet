@@ -29,7 +29,7 @@ export const ArchivePolicySchema = z
   .superRefine((policy, context) => {
     const ids = [...policy.bots, ...policy.webhooks].map((entry) => entry.ruleId);
     if (new Set(ids).size !== ids.length)
-      context.addIssue({ code: z.ZodIssueCode.custom, message: 'Policy ruleIds must be unique' });
+      context.addIssue({ code: 'custom', message: 'Policy ruleIds must be unique' });
   });
 export type ArchivePolicy = z.infer<typeof ArchivePolicySchema>;
 type ArchivePolicyRule = ArchivePolicy['bots'][number];

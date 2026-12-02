@@ -1,4 +1,4 @@
-import { ApplicationCommandOptionType, MessageFlags } from 'discord.js';
+import { ApplicationCommandOptionType, InteractionContextType, MessageFlags } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Role from '../../../../src/handlers/commands/role';
 import RolePanelAction from '../../../../src/handlers/commands/role_message/action';
@@ -8,6 +8,7 @@ import TempRoleDeleteAction from '../../../../src/handlers/commands/temp_role_de
 import LevelRoleSyncAction from '../../../../src/handlers/commands/update_role/action';
 import { localizeCommandConfig } from '../../../../src/handlers/commands/command';
 import { buildCommandJsonBody } from '../../../../src/handlers/commands/command-builder';
+import { chatInputBody } from '../../../helpers/command-body';
 import { buildFakeBot } from '../../../fixtures/discord/bot-fake';
 import {
   buildChatInputInteraction,
@@ -30,9 +31,11 @@ afterEach(() => vi.restoreAllMocks());
 describe('/role', () => {
   it('keeps member actions accessible and registers the grouped role options', () => {
     const { bot } = buildFakeBot();
-    const body = buildCommandJsonBody(localizeCommandConfig(new Role().config, bot.translator));
+    const body = chatInputBody(
+      buildCommandJsonBody(localizeCommandConfig(new Role().config, bot.translator)),
+    );
     expect(body.name).toBe('role');
-    expect(body.dm_permission).toBe(false);
+    expect(body.contexts).toEqual([InteractionContextType.Guild]);
     expect(body.default_member_permissions ?? null).toBeNull();
     expect(body.options?.map(({ name, type }) => [name, type])).toEqual([
       ['temp', ApplicationCommandOptionType.SubcommandGroup],

@@ -75,8 +75,7 @@ const shown = (reply: Parameters<typeof expectV2Edit>[0] | undefined) => expectV
 
 const menuOf = (reply: Parameters<typeof expectV2Edit>[0] | undefined) =>
   ofType(shown(reply), ComponentType.StringSelect)[0] as unknown as
-    | { custom_id: string; options: { value: string }[] }
-    | undefined;
+    { custom_id: string; options: { value: string }[] } | undefined;
 
 describe('/help execute', () => {
   it('privately sends the overview and category menu in a DM', async () => {

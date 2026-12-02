@@ -12,6 +12,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
+  LabelBuilder,
   MediaGalleryBuilder,
   MediaGalleryItemBuilder,
   ModalBuilder,
@@ -193,14 +194,15 @@ export const buildGalleryJumpModal = (
   new ModalBuilder()
     .setCustomId(encodeGalleryJumpModalId(target))
     .setTitle(t('replies:gallery_preview.jump_title'))
-    .addComponents(
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
-        new TextInputBuilder()
-          .setCustomId(GALLERY_JUMP_INPUT_ID)
-          .setLabel(t('replies:gallery_preview.jump_label', { total }))
-          .setStyle(TextInputStyle.Short)
-          .setMinLength(1)
-          .setMaxLength(4)
-          .setRequired(true),
-      ),
+    .addLabelComponents(
+      new LabelBuilder()
+        .setLabel(t('replies:gallery_preview.jump_label', { total }))
+        .setTextInputComponent(
+          new TextInputBuilder()
+            .setCustomId(GALLERY_JUMP_INPUT_ID)
+            .setStyle(TextInputStyle.Short)
+            .setMinLength(1)
+            .setMaxLength(4)
+            .setRequired(true),
+        ),
     );

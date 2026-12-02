@@ -3,7 +3,7 @@
  * page one, `rank` jumps to its page, `member` shows a card, and an
  * unreadable board or a rank past the end each get their own answer.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ComponentType } from 'discord.js';
 

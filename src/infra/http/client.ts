@@ -48,7 +48,7 @@ export const boundedHttp: AxiosInstance = axios.create({
  *   upstream's *empty* answer as a valid parse (a nullable field) so a
  *   real shape change stays distinguishable from "nothing found".
  */
-export const getJson = async <S extends z.ZodTypeAny>(
+export const getJson = async <S extends z.ZodType>(
   url: string,
   schema: S,
   config?: AxiosRequestConfig,
@@ -58,7 +58,7 @@ export const getJson = async <S extends z.ZodTypeAny>(
 };
 
 /** `POST` `url` and validate the JSON body against `schema`. See {@link getJson}. */
-export const postJson = async <S extends z.ZodTypeAny>(
+export const postJson = async <S extends z.ZodType>(
   url: string,
   schema: S,
   body?: unknown,

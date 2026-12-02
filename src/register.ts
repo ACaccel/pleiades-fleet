@@ -20,7 +20,7 @@
 import { REST, Routes } from 'discord.js';
 import fs from 'fs';
 import path from 'path';
-import dotenv from 'dotenv';
+import { parseEnv } from 'util';
 
 import { createBootstrapLogger, loadEnv, readNpmConfigFlags } from '@core/config';
 import { createDefaultTranslator, isLocale, type Locale, type Translator } from '@core/i18n';
@@ -89,13 +89,13 @@ function loadBotConfig(botName: string): {
   const { configPath, envPath } = resolveBotPaths(botName);
 
   // Parse the bot's own `.env` instead of loading it into `process.env`:
-  // an all-bots run registers several bots in one process, and dotenv
+  // an all-bots run registers several bots in one process, and loading
   // never overwrites a key already set, so every later bot would
   // otherwise reuse the first bot's TOKEN / CLIENT_ID.
   const env = loadEnv({
     exitOnFailure: false,
     requireDb: false,
-    source: dotenv.parse(fs.readFileSync(envPath)),
+    source: parseEnv(fs.readFileSync(envPath, 'utf8')),
   });
   const token = env.TOKEN;
   const clientId = env.CLIENT_ID;

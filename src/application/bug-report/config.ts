@@ -20,7 +20,7 @@ const BlockSchema = z
   })
   .strict();
 
-const ConfigSchema = z.object({ bug_report: BlockSchema.optional() }).passthrough();
+const ConfigSchema = z.object({ bug_report: BlockSchema.optional() }).loose();
 
 export interface BugReportConfig {
   readonly hub: { readonly guildId: string; readonly channelId: string };

@@ -260,7 +260,7 @@ export class HistoryIngestor {
     const emptyFinalized = new Set<number>();
     const staleMarked = new Set<number>();
     const reused = new Set<number>();
-    for (let offset = 0; offset < snapshots.length; ) {
+    for (let offset = 0; offset < snapshots.length;) {
       await checkpoint();
       // One writer turn takes the rest of the page within the batch limits; a repeated
       // identity must observe the preceding durable commit.

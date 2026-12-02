@@ -370,7 +370,7 @@ export class GalleryReaderService {
       this.fetchImage(gallery, target, 'prefetch').catch(() => undefined),
     );
     // The next page goes up alone so it is ready soonest; later batches grow.
-    for (let offset = 0, size = 1; offset < pending.length; ) {
+    for (let offset = 0, size = 1; offset < pending.length;) {
       const chunk = pending.slice(offset, offset + size);
       const chunkDownloads = downloads.slice(offset, offset + size);
       offset += size;

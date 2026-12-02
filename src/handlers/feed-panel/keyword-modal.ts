@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
+import { LabelBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import type { BoundTranslate } from '../../core/i18n';
 import { feedPanelId, type FeedPanelSession } from './session';
 
@@ -10,11 +10,10 @@ export const buildFeedKeywordModal = (
   new ModalBuilder()
     .setCustomId(feedPanelId(session.id, 'keyword_submit', nonce))
     .setTitle(t('replies:feed.panel.keyword_title'))
-    .addComponents(
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
+    .addLabelComponents(
+      new LabelBuilder().setLabel(t('replies:feed.panel.keyword_label')).setTextInputComponent(
         new TextInputBuilder()
           .setCustomId('keyword')
-          .setLabel(t('replies:feed.panel.keyword_label'))
           .setPlaceholder(t('replies:feed.panel.keyword_hint'))
           .setStyle(TextInputStyle.Short)
           .setMaxLength(100)

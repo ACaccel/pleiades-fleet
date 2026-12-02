@@ -27,8 +27,7 @@ const ANNOUNCE_ACTIONS = [
 export type AnnounceAction = (typeof ANNOUNCE_ACTIONS)[number];
 
 export type AnnounceOrigin =
-  | { readonly kind: 'card' }
-  | { readonly kind: 'manage'; readonly page: number };
+  { readonly kind: 'card' } | { readonly kind: 'manage'; readonly page: number };
 
 export interface AnnounceId {
   readonly action: AnnounceAction;

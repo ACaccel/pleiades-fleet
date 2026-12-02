@@ -11,7 +11,7 @@
  * which one was picked and that `next()` still ran, so the
  * observability stages behind dispatch keep firing.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The handler barrels pull in the generated registry, and with it every

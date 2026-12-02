@@ -287,8 +287,7 @@ const assertSafeRedirect = (options: {
  */
 const readFinalUrl = (response: { readonly request?: unknown }, requested: string): string => {
   const request = response.request as
-    | { res?: { responseUrl?: unknown }; responseUrl?: unknown }
-    | undefined;
+    { res?: { responseUrl?: unknown }; responseUrl?: unknown } | undefined;
   const viaRes = request?.res?.responseUrl;
   if (typeof viaRes === 'string' && viaRes.length > 0) return viaRes;
   const viaRequest = request?.responseUrl;

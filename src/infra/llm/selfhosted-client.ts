@@ -24,7 +24,7 @@ const OPERATION = 'SelfHostedLlmClient.reply';
 const SUCCESS_STATUS = 'success';
 
 /**
- * Expected response body. `.passthrough()` tolerates extra fields the
+ * Expected response body. `.loose()` tolerates extra fields the
  * endpoint may add without failing validation.
  */
 const ResponseSchema = z
@@ -32,7 +32,7 @@ const ResponseSchema = z
     status: z.string(),
     response: z.string(),
   })
-  .passthrough();
+  .loose();
 
 /**
  * Error shape this client surfaces. The `{ provider, status }` params

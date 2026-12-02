@@ -21,8 +21,8 @@ import path from 'path';
  */
 /**
  * Path aliases mirrored from `tsconfig.json` so handler-layer unit
- * tests can import the handler barrels (which carry `@bot` / `@cmd` /
- * `handlers` imports).
+ * tests can import the handler barrels (which carry `@bot` / `@cmd`
+ * imports).
  */
 /**
  * Environment for every test process, read by `createBootstrapLogger`
@@ -46,7 +46,6 @@ const aliases = {
   '@select-menu': path.resolve(__dirname, 'src/handlers/select-menus/index'),
   '@modal': path.resolve(__dirname, 'src/handlers/modals/index'),
   '@plugins': path.resolve(__dirname, 'src/plugins/index'),
-  handlers: path.resolve(__dirname, 'src/handlers/index'),
 };
 
 /**

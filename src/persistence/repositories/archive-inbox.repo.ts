@@ -81,8 +81,7 @@ export interface ArchiveInboxBacklog {
 }
 /** A claimed event is fenced by its claim token; an unclaimable one must still be open. */
 export type ArchiveInboxFence =
-  | { readonly kind: 'claim'; readonly token: string }
-  | { readonly kind: 'unclaimable' };
+  { readonly kind: 'claim'; readonly token: string } | { readonly kind: 'unclaimable' };
 /** Failure bookkeeping stored with a deferred or dead event. */
 export interface ArchiveInboxCounters {
   readonly attempts?: number;
@@ -154,7 +153,12 @@ export class MongoArchiveInboxRepo implements ArchiveInboxRepo {
     const version = this.inboxVersion;
     const eligible = {
       $and: [
-        { $or: [{ state: 'pending' }, { state: 'processing', leaseUntil: { $lte: now } }] },
+        {
+          $or: [
+            { state: 'pending' as const },
+            { state: 'processing' as const, leaseUntil: { $lte: now } },
+          ],
+        },
         { $or: [{ nextAttemptAt: { $exists: false } }, { nextAttemptAt: { $lte: now } }] },
       ],
     };
@@ -397,7 +401,7 @@ export class MongoArchiveInboxRepo implements ArchiveInboxRepo {
   }
   public async inboxBacklog(cutoff: number): Promise<ArchiveInboxBacklog> {
     const inbox = this.conn.models.ArchiveInbox;
-    const open = { state: { $in: ['pending', 'processing'] } };
+    const open = { state: { $in: ['pending', 'processing'] as const } };
     const pending = await inbox
       .countDocuments({ ...open, observedAt: { $lte: cutoff } })
       .maxTimeMS(5000)

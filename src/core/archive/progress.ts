@@ -161,7 +161,7 @@ const lenientObject = <T extends z.ZodRawShape>(shape: T) =>
   z.preprocess(toRecord, z.object(shape));
 /** Any JavaScript number, `NaN` included. */
 const anyNumber = z.union([z.number(), z.nan()]);
-const nonNegative = z.number().finite().nonnegative();
+const nonNegative = z.number().nonnegative();
 /** A counter: invalid values read as 0. */
 const count = nonNegative.catch(0);
 const time = nonNegative.max(8_640_000_000_000_000);
@@ -177,7 +177,7 @@ const validCount = nonNegative.optional().catch(undefined);
 // absent counter undefined instead of an inexact 0.
 const exactCount = z.transform((value: unknown) => ({
   value: count.parse(value),
-  exact: z.number().int().safe().nonnegative().safeParse(value).success,
+  exact: z.number().int().nonnegative().safeParse(value).success,
 }));
 const reference = z
   .string()
@@ -194,7 +194,7 @@ const phaseSchema = (phase: ArchivePhase) =>
     admitted: count,
     unit: z.enum(units).catch(phase === 'history' ? 'messages' : 'documents'),
     quality: z.enum(qualities).catch('unknown'),
-    total: z.number().finite().optional().catch(undefined),
+    total: z.number().optional().catch(undefined),
     referenceTotal: presentCount,
     rates: z.array(z.unknown()).catch([]),
   });
@@ -222,22 +222,20 @@ const gapSchema = lenientObject({
 });
 const estimateSchema = lenientObject({
   lowerMs: nonNegative,
-  upperMs: z.number().finite(),
+  upperMs: z.number(),
   scope: z.enum(['phase', 'run']),
   reason: z.preprocess(String, z.enum(estimateReasons)).catch('observed-throughput'),
   phase: z.enum(archivePhases).optional().catch(undefined),
 })
   .refine((estimate) => estimate.upperMs >= estimate.lowerMs)
-  .transform(
-    ({ lowerMs, upperMs, scope, reason, phase }): ArchiveRemainingEstimate => ({
-      lowerMs,
-      upperMs,
-      scope,
-      confidence: 'low',
-      reason,
-      ...(phase === undefined ? {} : { phase }),
-    }),
-  )
+  .transform(({ lowerMs, upperMs, scope, reason, phase }): ArchiveRemainingEstimate => ({
+    lowerMs,
+    upperMs,
+    scope,
+    confidence: 'low',
+    reason,
+    ...(phase === undefined ? {} : { phase }),
+  }))
   .optional()
   .catch(undefined);
 
@@ -288,7 +286,7 @@ const storedProgressSchema = lenientObject({
   }),
   recentThroughput: lenientObject({
     messages: nonNegative,
-    windowMs: z.number().finite().min(1000),
+    windowMs: z.number().min(1000),
     observedAt: time.positive(),
   })
     .optional()
@@ -319,11 +317,11 @@ const storedProgressSchema = lenientObject({
     admitted: count,
     unit: z.enum(units).catch('documents'),
     quality: z.enum(qualities).catch('unknown'),
-    total: z.number().finite().pipe(count).optional().catch(undefined),
+    total: z.number().pipe(count).optional().catch(undefined),
   }).optional(),
 });
 
-const positiveRate = z.number().finite().positive();
+const positiveRate = z.number().positive();
 
 /** Only explicit display metadata crosses the private status and notification boundary. */
 export function sanitizeArchiveProgress(

@@ -14,7 +14,7 @@ const ConfigSchema = z
       z.string().regex(/^\d{17,20}$/, 'level_roles values must be a role ID'),
     ),
   })
-  .passthrough();
+  .loose();
 
 type UpdateRoleConfig = z.infer<typeof ConfigSchema>;
 

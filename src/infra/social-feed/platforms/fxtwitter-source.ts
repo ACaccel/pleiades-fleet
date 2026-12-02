@@ -83,24 +83,24 @@ const isRetryableUpstreamFailure = (error: unknown): boolean => {
 
 /**
  * Media entries carry far more than a URL (dimensions, alt text, encoded
- * variants); `.passthrough()` keeps validation to what is consumed so an
+ * variants); `.loose()` keeps validation to what is consumed so an
  * upstream field addition cannot fail the parse.
  */
-const MediaItemSchema = z.object({ url: z.string().min(1) }).passthrough();
+const MediaItemSchema = z.object({ url: z.string().min(1) }).loose();
 
 const MediaSchema = z
   .object({
     photos: z.array(MediaItemSchema).optional(),
     videos: z.array(MediaItemSchema).optional(),
   })
-  .passthrough();
+  .loose();
 
 const StatusSchema = z
   .object({
     id: z.string().min(1),
     url: z.string().min(1),
     created_timestamp: z.number(),
-    author: z.object({ screen_name: z.string().min(1) }).passthrough(),
+    author: z.object({ screen_name: z.string().min(1) }).loose(),
     // Optional *and* forgiving: no sample captured from this upstream
     // carries `text`, so demanding it would fail every page. `.catch`
     // additionally absorbs a `null` or a non-string, because a body the
@@ -115,14 +115,14 @@ const StatusSchema = z
     replying_to: z.unknown().optional(),
     reposted_by: z.unknown().optional(),
   })
-  .passthrough();
+  .loose();
 
 /**
  * Envelope only. Entries are validated one at a time so an unrecognised
  * entry kind (the API can also emit grouped threads) is skipped instead
  * of failing the whole page.
  */
-const TimelineResponseSchema = z.object({ results: z.array(z.unknown()) }).passthrough();
+const TimelineResponseSchema = z.object({ results: z.array(z.unknown()) }).loose();
 
 type RawStatus = z.infer<typeof StatusSchema>;
 

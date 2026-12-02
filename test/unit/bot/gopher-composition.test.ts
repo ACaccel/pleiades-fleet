@@ -6,7 +6,7 @@
  * the bot's behaviour, and nothing else in the suite would catch it. This
  * test pins the contract by spying on `BaseBot.prototype.use`.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildInertClient } from '../../fixtures/discord/client-builder';

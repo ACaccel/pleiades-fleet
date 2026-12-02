@@ -81,7 +81,7 @@ export class MongoArchiveJobRepo implements ArchiveJobRepo {
             },
           },
         ],
-        { new: true, sort: { createdAt: 1 } },
+        { returnDocument: 'after', sort: { createdAt: 1 }, updatePipeline: true },
       )
         .lean<ArchiveFullBackupJob>()
         .exec()) ?? undefined
@@ -134,7 +134,7 @@ export class MongoArchiveJobRepo implements ArchiveJobRepo {
   public async pruneJobRecords(keep: number): Promise<number> {
     if (!Number.isSafeInteger(keep) || keep < 1) throw new TypeError('Invalid record retention');
     const jobs = this.conn.models.ArchiveJob;
-    const finished = { status: { $nin: ['queued', 'running'] } };
+    const finished = { status: { $nin: ['queued', 'running'] as const } };
     const protectedIds: string[] = [];
     const latestComplete = await jobs
       .findOne({ command: 'full-backup', status: 'complete' }, { jobId: 1 })

@@ -120,6 +120,7 @@ export async function installNode({
     if (error.code === 'EEXIST')
       throw new Error(
         'Node.js setup is already running; recover a stale .runtime/.setup-node.lock only after confirming no setup process remains.',
+        { cause: error },
       );
     throw error;
   }
