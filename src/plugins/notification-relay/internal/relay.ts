@@ -2,6 +2,10 @@
  * Posts a notification thread's first update to its route's channel and
  * edits that message for every later update.
  *
+ * Each update renders one Components V2 container and never pings. An edit
+ * clears `content` and `embeds`, so a message stored before the V2 format
+ * converts on its next update.
+ *
  * Updates for one thread run one at a time within the process, so two racing
  * first requests cannot both post. The thread's message is remembered in the
  * route guild's database (surviving restarts) and in a small in-process cache
@@ -11,6 +15,7 @@
 import type { Client, GuildTextBasedChannel } from 'discord.js';
 
 import type { Translator } from '../../../core/i18n';
+import { v2Edit, v2Message } from '../../../infra/discord/v2';
 import type { Logger } from '../../../core/logger';
 import type { Clock } from '../../../core/time';
 import type {
@@ -139,10 +144,7 @@ export const createNotificationRelay = (deps: NotificationRelayDeps): Notificati
     }
 
     const now = deps.clock.nowDate();
-    const payload = {
-      embeds: [renderNotification(notification, deps.translator, now)],
-      allowedMentions: { parse: [] },
-    };
+    const card = renderNotification(notification, deps.translator, now);
     const save = async (message: NotificationThreadMessage): Promise<void> => {
       remember(cacheKey, message);
       const saved = await store.save(id, message, now);
@@ -157,7 +159,7 @@ export const createNotificationRelay = (deps: NotificationRelayDeps): Notificati
     // A route moved to another channel starts a new message there.
     if (existing !== undefined && existing.channelId === channel.id) {
       try {
-        await channel.messages.edit(existing.messageId, payload);
+        await channel.messages.edit(existing.messageId, v2Edit([card]));
         await save(existing);
         return { kind: 'delivered', messageId: existing.messageId, created: false };
       } catch (error: unknown) {
@@ -174,7 +176,7 @@ export const createNotificationRelay = (deps: NotificationRelayDeps): Notificati
 
     let sent;
     try {
-      sent = await channel.send(payload);
+      sent = await channel.send(v2Message([card]));
     } catch (error: unknown) {
       deps.logger.error({ ...context, code: errorCode(error) }, 'notification relay: send failed');
       return { kind: 'discord_failed' };

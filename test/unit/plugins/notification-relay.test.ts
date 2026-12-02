@@ -7,7 +7,7 @@
  * `test/integration/plugins/notification-relay-route.int.test.ts`.
  */
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import type { Client } from 'discord.js';
+import { MessageFlags, type Client } from 'discord.js';
 
 import { err, ok } from '../../../src/core/result';
 import { databaseErrorFrom } from '../../../src/persistence/error-translator';
@@ -127,13 +127,19 @@ describe('notification relay delivery', () => {
       created: false,
     });
     expect(channel.send).toHaveBeenCalledTimes(1);
-    expect(channel.send).toHaveBeenCalledWith(
-      expect.objectContaining({ allowedMentions: { parse: [] } }),
-    );
-    expect(channel.edit).toHaveBeenCalledWith(
-      `${CHANNEL}-message-1`,
-      expect.objectContaining({ allowedMentions: { parse: [] } }),
-    );
+    expect(channel.send).toHaveBeenCalledWith({
+      flags: MessageFlags.IsComponentsV2,
+      components: [expect.anything()],
+      allowedMentions: { parse: [] },
+    });
+    // Clearing content and embeds also converts a message stored before the V2 format.
+    expect(channel.edit).toHaveBeenCalledWith(`${CHANNEL}-message-1`, {
+      content: '',
+      embeds: [],
+      flags: MessageFlags.IsComponentsV2,
+      components: [expect.anything()],
+      allowedMentions: { parse: [] },
+    });
     expect(rows.get('konata/deploy/b5ffd42-1')).toEqual({
       channelId: CHANNEL,
       messageId: `${CHANNEL}-message-1`,
@@ -159,6 +165,27 @@ describe('notification relay delivery', () => {
     expect(outcome).toMatchObject({ kind: 'delivered', created: false });
     expect(channel.send).toHaveBeenCalledTimes(1);
     expect(channel.edit).toHaveBeenCalledTimes(1);
+  });
+
+  it('converts a message stored before the V2 format on its next update', async () => {
+    const channel = buildChannel();
+    const { client } = buildClient({ [CHANNEL]: channel });
+    const { repo, rows } = memoryStore();
+    rows.set('konata/deploy/legacy', { channelId: CHANNEL, messageId: 'legacy-embed' });
+
+    const outcome = await buildRelay({ client, store: async () => repo }).relay.deliver(
+      'deploy',
+      ROUTE,
+      'legacy',
+      { ...NOTIFICATION, status: 'succeeded' },
+    );
+
+    expect(outcome).toEqual({ kind: 'delivered', messageId: 'legacy-embed', created: false });
+    expect(channel.send).not.toHaveBeenCalled();
+    expect(channel.edit).toHaveBeenCalledWith(
+      'legacy-embed',
+      expect.objectContaining({ content: '', embeds: [], flags: MessageFlags.IsComponentsV2 }),
+    );
   });
 
   it('posts a new message when the stored one was deleted', async () => {

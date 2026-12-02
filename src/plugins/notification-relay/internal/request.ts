@@ -19,7 +19,7 @@ const httpUrl = z
   .url()
   .refine((value) => /^https?:$/.test(new URL(value).protocol), 'must be an http(s) URL');
 
-/** Bounds keep the rendered embed within Discord's limits. */
+/** Bounds keep each part within Discord's limits; the renderer fits the description to the message total. */
 export const NotificationSchema = z
   .object({
     title: z.string().min(1).max(256),

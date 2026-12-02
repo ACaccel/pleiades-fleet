@@ -701,7 +701,8 @@ counts down from `arrivalTime`.
 ### Notification relay API
 
 Konata can relay progress notifications from services on the same host, such as
-a deployment controller: the first update posts an embed, later updates edit it.
+a deployment controller: the first update posts a Components V2 card, later updates
+edit it.
 The API is off unless `NOTIFY_API_PORT` is set, binds `127.0.0.1` only, and needs
 konata's MongoDB. Enable it with the [operator steps](contributing/operations.md#notification-relay).
 
@@ -735,13 +736,17 @@ JSON body of at most 16 KB:
 
 - `<key>` (`^[A-Za-z0-9._-]{1,100}$`) names one notification thread. The first PUT
   for a route and key posts a message; later PUTs edit it, also after a restart. A
-  deleted message is posted anew. Concurrent PUTs for one thread run in order.
+  deleted message is posted anew, and a message posted as an embed before the card
+  format becomes a card on its next update. Concurrent PUTs for one thread run in order.
 - Unknown body fields are rejected. Caller text is shown verbatim and pings nobody.
-  Stages are marked ○ pending, ● running, ✓ done, ✗ failed, – skipped; the status
-  sets the embed color and a localized label.
-- The embed timestamp is `occurredAt`, or the delivery time without it. A value
+  The card shows the title (linked to `url`), the description, the stages, the
+  status, the summary and the time as subtext. Stages are marked ○ pending,
+  ● running, ✓ done, ✗ failed, – skipped; the status sets the accent color and a
+  localized label. The description is shortened when the whole card would exceed
+  the 4000-character message limit.
+- The card's time is `occurredAt`, or the delivery time without it. A value
   more than 5 minutes ahead of the relay clock is rejected. An update delivered more
-  than 2 minutes after its `occurredAt` adds a localized "delivered late" field with
+  than 2 minutes after its `occurredAt` adds a localized "delivered late" line with
   the delivery time, shown in each viewer's time zone. A caller that retries an
   update keeps its original `occurredAt`.
 - Responses: `200 {"messageId", "created"}`; `400` invalid key or body; `401` missing

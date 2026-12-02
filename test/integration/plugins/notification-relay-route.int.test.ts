@@ -195,8 +195,9 @@ describe('notification relay HTTP API', () => {
 
     const late = await put(h, DEPLOY, { ...BODY, occurredAt: at(-3 * 60 * 60_000) });
     expect(late.status).toBe(200);
-    const embed = (h.send.mock.calls[0]?.[0] as { embeds: { timestamp: string }[] }).embeds[0];
-    expect(embed?.timestamp).toBe(at(-3 * 60 * 60_000));
+    // The card's subtext line shows when the caller produced the update.
+    const card = JSON.stringify(h.send.mock.calls[0]?.[0]);
+    expect(card).toContain(`-# <t:${Math.floor(Date.parse(at(-3 * 60 * 60_000)) / 1000)}:f>`);
     expect((await put(h, DEPLOY, { ...BODY, occurredAt: at(5 * 60_000) })).status).toBe(200);
 
     for (const occurredAt of [at(5 * 60_000 + 1), '2026-10-15T16:00:00+08:00', 'yesterday', 0]) {
