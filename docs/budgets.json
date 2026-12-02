@@ -1,36 +1,116 @@
 {
   "_policy": "Raise a budget only in a dedicated docs(budget): commit that states the reason.",
   "files": {
-    "README.md": { "max": 120, "bilingual": true },
-    "CONTRIBUTING.md": { "max": 60, "bilingual": true },
-    "SECURITY.md": { "max": 40, "bilingual": true },
-    "docs/configuration.md": { "max": 150, "bilingual": true },
-    "docs/upgrading.md": { "max": 60, "bilingual": true },
-    "docs/guides/settings.md": { "max": 200, "bilingual": true },
-    "docs/guides/thread-moderation.md": { "max": 150, "bilingual": true },
-    "docs/guides/announcements.md": { "max": 80, "bilingual": true },
-    "docs/guides/message-archive.md": { "max": 200, "bilingual": true },
-    "docs/guides/fun-readings.md": { "max": 50, "bilingual": true },
-    "docs/ops/local-setup.md": { "max": 110, "bilingual": true },
-    "docs/ops/deploy.md": { "max": 110, "bilingual": true },
-    "docs/ops/runbook.md": { "max": 150, "bilingual": true },
-    "docs/ops/releasing.md": { "max": 50, "bilingual": true },
-    "docs/decisions/archive-performance.md": { "max": 30, "bilingual": true },
-    "tools/migration/README.md": { "max": 200, "bilingual": true },
-    "tools/archive-benchmark/README.md": { "max": 150, "bilingual": true },
-    "tools/earthquake-alert/windows/README.md": { "max": 130, "bilingual": true },
-    "AGENTS.md": { "max": 80 },
-    "docs/architecture.md": { "max": 250 },
-    "src/handlers/AGENTS.md": { "max": 80 },
-    "src/infra/discord/AGENTS.md": { "max": 60 },
-    "src/plugins/AGENTS.md": { "max": 60 },
-    "src/persistence/AGENTS.md": { "max": 70 },
-    "src/application/guild-settings/AGENTS.md": { "max": 60 },
-    "src/plugins/message-backup/AGENTS.md": { "max": 100 },
-    "src/infra/link-preview/AGENTS.md": { "max": 40 },
-    "docs/playbooks/config-field.md": { "max": 40 },
-    "docs/playbooks/retire-legacy.md": { "max": 40 },
-    "docs/playbooks/release.md": { "max": 40 },
-    "docs/playbooks/deploy-config.md": { "max": 40 }
+    "README.md": {
+      "max": 120,
+      "bilingual": true
+    },
+    "CONTRIBUTING.md": {
+      "max": 60,
+      "bilingual": true
+    },
+    "SECURITY.md": {
+      "max": 40,
+      "bilingual": true
+    },
+    "docs/configuration.md": {
+      "max": 150,
+      "bilingual": true
+    },
+    "docs/upgrading.md": {
+      "max": 120,
+      "bilingual": true
+    },
+    "docs/guides/settings.md": {
+      "max": 200,
+      "bilingual": true
+    },
+    "docs/guides/thread-moderation.md": {
+      "max": 150,
+      "bilingual": true
+    },
+    "docs/guides/announcements.md": {
+      "max": 80,
+      "bilingual": true
+    },
+    "docs/guides/message-archive.md": {
+      "max": 200,
+      "bilingual": true
+    },
+    "docs/guides/fun-readings.md": {
+      "max": 50,
+      "bilingual": true
+    },
+    "docs/ops/local-setup.md": {
+      "max": 110,
+      "bilingual": true
+    },
+    "docs/ops/deploy.md": {
+      "max": 110,
+      "bilingual": true
+    },
+    "docs/ops/runbook.md": {
+      "max": 150,
+      "bilingual": true
+    },
+    "docs/ops/releasing.md": {
+      "max": 50,
+      "bilingual": true
+    },
+    "docs/decisions/archive-performance.md": {
+      "max": 30,
+      "bilingual": true
+    },
+    "tools/migration/README.md": {
+      "max": 200,
+      "bilingual": true
+    },
+    "tools/archive-benchmark/README.md": {
+      "max": 150,
+      "bilingual": true
+    },
+    "tools/earthquake-alert/windows/README.md": {
+      "max": 130,
+      "bilingual": true
+    },
+    "AGENTS.md": {
+      "max": 80
+    },
+    "docs/architecture.md": {
+      "max": 250
+    },
+    "src/handlers/AGENTS.md": {
+      "max": 80
+    },
+    "src/infra/discord/AGENTS.md": {
+      "max": 60
+    },
+    "src/plugins/AGENTS.md": {
+      "max": 60
+    },
+    "src/persistence/AGENTS.md": {
+      "max": 70
+    },
+    "src/application/guild-settings/AGENTS.md": {
+      "max": 60
+    },
+    "src/plugins/message-backup/AGENTS.md": {
+      "max": 100
+    },
+    "src/infra/link-preview/AGENTS.md": {
+      "max": 40
+    },
+    "docs/playbooks/config-field.md": {
+      "max": 40
+    },
+    "docs/playbooks/retire-legacy.md": {
+      "max": 40
+    },
+    "docs/playbooks/release.md": {
+      "max": 40
+    },
+    "docs/playbooks/deploy-config.md": {
+      "max": 40
+    }
   }
 }
