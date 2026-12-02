@@ -181,6 +181,13 @@ at startup and is disabled (failing readiness) when a permission is missing. Tag
 named in `bug_report.tags` must already exist on the forum; unknown names are
 logged and skipped.
 
+Each ticket post starts with a Components V2 card: the report, a section with
+its type, reporter and source beside the reporter's avatar, and the 結案 (Close)
+and 重新開啟 (Reopen) buttons. DM notices to the reporter and relayed messages in
+both directions are cards too; relayed images appear in a gallery (up to 10) and
+other files as a link list. Relayed attachment links point at Discord's CDN and
+expire as Discord's do.
+
 `/change_avatar` reads each persona's image from `data/avatars/<avatar_file>`, with
 names from [`identity.json`](../src/handlers/commands/change_avatar/identity.json).
 `data/` is shared across releases and kept out of version control, so artwork is

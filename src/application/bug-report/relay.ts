@@ -5,39 +5,29 @@
  */
 import {
   ActionRowBuilder,
-  EmbedBuilder,
   StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder,
   type Message,
 } from 'discord.js';
 
 import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
+import { v2Message } from '../../infra/discord/v2';
 import { bindTranslator, withGuildContext, type BoundTranslate } from '../../core/i18n';
 import type { BugTicketDoc } from '../../persistence/schemas/bug-ticket.schema';
 import {
   dmReporter,
   markInProgress,
-  ticketNumberIn,
+  ticketNumberOfDm,
   ticketRepo,
   type BugReportDeps,
 } from './tickets';
+import { relayCard } from './views';
 
 /** Admin messages starting with this are internal notes and stay in the post. */
 const INTERNAL_NOTE_PREFIX = '//';
-const DESCRIPTION_MAX = 4096;
 
 /** Custom ID prefix of the "which ticket?" menu; the DM's message ID follows. */
 const TICKET_PICK_MENU = 'bug_ticket_pick';
-
-/** An embed carrying a relayed message, its attachments as links. */
-const relayEmbed = (message: Message, author: string, color: number) => {
-  const embed = new EmbedBuilder().setColor(color).setAuthor({ name: author });
-  if (message.content.length > 0) embed.setDescription(message.content.slice(0, DESCRIPTION_MAX));
-  const attachments = [...message.attachments.values()].map((file) => file.url);
-  if (attachments.length > 0)
-    embed.addFields({ name: '📎', value: attachments.join('\n').slice(0, 1024) });
-  return embed;
-};
 
 /** Forward an admin's message in a ticket post to the reporter. */
 export const relayAdminMessage = async (deps: BugReportDeps, message: Message): Promise<void> => {
@@ -58,10 +48,14 @@ export const relayAdminMessage = async (deps: BugReportDeps, message: Message): 
     const delivered = await dmReporter(
       deps,
       ticket.reporter_id,
-      relayEmbed(
+      relayCard(
         message,
-        t('replies:bug_report.from_admin', { name, number: ticket.number }),
-        EMBED_COLORS.info,
+        {
+          author: t('replies:bug_report.from_admin', { name, number: ticket.number }),
+          color: EMBED_COLORS.info,
+          markerFor: ticket.number,
+        },
+        t,
       ),
     );
     // Only a failure is marked; an unmarked reply reached the reporter.
@@ -81,20 +75,22 @@ export const relayDmToTicket = async (
     if (ticket.status === 'closed') return 'closed';
     const thread = await deps.client.channels.fetch(ticket.thread_id ?? '').catch(() => null);
     if (!thread?.isThread()) return 'failed';
-    await thread.send({
-      embeds: [
-        relayEmbed(
+    await thread.send(
+      v2Message([
+        relayCard(
           dm,
-          t('replies:bug_report.from_reporter', { name: dm.author.displayName }),
-          EMBED_COLORS.warning,
+          {
+            author: t('replies:bug_report.from_reporter', { name: dm.author.displayName }),
+            color: EMBED_COLORS.warning,
+          },
+          t,
         ),
-      ],
-      allowedMentions: { parse: [] },
-    });
+      ]),
+    );
     return 'relayed';
   });
 
-/** The ticket a DM replies to, by the footer of the bot's DM it quotes. */
+/** The ticket a DM replies to, by the ticket marker of the bot's DM it quotes. */
 const quotedTicketNumber = async (
   deps: BugReportDeps,
   dm: Message,
@@ -102,9 +98,8 @@ const quotedTicketNumber = async (
   const quotedId = dm.reference?.messageId;
   if (quotedId === undefined) return undefined;
   const quoted = await dm.channel.messages.fetch(quotedId).catch(() => null);
-  if (quoted?.author.id !== deps.client.user?.id) return undefined;
-  const embed = quoted?.embeds[0];
-  return ticketNumberIn(embed?.title ?? embed?.author?.name);
+  if (quoted === null || quoted.author.id !== deps.client.user?.id) return undefined;
+  return ticketNumberOfDm(quoted);
 };
 
 /**

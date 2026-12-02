@@ -7,7 +7,7 @@
  * store is stubbed, because it opens the hub guild's MongoDB connection.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EmbedBuilder } from 'discord.js';
+import { MessageFlags, type ContainerBuilder } from 'discord.js';
 
 import BugTicketPick from '../../../../src/handlers/select-menus/bug_ticket_pick';
 import { ticketRepo } from '../../../../src/application/bug-report/tickets';
@@ -69,7 +69,9 @@ const pick = async (input: PickInput = {}) => {
     // The handler reads only `findByNumber`; the store is otherwise opaque here.
     input.store === false ? undefined : ({ findByNumber } as never),
   );
-  const send = vi.fn(async (_payload: { embeds: EmbedBuilder[] }) => undefined);
+  const send = vi.fn(
+    async (_payload: { flags: number; components: ContainerBuilder[] }) => undefined,
+  );
   const thread = { id: 'thread-7', isThread: () => true, send };
   const { bot } = buildFakeBot({
     translator: echoTranslatorWithParams(),
@@ -107,9 +109,10 @@ describe('bug_ticket_pick select menu', () => {
     expect(sink.updates).toEqual([
       { content: 'replies:bug_report.pick_relayed:{"number":7}', components: [] },
     ]);
-    expect(send.mock.calls[0]?.[0].embeds[0]?.toJSON()).toMatchObject({
-      author: { name: 'replies:bug_report.from_reporter:{"name":"Reporter"}' },
-      description: 'More details',
+    const payload = send.mock.calls[0]?.[0];
+    expect(payload?.flags).toBe(MessageFlags.IsComponentsV2);
+    expect(payload?.components[0]?.toJSON().components[0]).toMatchObject({
+      content: '**replies:bug_report.from_reporter:{"name":"Reporter"}**\nMore details',
     });
   });
 

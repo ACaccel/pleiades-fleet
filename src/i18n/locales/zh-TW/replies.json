@@ -158,6 +158,8 @@
     "dm_reopened": "回報 #{{number}}「{{title}}」已重新開啟。",
     "from_admin": "#{{number}} 管理員 {{name}}",
     "from_reporter": "回報者 {{name}}",
+    "ticket_marker": "回報 #{{number}}",
+    "files_more": "另有 {{count}} 個檔案",
     "dm_unknown_ticket": "找不到這則回報,可能不是你的回報或已被刪除。",
     "dm_ticket_closed": "這則回報已結案;有新問題請再用 /bug_report 回報。",
     "dm_relay_failed": "訊息沒能轉給管理員,請稍後再試。",

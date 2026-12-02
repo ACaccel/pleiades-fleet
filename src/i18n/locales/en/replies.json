@@ -158,6 +158,8 @@
     "dm_reopened": "Report #{{number}} \"{{title}}\" was reopened.",
     "from_admin": "#{{number}} Admin {{name}}",
     "from_reporter": "Reporter {{name}}",
+    "ticket_marker": "Report #{{number}}",
+    "files_more": "...and {{count}} more",
     "dm_unknown_ticket": "That report was not found; it may not be yours or may have been deleted.",
     "dm_ticket_closed": "That report is closed; use /bug_report for a new one.",
     "dm_relay_failed": "Your message could not reach the admins; try again later.",

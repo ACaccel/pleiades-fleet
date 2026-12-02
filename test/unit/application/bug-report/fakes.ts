@@ -37,7 +37,7 @@ export const buildDeps = (
 ) => {
   const thread = {
     id: 'thread-7',
-    send: vi.fn(async () => undefined),
+    send: vi.fn(async (_options: unknown) => undefined),
     isThread: () => true,
     parent: { type: ChannelType.GuildForum, availableTags: [] },
     setAppliedTags: vi.fn(async () => undefined),

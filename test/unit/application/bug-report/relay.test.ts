@@ -1,9 +1,19 @@
+import { MessageFlags } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ok } from '../../../../src/core/result';
 import { relayAdminMessage, relayReporterDm } from '../../../../src/application/bug-report/relay';
+import { dmNotice, TICKET_MARKER_ID } from '../../../../src/application/bug-report/views';
 import { buildDeps, buildRepo, HUB, ticket } from './fakes';
 import { GuildLocaleContext, type Translator } from '../../../../src/core/i18n';
+
+/** The text displays of a sent V2 payload, flattened. */
+const sentTexts = (payload: unknown): string[] => {
+  const json = JSON.stringify(
+    (payload as { components: { toJSON(): unknown }[] }).components.map((c) => c.toJSON()),
+  );
+  return [...json.matchAll(/"content":"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`));
+};
 
 const adminMessage = (content: string) => ({
   content,
@@ -47,10 +57,9 @@ describe('admin replies', () => {
         adminMessage('Fixed') as never,
       ),
     );
-    const payload = send.mock.calls[0]?.[0] as {
-      embeds: { data: { author?: { name: string } } }[];
-    };
-    expect(payload.embeds[0]?.data.author?.name).toBe('en:replies:bug_report.from_admin');
+    expect(sentTexts(send.mock.calls[0]?.[0])[0]).toBe(
+      '**en:replies:bug_report.from_admin**\nFixed',
+    );
   });
   it('forwards to the reporter, marks delivery and moves the ticket on', async () => {
     const repo = buildRepo();
@@ -60,10 +69,14 @@ describe('admin replies', () => {
     await relayAdminMessage(deps, message as never);
 
     expect(send).toHaveBeenCalledOnce();
-    const embed = (send.mock.calls[0]?.[0] as { embeds: { data: Record<string, unknown> }[] })
-      .embeds[0]?.data;
-    expect(embed).toMatchObject({ author: { name: 'replies:bug_report.from_admin' } });
-    expect(embed?.footer).toBeUndefined();
+    const payload = send.mock.calls[0]?.[0] as { flags: number; allowedMentions: unknown };
+    expect(payload.flags).toBe(MessageFlags.IsComponentsV2);
+    expect(payload.allowedMentions).toEqual({ parse: [] });
+    expect(sentTexts(payload)).toEqual([
+      '**replies:bug_report.from_admin**\nFixed in the next release',
+      '-# replies:bug_report.ticket_marker',
+    ]);
+    expect(JSON.stringify(payload)).toContain(`"id":${TICKET_MARKER_ID}`);
     // Delivery is the normal case; only a failure is marked.
     expect(message.react).not.toHaveBeenCalled();
     expect(repo.setStatus).toHaveBeenCalledWith('bot', 7, 'in_progress');
@@ -94,6 +107,16 @@ describe('reporter DMs', () => {
     await relayReporterDm(deps, dm() as never);
 
     expect(thread.send).toHaveBeenCalledOnce();
+    const payload = thread.send.mock.calls[0]?.[0] as unknown as {
+      flags: number;
+      allowedMentions: unknown;
+    };
+    expect(payload).toMatchObject({
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    // The hub post needs no routing marker.
+    expect(JSON.stringify(payload)).not.toContain(`"id":${TICKET_MARKER_ID}`);
   });
 
   it('asks which ticket when several are open', async () => {
@@ -109,13 +132,51 @@ describe('reporter DMs', () => {
     expect(reply.components).toHaveLength(1);
   });
 
-  it('follows a reply to the bot DM, and refuses a closed ticket', async () => {
+  it('follows a reply to a V2 bot DM by its ticket marker', async () => {
+    const repo = buildRepo();
+    repo.findByNumber.mockResolvedValueOnce(ok(ticket({ number: 12 }) as never));
+    const { deps, thread } = buildDeps(repo);
+    const message = dm({ reference: { messageId: 'bot-dm' } });
+    message.channel.messages.fetch.mockResolvedValueOnce({
+      author: { id: 'bot' },
+      embeds: [],
+      components: [
+        dmNotice({ number: 12, color: 0, title: 'Reply #99' }, (key, params) =>
+          key.endsWith('ticket_marker') ? `#${String(params?.['number'])}` : key,
+        ),
+      ],
+    });
+
+    await relayReporterDm(deps, message as never);
+
+    expect(repo.findByNumber).toHaveBeenCalledWith('bot', 12);
+    expect(repo.listOpenByReporter).not.toHaveBeenCalled();
+    expect(thread.send).toHaveBeenCalledOnce();
+  });
+
+  it('ignores a quoted message that the bot did not send', async () => {
+    const repo = buildRepo();
+    const message = dm({ reference: { messageId: 'other' } });
+    message.channel.messages.fetch.mockResolvedValueOnce({
+      author: { id: 'someone' },
+      embeds: [{ title: '#3' }],
+      components: [],
+    });
+
+    await relayReporterDm(buildDeps(repo).deps, message as never);
+
+    expect(repo.findByNumber).not.toHaveBeenCalled();
+    expect(repo.listOpenByReporter).toHaveBeenCalled();
+  });
+
+  it('follows a reply to a legacy embed bot DM, and refuses a closed ticket', async () => {
     const repo = buildRepo();
     repo.findByNumber.mockResolvedValueOnce(ok(ticket({ status: 'closed' }) as never));
     const message = dm({ reference: { messageId: 'bot-dm' } });
     message.channel.messages.fetch.mockResolvedValueOnce({
       author: { id: 'bot' },
       embeds: [{ author: { name: '#7 Admin Someone' } }],
+      components: [],
     });
 
     await relayReporterDm(buildDeps(repo).deps, message as never);

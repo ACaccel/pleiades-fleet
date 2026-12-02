@@ -5,13 +5,10 @@
  * command, modal, button and menu handlers.
  */
 import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
   ChannelType,
-  EmbedBuilder,
   PermissionFlagsBits,
   type Client,
+  type ContainerBuilder,
   type ForumChannel,
   type ThreadChannel,
   type User,
@@ -36,7 +33,9 @@ import type {
   BugTicketStatus,
   BugTicketType,
 } from '../../persistence/schemas/bug-ticket.schema';
+import { v2Message } from '../../infra/discord/v2';
 import type { BugReportConfig, BugTagKey } from './config';
+import { dmNotice, starterCard, ticketMarkerText } from './views';
 
 export interface BugReportDeps {
   readonly client: Client;
@@ -55,8 +54,6 @@ export interface BugReportDeps {
 const MAX_OPEN_TICKETS = 3;
 const CREATE_COOLDOWN_MS = 10 * 60_000;
 const THREAD_NAME_MAX = 100;
-
-const TICKET_BUTTON = { close: 'bug_ticket|close', reopen: 'bug_ticket|reopen' } as const;
 
 /**
  * Open the ticket store in the hub guild's database. Tickets live there,
@@ -90,25 +87,42 @@ const tagIds = (forum: ForumChannel, deps: BugReportDeps, keys: readonly BugTagK
     return tag === undefined ? [] : [tag.id];
   });
 
-/**
- * The ticket number of a bot DM, read from the `#<number>` its embed's
- * title or author line starts with. Every ticket DM names its ticket
- * there, so a reporter's reply can be routed without extra text.
- */
+/** The ticket number in a `#<number>` heading or marker. */
 export const ticketNumberIn = (heading: string | undefined): number | undefined => {
   const match = heading === undefined ? null : /#(\d+)/.exec(heading);
   return match?.[1] === undefined ? undefined : Number(match[1]);
+};
+
+/** A bot DM, as fetched: a V2 message has components, an older one embeds. */
+export interface TicketDm {
+  readonly components?: readonly { toJSON(): unknown }[];
+  readonly embeds?: readonly {
+    readonly title?: string | null;
+    readonly author?: { readonly name: string } | null;
+  }[];
+}
+
+/**
+ * The ticket a bot DM belongs to: its ticket marker, or for a DM sent
+ * before the card format, the `#<number>` its embed's title or author line
+ * starts with. Either way a reporter's reply routes without extra text.
+ */
+export const ticketNumberOfDm = (dm: TicketDm): number | undefined => {
+  const marker = ticketMarkerText(dm.components);
+  if (marker !== undefined) return ticketNumberIn(marker);
+  const embed = dm.embeds?.[0];
+  return ticketNumberIn(embed?.title ?? embed?.author?.name ?? undefined);
 };
 
 /** DM the reporter; `false` when their DMs are closed. */
 export const dmReporter = async (
   deps: BugReportDeps,
   reporterId: string,
-  embed: EmbedBuilder,
+  card: ContainerBuilder,
 ): Promise<boolean> => {
   try {
     const user = await deps.client.users.fetch(reporterId);
-    await user.send({ embeds: [embed], allowedMentions: { parse: [] } });
+    await user.send(v2Message([card]));
     return true;
   } catch (error) {
     deps.logger.warn({ err: error, reporterId }, 'bug_report: DM to reporter failed');
@@ -135,42 +149,20 @@ type CreateTicketOutcome =
   | { readonly status: 'cooldown'; readonly retryAt: number }
   | { readonly status: 'unavailable' };
 
-const starterMessage = (args: CreateTicketArgs, number: number, t: BoundTranslate) => {
-  const source = args.source;
-  const embed = new EmbedBuilder()
-    .setColor(EMBED_COLORS.warning)
-    .setTitle(`#${String(number)} ${args.title}`)
-    .setDescription(args.content)
-    .addFields(
+const starterMessage = (args: CreateTicketArgs, number: number, t: BoundTranslate) =>
+  v2Message([
+    starterCard(
       {
-        name: t('replies:bug_report.field_type'),
-        value: t(`replies:bug_report.type_${args.type}`),
-        inline: true,
+        number,
+        type: args.type,
+        title: args.title,
+        content: args.content,
+        reporter: args.reporter,
+        source: args.source,
       },
-      {
-        name: t('replies:bug_report.field_reporter'),
-        value: `<@${args.reporter.id}> (${args.reporter.id})`,
-        inline: true,
-      },
-      {
-        name: t('replies:bug_report.field_source'),
-        value: source
-          ? `${source.guildName} (${source.guildId}) <#${source.channelId}>`
-          : t('replies:bug_report.source_dm'),
-      },
-    );
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(TICKET_BUTTON.close)
-      .setLabel(t('replies:bug_report.button_close'))
-      .setStyle(ButtonStyle.Danger),
-    new ButtonBuilder()
-      .setCustomId(TICKET_BUTTON.reopen)
-      .setLabel(t('replies:bug_report.button_reopen'))
-      .setStyle(ButtonStyle.Secondary),
-  );
-  return { embeds: [embed], components: [row], allowedMentions: { parse: [] } };
-};
+      t,
+    ),
+  ]);
 
 /**
  * Open a ticket: reserve its number, post it in the hub forum, then DM
@@ -223,10 +215,15 @@ export const createTicket = async (
     const dmDelivered = await dmReporter(
       deps,
       args.reporter.id,
-      new EmbedBuilder()
-        .setColor(EMBED_COLORS.info)
-        .setTitle(t('replies:bug_report.dm_created_title', { number, title: args.title }))
-        .setDescription(t('replies:bug_report.dm_created_body')),
+      dmNotice(
+        {
+          number,
+          color: EMBED_COLORS.info,
+          title: t('replies:bug_report.dm_created_title', { number, title: args.title }),
+          body: t('replies:bug_report.dm_created_body'),
+        },
+        t,
+      ),
     );
     if (!dmDelivered) {
       await repo.markDmFailed(deps.botId, number);
@@ -293,11 +290,16 @@ export const setTicketClosed = async (
     await dmReporter(
       deps,
       ticket.reporter_id,
-      new EmbedBuilder().setColor(close ? EMBED_COLORS.neutral : EMBED_COLORS.info).setTitle(
-        t(close ? 'replies:bug_report.dm_closed' : 'replies:bug_report.dm_reopened', {
+      dmNotice(
+        {
           number: ticket.number,
-          title: ticket.title,
-        }),
+          color: close ? EMBED_COLORS.neutral : EMBED_COLORS.info,
+          title: t(close ? 'replies:bug_report.dm_closed' : 'replies:bug_report.dm_reopened', {
+            number: ticket.number,
+            title: ticket.title,
+          }),
+        },
+        t,
       ),
     );
     if (close) {

@@ -1,3 +1,4 @@
+import { MessageFlags } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
 import { ok } from '../../../../src/core/result';
@@ -5,13 +6,15 @@ import {
   createTicket,
   setTicketClosed,
   ticketNumberIn,
+  ticketNumberOfDm,
   verifyHub,
 } from '../../../../src/application/bug-report/tickets';
+import { dmNotice, TICKET_MARKER_ID } from '../../../../src/application/bug-report/views';
 import { parseBugReportConfig } from '../../../../src/application/bug-report/config';
 import { buildDeps, buildRepo, HUB, ticket } from './fakes';
 
 const args = {
-  reporter: { id: 'reporter' } as never,
+  reporter: { id: 'reporter', displayAvatarURL: () => 'https://cdn.example/a.png' } as never,
   source: { guildId: 'g1', guildName: 'Guild', channelId: 'c1' },
   type: 'bug' as const,
   title: 'It broke',
@@ -42,9 +45,19 @@ describe('createTicket', () => {
       appliedTags: ['tag-bug', 'tag-open'],
     });
     expect(repo.setThread).toHaveBeenCalledWith('bot', 7, 'thread-7');
+    // The starter is a V2 card whose reporter mention pings nobody.
+    expect(forum.threads.create.mock.calls[0]?.[0]).toMatchObject({
+      message: { flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } },
+    });
     expect(send).toHaveBeenCalledOnce();
-    const dm = send.mock.calls[0]?.[0] as { embeds: { data: { footer?: unknown } }[] };
-    expect(dm.embeds[0]?.data.footer).toBeUndefined();
+    const dm = send.mock.calls[0]?.[0] as {
+      flags: number;
+      allowedMentions: unknown;
+      components: { toJSON(): unknown }[];
+    };
+    expect(dm.flags).toBe(MessageFlags.IsComponentsV2);
+    expect(dm.allowedMentions).toEqual({ parse: [] });
+    expect(JSON.stringify(dm.components[0]?.toJSON())).toContain(`"id":${TICKET_MARKER_ID}`);
   });
 
   it('notes a reporter who cannot be DMed', async () => {
@@ -107,6 +120,27 @@ describe('hub checks', () => {
   it('reads ticket numbers back from DM headings', () => {
     expect(ticketNumberIn('#12 Admin Someone')).toBe(12);
     expect(ticketNumberIn(undefined)).toBeUndefined();
+  });
+
+  it('reads the ticket of a V2 DM from its marker, not from the visible title', () => {
+    const card = dmNotice({ number: 12, color: 0, title: '#99 looks like a ticket' }, (key, p) =>
+      key.endsWith('ticket_marker') ? `Report #${String(p?.['number'])}` : key,
+    );
+
+    expect(ticketNumberOfDm({ components: [card], embeds: [] })).toBe(12);
+  });
+
+  it('still reads the ticket of a DM sent as an embed before the card format', () => {
+    expect(
+      ticketNumberOfDm({ components: [], embeds: [{ title: '#5 received', author: null }] }),
+    ).toBe(5);
+    expect(
+      ticketNumberOfDm({
+        components: [],
+        embeds: [{ title: null, author: { name: '#6 Admin A' } }],
+      }),
+    ).toBe(6);
+    expect(ticketNumberOfDm({ components: [], embeds: [] })).toBeUndefined();
   });
 
   it('passes a hub where the bot has every permission', async () => {

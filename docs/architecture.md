@@ -117,7 +117,10 @@ Text that members author and the bot re-posts carries explicit `allowedMentions`
 one forum serves every guild a bot is in. The bug-report plugin relays admin
 replies in a ticket's forum post to the reporter's DMs (messages starting with
 `//` stay internal) and the reporter's DMs back to the post, routed by the ticket
-number in the quoted DM, the only open ticket, or a menu. Both directions ping
+number in the quoted DM, the only open ticket, or a menu. A bot DM is a V2 card
+ending in a ticket marker, a subtext display with a fixed component ID
+(`TICKET_MARKER_ID`) that routing reads instead of visible text; DMs sent as
+embeds before the card format are still routed by their `#<number>` heading. Both directions ping
 nobody. Nijika and Tomori receive DMs through `Partials.Channel`.
 
 Konata's notification relay accepts updates only on `127.0.0.1`, with a bearer key
