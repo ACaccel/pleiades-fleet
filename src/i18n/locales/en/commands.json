@@ -364,6 +364,14 @@
             "description": "Reason for the request (1–1000 characters)"
           }
         }
+      },
+      "voteban": {
+        "description": "Start a vote to ban a member from this thread for this bot",
+        "options": {
+          "user": {
+            "description": "Member to vote on"
+          }
+        }
       }
     },
     "groups": {

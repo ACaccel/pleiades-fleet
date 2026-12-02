@@ -56,7 +56,8 @@ Every bot shares the framework capabilities:
   through `/ban_user` votes that survive restarts, with a fixed or
   activity-based threshold and automatic reply suppression, and
   [thread moderation](docs/thread-moderation.md) with paginated ban lists,
-  delegated management approved by DM and deletion of attributable bot replies.
+  member-initiated vote bans, delegated management approved by DM and deletion
+  of attributable bot replies.
 - **Community tools.** Giveaways, activities, temporary notification roles,
   role-claim messages, level roles and restaurant picks. `/give_score` (also a
   message menu) and `/gay` give daily readings in the bot's configured time zone, with member and

@@ -41,6 +41,7 @@ them. Access changes require a separate save from preference changes.
 | General           | Public response language and IANA time zone; managers only                                                                 |
 | Entertainment     | Individual command switches and per-member cooldowns                                                                       |
 | Moderation votes  | Threshold mode and values, window and default timeout in one form, voter roles in another; managers only                   |
+| Thread votes      | `/thread voteban` threshold mode and values, window and voter roles; managers only                                         |
 | Access            | Form for audience, editor roles and delegated categories; managers only                                                    |
 | Features          | Inline master switches; a scope form selects all/selected channels and exclusions                                          |
 | Channels          | One form for command-log, event-mirror and default giveaway destinations; managers only                                    |
@@ -91,7 +92,8 @@ and automatic message events. Creating an activity, giveaway or temporary role
 can be disabled while existing participation, closure, drawing, expiry and
 cleanup continue. Thread disable preserves existing blocked-member enforcement
 and unblock/rejection paths; it prevents new claims, bans, manager grants and
-approval of pending claims. Reports disabled also block leaderboard pagination.
+approval of pending claims. Thread vote disable prevents new votes; running
+votes still accept ballots and are judged, but a pass is not enforced. Reports disabled also block leaderboard pagination.
 Signed `/talk` and configured giveaway creation must pass the actual destination
 scope as well as the invoking channel scope.
 
@@ -175,6 +177,23 @@ no timeout, because a late one-to-five-minute timeout serves no purpose.
 Personalities without server settings keep their poll and deletion fallback in
 memory only.
 
+## Thread vote preferences
+
+[`/thread voteban`](thread-moderation.md#vote-bans) has its own `thread_vote`
+feature switch, separate from `thread_management`, so a server can turn off only
+the votes. It starts on for every server, including servers saved before it
+existed. Only managers may configure:
+
+| Preference     | Accepted values                                          | Default                          |
+| -------------- | -------------------------------------------------------- | -------------------------------- |
+| Threshold mode | Fixed or dynamic                                         | Dynamic                          |
+| Required votes | Integer 2-50; used in fixed mode                         | 5                                |
+| Active share   | Integer 1-100%; used in dynamic mode                     | 30%                              |
+| Voting window  | Integer 1-1440 minutes (24 hours)                        | 10                               |
+| Voter roles    | Up to 25 current server roles; any listed role qualifies | Empty: all current human members |
+
+A vote keeps the settings it started with; later changes do not affect it.
+
 ## Defaults, migration and recovery
 
 At first startup, persist a fixed inventory of already joined servers. These
@@ -200,9 +219,10 @@ seed, including after a restart:
 Configuration changes after seeding do not overwrite saved server preferences.
 The exceptions are schema upgrades, which keep each record's revision and
 history: version 3 adds the nhentai and wnacg providers once to every record
-saved under an earlier version (later removals stay), and version 5 gives
+saved under an earlier version (later removals stay), version 5 gives
 existing moderation-vote preferences the fixed threshold mode and a 30% active
-share, so current behavior is unchanged.
+share, so current behavior is unchanged, and version 6 turns the `thread_vote`
+switch on with default thread vote preferences.
 Operator capability changes still restrict effective behavior. A missing
 database/settings snapshot stops policy-dependent outputs rather than reverting
 to permissive defaults. Failed loads and pending writes retry using

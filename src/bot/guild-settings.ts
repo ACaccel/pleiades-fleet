@@ -64,6 +64,7 @@ const capabilitiesOf = (
     temp_roles: commands.has('role'),
     role_panels: commands.has('role'),
     thread_management: commands.has('thread'),
+    thread_vote: commands.has('thread'),
     reports: commands.has('traffic') || commands.has('level_detail'),
     entertainment: ENTERTAINMENT_COMMANDS.some((name) => commands.has(name)),
     moderation_vote: commands.has('ban_user'),
@@ -156,6 +157,7 @@ const validateResources = async (
   for (const [path, roleIds] of [
     ['access.roleIds', settings.access.roleIds],
     ['moderationVote.voterRoleIds', settings.moderationVote.voterRoleIds],
+    ['threadVote.voterRoleIds', settings.threadVote.voterRoleIds],
     ['earthquake.roleId', settings.earthquake.roleId ? [settings.earthquake.roleId] : []],
   ] as const) {
     if (

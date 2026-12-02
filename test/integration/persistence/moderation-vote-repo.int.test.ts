@@ -112,6 +112,68 @@ describe('MongoModerationVoteRepo (integration)', () => {
     });
   });
 
+  it('allows one undecided thread vote per target and per initiator in a thread', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = await buildRepo(new StaticConnectionManager(connection));
+      const thread = (overrides: Partial<NewModerationVote>) =>
+        vote({ kind: 'thread_ban', durationMinutes: undefined, ...overrides });
+      expect(unwrap(await repo.create(thread({ id: '1'.repeat(24) })))).toBe('created');
+      expect(
+        unwrap(
+          await repo.create(thread({ id: '2'.repeat(24), initiatorId: '200000000000000009' })),
+        ),
+      ).toBe('target_busy');
+      expect(
+        unwrap(await repo.create(thread({ id: '3'.repeat(24), targetId: '200000000000000009' }))),
+      ).toBe('initiator_busy');
+      expect(
+        unwrap(
+          await repo.create(
+            thread({
+              id: '4'.repeat(24),
+              channelId: '100000000000000009',
+            }),
+          ),
+        ),
+      ).toBe('created');
+      expect(unwrap(await repo.create(vote({ id: '5'.repeat(24) })))).toBe('created');
+      unwrap(await repo.close(botId, '1'.repeat(24), 'open', 'failed', 4_000_000));
+      expect(
+        unwrap(
+          await repo.create(thread({ id: '6'.repeat(24), initiatorId: '200000000000000009' })),
+        ),
+      ).toBe('created');
+      expect(
+        unwrap(await repo.hasRecentFailure(botId, vote().channelId, vote().targetId, 4_000_000)),
+      ).toBe(true);
+      expect(
+        unwrap(await repo.hasRecentFailure(botId, vote().channelId, vote().targetId, 4_000_001)),
+      ).toBe(false);
+    });
+  });
+
+  it('casts, switches and withdraws ballots only while the vote is open', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = await buildRepo(new StaticConnectionManager(connection));
+      const id = '7'.repeat(24);
+      const voter = '300000000000000009';
+      unwrap(await repo.create(vote({ id, kind: 'thread_ban', durationMinutes: undefined })));
+      const cast = unwrap(await repo.castBallot(botId, id, voter, 'yes', 1_500_000));
+      expect(cast).toMatchObject({ status: 'cast', vote: { ballots: { [voter]: 'yes' } } });
+      const switched = unwrap(await repo.castBallot(botId, id, voter, 'no', 1_500_000));
+      expect(switched).toMatchObject({ status: 'cast', vote: { ballots: { [voter]: 'no' } } });
+      const withdrawn = unwrap(await repo.castBallot(botId, id, voter, 'no', 1_500_000));
+      expect(withdrawn).toMatchObject({ status: 'retracted', vote: { ballots: {} } });
+      expect(unwrap(await repo.castBallot(botId, id, voter, 'yes', 2_000_000))).toEqual({
+        status: 'closed',
+      });
+      expect(unwrap(await repo.find(botId, id))?.ballots).toEqual({});
+      await expect(repo.castBallot(botId, id, 'x.$y', 'yes', 1_500_000)).rejects.toThrow(TypeError);
+      const timeout = unwrap(await repo.find(botId, 'a'.repeat(24)));
+      expect(timeout).toBeUndefined();
+    });
+  });
+
   it('resolves to err(DatabaseError) when the connection is closed', async () => {
     const repo = await withClosedConnection(
       async (connection) =>

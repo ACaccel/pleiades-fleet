@@ -15,6 +15,11 @@ import type { ModerationVoteDoc } from '../schemas/moderation-vote.schema';
 type ModerationVoteKind = ModerationVoteDoc['kind'];
 type ModerationVoteStatus = ModerationVoteDoc['status'];
 export type ClosedModerationVoteStatus = Exclude<ModerationVoteStatus, 'open' | 'judging'>;
+export type BallotChoice = 'yes' | 'no';
+export type CreateModerationVoteOutcome = 'created' | 'target_busy' | 'initiator_busy';
+export type BallotOutcome =
+  | { readonly status: 'cast' | 'retracted'; readonly vote: ModerationVote }
+  | { readonly status: 'closed' };
 
 /** The pass threshold and, for a dynamic one, the activity it came from. */
 export interface ModerationVoteThreshold {
@@ -43,15 +48,25 @@ export interface ModerationVote {
   readonly status: ModerationVoteStatus;
   readonly createdAt: number;
   readonly closedAt?: number;
+  /** Thread votes only: each voter's current choice, keyed by user ID. */
+  readonly ballots?: Readonly<Record<string, BallotChoice>>;
 }
 
-export type NewModerationVote = Omit<ModerationVote, 'messageId' | 'status' | 'closedAt'>;
+export type NewModerationVote = Omit<
+  ModerationVote,
+  'messageId' | 'status' | 'closedAt' | 'ballots'
+>;
 
 /** Closed votes and abandoned records are purged this long after they end. */
 export const MODERATION_VOTE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 export interface ModerationVoteRepo {
-  create(vote: NewModerationVote): Promise<Result<void, DatabaseError>>;
+  /**
+   * Store a new open vote. A thread vote is refused while the same thread has
+   * an undecided vote against the target or by the initiator.
+   */
+  create(vote: NewModerationVote): Promise<Result<CreateModerationVoteOutcome, DatabaseError>>;
+  find(botId: string, id: string): Promise<Result<ModerationVote | undefined, DatabaseError>>;
   /** Record the posted vote message; `false` when the vote is gone or already bound. */
   bindMessage(
     botId: string,
@@ -73,7 +88,27 @@ export interface ModerationVoteRepo {
     status: ClosedModerationVoteStatus,
     now: number,
   ): Promise<Result<boolean, DatabaseError>>;
+  /**
+   * Record a voter's choice on an open thread vote before its deadline.
+   * Repeating the current choice retracts it; another choice replaces it.
+   */
+  castBallot(
+    botId: string,
+    id: string,
+    userId: string,
+    choice: BallotChoice,
+    now: number,
+  ): Promise<Result<BallotOutcome, DatabaseError>>;
+  /** Whether a thread vote against `targetId` in this thread failed at or after `since`. */
+  hasRecentFailure(
+    botId: string,
+    channelId: string,
+    targetId: string,
+    since: number,
+  ): Promise<Result<boolean, DatabaseError>>;
 }
+
+const SNOWFLAKE = /^\d{17,20}$/;
 
 const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => ({
   id: doc._id,
@@ -101,40 +136,80 @@ const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => ({
   status: doc.status,
   createdAt: doc.created_at,
   ...(doc.closed_at === undefined ? {} : { closedAt: doc.closed_at }),
+  ...(doc.kind === 'thread_ban' ? { ballots: { ...(doc.ballots ?? {}) } } : {}),
 });
 
 export class MongoModerationVoteRepo implements ModerationVoteRepo {
   constructor(private readonly conn: GuildConnection) {}
 
-  public async create(vote: NewModerationVote): Promise<Result<void, DatabaseError>> {
+  public async create(
+    vote: NewModerationVote,
+  ): Promise<Result<CreateModerationVoteOutcome, DatabaseError>> {
     return this.execute('create', async () => {
-      await this.conn.models.ModerationVote.create({
-        _id: vote.id,
-        bot_id: vote.botId,
-        guild_id: vote.guildId,
-        channel_id: vote.channelId,
-        message_id: null,
-        kind: vote.kind,
-        target_id: vote.targetId,
-        initiator_id: vote.initiatorId,
-        threshold: {
-          mode: vote.threshold.mode,
-          required: vote.threshold.required,
-          ...(vote.threshold.active === undefined ? {} : { active: vote.threshold.active }),
-          ...(vote.threshold.activeCapped === undefined
-            ? {}
-            : { active_capped: vote.threshold.activeCapped }),
-          ...(vote.threshold.ratioPercent === undefined
-            ? {}
-            : { ratio_percent: vote.threshold.ratioPercent }),
-        },
-        voter_role_ids: [...vote.voterRoleIds],
-        ...(vote.durationMinutes === undefined ? {} : { duration_minutes: vote.durationMinutes }),
-        ends_at: vote.endsAt,
-        status: 'open',
-        created_at: vote.createdAt,
-        purge_at: new Date(vote.endsAt + MODERATION_VOTE_RETENTION_MS),
-      });
+      const locked = vote.kind === 'thread_ban';
+      // The partial unique indexes enforce the one-open-vote rules.
+      if (locked) await this.conn.models.ModerationVote.init();
+      try {
+        await this.insert(vote, locked);
+        return 'created';
+      } catch (raw: unknown) {
+        if (
+          !locked ||
+          databaseErrorFrom(raw, { operation: 'MongoModerationVoteRepo.create' }).code !==
+            'DATABASE_DUPLICATE_KEY'
+        )
+          throw raw;
+        const busy = await this.conn.models.ModerationVote.exists({
+          bot_id: vote.botId,
+          channel_id: vote.channelId,
+          target_id: vote.targetId,
+          open_lock: true,
+        }).exec();
+        return busy ? 'target_busy' : 'initiator_busy';
+      }
+    });
+  }
+
+  private async insert(vote: NewModerationVote, locked: boolean): Promise<void> {
+    await this.conn.models.ModerationVote.create({
+      _id: vote.id,
+      bot_id: vote.botId,
+      guild_id: vote.guildId,
+      channel_id: vote.channelId,
+      message_id: null,
+      kind: vote.kind,
+      target_id: vote.targetId,
+      initiator_id: vote.initiatorId,
+      threshold: {
+        mode: vote.threshold.mode,
+        required: vote.threshold.required,
+        ...(vote.threshold.active === undefined ? {} : { active: vote.threshold.active }),
+        ...(vote.threshold.activeCapped === undefined
+          ? {}
+          : { active_capped: vote.threshold.activeCapped }),
+        ...(vote.threshold.ratioPercent === undefined
+          ? {}
+          : { ratio_percent: vote.threshold.ratioPercent }),
+      },
+      voter_role_ids: [...vote.voterRoleIds],
+      ...(vote.durationMinutes === undefined ? {} : { duration_minutes: vote.durationMinutes }),
+      ends_at: vote.endsAt,
+      status: 'open',
+      created_at: vote.createdAt,
+      purge_at: new Date(vote.endsAt + MODERATION_VOTE_RETENTION_MS),
+      ...(locked ? { ballots: {}, open_lock: true } : {}),
+    });
+  }
+
+  public async find(
+    botId: string,
+    id: string,
+  ): Promise<Result<ModerationVote | undefined, DatabaseError>> {
+    return this.execute('find', async () => {
+      const doc = await this.conn.models.ModerationVote.findOne({ _id: id, bot_id: botId })
+        .lean<ModerationVoteDoc>()
+        .exec();
+      return doc ? moderationVoteFromDoc(doc) : undefined;
     });
   }
 
@@ -194,11 +269,69 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
             closed_at: now,
             purge_at: new Date(now + MODERATION_VOTE_RETENTION_MS),
           },
+          $unset: { open_lock: '' },
         },
         { runValidators: true },
       ).exec();
       return result.modifiedCount > 0;
     });
+  }
+
+  public async castBallot(
+    botId: string,
+    id: string,
+    userId: string,
+    choice: BallotChoice,
+    now: number,
+  ): Promise<Result<BallotOutcome, DatabaseError>> {
+    // The user ID becomes a document path; anything but a snowflake is a programming error.
+    if (!SNOWFLAKE.test(userId)) throw new TypeError('Ballot voter must be a user ID');
+    return this.execute('castBallot', async () => {
+      const open = {
+        _id: id,
+        bot_id: botId,
+        kind: 'thread_ban',
+        status: 'open',
+        ends_at: { $gt: now },
+      };
+      const path = `ballots.${userId}`;
+      const retracted = await this.conn.models.ModerationVote.findOneAndUpdate(
+        { ...open, [path]: choice },
+        { $unset: { [path]: '' } },
+        { new: true, runValidators: true },
+      )
+        .lean<ModerationVoteDoc>()
+        .exec();
+      if (retracted) return { status: 'retracted', vote: moderationVoteFromDoc(retracted) };
+      const cast = await this.conn.models.ModerationVote.findOneAndUpdate(
+        open,
+        { $set: { [path]: choice } },
+        { new: true, runValidators: true },
+      )
+        .lean<ModerationVoteDoc>()
+        .exec();
+      return cast ? { status: 'cast', vote: moderationVoteFromDoc(cast) } : { status: 'closed' };
+    });
+  }
+
+  public async hasRecentFailure(
+    botId: string,
+    channelId: string,
+    targetId: string,
+    since: number,
+  ): Promise<Result<boolean, DatabaseError>> {
+    return this.execute(
+      'hasRecentFailure',
+      async () =>
+        (await this.conn.models.ModerationVote.exists({
+          bot_id: botId,
+          channel_id: channelId,
+          target_id: targetId,
+          kind: 'thread_ban',
+          status: 'failed',
+          closed_at: { $gte: since },
+        }).exec()) !== null,
+    );
   }
 
   private async execute<T>(

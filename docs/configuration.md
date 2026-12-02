@@ -1,6 +1,8 @@
 # Configuration
 
-Nijika enables `thread_moderation: { "enabled": true }` and the `thread` command group.
+The Tomori and Nijika configuration examples enable `thread_moderation: { "enabled": true }`
+and the `thread` command group, which includes `/thread voteban`; a deployment
+enables it only when its own `config.json` does.
 Management requests go by DM to all configured `admin` IDs; no review-channel setting is needed.
 Omission disables the feature; invalid blocks and enabled
 moderation without `MONGO_URI` fail startup. See [thread moderation](thread-moderation.md)

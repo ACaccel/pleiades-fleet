@@ -17,7 +17,8 @@ import { default as Handler_9 } from './roll_call';
 import { default as Handler_10 } from './settings';
 import { default as Handler_11 } from './thread_claim';
 import { default as Handler_12 } from './thread_list';
-import { default as Handler_13 } from './toggle_role';
+import { default as Handler_13 } from './thread_vote';
+import { default as Handler_14 } from './toggle_role';
 export const BUTTON_REGISTRY = {
   activity: Handler_0,
   archive: Handler_1,
@@ -32,5 +33,6 @@ export const BUTTON_REGISTRY = {
   settings: Handler_10,
   thread_claim: Handler_11,
   thread_list: Handler_12,
-  toggle_role: Handler_13,
+  thread_vote: Handler_13,
+  toggle_role: Handler_14,
 } as const satisfies Readonly<Record<string, new () => ButtonHandler>>;

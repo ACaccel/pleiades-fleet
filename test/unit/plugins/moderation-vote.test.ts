@@ -9,6 +9,8 @@ const options = {
   botId: 'bot-1',
   settings: undefined,
   personaName: () => 'Persona',
+  isAdmin: () => false,
+  threadModerationEnabled: true,
 };
 
 const context = (logger = silentLogger()) => {

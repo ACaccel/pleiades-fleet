@@ -36,6 +36,8 @@ import {
 } from '../../../fixtures/discord/interaction-builder';
 import { buildGuildMember } from '../../../fixtures/discord/member-builder';
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
+import { err } from '../../../../src/core/result';
+import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 
 const GUILD_ID = 'g1';
 const TARGET_ID = 'u-target';
@@ -504,5 +506,66 @@ describe('persisted and dynamic /ban_user votes', () => {
     await new BanUser().execute(interaction, bot);
     expect([...repo.votes.values()][0]?.status).toBe('cancelled');
     expect(scheduledCallbacks).toHaveLength(0);
+  });
+});
+
+describe('governed /ban_user edge paths', () => {
+  it('reports when the invoking channel cannot receive the vote', async () => {
+    const { bot, interaction, sink, send } = build({
+      votes: 0,
+      timeoutSucceeds: true,
+      settings: guildSettings(),
+    });
+    Object.assign(interaction, { channel: { id: 'c1', isSendable: () => false } });
+    await new BanUser().execute(interaction, bot);
+    expect(sink.editReplies).toEqual([{ content: 'replies:ban_user.unavailable' }]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('still schedules the vote when binding its message fails', async () => {
+    const { bot, interaction, repo, error } = build({
+      votes: 0,
+      timeoutSucceeds: true,
+      settings: guildSettings(),
+    });
+    vi.spyOn(repo, 'bindMessage').mockResolvedValue(
+      err(databaseErrorFrom(new Error('down'), { operation: 'test' })),
+    );
+    await new BanUser().execute(interaction, bot);
+    expect(error).toHaveBeenCalled();
+    expect(scheduledCallbacks).toHaveLength(1);
+  });
+
+  it('shows a capped dynamic threshold as a lower bound', async () => {
+    const settings = guildSettings();
+    settings.moderationVote.thresholdMode = 'dynamic';
+    const { bot, interaction, channel } = build({ votes: 0, timeoutSucceeds: true, settings });
+    let next = 10_000;
+    channel.messages.fetch = vi.fn(
+      async () =>
+        new Collection(
+          Array.from({ length: 100 }, () => {
+            next -= 1;
+            const id = String(900000000000000000n + BigInt(next));
+            return [
+              id,
+              {
+                id,
+                author: { id: `u${next % 40}`, bot: false },
+                webhookId: null,
+                system: false,
+                createdTimestamp: Date.now(),
+              },
+            ];
+          }),
+        ),
+    ) as never;
+    const translate = vi.fn((key: string) => key);
+    bot.translator = { ...echoTranslator(), t: translate };
+    await new BanUser().execute(interaction, bot);
+    expect(translate).toHaveBeenCalledWith(
+      'replies:ban_user.threshold_dynamic_capped',
+      expect.objectContaining({ active: 40, threshold: 12 }),
+    );
   });
 });

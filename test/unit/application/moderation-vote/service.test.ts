@@ -83,12 +83,12 @@ const harness = (options: { voters?: readonly string[]; enabled?: boolean } = {}
   const logger = spyLogger();
   const deps: ModerationVoteDeps = {
     client: {
-      guilds: { cache: new Map([[GUILD, guild]]) },
+      guilds: { cache: new Map([[GUILD, guild]]), fetch: vi.fn(async () => null) },
       channels: { cache: new Map([['c1', channel]]) },
     } as never,
     botId: 'bot-1',
     registry: {
-      getRepos: () => ({ moderationVote: repo }),
+      getRepos: () => ({ moderationVote: repo, threadModeration: {} as never }),
       getChannel: () => undefined,
       listGuildIds: () => [GUILD],
     },
@@ -100,6 +100,8 @@ const harness = (options: { voters?: readonly string[]; enabled?: boolean } = {}
       isEnabled: enabled,
     },
     personaName: () => 'Persona',
+    isAdmin: () => false,
+    threadModerationEnabled: true,
     now: () => NOW,
   };
   return { deps, repo, timeout, reply, send, fetchMessage, enabled, logger };
@@ -233,11 +235,83 @@ describe('scheduleModerationVote and rebootModerationVotes', () => {
       ...h.deps,
       registry: {
         ...h.deps.registry,
-        getRepos: () => ({ moderationVote: { ...h.repo, listOpen } as never }),
+        getRepos: () => ({
+          moderationVote: { ...h.repo, listOpen } as never,
+          threadModeration: {} as never,
+        }),
       },
     };
     await rebootModerationVotes(deps, 'recovered');
     expect(listOpen).toHaveBeenCalledTimes(3);
     expect(h.logger.error).toHaveBeenCalled();
+  });
+});
+
+describe('timeout vote edge paths', () => {
+  it('cancels silently when the guild or the channel is gone', async () => {
+    const h = harness();
+    h.repo.seed(vote({ guildId: 'gone' }));
+    await settleModerationVote(h.deps, GUILD, 'vote-1');
+    expect(h.repo.votes.get('vote-1')?.status).toBe('cancelled');
+    const missing = harness();
+    missing.repo.seed(vote({ channelId: 'missing' }));
+    const deps = {
+      ...missing.deps,
+      client: {
+        ...missing.deps.client,
+        channels: { cache: new Map(), fetch: vi.fn(async () => null) },
+        guilds: missing.deps.client.guilds,
+      } as never,
+    };
+    await settleModerationVote(deps, GUILD, 'vote-1');
+    expect(missing.repo.votes.get('vote-1')?.status).toBe('cancelled');
+    expect(missing.send).not.toHaveBeenCalled();
+  });
+
+  it('announces an expired vote in the channel when its message was never bound', async () => {
+    const h = harness();
+    h.repo.seed(vote({ messageId: null, endsAt: NOW - TIMEOUT_VOTE_GRACE_MS - 1 }));
+    await settleModerationVote(h.deps, GUILD, 'vote-1');
+    expect(h.send).toHaveBeenCalledWith({
+      content: 'replies:ban_user.vote_expired',
+      allowedMentions: { parse: [] },
+    });
+  });
+
+  it('does not time out a target who left or is no longer moderatable', async () => {
+    const left = harness();
+    left.repo.seed(vote());
+    const guild = left.deps.client.guilds.cache.get(GUILD) as unknown as {
+      members: { fetch: ReturnType<typeof vi.fn> };
+    };
+    guild.members.fetch.mockImplementation(async ({ user }: { user: string }) => {
+      if (user === 'target') throw Object.assign(new Error('Unknown Member'), { code: 10007 });
+      return { id: user, roles: { cache: new Map() } };
+    });
+    await settleModerationVote(left.deps, GUILD, 'vote-1');
+    expect(left.reply).toHaveBeenCalledWith('replies:ban_user.target_ineligible');
+    expect(left.repo.votes.get('vote-1')?.status).toBe('cancelled');
+
+    const failing = harness();
+    failing.repo.seed(vote());
+    const other = failing.deps.client.guilds.cache.get(GUILD) as unknown as {
+      members: { fetch: ReturnType<typeof vi.fn> };
+    };
+    other.members.fetch.mockImplementation(async ({ user }: { user: string }) => {
+      if (user === 'target') throw new Error('Service Unavailable');
+      return { id: user, roles: { cache: new Map() } };
+    });
+    await expect(settleModerationVote(failing.deps, GUILD, 'vote-1')).rejects.toThrow(
+      'Service Unavailable',
+    );
+  });
+
+  it('cancels a pass when moderation is switched off during counting', async () => {
+    const h = harness();
+    h.enabled.mockReturnValueOnce(true).mockReturnValue(false);
+    h.repo.seed(vote());
+    await settleModerationVote(h.deps, GUILD, 'vote-1');
+    expect(h.reply).toHaveBeenCalledWith('replies:ban_user.vote_cancelled');
+    expect(h.timeout).not.toHaveBeenCalled();
   });
 });

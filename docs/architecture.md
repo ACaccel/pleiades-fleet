@@ -188,7 +188,7 @@ plain text.
 
 Persistent [thread moderation](thread-moderation.md#implementation-contract) runs
 in `ClientEventBridge` before concurrent plugin dispatch and interaction routing.
-It is opt-in per bot and enabled in Nijika's configuration.
+It is opt-in per bot; the Tomori and Nijika configuration examples enable it.
 Its repository isolates restrictions by guild, bot and thread.
 Delegated authority and recipient-bound DM review decisions share the thread
 document for atomic approval. Source-ID records with a seven-day TTL support
@@ -225,11 +225,15 @@ and removes the retired targeted-reply flag while preserving revision/history;
 version 5 adds the moderation-vote threshold mode with fixed-threshold defaults.
 Nijika's earthquake notifications and level-role sync retain deployment controls.
 
-Guild-governed `/ban_user` polls persist in each guild database's
-`moderation_votes` collection through `ModerationVoteRepo`, keyed by a random ID
-and isolated by bot ID. A record keeps the target, initiator, channel, vote
+Guild-governed `/ban_user` polls and [`/thread voteban`](thread-moderation.md#vote-bans)
+votes persist in each guild database's `moderation_votes` collection through
+`ModerationVoteRepo`, keyed by a random ID and isolated by bot ID; `kind`
+distinguishes them (`timeout`, `thread_ban`). A record keeps the target, initiator, channel, vote
 message, frozen threshold (with its activity basis), voter roles, duration and
-deadline. The `moderation-vote` plugin reschedules open records on ready and
+deadline. Thread votes also keep each voter's ballot in the record, since they use
+buttons rather than reactions, and hold an `open_lock` flag while undecided: two
+partial unique indexes on it allow one undecided vote per target and per
+initiator in a thread. The `moderation-vote` plugin reschedules open records on ready and
 after guild database recovery. Judgement first switches `open` to `judging` with
 a conditional update, so a timer and a recovery racing for one poll judge it
 once; the closing status (`passed`, `failed`, `cancelled`) is recorded and a

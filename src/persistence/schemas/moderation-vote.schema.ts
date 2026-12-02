@@ -16,10 +16,15 @@ const thresholdSchema = new Schema(
   { _id: false, strict: 'throw' },
 );
 
+const BALLOT_CHOICES = ['yes', 'no'] as const;
+
 /**
  * One moderation vote, shared by `/ban_user` (`timeout`) and
  * `/thread voteban` (`thread_ban`). `purge_at` drives the TTL: it starts
  * 30 days after the deadline and is reset to 30 days after closure.
+ * Thread votes keep their ballots here, keyed by voter ID, and hold
+ * `open_lock` while undecided so the partial unique indexes allow one
+ * open vote per target and per initiator in a thread.
  */
 export const moderationVoteSchema = new Schema(
   {
@@ -39,12 +44,27 @@ export const moderationVoteSchema = new Schema(
     created_at: { type: Number, required: true },
     closed_at: Number,
     purge_at: { type: Date, required: true },
+    ballots: { type: Map, of: { type: String, enum: BALLOT_CHOICES } },
+    open_lock: Boolean,
   },
   { collection: 'moderation_votes', strict: 'throw', versionKey: false },
 );
 
 moderationVoteSchema.index({ bot_id: 1, status: 1 });
 moderationVoteSchema.index({ purge_at: 1 }, { expireAfterSeconds: 0 });
+moderationVoteSchema.index(
+  { bot_id: 1, channel_id: 1, target_id: 1 },
+  { unique: true, partialFilterExpression: { open_lock: true }, name: 'one_open_vote_per_target' },
+);
+moderationVoteSchema.index(
+  { bot_id: 1, channel_id: 1, initiator_id: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { open_lock: true },
+    name: 'one_open_vote_per_initiator',
+  },
+);
+moderationVoteSchema.index({ bot_id: 1, channel_id: 1, target_id: 1, closed_at: -1 });
 
 export interface ModerationVoteDoc {
   readonly _id: string;
@@ -69,4 +89,6 @@ export interface ModerationVoteDoc {
   readonly created_at: number;
   readonly closed_at?: number;
   readonly purge_at: Date;
+  readonly ballots?: Readonly<Record<string, (typeof BALLOT_CHOICES)[number]>>;
+  readonly open_lock?: boolean;
 }

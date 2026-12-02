@@ -635,7 +635,7 @@ describe('delegated channel scope resource preservation', () => {
 });
 
 describe('v2 settings modal contracts', () => {
-  it.each(['general', 'moderation', 'entertainment'] as const)(
+  it.each(['general', 'moderation', 'thread_vote', 'entertainment'] as const)(
     'keeps %s overview within Discord limits',
     (category) => {
       expect(
@@ -649,6 +649,7 @@ describe('v2 settings modal contracts', () => {
     'general',
     'moderation',
     'moderation_roles',
+    'thread_vote',
     'scope_auto_reply',
     'entertainment_menu_author_avatar',
   ] as const)('serializes %s with an exact context and optional native selectors', (context) => {
@@ -800,6 +801,42 @@ describe('v2 settings modal contracts', () => {
       ),
     ).toThrow(GuildSettingsError);
   });
+  it('applies thread vote settings with voter roles in one form', () => {
+    const settings = session().draft;
+    applyPanelModal(
+      settings,
+      {
+        fields: actualFields(
+          { threshold_mode: ['fixed'], voter_roles: ['555555555555555555'] },
+          { threshold: '7', ratio: '25', window: '1440' },
+        ),
+      },
+      'thread_vote',
+      true,
+      caps,
+    );
+    expect(settings.threadVote).toEqual({
+      thresholdMode: 'fixed',
+      threshold: 7,
+      activeRatioPercent: 25,
+      voteWindowMinutes: 1440,
+      voterRoleIds: ['555555555555555555'],
+    });
+    expect(settings.moderationVote.threshold).toBe(5);
+    applyPanelModal(
+      settings,
+      {
+        fields: actualFields(
+          { threshold_mode: ['dynamic'], voter_roles: [] },
+          { threshold: '7', ratio: '25', window: '1441' },
+        ),
+      },
+      'thread_vote',
+      true,
+      caps,
+    );
+    expect(guildSettingsDraftSchema.safeParse(settings).success).toBe(false);
+  });
   it('edits moderation voter roles in their own modal', () => {
     const settings = session().draft;
     applyPanelModal(
@@ -812,14 +849,18 @@ describe('v2 settings modal contracts', () => {
     expect(settings.moderationVote.voterRoleIds).toEqual(['555555555555555555']);
     expect(settings.moderationVote.threshold).toBe(5);
   });
-  it.each(['access', 'channels', 'general', 'moderation', 'moderation_roles'] as const)(
-    'denies delegated writes to %s before reading fields',
-    (context) => {
-      expect(() =>
-        applyPanelModal(session().draft, { fields: actualFields() }, context, false, caps),
-      ).toThrow(GuildSettingsError);
-    },
-  );
+  it.each([
+    'access',
+    'channels',
+    'general',
+    'moderation',
+    'moderation_roles',
+    'thread_vote',
+  ] as const)('denies delegated writes to %s before reading fields', (context) => {
+    expect(() =>
+      applyPanelModal(session().draft, { fields: actualFields() }, context, false, caps),
+    ).toThrow(GuildSettingsError);
+  });
   it('caps social previews to both the deployment limit and five, with an explicit range', () => {
     const translate = vi.fn(t);
     buildPanelModal(

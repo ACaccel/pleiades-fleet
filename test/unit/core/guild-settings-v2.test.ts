@@ -189,3 +189,63 @@ describe('guild settings v5 upgrade', () => {
     expect(upgradeGuildSettings(5, stored).moderationVote).toEqual(stored.moderationVote);
   });
 });
+
+describe('guild settings v6 upgrade', () => {
+  const version5 = () => {
+    const stored = defaultGuildSettings(capabilities);
+    const { thread_vote: _threadVote, ...features } = stored.features;
+    const { threadVote: _settings, ...rest } = stored;
+    return {
+      ...rest,
+      features: {
+        ...features,
+        thread_management: { ...features.thread_management, enabled: false },
+      },
+    };
+  };
+  it.each([1, 2, 3, 4, 5])('opens thread votes for records stored under version %s', (version) => {
+    const upgraded = upgradeGuildSettings(version, version === 1 ? legacySettings() : version5());
+    expect(upgraded.features.thread_vote).toEqual({
+      enabled: true,
+      mode: 'all',
+      channelIds: [],
+      excludedChannelIds: [],
+    });
+    expect(upgraded.threadVote).toEqual({
+      thresholdMode: 'dynamic',
+      threshold: 5,
+      activeRatioPercent: 30,
+      voteWindowMinutes: 10,
+      voterRoleIds: [],
+    });
+  });
+  it('keeps thread management and an existing thread vote choice independent', () => {
+    const stored = version5();
+    expect(upgradeGuildSettings(5, stored).features.thread_management.enabled).toBe(false);
+    const current = defaultGuildSettings(capabilities);
+    current.features.thread_vote.enabled = false;
+    expect(upgradeGuildSettings(6, current).features.thread_vote.enabled).toBe(false);
+  });
+  it('rejects a version 5 record read as current', () => {
+    expect(() => normalizeGuildSettings(version5())).toThrow();
+  });
+  it('bounds thread vote settings', () => {
+    const settings = defaultGuildSettings(capabilities);
+    for (const threadVote of [
+      { ...settings.threadVote, threshold: 1 },
+      { ...settings.threadVote, threshold: 51 },
+      { ...settings.threadVote, activeRatioPercent: 0 },
+      { ...settings.threadVote, voteWindowMinutes: 0 },
+      { ...settings.threadVote, voteWindowMinutes: 1441 },
+      { ...settings.threadVote, voterRoleIds: ['foreign'] },
+      { ...settings.threadVote, thresholdMode: 'weighted' },
+    ])
+      expect(guildSettingsSchema.safeParse({ ...settings, threadVote }).success).toBe(false);
+    expect(
+      guildSettingsSchema.safeParse({
+        ...settings,
+        threadVote: { ...settings.threadVote, voteWindowMinutes: 1440 },
+      }).success,
+    ).toBe(true);
+  });
+});

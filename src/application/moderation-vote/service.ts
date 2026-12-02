@@ -12,6 +12,7 @@ import type {
   ModerationVote,
 } from '../../persistence/repositories/moderation-vote.repo';
 import { nowOf, type ModerationVoteDeps } from './deps';
+import { settleThreadVote } from './thread-vote';
 import { settleTimeoutVote } from './timeout-vote';
 
 export const moderationVoteJobKey = (voteId: string): string => `moderation-vote:${voteId}`;
@@ -21,8 +22,9 @@ const judge = (
   vote: ModerationVote,
   now: number,
 ): Promise<ClosedModerationVoteStatus> => {
-  if (vote.kind === 'timeout') return settleTimeoutVote(deps, vote, now);
-  throw new Error(`Unsupported moderation vote kind: ${vote.kind}`);
+  return vote.kind === 'timeout'
+    ? settleTimeoutVote(deps, vote, now)
+    : settleThreadVote(deps, vote);
 };
 
 /**
@@ -86,4 +88,16 @@ export const rebootModerationVotes = async (
       }),
     ),
   );
+};
+
+/** Cancel an open vote before judgement; `false` when it already closed. */
+export const cancelModerationVote = async (
+  deps: ModerationVoteDeps,
+  vote: Pick<ModerationVote, 'id' | 'guildId'>,
+): Promise<boolean> => {
+  const repo = deps.registry.getRepos(vote.guildId)?.moderationVote;
+  if (!repo) throw new Error('Moderation vote repository unavailable');
+  const closed = unwrap(await repo.close(deps.botId, vote.id, 'open', 'cancelled', nowOf(deps)));
+  if (closed) new JobManager(deps.jobMap, deps.logger).cancel(moderationVoteJobKey(vote.id));
+  return closed;
 };

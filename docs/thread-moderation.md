@@ -1,7 +1,7 @@
 # Thread moderation
 
-Nijika enables persistent, bot-scoped moderation in threads, including forum
-posts. In the current thread, its creator (`ownerId`), an approved delegated
+Tomori and Nijika can enable persistent, bot-scoped moderation in threads,
+including forum posts. In the current thread, its creator (`ownerId`), an approved delegated
 manager, or a user listed in Nijika's `config.admin` can run:
 
 ```text
@@ -34,6 +34,60 @@ The restriction list belongs to this bot and this thread. They persist across
 restarts until explicitly allowed. Existing messages are not purged; allowing a
 user does not restore deleted messages. Edits from blocked users do not trigger
 this bot's message-update subscribers, but do not delete older messages.
+
+## Vote bans
+
+Any member can ask the thread to decide on a ban:
+
+```text
+/thread voteban user:@Alice
+```
+
+The command works only inside a thread and targets one member. The initiator
+must be a human member who can view the thread, is not banned there and is not
+the target; no owner or delegate authority is needed. The target cannot be the
+owner, a delegated manager, a configured admin, a bot, an already banned member
+or someone who left the server. The bot needs **View Channel**, **Send Messages
+in Threads**, **Manage Messages** and **Read Message History** in the thread.
+
+Abuse limits, per bot and thread:
+
+- One undecided vote per target and one per initiator.
+- After a vote against a member fails, no new vote against them for 30 minutes.
+
+The bot posts a public card with the target, initiator, deadline, threshold and
+how it was derived, and the current yes/no counts, plus **Yes**, **No** and
+**Cancel vote** buttons. Each member has one vote and can switch; pressing the
+same button again withdraws it. The initiator gets no automatic vote. The
+target, bots, members banned in the thread and members without a configured
+voter role cannot vote. The thread owner, delegated managers, configured admins
+and the initiator can cancel. Mentions on the card never ping.
+
+A vote **passes with at least n valid votes and more yes than no**; a tie fails.
+At the deadline each ballot is rechecked: voters who left the server, lost the
+voter role or were banned in the thread no longer count. Before banning, the bot
+rechecks that the target can still be banned, that the feature is still on and
+that it still has the permissions above. A pass adds the target to this thread's
+ban list exactly like `/thread ban`, so `/thread allow` lifts it.
+
+The threshold n is fixed when the vote starts and shown on the card, for example
+"active here in the last 7 days: 12 × 30% → 4 votes". It follows the server's
+[thread vote settings](tomori-settings.md#thread-vote-preferences):
+
+- Fixed: n is the configured value.
+- Dynamic: n = max(2, ⌈active × share⌉), with no upper limit. `active` is the
+  number of distinct human authors in the thread over the last 7 days, excluding
+  bots, the target and banned members. The bot reads at most 1000 messages (10
+  requests) through the Discord API, not the message archive; at that limit the
+  card says "at least N". Discord's thread member count is not used: it stops at
+  50 and includes members who never posted. If the read fails, no vote starts.
+
+When a vote fails, is cancelled or is not enforced, the card shows the valid
+counts and the reason, and its buttons are disabled. If the card was deleted,
+the result is posted as a new message. Votes are stored with their ballots, so a
+vote whose deadline passed during a restart is judged immediately afterwards.
+The card has buttons, so the **Delete bot message** context menu lets only members
+who can manage messages and bot admins remove it; it is judged either way.
 
 ## Public replies from other bots
 
@@ -125,7 +179,7 @@ Grant/revoke and review actor/time are retained for auditing.
 
 ## Enable and operate
 
-Nijika's configuration example enables the feature:
+The Tomori and Nijika configuration examples enable the feature:
 
 ```json
 {
@@ -139,7 +193,11 @@ omitted; invalid values fail startup. Enabling it requires `MONGO_URI`. Other
 personalities remain disabled unless explicitly configured. Setting `enabled`
 to false suspends enforcement without deleting saved restrictions.
 
-Register Nijika's commands and deploy its updated code following
+`/thread voteban` also needs the server's `thread_vote` switch, which starts on;
+see [server settings](tomori-settings.md#thread-vote-preferences). It can be
+turned off independently of `thread_management`.
+
+Register the bot's commands and deploy its updated code following
 [local setup](contributing/local-setup.md#registering-slash-commands) and
 [LCM release](contributing/lcm-release.md). The bot needs access to the thread and
 the **View Channel** and **Manage Messages** permissions. A ban command checks

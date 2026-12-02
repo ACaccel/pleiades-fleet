@@ -80,6 +80,7 @@ export const startGovernedVote = async (
     endsAt: now + preferences.voteWindowSeconds * 1000,
     createdAt: now,
   };
+  // Only thread votes take the one-open-vote locks, so a timeout vote is always created.
   unwrap(await repo.create(vote));
   await interaction.deleteReply();
   let message: Message;

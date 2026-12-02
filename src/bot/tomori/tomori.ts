@@ -113,6 +113,8 @@ export class Tomori extends BaseBot<TomoriConfig> {
         botId: clientId,
         settings: this.guildSettings,
         personaName: () => this.personaName,
+        isAdmin: (userId) => this.isAdmin(userId),
+        threadModerationEnabled: this.threadModerationEnabled,
       }),
     );
     this.use(createActivityPlugin());

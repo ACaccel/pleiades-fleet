@@ -258,6 +258,7 @@ const pathForContext = (context: PanelModalContext): string =>
             social: 'socialPreview.videoEnabled',
             moderation: 'moderationVote.threshold',
             moderation_roles: 'moderationVote.voterRoleIds',
+            thread_vote: 'threadVote.thresholdMode',
             earthquake: 'earthquake.alertsEnabled',
           } as Record<string, string>
         )[context] ?? '');
@@ -461,6 +462,8 @@ export const handleSettingsInteraction = async (
       } else if (context === 'access') await validateRoles(interaction, draft.access.roleIds, true);
       else if (context === 'moderation_roles')
         await validateRoles(interaction, draft.moderationVote.voterRoleIds, false);
+      else if (context === 'thread_vote')
+        await validateRoles(interaction, draft.threadVote.voterRoleIds, false);
       else if (context.startsWith('entertainment_'))
         entertainmentCommand = context.slice(14) as EntertainmentCommand;
       await service.stage(session.id, actor, draft);

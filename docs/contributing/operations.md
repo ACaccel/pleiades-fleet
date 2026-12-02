@@ -146,8 +146,9 @@ disable the API, remove `EARTHQUAKE_ALERT_PORT`, restart, remove the serve path 
 
 ## Temporary moderation
 
-For persistent thread-owner controls on Nijika, use
-[`/thread ban`, `/thread allow`, and `/thread list`](../thread-moderation.md).
+For persistent thread-owner controls on Tomori and Nijika, use
+[`/thread ban`, `/thread allow`, and `/thread list`](../thread-moderation.md);
+members can start [`/thread voteban`](../thread-moderation.md#vote-bans).
 Replacement accounts can use `/thread claim`; configured admins approve through
 DM or use `/thread manager` for direct grants and revocation. See
 [DM review](../thread-moderation.md#delegated-management-and-dm-review) for delivery failures.

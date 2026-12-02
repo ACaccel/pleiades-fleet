@@ -66,6 +66,17 @@ export const settingsFieldLabel = (path: string, t: SettingsDiffTranslate): stri
     ].includes(name ?? '')
   )
     return t(`parameter.${name}`);
+  if (
+    section === 'threadVote' &&
+    [
+      'thresholdMode',
+      'threshold',
+      'activeRatioPercent',
+      'voteWindowMinutes',
+      'voterRoleIds',
+    ].includes(name ?? '')
+  )
+    return `${t('category.thread_vote')} · ${t(`parameter.${name}`)}`;
   if (section === 'access')
     return name === 'mode'
       ? t('audience')
@@ -122,7 +133,11 @@ const fieldValue = (
       .map((entry) => {
         if (path.endsWith('.channelIds') || path.endsWith('.excludedChannelIds'))
           return resources.visibleChannelIds.has(entry) ? `<#${entry}>` : t('hidden_resource');
-        if (path === 'access.roleIds' || path === 'moderationVote.voterRoleIds')
+        if (
+          path === 'access.roleIds' ||
+          path === 'moderationVote.voterRoleIds' ||
+          path === 'threadVote.voterRoleIds'
+        )
           return resources.manager && resources.availableRoleIds.has(entry)
             ? `<@&${entry}>`
             : t('hidden_resource');

@@ -96,6 +96,26 @@ const settingsSchema = new Schema(
         voterRoleIds: [],
       }),
     },
+    threadVote: {
+      type: new Schema(
+        {
+          thresholdMode: { type: String, required: true, enum: VOTE_THRESHOLD_MODES },
+          threshold: { type: Number, required: true, min: 2, max: 50 },
+          activeRatioPercent: { type: Number, required: true, min: 1, max: 100 },
+          voteWindowMinutes: { type: Number, required: true, min: 1, max: 1440 },
+          voterRoleIds: { type: [String], required: true },
+        },
+        nestedOptions,
+      ),
+      required: true,
+      default: () => ({
+        thresholdMode: 'dynamic',
+        threshold: 5,
+        activeRatioPercent: 30,
+        voteWindowMinutes: 10,
+        voterRoleIds: [],
+      }),
+    },
     features: {
       type: new Schema(
         Object.fromEntries(

@@ -1,14 +1,15 @@
 import { z } from 'zod';
 
-export const GUILD_SETTINGS_SCHEMA_VERSION = 5;
+export const GUILD_SETTINGS_SCHEMA_VERSION = 6;
 
 /**
  * Older stored versions the repository upgrades on read. Version 2 added
  * defaulted sections; version 3 opens gallery previews; version 4 adds
  * opt-in earthquake destinations and removes targeted-user replies;
- * version 5 adds the moderation vote threshold mode.
+ * version 5 adds the moderation vote threshold mode; version 6 adds thread
+ * votes, enabled for every stored server.
  */
-export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3, 4];
+export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3, 4, 5];
 
 /** How a vote's pass threshold is chosen when the vote starts. */
 export const VOTE_THRESHOLD_MODES = ['fixed', 'dynamic'] as const;
@@ -33,6 +34,7 @@ export const FEATURES = [
   'giveaways',
   'temp_roles',
   'thread_management',
+  'thread_vote',
   'reports',
   'entertainment',
   'moderation_vote',
@@ -148,6 +150,22 @@ export const guildSettingsDraftSchema = z
         durationMinutes: 1,
         voterRoleIds: [],
       }),
+    threadVote: z
+      .object({
+        thresholdMode: z.enum(VOTE_THRESHOLD_MODES),
+        threshold: z.number().int().min(2).max(50),
+        activeRatioPercent: z.number().int().min(1).max(100),
+        voteWindowMinutes: z.number().int().min(1).max(1440),
+        voterRoleIds: ids,
+      })
+      .strict()
+      .prefault({
+        thresholdMode: 'dynamic',
+        threshold: 5,
+        activeRatioPercent: 30,
+        voteWindowMinutes: 10,
+        voterRoleIds: [],
+      }),
     features: z.object(featureShape).strict(),
     access: guildSettingsAccessDraftSchema,
     channels: z
@@ -212,9 +230,23 @@ const addVersion5Fields = (value: unknown): unknown => {
   };
 };
 
+/** Version 6 opens thread votes everywhere; deployment capabilities still apply. */
+const addVersion6Fields = (value: unknown): unknown => {
+  if (!isRecord(value) || !isRecord(value.features) || 'thread_vote' in value.features)
+    return value;
+  return {
+    ...value,
+    features: {
+      ...value.features,
+      thread_vote: { enabled: true, mode: 'all', channelIds: [], excludedChannelIds: [] },
+    },
+  };
+};
+
 /** Bring settings stored under `fromVersion` to the current schema version. */
 export const upgradeGuildSettings = (fromVersion: number, value: unknown): GuildSettings => {
-  const settings = normalizeGuildSettings(fromVersion < 5 ? addVersion5Fields(value) : value);
+  const v5 = fromVersion < 5 ? addVersion5Fields(value) : value;
+  const settings = normalizeGuildSettings(fromVersion < 6 ? addVersion6Fields(v5) : v5);
   if (fromVersion >= 3) return settings;
   const providers = settings.socialPreview.providers;
   return normalizeGuildSettings({
@@ -295,6 +327,7 @@ export const defaultGuildSettings = (capabilities: OperatorCapabilities): GuildS
   earthquake: guildSettingsSchema.shape.earthquake.parse(undefined),
   entertainment: entertainmentSettingsSchema.parse(undefined),
   moderationVote: guildSettingsSchema.shape.moderationVote.parse(undefined),
+  threadVote: guildSettingsSchema.shape.threadVote.parse(undefined),
   features: guildSettingsSchema.shape.features.parse(
     Object.fromEntries(
       FEATURES.map((feature) => [

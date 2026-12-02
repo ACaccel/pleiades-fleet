@@ -17,6 +17,8 @@ interface ModerationVotePluginOptions {
   readonly settings: GuildSettingsRuntime | undefined;
   /** How results name this bot; read lazily, inside the guild's locale. */
   readonly personaName: () => string;
+  readonly isAdmin: (userId: string) => boolean;
+  readonly threadModerationEnabled: boolean;
 }
 
 export const createModerationVotePlugin = (options: ModerationVotePluginOptions): Plugin => {
@@ -31,6 +33,8 @@ export const createModerationVotePlugin = (options: ModerationVotePluginOptions)
         translator: ctx.translator,
         settings: options.settings,
         personaName: options.personaName,
+        isAdmin: options.isAdmin,
+        threadModerationEnabled: options.threadModerationEnabled,
       };
       await rebootModerationVotes(deps, guildId);
     } catch (err: unknown) {

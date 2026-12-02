@@ -66,6 +66,33 @@ const installLegacyDocument = async (guild: GuildConnection): Promise<MongoGuild
   return repo;
 };
 describe('MongoGuildSettingsRepo', () => {
+  it('upgrades v5 by opening thread votes with their defaults, preserving history', async () => {
+    await withFreshConnection(async (connection) => {
+      const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));
+      const repo = new MongoGuildSettingsRepo(guild);
+      unwrap(await repo.seed(seed()));
+      await guild.models.GuildSettings.collection.updateOne(
+        { botId, guildId },
+        {
+          $set: {
+            schemaVersion: 5,
+            revision: 6,
+            'settings.features.thread_management.enabled': false,
+          },
+          $unset: { 'settings.features.thread_vote': '', 'settings.threadVote': '' },
+        },
+      );
+      const upgraded = unwrap(await repo.find(botId, guildId));
+      expect(upgraded?.revision).toBe(6);
+      expect(upgraded?.schemaVersion).toBe(GUILD_SETTINGS_SCHEMA_VERSION);
+      expect(upgraded?.settings.features.thread_vote.enabled).toBe(true);
+      expect(upgraded?.settings.features.thread_management.enabled).toBe(false);
+      expect(upgraded?.settings.threadVote).toMatchObject({
+        thresholdMode: 'dynamic',
+        voteWindowMinutes: 10,
+      });
+    });
+  });
   it('upgrades v4 moderation votes to the fixed threshold mode, preserving history', async () => {
     await withFreshConnection(async (connection) => {
       const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));

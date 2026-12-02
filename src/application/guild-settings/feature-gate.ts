@@ -16,6 +16,7 @@ const commandFeatures: Readonly<Record<string, GuildFeature>> = {
   role_message: 'role_panels',
   thread_ban: 'thread_management',
   thread_claim: 'thread_management',
+  thread_voteban: 'thread_vote',
 };
 
 /** Creation gates preserve participation, closure, unblock and expiry paths. */
@@ -40,6 +41,7 @@ export const featureForInteraction = (
     if (command === 'thread') {
       if (action === 'ban' || action === 'claim' || (group === 'manager' && action === 'add'))
         return 'thread_management';
+      if (action === 'voteban') return 'thread_vote';
       return undefined;
     }
     return commandFeatures[command];

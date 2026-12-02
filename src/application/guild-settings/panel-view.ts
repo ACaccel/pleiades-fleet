@@ -29,6 +29,7 @@ export type PanelCategory =
   | 'social'
   | 'entertainment'
   | 'moderation'
+  | 'thread_vote'
   | 'earthquake'
   | 'status'
   | 'history';
@@ -58,7 +59,7 @@ export const panelCategories = (
   capabilities?: OperatorCapabilities,
 ): PanelCategory[] => {
   const categories: PanelCategory[] = actor.manager
-    ? ['general', 'access', 'features', 'channels', 'moderation']
+    ? ['general', 'access', 'features', 'channels', 'moderation', 'thread_vote']
     : ['features'];
   if (actor.manager && capabilities?.earthquake) categories.push('earthquake');
   if (canEditPanelPath(actor, committed, 'autoReply.probability')) categories.push('auto_reply');
@@ -313,6 +314,27 @@ export const renderSettingsPanel = (
         button(session, 'edit', t('button.edit_roles'), 'moderation_roles'),
       ),
     );
+  } else if (category === 'thread_vote') {
+    const setting = session.draft.threadVote;
+    embed.addFields(
+      { name: t('parameter.thresholdMode'), value: t(`threshold_mode.${setting.thresholdMode}`) },
+      { name: t('parameter.threshold'), value: String(setting.threshold) },
+      { name: t('parameter.activeRatioPercent'), value: `${setting.activeRatioPercent}%` },
+      { name: t('parameter.voteWindowMinutes'), value: String(setting.voteWindowMinutes) },
+      {
+        name: t('parameter.voterRoleIds'),
+        value: setting.voterRoleIds.length
+          ? summarizeSettingsList(
+              setting.voterRoleIds.map((id) =>
+                (availableRoleIds?.has(id) ?? true) ? `<@&${id}>` : t('hidden_resource'),
+              ),
+              t,
+            )
+          : t('mode.everyone'),
+      },
+      { name: t('threshold_note_title'), value: t('thread_vote_threshold_note') },
+    );
+    edit('thread_vote');
   } else if (category === 'auto_reply' || category === 'social') {
     const fields =
       category === 'auto_reply' ? session.draft.autoReply : session.draft.socialPreview;

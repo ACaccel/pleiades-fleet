@@ -91,6 +91,16 @@ their existing controls; feed and earthquake background posts still use the
 deployment language. See [server settings](tomori-settings.md) for migration,
 permissions and recovery details.
 
+## Thread vote bans
+
+Deploying Tomori or Nijika upgrades stored server settings to version 6 on read,
+turning the new `thread_vote` switch on with default
+[thread vote preferences](tomori-settings.md#thread-vote-preferences). Rolling
+back stops server settings from loading until this release is restored.
+Run `npm run register -t <bot>` to publish `/thread voteban`; the command takes
+effect only on a bot whose `config.json` enables `thread_moderation` and lists
+`thread`. Thread votes use the same `moderation_votes` collection as `/ban_user`.
+
 ## Server settings schema version 5 and persisted votes
 
 Deploying Tomori or Nijika upgrades stored server settings to version 5 on read.

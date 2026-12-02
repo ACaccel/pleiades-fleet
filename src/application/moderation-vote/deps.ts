@@ -15,13 +15,17 @@ export interface ModerationVoteDeps {
   readonly client: Client;
   /** The application ID votes are recorded under. */
   readonly botId: string;
-  readonly registry: GuildLookup<'moderationVote'>;
+  readonly registry: GuildLookup<'moderationVote' | 'threadModeration'>;
   readonly jobMap: Map<string, Job>;
   readonly logger: Logger;
   readonly translator: Translator | undefined;
   readonly settings: GuildSettingsRuntime | undefined;
   /** How results name this bot; read when they are posted, inside the guild's locale. */
   readonly personaName: () => string;
+  /** Configured bot admins, who are protected from and may cancel thread votes. */
+  readonly isAdmin: (userId: string) => boolean;
+  /** Whether this bot enforces thread moderation at all. */
+  readonly threadModerationEnabled: boolean;
   readonly now?: () => number;
 }
 

@@ -123,6 +123,8 @@ export class Nijika extends BaseBot<NijikaConfig> {
         botId: clientId,
         settings: this.guildSettings,
         personaName: () => this.personaName,
+        isAdmin: (userId) => this.isAdmin(userId),
+        threadModerationEnabled: this.threadModerationEnabled,
       }),
     );
     this.use(createActivityPlugin());

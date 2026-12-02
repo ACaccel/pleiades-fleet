@@ -15,4 +15,6 @@ export const buildModerationVoteDepsFromBot = (bot: BaseBot): ModerationVoteDeps
   translator: bot.translator,
   settings: bot.guildSettings,
   personaName: () => bot.personaName,
+  isAdmin: (userId) => bot.isAdmin(userId),
+  threadModerationEnabled: bot.threadModerationEnabled,
 });

@@ -3,8 +3,12 @@
  * tests. It mirrors the Mongo repository's conditional state changes so
  * double-judgement guards can be exercised without a database.
  */
-import { ok } from '../../src/core/result';
+import type { DatabaseError } from '../../src/core/errors';
+import { ok, type Result } from '../../src/core/result';
 import type {
+  BallotChoice,
+  BallotOutcome,
+  CreateModerationVoteOutcome,
   ModerationVote,
   ModerationVoteRepo,
   NewModerationVote,
@@ -18,11 +22,77 @@ export class FakeModerationVoteRepo implements ModerationVoteRepo {
   }
 
   public async create(vote: NewModerationVote) {
-    this.votes.set(vote.id, { ...vote, messageId: null, status: 'open' });
-    return ok(undefined);
+    if (vote.kind === 'thread_ban') {
+      const open = [...this.votes.values()].filter(
+        (entry) =>
+          entry.kind === 'thread_ban' &&
+          entry.botId === vote.botId &&
+          entry.channelId === vote.channelId &&
+          (entry.status === 'open' || entry.status === 'judging'),
+      );
+      if (open.some((entry) => entry.targetId === vote.targetId))
+        return ok<CreateModerationVoteOutcome>('target_busy');
+      if (open.some((entry) => entry.initiatorId === vote.initiatorId))
+        return ok<CreateModerationVoteOutcome>('initiator_busy');
+    }
+    this.votes.set(vote.id, {
+      ...vote,
+      messageId: null,
+      status: 'open',
+      ...(vote.kind === 'thread_ban' ? { ballots: {} } : {}),
+    });
+    return ok<CreateModerationVoteOutcome>('created');
   }
 
-  public async bindMessage(botId: string, id: string, messageId: string) {
+  public async find(botId: string, id: string) {
+    const vote = this.votes.get(id);
+    return ok(vote?.botId === botId ? vote : undefined);
+  }
+
+  public async castBallot(
+    botId: string,
+    id: string,
+    userId: string,
+    choice: BallotChoice,
+    now: number,
+  ) {
+    const vote = this.votes.get(id);
+    if (
+      !vote ||
+      vote.botId !== botId ||
+      vote.kind !== 'thread_ban' ||
+      vote.status !== 'open' ||
+      vote.endsAt <= now
+    )
+      return ok<BallotOutcome>({ status: 'closed' });
+    const ballots = { ...(vote.ballots ?? {}) };
+    const retracted = ballots[userId] === choice;
+    if (retracted) delete ballots[userId];
+    else ballots[userId] = choice;
+    const updated: ModerationVote = { ...vote, ballots };
+    this.votes.set(id, updated);
+    return ok<BallotOutcome>({ status: retracted ? 'retracted' : 'cast', vote: updated });
+  }
+
+  public async hasRecentFailure(botId: string, channelId: string, targetId: string, since: number) {
+    return ok(
+      [...this.votes.values()].some(
+        (vote) =>
+          vote.botId === botId &&
+          vote.kind === 'thread_ban' &&
+          vote.channelId === channelId &&
+          vote.targetId === targetId &&
+          vote.status === 'failed' &&
+          (vote.closedAt ?? 0) >= since,
+      ),
+    );
+  }
+
+  public async bindMessage(
+    botId: string,
+    id: string,
+    messageId: string,
+  ): Promise<Result<boolean, DatabaseError>> {
     const vote = this.votes.get(id);
     if (!vote || vote.botId !== botId || vote.messageId !== null) return ok(false);
     this.votes.set(id, { ...vote, messageId });

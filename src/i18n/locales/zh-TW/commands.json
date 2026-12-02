@@ -364,6 +364,14 @@
             "description": "申請原因（1–1000 字）"
           }
         }
+      },
+      "voteban": {
+        "description": "發起投票，透過此 bot 禁止成員在此討論串發言",
+        "options": {
+          "user": {
+            "description": "投票對象"
+          }
+        }
       }
     },
     "groups": {

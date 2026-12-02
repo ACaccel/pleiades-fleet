@@ -48,6 +48,7 @@ export type PanelModalContext =
   | 'social'
   | 'moderation'
   | 'moderation_roles'
+  | 'thread_vote'
   | 'earthquake'
   | `scope_${GuildFeature}`
   | `entertainment_${EntertainmentCommand}`;
@@ -61,6 +62,7 @@ export const parseModalContext = (value: string): PanelModalContext | undefined 
       'social',
       'moderation',
       'moderation_roles',
+      'thread_vote',
       'earthquake',
     ].includes(value)
   )
@@ -339,6 +341,29 @@ export const buildPanelModal = (
         t('parameter.durationMinutes'),
       ).setDescription(t('duration_range')),
     );
+  } else if (context === 'thread_vote') {
+    labels.push(
+      thresholdMode(setting.threadVote.thresholdMode, t),
+      text('threshold', setting.threadVote.threshold, t('parameter.threshold')).setDescription(
+        t('threshold_range'),
+      ),
+      text(
+        'ratio',
+        setting.threadVote.activeRatioPercent,
+        t('parameter.activeRatioPercent'),
+      ).setDescription(t('active_ratio_range')),
+      text(
+        'window',
+        setting.threadVote.voteWindowMinutes,
+        t('parameter.voteWindowMinutes'),
+      ).setDescription(t('vote_window_minutes_range')),
+      roles(
+        'voter_roles',
+        t('parameter.voterRoleIds'),
+        setting.threadVote.voterRoleIds,
+        resources,
+      ).setDescription(t('voter_roles_hint')),
+    );
   } else if (context === 'moderation_roles') {
     labels.push(
       roles(
@@ -421,9 +446,15 @@ export const applyPanelModal = (
   capabilities: OperatorCapabilities,
 ): void => {
   if (
-    ['access', 'channels', 'general', 'moderation', 'moderation_roles', 'earthquake'].includes(
-      context,
-    ) &&
+    [
+      'access',
+      'channels',
+      'general',
+      'moderation',
+      'moderation_roles',
+      'thread_vote',
+      'earthquake',
+    ].includes(context) &&
     !manager
   )
     throw new GuildSettingsError('forbidden');
@@ -509,6 +540,20 @@ export const applyPanelModal = (
     );
     draft.moderationVote.durationMinutes = numeric(
       interaction.fields.getTextInputValue('duration'),
+    );
+  } else if (context === 'thread_vote') {
+    draft.threadVote.thresholdMode = choice(
+      interaction,
+      'threshold_mode',
+      VOTE_THRESHOLD_MODES,
+    ) as VoteThresholdMode;
+    draft.threadVote.threshold = numeric(interaction.fields.getTextInputValue('threshold'));
+    draft.threadVote.activeRatioPercent = numeric(interaction.fields.getTextInputValue('ratio'));
+    draft.threadVote.voteWindowMinutes = numeric(interaction.fields.getTextInputValue('window'));
+    draft.threadVote.voterRoleIds = modalResourceValues(
+      interaction,
+      'voter_roles',
+      ComponentType.RoleSelect,
     );
   } else if (context === 'moderation_roles') {
     draft.moderationVote.voterRoleIds = modalResourceValues(
