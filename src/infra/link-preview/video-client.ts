@@ -1,11 +1,10 @@
 import { promises as dnsPromises } from 'node:dns';
 import https from 'node:https';
-import type { LookupFunction } from 'node:net';
 import { Readable } from 'node:stream';
 
 import axios from 'axios';
 
-import { createBoundedLookup, isUnsafeRedirectHost, type AddressResolver } from './og-client';
+import { createPublicAddressLookup, isUnsafeRedirectHost } from './og-client';
 
 export interface PreviewVideo {
   readonly data: Buffer;
@@ -13,16 +12,7 @@ export interface PreviewVideo {
 }
 
 /** Validate the addresses actually used by the socket, including redirect hosts. */
-export const createVideoLookup = (resolver: AddressResolver): LookupFunction => {
-  const check = (addresses: string[]): string[] => {
-    if (addresses.some(isUnsafeRedirectHost)) throw new Error('Unsafe video address');
-    return addresses;
-  };
-  return createBoundedLookup({
-    resolve4: async (hostname) => check(await resolver.resolve4(hostname)),
-    resolve6: async (hostname) => check(await resolver.resolve6(hostname)),
-  });
-};
+export const createVideoLookup = createPublicAddressLookup;
 
 const agent = new https.Agent({
   keepAlive: true,
