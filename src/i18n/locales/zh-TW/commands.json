@@ -77,29 +77,6 @@
   "menu_delete_msg": {
     "name": "刪除這則 bot 訊息"
   },
-  "random_restaurant": {
-    "description": "隨機推薦餐廳(台北/部分新北地區)",
-    "options": {
-      "type": {
-        "description": "餐廳種類"
-      },
-      "name_keyword": {
-        "description": "餐廳名稱關鍵字"
-      },
-      "address_keyword": {
-        "description": "餐廳地址關鍵字"
-      },
-      "budget": {
-        "description": "預算上限(新台幣)"
-      },
-      "min_rating": {
-        "description": "最低評分(0-5,可有小數)"
-      },
-      "max_rating": {
-        "description": "最高評分(0-5,可有小數)"
-      }
-    }
-  },
   "roll_call": {
     "description": "點名成員、身分組或活動參加者,被點到的人按按鈕簽到",
     "options": {

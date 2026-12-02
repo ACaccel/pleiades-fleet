@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ENTERTAINMENT_COMMANDS,
   FEATURES,
+  GUILD_SETTINGS_SCHEMA_VERSION,
   defaultGuildSettings,
   guildSettingsSchema,
   normalizeGuildSettings,
@@ -89,6 +90,32 @@ describe('guild settings v2 model', () => {
       normalizeGuildSettings({
         ...old,
         autoReply: { ...old.autoReply, unknown: true },
+      }),
+    ).toThrow();
+  });
+  it('ignores the retired random_restaurant preference at every stored version', () => {
+    const base = defaultGuildSettings(capabilities);
+    const stored = {
+      ...base,
+      entertainment: {
+        ...base.entertainment,
+        gay: { enabled: false, cooldownSeconds: 5 },
+        random_restaurant: { enabled: false, cooldownSeconds: 30 },
+      },
+    };
+    for (const normalized of [
+      normalizeGuildSettings(stored),
+      upgradeGuildSettings(GUILD_SETTINGS_SCHEMA_VERSION, stored),
+      upgradeGuildSettings(9, stored),
+    ]) {
+      expect(normalized.entertainment).not.toHaveProperty('random_restaurant');
+      expect(normalized.entertainment.gay).toEqual({ enabled: false, cooldownSeconds: 5 });
+    }
+    expect(stored.entertainment.random_restaurant.cooldownSeconds).toBe(30);
+    expect(() =>
+      normalizeGuildSettings({
+        ...stored,
+        entertainment: { ...stored.entertainment, unknown_command: { enabled: true } },
       }),
     ).toThrow();
   });

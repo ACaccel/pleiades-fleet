@@ -67,7 +67,6 @@
     "menu_get_sticker",
     "menu_give_score",
     "menu_delete_msg",
-    "random_restaurant",
     "reply",
     "role",
     "roll_call",
@@ -128,9 +127,6 @@
   },
   "auto_reply": {
     "globalLuckyProbability": 0.005
-  },
-  "random_restaurant": {
-    "apiUrl": "https://food-api-kappa-hazel.vercel.app/recommend"
   },
   "temp_role": {
     "maxActivePerMember": 3

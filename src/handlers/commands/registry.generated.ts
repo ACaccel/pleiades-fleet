@@ -23,14 +23,13 @@ import { default as Handler_15 } from './menu_delete_msg';
 import { default as Handler_16 } from './menu_get_avatar';
 import { default as Handler_17 } from './menu_get_sticker';
 import { default as Handler_18 } from './menu_give_score';
-import { default as Handler_19 } from './random_restaurant';
-import { default as Handler_20 } from './reply';
-import { default as Handler_21 } from './role';
-import { default as Handler_22 } from './roll_call';
-import { default as Handler_23 } from './settings';
-import { default as Handler_24 } from './talk';
-import { default as Handler_25 } from './thread';
-import { default as Handler_26 } from './traffic';
+import { default as Handler_19 } from './reply';
+import { default as Handler_20 } from './role';
+import { default as Handler_21 } from './roll_call';
+import { default as Handler_22 } from './settings';
+import { default as Handler_23 } from './talk';
+import { default as Handler_24 } from './thread';
+import { default as Handler_25 } from './traffic';
 export const COMMAND_REGISTRY = {
   activity: Handler_0,
   ai: Handler_1,
@@ -51,12 +50,11 @@ export const COMMAND_REGISTRY = {
   menu_get_avatar: Handler_16,
   menu_get_sticker: Handler_17,
   menu_give_score: Handler_18,
-  random_restaurant: Handler_19,
-  reply: Handler_20,
-  role: Handler_21,
-  roll_call: Handler_22,
-  settings: Handler_23,
-  talk: Handler_24,
-  thread: Handler_25,
-  traffic: Handler_26,
+  reply: Handler_19,
+  role: Handler_20,
+  roll_call: Handler_21,
+  settings: Handler_22,
+  talk: Handler_23,
+  thread: Handler_24,
+  traffic: Handler_25,
 } as const satisfies Readonly<Record<string, new () => Command>>;

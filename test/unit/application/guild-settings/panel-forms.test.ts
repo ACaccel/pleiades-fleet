@@ -275,12 +275,11 @@ describe('settings form semantics', () => {
     const commands = applied(form('entertainment-commands'), {
       commands: ['gay', 'give_score', 'menu_get_avatar'],
     });
-    expect(commands.entertainment.random_restaurant.enabled).toBe(false);
+    expect(commands.entertainment.menu_give_score.enabled).toBe(false);
     expect(commands.entertainment.gay.enabled).toBe(true);
     const slash = applied(form('entertainment-slash'), {
       gay: '30',
       give_score: '0',
-      random_restaurant: '0',
     });
     expect(slash.entertainment.gay.cooldownSeconds).toBe(30);
     expect(slash.entertainment.menu_get_avatar.cooldownSeconds).toBe(0);

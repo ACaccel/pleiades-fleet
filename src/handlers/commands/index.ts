@@ -61,7 +61,12 @@ export const registerCommands = async (bot: BaseBot): Promise<void> => {
   for (const name of bot.config.commands) {
     try {
       const newCommand = createCommand(name);
-      if (newCommand === undefined || newCommand === null) continue;
+      if (newCommand === undefined || newCommand === null) {
+        // A retired or misspelled name must not stop the bot; say so, since
+        // the command is otherwise silently absent.
+        bot.logger?.warn({ command: name }, 'Skipping unknown command in config.commands.');
+        continue;
+      }
       newCommand.validateBotConfig?.(bot.config);
       newCommand.applyBotConfig?.(bot.config);
       // Key by the *localised* command name so the map key

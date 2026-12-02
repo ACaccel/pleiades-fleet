@@ -300,7 +300,6 @@
       "menu_get_sticker": "顯示訊息中的貼圖與自訂表情(包含轉發的訊息),並提供原始檔連結。",
       "menu_give_score": "純娛樂,幫一則訊息打 0-10 分,同一則訊息當天分數固定。",
       "menu_delete_msg": "刪除這個 bot 發的訊息。觸發那則訊息的人、被它回覆的人、能管理訊息的成員與 bot 管理員可以使用；帶有功能按鈕(翻頁除外)的訊息只有後兩者能刪。私訊中可以刪除任何 bot 訊息。",
-      "random_restaurant": "依條件隨機推薦台北與部分新北的餐廳。",
       "reply": "`add` 新增後,有人發出與關鍵字**完全相同**的訊息時 bot 會回覆;關鍵字填 `[*]` 代表 bot 偶爾隨機插話。回覆內容不會 tag 任何人。`delete` 只能刪除自己新增的回覆,能管理訊息的成員可刪除全部。",
       "role": "`panel` 張貼身分組領取按鈕(需管理身分組權限,只能放低於你和 bot 的一般身分組);`temp` 建立會自動過期的通知身分組,每人同時最多 3 個;`sync` 依 MEE6 等級同步等級身分組(需管理身分組權限),每 10 分鐘最多一次,且只在有設定等級身分組的 bot 提供。",
       "roll_call": "點名 `users`、`role` 或某個 `activity` 的參加者(上限 50 人,不能點 @everyone)。被點到的人按「簽到」;`deadline` 到期或發起人按「結束點名」後會列出缺席者。從活動發起的點名,出席人數會顯示在活動訊息上。",
@@ -350,17 +349,6 @@
     "header": "輸入:{{keyword}} 的回覆:\n",
     "empty": "這個伺服器還沒有自動回覆",
     "keywords_header": "自動回覆關鍵字(共 {{count}} 則回覆,括號內為回覆數):"
-  },
-  "random_restaurant": {
-    "midnight": "現在半夜 餐廳都關門了啦🈹",
-    "no_match": "找不到符合您條件的餐廳呢",
-    "no_description": "沒有描述",
-    "description": "「{{message}}」\n\n{{priceLine}}{{addressLine}}{{phoneLine}}{{mapLine}}",
-    "price_line": "價位:{{price}}\n",
-    "address_line": "地址:{{address}}\n",
-    "phone_line": "電話:{{phone}}\n",
-    "map_line": "地圖:{{map}}",
-    "failed": "唔...餐廳抽取失敗了,稍後再試一次看看吧!(錯誤代碼:{{traceId}})"
   },
   "role_message": {
     "no_permission": "你沒有權限發送身分組領取訊息",
@@ -1535,7 +1523,6 @@
     "entertainment_command": {
       "gay": "運勢 /gay",
       "give_score": "評分 /give_score",
-      "random_restaurant": "餐廳推薦 /random_restaurant",
       "menu_author_avatar": "訊息作者的頭像",
       "menu_get_avatar": "取得頭像",
       "menu_get_sticker": "取得貼圖",

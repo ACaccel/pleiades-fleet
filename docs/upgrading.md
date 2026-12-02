@@ -1,5 +1,22 @@
 # Upgrade notes
 
+## `/random_restaurant` removal
+
+The command's upstream recommendation service returns HTTP 500 for every request,
+so `/random_restaurant` is removed, along with its `random_restaurant.apiUrl`
+setting and its entertainment switch and cooldown in `/settings`.
+
+1. Remove `random_restaurant` from each bot's `commands` and delete the
+   `random_restaurant` block from `config.json`. A bot that still lists it starts
+   normally and logs a warning that the command name is unknown, but
+   `npm run register` stops with `Unknown command in config.commands` until the
+   name is removed.
+2. Deploy, then run `npm run register` (one bot: `npm run register -t <bot>`) so
+   Discord drops the command.
+3. No database change is needed. Stored server settings that still contain a
+   `random_restaurant` preference keep loading; it is ignored and dropped at the
+   next save, and the schema version stays at 10, so rollback needs no restore.
+
 ## `/role sync` permission and availability
 
 - **Who.** `/role sync` needs **Manage Roles** or a configured bot admin; other

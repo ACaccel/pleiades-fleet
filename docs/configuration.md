@@ -168,10 +168,9 @@ Plugin settings are validated at startup; strict schemas reject unknown keys.
 | `bug_report.hub`                | nijika, tomori | Required for `/bug_report`: `guildId` and forum `channelId` receiving every ticket         |
 | `bug_report.tags`               | nijika, tomori | Optional forum tag names for `bug`, `suggestion`, `other`, `open`, `in_progress`, `closed` |
 | `auto_reply`                    | nijika, tomori | Random `[*]` reply probability; `globalLuckyProbability` defaults to `0.005`               |
-| `random_restaurant.apiUrl`      | nijika, tomori | Absolute HTTP(S) recommendation endpoint                                                   |
 | `notificationRoutes`            | konata         | Named [notification relay](#notification-relay-api) destinations; default none             |
 
-Invalid role or restaurant settings disable the affected command.
+An invalid `level_roles` block disables `/role sync`.
 
 `/bug_report` posts each ticket in the `bug_report.hub` forum, which may sit in a
 guild the bot does not otherwise serve. The bot must be a member there with View

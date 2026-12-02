@@ -70,7 +70,7 @@ Every bot shares the framework capabilities:
   up to 30 days ahead, and edit, reschedule or delete it later. Scheduled posts
   survive restarts.
 - **Community tools.** Giveaways, activities, temporary notification roles,
-  role-claim messages, level roles and restaurant picks. `/give_score` (also a
+  role-claim messages, and level roles. `/give_score` (also a
   message menu) and `/gay` give daily readings in the bot's configured time zone, with member and
   pair options and mention-safe replies. [`/gay`](docs/fun-readings.md) optionally uses archived
   activity and mutual interactions, with bounded queries and stored daily results.
@@ -175,7 +175,7 @@ toggle button beside it.
 | Activity reports  | `/traffic overview`, `channel`, `me`, `user`, `apps`, `emoji`, `sticker`                                                 |
 | Server and roles  | `/role`, `/level_detail`, `/roll_call`, `/ban_user`                                                                      |
 | Bot persona       | `/talk`, `/change_avatar` (Manage Server)                                                                                |
-| Utilities and fun | `/help`, `/bug_report`, `/random_restaurant`, `/give_score`, `/gay`                                                      |
+| Utilities and fun | `/help`, `/bug_report`, `/give_score`, `/gay`                                                                            |
 | Administration    | `/db stats`, `schema`, `list`, `get` (nijika only)                                                                       |
 | Context menus     | Get avatar (from a member or a message author), get sticker, score a message, delete a bot message                       |
 

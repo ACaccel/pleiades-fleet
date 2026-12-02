@@ -77,29 +77,6 @@
   "menu_delete_msg": {
     "name": "Delete bot message"
   },
-  "random_restaurant": {
-    "description": "Random restaurant picker (Taipei / parts of New Taipei)",
-    "options": {
-      "type": {
-        "description": "Restaurant type"
-      },
-      "name_keyword": {
-        "description": "Restaurant name keyword"
-      },
-      "address_keyword": {
-        "description": "Restaurant address keyword"
-      },
-      "budget": {
-        "description": "Maximum budget (TWD)"
-      },
-      "min_rating": {
-        "description": "Minimum rating (0-5, decimals allowed)"
-      },
-      "max_rating": {
-        "description": "Maximum rating (0-5, decimals allowed)"
-      }
-    }
-  },
   "roll_call": {
     "description": "Call members, a role or an activity's participants; called members check in with a button",
     "options": {

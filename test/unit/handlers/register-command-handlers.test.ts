@@ -39,7 +39,7 @@ vi.mock('../../../src/handlers/commands/registry.generated', async () => {
       super('needs_config');
     }
     public override validateBotConfig(): void {
-      throw new Error('random_restaurant.apiUrl is required');
+      throw new Error('bug_report.hub is required');
     }
   }
 
@@ -75,7 +75,7 @@ const buildBot = (commands: readonly string[] | undefined) => {
     config: commands === undefined ? {} : { commands: [...commands] },
     commandHandlers: new Map<string, Command>(),
   });
-  return { bot, error: logger.error };
+  return { bot, logger, error: logger.error };
 };
 
 describe('registerCommands', () => {
@@ -88,6 +88,18 @@ describe('registerCommands', () => {
     expect([...bot.commandHandlers.keys()].sort()).toEqual(['good_one', 'good_two']);
     // Error level, not the previous info-level system line.
     expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns about and skips a command name that matches no handler', async () => {
+    const { bot, logger } = buildBot(['good_one', 'random_restaurant']);
+
+    await registerCommands(bot);
+
+    expect([...bot.commandHandlers.keys()]).toEqual(['good_one']);
+    expect(logger.warn).toHaveBeenCalledWith(
+      { command: 'random_restaurant' },
+      'Skipping unknown command in config.commands.',
+    );
   });
 
   it('narrows a command to the bot configuration before keeping it', async () => {
@@ -105,7 +117,7 @@ describe('registerCommands', () => {
 
     const logged = (error.mock.calls[0] as [{ err: Error }])[0].err;
     expect(logged.message).toMatch(/Failed to register command needs_config/);
-    expect((logged.cause as Error).message).toMatch(/apiUrl is required/);
+    expect((logged.cause as Error).message).toMatch(/hub is required/);
   });
 
   it('does nothing when the personality lists no commands', async () => {

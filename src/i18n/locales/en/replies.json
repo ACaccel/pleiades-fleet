@@ -300,7 +300,6 @@
       "menu_get_sticker": "Shows a message's stickers and custom emoji, including forwarded ones, with links to the files.",
       "menu_give_score": "Scores a message for fun; each message keeps its score for the day.",
       "menu_delete_msg": "Deletes a message this bot sent. Available to the member who triggered it, the member it replies to, members who manage messages and bot admins; messages with feature buttons (other than page turns) are left to the last two. In DMs, any bot message can be deleted.",
-      "random_restaurant": "Suggests a random restaurant in Taipei and parts of New Taipei.",
       "reply": "After `add`, the bot answers any message **exactly** matching the keyword; the keyword `[*]` makes the bot interject at random. Replies never ping anyone. `delete` removes your own pairs; members who manage messages can remove any.",
       "role": "`panel` posts role buttons (requires Manage Roles; only ordinary roles below you and the bot); `temp` creates notification roles that expire, up to three active per member; `sync` syncs MEE6 level roles (requires Manage Roles), at most once every ten minutes, and is offered only where level roles are configured.",
       "roll_call": "Call `users`, a `role`, or an `activity`'s participants (up to 50; no @everyone). Called members press Check in; when the `deadline` passes or the caller closes it, absentees are listed. A roll call taken from an activity shows its attendance on the activity post.",
@@ -350,17 +349,6 @@
     "header": "Replies for input: {{keyword}}:\n",
     "empty": "This server has no auto-replies yet.",
     "keywords_header": "Auto-reply keywords ({{count}} replies; reply counts in parentheses):"
-  },
-  "random_restaurant": {
-    "midnight": "It's the middle of the night — the restaurants are all closed 🈹",
-    "no_match": "No restaurants found matching your criteria.",
-    "no_description": "No description.",
-    "description": "\"{{message}}\"\n\n{{priceLine}}{{addressLine}}{{phoneLine}}{{mapLine}}",
-    "price_line": "Price: {{price}}\n",
-    "address_line": "Address: {{address}}\n",
-    "phone_line": "Phone: {{phone}}\n",
-    "map_line": "Map: {{map}}",
-    "failed": "Hmm... the restaurant pick failed. Give it another try later! (error code: {{traceId}})"
   },
   "role_message": {
     "no_permission": "You do not have permission to send a role-claim message.",
@@ -1535,7 +1523,6 @@
     "entertainment_command": {
       "gay": "Fortune /gay",
       "give_score": "Score /give_score",
-      "random_restaurant": "Restaurant /random_restaurant",
       "menu_author_avatar": "Message author's avatar",
       "menu_get_avatar": "Get avatar",
       "menu_get_sticker": "Get sticker",

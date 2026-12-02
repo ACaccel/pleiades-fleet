@@ -132,7 +132,7 @@ interface CommandChoice {
    * may omit it and let {@link localizeCommandConfig} fill it from
    * `commands:<cmd>.options.<opt>.choices.<value>`. Handlers whose
    * choice list is sourced from a colocated data file (e.g.
-   * `change_avatar`, `random_restaurant`) set it directly.
+   * `change_avatar`) set it directly.
    */
   name?: string;
   value: string;

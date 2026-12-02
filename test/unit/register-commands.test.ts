@@ -63,12 +63,12 @@ describe('buildCommandsFromConfig', () => {
   it('skips a command whose bot-config block is invalid', () => {
     const logger = { warn: vi.fn() };
 
-    // `random_restaurant` requires a `random_restaurant.apiUrl` block.
-    const body = buildCommandsFromConfig(['help', 'random_restaurant'], translator, {}, logger);
+    // `bug_report` requires a `bug_report.hub` block.
+    const body = buildCommandsFromConfig(['help', 'bug_report'], translator, {}, logger);
 
     expect(namesOf(body)).toEqual(['help']);
     expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ command: 'random_restaurant' }),
+      expect.objectContaining({ command: 'bug_report' }),
       expect.any(String),
     );
   });
