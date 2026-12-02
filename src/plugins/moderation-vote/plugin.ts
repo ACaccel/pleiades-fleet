@@ -1,12 +1,14 @@
 /**
  * ModerationVotePlugin — reschedules persisted moderation votes on startup
  * and guild database recovery, through the service the `/ban_user` and
- * `/thread voteban` handlers share in `application/moderation-vote`.
+ * `/thread voteban` handlers share in `application/moderation-vote`, and
+ * drops pending vote-card redraws on shutdown.
  */
 import { TOKENS } from '../../bot/tokens';
 import type { GuildSettingsRuntime } from '../../core/guild-settings';
 import type { Plugin, PluginRuntimeContext } from '../../core/plugin';
 import type { ModerationVoteDeps } from '../../application/moderation-vote/deps';
+import { VOTE_CARD_PREFIX } from '../../application/moderation-vote/card-refresh';
 import { rebootModerationVotes } from '../../application/moderation-vote/service';
 
 const PLUGIN_ID = 'moderation-vote';
@@ -29,6 +31,7 @@ export const createModerationVotePlugin = (options: ModerationVotePluginOptions)
         botId: options.botId,
         registry: ctx.resolve(TOKENS.GuildRegistry),
         jobMap: ctx.resolve(TOKENS.JobMap),
+        cardRefresher: ctx.resolve(TOKENS.CardRefresher),
         logger: ctx.logger,
         translator: ctx.translator,
         settings: options.settings,
@@ -49,5 +52,9 @@ export const createModerationVotePlugin = (options: ModerationVotePluginOptions)
     version: PLUGIN_VERSION,
     onReady: (ctx) => rebuild(ctx),
     onGuildDatabaseReady: (ctx, guildId) => rebuild(ctx, guildId),
+    // Pending card redraws are in memory only; the next ballot or the judgement redraws.
+    onShutdown: async (ctx) => {
+      ctx.resolve(TOKENS.CardRefresher).cancelAll(VOTE_CARD_PREFIX);
+    },
   };
 };

@@ -3,6 +3,10 @@ import type { BaseBot } from '@bot';
 import { unwrap } from '@core/result';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { v2Edit } from '../../../infra/discord/v2';
+import {
+  requestVoteCardRefresh,
+  settleVoteCard,
+} from '../../../application/moderation-vote/card-refresh';
 import { cancelModerationVote } from '../../../application/moderation-vote/service';
 import { isEligibleVoter, rawTally } from '../../../application/moderation-vote/ballots';
 import { buildThreadVoteCard } from '../../../application/moderation-vote/thread-vote-view';
@@ -14,7 +18,9 @@ const ID = /^thread_vote\|(yes|no|cancel)\|([a-f0-9]{24})$/;
 /**
  * Ballot and cancel buttons on a `/thread voteban` card. Voting is open to
  * eligible members until the deadline; the thread owner, delegated managers,
- * bot admins and the initiator may cancel.
+ * bot admins and the initiator may cancel. A ballot is answered privately at
+ * once and the card's tally follows in a coalesced redraw; a cancellation
+ * redraws the card as its closing edit.
  */
 export default class thread_vote extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
@@ -43,6 +49,7 @@ export default class thread_vote extends ButtonHandler {
         return;
       }
       const userId = interaction.user.id;
+      const deps = buildModerationVoteDepsFromBot(bot);
       if (action === 'cancel') {
         const allowed =
           userId === vote.initiatorId ||
@@ -53,14 +60,18 @@ export default class thread_vote extends ButtonHandler {
           await respond('voteban_cancel_forbidden');
           return;
         }
-        if (!(await cancelModerationVote(buildModerationVoteDepsFromBot(bot), vote))) {
+        if (!(await cancelModerationVote(deps, vote))) {
           await respond('voteban_closed');
           return;
         }
-        await interaction.update(
-          v2Edit([
-            buildThreadVoteCard(bot.translator, vote, { ...rawTally(vote), status: 'cancelled' }),
-          ]),
+        // Acknowledge before waiting for a redraw in flight.
+        await interaction.deferUpdate();
+        await settleVoteCard(deps, vote.id, () =>
+          interaction.editReply(
+            v2Edit([
+              buildThreadVoteCard(bot.translator, vote, { ...rawTally(vote), status: 'cancelled' }),
+            ]),
+          ),
         );
         return;
       }
@@ -90,16 +101,12 @@ export default class thread_vote extends ButtonHandler {
         await respond('voteban_closed');
         return;
       }
-      await interaction.update(v2Edit([buildThreadVoteCard(bot.translator, outcome.vote)]));
-      await interaction.followUp({
-        content:
-          bot.translator?.t(
-            outcome.status === 'retracted'
-              ? 'replies:thread_moderation.voteban_retracted'
-              : `replies:thread_moderation.voteban_cast_${choice}`,
-          ) ?? '',
-        flags: MessageFlags.Ephemeral,
-      });
+      requestVoteCardRefresh(deps, interaction.guildId, vote.id, (latest) =>
+        buildThreadVoteCard(bot.translator, latest),
+      );
+      await respond(
+        outcome.status === 'retracted' ? 'voteban_retracted' : `voteban_cast_${choice}`,
+      );
     } catch (error) {
       await replyForError(
         interaction,

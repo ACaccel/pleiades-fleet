@@ -21,7 +21,7 @@ import { v2Edit, v2Message } from '../../infra/discord/v2';
 import type { GiveawayDoc } from '../../persistence/schemas/giveaway.schema';
 import { renderGiveaway, type GiveawayCardState } from './giveaway-view';
 
-import { JobManager, retryWithBackoff } from '@core/scheduling';
+import { JobManager, retryWithBackoff, type CardRefresher } from '@core/scheduling';
 import { opsRecoveryFailedMessage } from '../ops/status-notice';
 
 export interface GiveawayDeps {
@@ -30,9 +30,14 @@ export interface GiveawayDeps {
   readonly jobMap: Map<string, Job>;
   readonly logger: Logger;
   readonly translator: Translator | undefined;
+  readonly cardRefresher: CardRefresher;
 }
 
 export const giveawayJobKey = (message_id: string): string => `giveaway:${message_id}`;
+
+/** Card-refresher keys of giveaway cards; the plugin drops them by this prefix on shutdown. */
+export const GIVEAWAY_CARD_PREFIX = 'giveaway-card:';
+const giveawayCardKey = (message_id: string): string => `${GIVEAWAY_CARD_PREFIX}${message_id}`;
 
 /**
  * Outcome of {@link scheduleGiveaway} — the deferred draw that runs when
@@ -202,15 +207,16 @@ export const scheduleGiveaway = async (
     },
   });
 
-  await editCard(deps, message, giveaway, {
-    kind: 'ended',
-    winners: winners.map((w) => w.id),
-  }).catch((error: unknown) =>
-    deps.logger.warn(
-      { err: error, guildId: guild_id, messageId: message_id },
-      'could not mark giveaway ended',
-    ),
-  );
+  await deps.cardRefresher
+    .settle(giveawayCardKey(message_id), () =>
+      editCard(deps, message, giveaway, { kind: 'ended', winners: winners.map((w) => w.id) }),
+    )
+    .catch((error: unknown) =>
+      deps.logger.warn(
+        { err: error, guildId: guild_id, messageId: message_id },
+        'could not mark giveaway ended',
+      ),
+    );
 
   const deleteResult = await repos.giveaway.deleteByMessageId(message_id);
   if (!deleteResult.ok) throw deleteResult.error;
@@ -255,11 +261,13 @@ const markAnnouncementCancelled = async (
   giveaway: GiveawayDoc,
 ): Promise<void> => {
   try {
-    const message = await fetchCard(deps, guild, giveaway);
-    if (message === null) return;
-    await editCard(deps, message, giveaway, { kind: 'cancelled' });
-    // Giveaways posted before the entry button carry 🎉 reactions.
-    await message.reactions.removeAll().catch(() => undefined);
+    await deps.cardRefresher.settle(giveawayCardKey(giveaway.message_id), async () => {
+      const message = await fetchCard(deps, guild, giveaway);
+      if (message === null) return;
+      await editCard(deps, message, giveaway, { kind: 'cancelled' });
+      // Giveaways posted before the entry button carry 🎉 reactions.
+      await message.reactions.removeAll().catch(() => undefined);
+    });
   } catch (error) {
     deps.logger.warn(
       { err: error, guildId: guild.id, messageId: giveaway.message_id },
@@ -280,12 +288,33 @@ const fetchCard = async (
   return channel.messages.fetch(giveaway.message_id);
 };
 
+/**
+ * Redraw an open card from the stored record. A record that is gone or past
+ * its end time belongs to the draw or the cancellation, which edit the card
+ * themselves, so it is left alone.
+ */
+const redrawOpenCard = async (
+  deps: GiveawayDeps,
+  guildId: string,
+  messageId: string,
+): Promise<void> => {
+  const repos = deps.registry.getRepos(guildId);
+  const guild = deps.client.guilds.cache.get(guildId);
+  if (!repos || !guild) return;
+  const latest = await repos.giveaway.findByMessageId(messageId);
+  if (!latest.ok) throw latest.error;
+  const record = latest.value;
+  if (!record || record.end_time <= Date.now()) return;
+  const message = await fetchCard(deps, guild, record);
+  if (message !== null) await editCard(deps, message, record, { kind: 'open' });
+};
+
 type GiveawayEntryOutcome = 'entered' | 'withdrawn' | 'ended';
 
 /**
  * The entry button: enter `userId`, or withdraw them if they had entered,
- * and show the new count on the card. A giveaway past its end time or no
- * longer stored has ended.
+ * and schedule a coalesced redraw of the card's count. A giveaway past its
+ * end time or no longer stored has ended.
  */
 export const toggleGiveawayEntry = async (
   deps: GiveawayDeps,
@@ -311,17 +340,11 @@ export const toggleGiveawayEntry = async (
     outcome = 'withdrawn';
   }
 
-  const latest = await repos.giveaway.findByMessageId(messageId);
-  if (!latest.ok) throw latest.error;
-  if (latest.value) {
-    const record = latest.value;
-    try {
-      const message = await fetchCard(deps, guild, record);
-      if (message !== null) await editCard(deps, message, record, { kind: 'open' });
-    } catch (error) {
-      logError(deps.logger, guildId, error);
-    }
-  }
+  deps.cardRefresher.request(giveawayCardKey(messageId), () =>
+    redrawOpenCard(deps, guildId, messageId).catch((error: unknown) =>
+      logError(deps.logger, guildId, error),
+    ),
+  );
   return outcome;
 };
 

@@ -13,7 +13,7 @@ import type { Job } from 'node-schedule';
 import type { GuildLookup } from '../guild-lookup';
 import { bindTranslator, withGuildContext, type Translator } from '../../core/i18n';
 import { logError, type Logger } from '../../core/logger';
-import { JobManager, retryWithBackoff } from '@core/scheduling';
+import { JobManager, retryWithBackoff, type CardRefresher } from '@core/scheduling';
 import type { ActivityInput } from '../../persistence/repositories/activity.repo';
 import type { ActivityDoc } from '../../persistence/schemas/activity.schema';
 import { v2Edit, v2Message } from '../../infra/discord/v2';
@@ -25,6 +25,7 @@ export interface ActivityDeps {
   readonly jobMap: Map<string, Job>;
   readonly logger: Logger;
   readonly translator: Translator | undefined;
+  readonly cardRefresher: CardRefresher;
 }
 
 /** Closed and cancelled activities stay this long for roll calls, then expire. */
@@ -36,6 +37,10 @@ const MAX_PINGS = 100;
 
 export const activityCloseJobKey = (id: string): string => `activity:close:${id}`;
 export const activityStartJobKey = (id: string): string => `activity:start:${id}`;
+
+/** Card-refresher keys of activity announcements; the plugin drops them by this prefix on shutdown. */
+export const ACTIVITY_CARD_PREFIX = 'activity-card:';
+const activityCardKey = (id: string): string => `${ACTIVITY_CARD_PREFIX}${id}`;
 
 const purgeAt = (now: number): Date => new Date(now + RETENTION_MS);
 
@@ -55,7 +60,7 @@ const resolveChannel = async (
  * clears `content` and `embeds`, so a legacy embed announcement becomes
  * the V2 card on its next update.
  */
-export const refreshAnnouncement = async (
+const refreshAnnouncement = async (
   deps: ActivityDeps,
   guildId: string,
   activityId: string,
@@ -76,6 +81,35 @@ export const refreshAnnouncement = async (
   }
   return doc;
 };
+
+/**
+ * Schedule a coalesced redraw of the announcement after a join or leave.
+ * The redraw re-reads the activity, so it shows whatever status is stored.
+ */
+export const requestAnnouncementRefresh = (
+  deps: ActivityDeps,
+  guildId: string,
+  activityId: string,
+): void => {
+  deps.cardRefresher.request(activityCardKey(activityId), async () => {
+    await refreshAnnouncement(deps, guildId, activityId).catch((error: unknown) =>
+      logError(deps.logger, guildId, error),
+    );
+  });
+};
+
+/**
+ * Redraw the announcement now, after any redraw in flight and instead of
+ * any pending one, so a status change is the card's last word.
+ */
+const settleAnnouncement = (
+  deps: ActivityDeps,
+  guildId: string,
+  activityId: string,
+): Promise<ActivityDoc | undefined> =>
+  deps.cardRefresher.settle(activityCardKey(activityId), () =>
+    refreshAnnouncement(deps, guildId, activityId),
+  );
 
 /** Ping up to 100 participants in the activity's channel. */
 const announceToParticipants = async (
@@ -112,7 +146,7 @@ export const closeActivity = async (
   if (!repos) return false;
   const finished = await repos.activity.finish(activityId, ['open'], 'closed', purgeAt(now));
   if (!finished.ok) throw finished.error;
-  const doc = await refreshAnnouncement(deps, guildId, activityId);
+  const doc = await settleAnnouncement(deps, guildId, activityId);
   const guild = deps.client.guilds.cache.get(guildId);
   if (finished.value && doc && guild) {
     await announceToParticipants(deps, guild, doc, 'replies:activity.closed_announcement');
@@ -139,7 +173,7 @@ export const cancelActivity = async (
   const jobs = new JobManager(deps.jobMap);
   jobs.cancel(activityCloseJobKey(activityId));
   jobs.cancel(activityStartJobKey(activityId));
-  await refreshAnnouncement(deps, guildId, activityId);
+  await settleAnnouncement(deps, guildId, activityId);
   return finished.value;
 };
 
@@ -249,7 +283,7 @@ export const recordAttendance = async (
   if (!repos) return;
   const added = await repos.activity.addAttendance(activityId, { at: now, present, total });
   if (!added.ok) throw added.error;
-  await refreshAnnouncement(deps, guildId, activityId);
+  await settleAnnouncement(deps, guildId, activityId);
 };
 
 /** Rebuild every guild's activity jobs, closing any whose deadline passed while down. */

@@ -13,4 +13,5 @@ export const buildActivityDepsFromBot = (bot: BaseBot): ActivityDeps => ({
   jobMap: bot.jobMap,
   logger: bot.requireLogger(),
   translator: bot.translator,
+  cardRefresher: bot.cardRefresher,
 });

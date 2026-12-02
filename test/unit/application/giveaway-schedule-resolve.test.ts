@@ -14,6 +14,7 @@ import { ok } from '../../../src/core/result';
 import { scheduleGiveaway } from '../../../src/application/giveaway/giveaway';
 import type { GiveawayDeps } from '../../../src/application/giveaway/giveaway';
 import { echoTranslator } from '../../fixtures/runtime';
+import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 
 const GUILD_ID = 'guild-1';
 const CHANNEL_ID = 'thread-99';
@@ -75,6 +76,7 @@ const makeDeps = (
       listGuildIds: () => [],
     },
     jobMap: new Map(),
+    cardRefresher: new CardRefreshCoalescer(),
     logger: { error: vi.fn(), warn: vi.fn() },
     translator: echoTranslator(),
   }) as unknown as GiveawayDeps;

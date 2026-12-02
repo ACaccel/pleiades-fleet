@@ -15,6 +15,7 @@ import {
 } from '../../../fixtures/discord/interaction-builder';
 import { buildGuildMember } from '../../../fixtures/discord/member-builder';
 import { buildMessage } from '../../../fixtures/discord/message-builder';
+import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 
 const stored = (overrides: Record<string, unknown> = {}) => ({
   activity_id: 'a1',
@@ -56,6 +57,7 @@ const run = async (
     client: { guilds: { cache: new Map() } },
     guildRegistry: { getRepos: () => ({ activity }) },
     jobMap: new Map(),
+    cardRefresher: new CardRefreshCoalescer(),
   });
   await new ActivityButtons().execute(interaction, bot);
   return { activity, sink, content: sink.editReplies[0]?.content };
@@ -86,5 +88,51 @@ describe('activity buttons', () => {
     const organizer = await run('close', stored(), { userId: 'creator' });
     expect(organizer.activity.finish).toHaveBeenCalled();
     expect(organizer.content).toBe('replies:activity.closed');
+  });
+
+  it('answers every join of a burst at once and redraws the post once more after it', async () => {
+    vi.useFakeTimers();
+    try {
+      const edit = vi.fn(async (_options: unknown) => undefined);
+      const channel = {
+        isSendable: () => true,
+        messages: { fetch: vi.fn(async () => ({ edit })) },
+      };
+      const guild = { id: 'g1', channels: { cache: new Map([['c1', channel]]) } };
+      const activity = {
+        findByActivityId: vi.fn(async () => ok(stored())),
+        join: vi.fn(async () => ok(true)),
+      };
+      const { bot } = buildFakeBot({
+        getRepos: () => ({ activity }),
+        client: { guilds: { cache: new Map([['g1', guild]]) }, channels: { fetch: vi.fn() } },
+        guildRegistry: { getRepos: () => ({ activity }) },
+        jobMap: new Map(),
+        cardRefresher: new CardRefreshCoalescer(),
+      });
+      for (const userId of ['m1', 'm2', 'm3']) {
+        const sink = newInteractionSink();
+        await new ActivityButtons().execute(
+          buildButtonInteraction({
+            customId: 'activity|join',
+            userId,
+            guild: buildGuild({ id: 'g1' }),
+            message: buildMessage({ id: 'a1' }),
+            member: buildGuildMember({ id: userId }),
+            sink,
+          }),
+          bot,
+        );
+        expect(sink.editReplies[0]?.content).toBe('replies:activity.joined');
+      }
+      await vi.advanceTimersByTimeAsync(0);
+      expect(edit).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(edit).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(edit).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

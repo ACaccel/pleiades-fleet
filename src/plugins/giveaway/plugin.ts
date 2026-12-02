@@ -1,5 +1,6 @@
 /**
- * GiveawayPlugin — rebuilds jobs on startup and guild database recovery.
+ * GiveawayPlugin — rebuilds jobs on startup and guild database recovery,
+ * and drops pending card redraws on shutdown.
  *
  * The plugin resolves its dependencies through `ctx` and calls
  * `rebootGiveawayJobs` from `application/giveaway`, the service the slash-command
@@ -7,7 +8,11 @@
  */
 import { TOKENS } from '../../bot/tokens';
 import type { Plugin, PluginRuntimeContext } from '../../core/plugin';
-import { type GiveawayDeps, rebootGiveawayJobs } from '../../application/giveaway/giveaway';
+import {
+  GIVEAWAY_CARD_PREFIX,
+  type GiveawayDeps,
+  rebootGiveawayJobs,
+} from '../../application/giveaway/giveaway';
 
 const PLUGIN_ID = 'giveaway';
 const PLUGIN_VERSION = '1.0.0';
@@ -21,6 +26,7 @@ const rebuildJobs = async (ctx: PluginRuntimeContext, guildId?: string): Promise
       jobMap: ctx.resolve(TOKENS.JobMap),
       logger: ctx.logger,
       translator: ctx.translator,
+      cardRefresher: ctx.resolve(TOKENS.CardRefresher),
     };
     await rebootGiveawayJobs(deps, guildId);
   } catch (err: unknown) {
@@ -36,4 +42,8 @@ export const createGiveawayPlugin = (): Plugin => ({
   version: PLUGIN_VERSION,
   onReady: (ctx) => rebuildJobs(ctx),
   onGuildDatabaseReady: (ctx, guildId) => rebuildJobs(ctx, guildId),
+  // Pending card redraws are in memory only; the next press or the draw redraws.
+  onShutdown: async (ctx) => {
+    ctx.resolve(TOKENS.CardRefresher).cancelAll(GIVEAWAY_CARD_PREFIX);
+  },
 });

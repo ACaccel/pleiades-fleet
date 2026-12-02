@@ -40,6 +40,7 @@ import { err } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import type { BallotChoice } from '../../../../src/persistence/repositories/moderation-vote.repo';
 import { v2Buttons, v2Text } from '../../../fixtures/v2-card';
+import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 
 const GUILD_ID = 'g1';
 const TARGET_ID = 'u-target';
@@ -102,6 +103,7 @@ const build = (fixture: Fixture) => {
   const { bot, logger } = buildFakeBot({
     clientId: 'bot-1',
     jobMap: new Map(),
+    cardRefresher: new CardRefreshCoalescer(),
     getRepos: () => repos,
     guildRegistry: { getRepos: () => repos, listGuildIds: () => [GUILD_ID] },
     client: {

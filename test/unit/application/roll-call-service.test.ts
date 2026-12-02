@@ -30,6 +30,7 @@ import {
   cardText,
   textBesideButton,
 } from '../../fixtures/discord/v2-card';
+import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 
 const GUILD = 'g1';
 
@@ -65,6 +66,7 @@ const build = (stored: Record<string, unknown>) => {
       listGuildIds: () => [],
     },
     jobMap: new Map(),
+    cardRefresher: new CardRefreshCoalescer(),
     logger: { error: vi.fn(), warn: vi.fn() },
     translator: echoTranslator(),
   } as unknown as RollCallDeps;
@@ -136,6 +138,7 @@ describe('roll calls', () => {
 
     expect(await checkIn(deps, GUILD, 'm1', 'u1')).toBe('checked_in');
 
+    await vi.waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
     expect(edit).toHaveBeenCalledWith(
       expect.objectContaining({
         content: '',
@@ -156,6 +159,60 @@ describe('roll calls', () => {
     expect(await checkIn(deps, GUILD, 'm1', 'u1')).toBe('already');
     rollCall.checkIn.mockResolvedValueOnce(ok(true));
     expect(await checkIn(deps, GUILD, 'm1', 'u2')).toBe('checked_in');
+  });
+
+  it('coalesces a burst of check-ins into a leading and a trailing edit of the stored list', async () => {
+    vi.useFakeTimers();
+    try {
+      const { deps, rollCall, edit } = build(base);
+      rollCall.checkIn.mockResolvedValue(ok(true));
+      for (const userId of ['u1', 'u2']) {
+        expect(await checkIn(deps, GUILD, 'm1', userId)).toBe('checked_in');
+      }
+      await vi.advanceTimersByTimeAsync(0);
+      expect(edit).toHaveBeenCalledTimes(1);
+
+      rollCall.findByMessageId.mockResolvedValue(
+        ok({ ...base, present: ['u1', 'u2'], message_id: 'm1', channel_id: 'c1' }) as never,
+      );
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(edit).toHaveBeenCalledTimes(2);
+      const latest = edit.mock.calls[1]?.[0] as { components: unknown[] };
+      expect(cardText(latest.components)).toContain('✅ <@u1>\n✅ <@u2>');
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(edit).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('closes after a redraw in flight and drops the pending one, so the closed card stays', async () => {
+    vi.useFakeTimers();
+    try {
+      const { deps, rollCall, edit } = build(base);
+      rollCall.checkIn.mockResolvedValue(ok(true));
+      let release: () => void = () => undefined;
+      edit.mockImplementationOnce(
+        () => new Promise<undefined>((resolve) => (release = () => resolve(undefined))),
+      );
+      await checkIn(deps, GUILD, 'm1', 'u1');
+      await checkIn(deps, GUILD, 'm1', 'u2');
+
+      const closedDoc = { ...base, closed: true, message_id: 'm1', channel_id: 'c1' };
+      rollCall.findByMessageId.mockResolvedValue(ok(closedDoc) as never);
+      const closing = closeRollCall(deps, GUILD, 'm1');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(edit).toHaveBeenCalledTimes(1);
+      release();
+      expect(await closing).toBe(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(edit).toHaveBeenCalledTimes(2);
+      const last = edit.mock.calls[1]?.[0] as { components: unknown[] };
+      expect(cardButtonIds(last.components)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('records attendance on the activity once', async () => {

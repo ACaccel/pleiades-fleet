@@ -16,7 +16,9 @@ import {
   type GiveawayDeps,
 } from '../../../src/application/giveaway/giveaway';
 import { echoTranslator } from '../../fixtures/runtime';
+import { echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { cardButtonIds, cardText } from '../../fixtures/discord/v2-card';
+import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 
 const GUILD_ID = 'guild-1';
 const MESSAGE_ID = 'msg-1';
@@ -86,6 +88,7 @@ const build = (
     client: { guilds: { cache: new Map([[GUILD_ID, guild]]) }, channels: { fetch: vi.fn() } },
     registry: { getRepos: () => repos, getChannel: () => undefined, listGuildIds: () => [] },
     jobMap: new Map(),
+    cardRefresher: new CardRefreshCoalescer(),
     logger: { warn: vi.fn(), error: vi.fn() },
     translator: echoTranslator(),
   } as unknown as GiveawayDeps;
@@ -228,6 +231,7 @@ describe('toggleGiveawayEntry', () => {
 
     expect(repos.giveaway.addParticipant).toHaveBeenCalledWith(MESSAGE_ID, 'u1');
     expect(repos.giveaway.removeParticipant).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
     const payload = edit.mock.calls[0]?.[0] as { components: unknown[] };
     expect(payload).toMatchObject({
       flags: MessageFlags.IsComponentsV2,
@@ -242,6 +246,58 @@ describe('toggleGiveawayEntry', () => {
 
     expect(await toggleGiveawayEntry(deps, GUILD_ID, MESSAGE_ID, 'u1')).toBe('withdrawn');
     expect(repos.giveaway.removeParticipant).toHaveBeenCalledWith(MESSAGE_ID, 'u1');
+  });
+
+  it('coalesces a burst of entries into one leading and one trailing edit of the latest count', async () => {
+    vi.useFakeTimers();
+    try {
+      const built = build([], []);
+      const deps = { ...built.deps, translator: echoTranslatorWithParams() };
+      const entrants = ['u1', 'u2', 'u3', 'u4', 'u5'];
+      for (const userId of entrants) {
+        expect(await toggleGiveawayEntry(deps, GUILD_ID, MESSAGE_ID, userId)).toBe('entered');
+      }
+      await vi.advanceTimersByTimeAsync(0);
+      expect(built.edit).toHaveBeenCalledTimes(1);
+
+      built.repos.giveaway.findByMessageId.mockResolvedValue(
+        ok({ ...record, participants: entrants }),
+      );
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(built.edit).toHaveBeenCalledTimes(2);
+      const latest = built.edit.mock.calls[1]?.[0] as { components: unknown[] };
+      expect(cardText(latest.components)).toContain('"count":5');
+
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(built.edit).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never redraws a card as open once the draw ends or cancels it', async () => {
+    vi.useFakeTimers();
+    try {
+      const { deps, edit, repos } = build([], []);
+      await toggleGiveawayEntry(deps, GUILD_ID, MESSAGE_ID, 'u1');
+      await toggleGiveawayEntry(deps, GUILD_ID, MESSAGE_ID, 'u2');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(edit).toHaveBeenCalledTimes(1);
+
+      // The draw edits the card, and the trailing redraw finds the giveaway over.
+      repos.giveaway.findByMessageId.mockResolvedValue(ok({ ...record, end_time: Date.now() - 1 }));
+      await scheduleGiveaway(deps, GUILD_ID, MESSAGE_ID);
+      const ended = edit.mock.calls.length;
+      // An entry that passed its open check before the draw, redrawn after it.
+      repos.giveaway.findByMessageId.mockResolvedValueOnce(ok(record));
+      await toggleGiveawayEntry(deps, GUILD_ID, MESSAGE_ID, 'u3');
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(edit).toHaveBeenCalledTimes(ended);
+      const last = edit.mock.calls.at(-1)?.[0] as { components: unknown[] };
+      expect(cardButtonIds(last.components)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('refuses once the end time has passed or the giveaway is gone', async () => {

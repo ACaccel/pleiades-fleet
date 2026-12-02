@@ -26,6 +26,7 @@ import { databaseErrorFrom } from '../../../../src/persistence/error-translator'
 import type { ModerationVote } from '../../../../src/persistence/repositories/moderation-vote.repo';
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
+import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 
 const GUILD = 'g1';
 const NOW = 10_000_000;
@@ -95,6 +96,7 @@ const harness = (options: { voters?: readonly string[]; enabled?: boolean } = {}
       listGuildIds: () => [GUILD],
     },
     jobMap: new Map(),
+    cardRefresher: new CardRefreshCoalescer(),
     logger,
     translator: echoTranslator(),
     settings: {

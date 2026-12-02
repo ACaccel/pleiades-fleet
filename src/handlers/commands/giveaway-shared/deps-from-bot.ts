@@ -13,4 +13,5 @@ export const buildGiveawayDepsFromBot = (bot: BaseBot): GiveawayDeps => ({
   jobMap: bot.jobMap,
   logger: bot.requireLogger(),
   translator: bot.translator,
+  cardRefresher: bot.cardRefresher,
 });

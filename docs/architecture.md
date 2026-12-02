@@ -160,18 +160,20 @@ close button sits beside the deadline, join and withdraw under the participant
 list (which fills the 4000-character budget, then ends in an "N more" line), and
 the roll-call button beside the latest attendance. Every update edits it in place
 with the kit's `v2Edit`, so an announcement posted as an embed converts on its
-next update. `/activity list` pages in place with the kit's page controls.
+next update; joins and leaves redraw it as a [live card](#live-cards). `/activity list` pages in place with the kit's page controls.
 A roll call is a line and card pair: the line names the caller and deadline, and
 the card lists each called member once with their check-in mark, the counts beside
 the check-in button and the deadline beside the close button. The card is edited in
-place and loses its buttons when the roll call closes. If the card cannot be sent,
+place, check-ins as a [live card](#live-cards), and loses its buttons when the roll
+call closes. If the card cannot be sent,
 the line is deleted; if the record cannot be stored, both are. A roll call posted
 before the pair existed, as one message with its pings in the content, converts to
 the card on its next update without pinging again.
 
 A giveaway is a Components V2 card whose entry button sits beside the entrant
 count: the first press enters, the next withdraws, through conditional updates
-of the stored `participants`. Giveaways posted before the button keep their 🎉
+of the stored `participants`; the count follows as a [live card](#live-cards).
+Giveaways posted before the button keep their 🎉
 reactions until drawn; the draw reads both sources, counts a member once and
 keeps only members still in the guild. Drawing edits the card to show it ended
 with its winners (an "N more" line past the text budget), while the winner ping
@@ -292,6 +294,30 @@ still on screen converts on its next press (`v2Edit`).
   button, eight per page) and a command's detail page with a return button.
   Text that would exceed the 4000-character limit degrades to an "N more" line.
 
+### Live cards
+
+Giveaway, activity, roll-call, `/ban_user` and `/thread voteban` cards change
+with every button press, while Discord allows about five message edits per five
+seconds in a channel. Their presses therefore never edit the card directly:
+
+1. The press stores its change exactly as before and is answered at once with a
+   private confirmation.
+2. It asks the bot's [`CardRefresher`](../src/core/scheduling/card-refresher.ts)
+   (`TOKENS.CardRefresher`, `BaseBot.cardRefresher`) to redraw that card. An
+   idle card is edited at once; later requests within 3 seconds of the last
+   edit collapse into one trailing edit, and only one edit per card is in flight.
+3. Each redraw re-reads the record and renders the stored state, never the
+   press's snapshot. A giveaway past its end or deleted, and a vote that is no
+   longer `open`, are left to the draw, cancellation or judgement.
+4. Closing edits (a draw, cancellation, roll-call or sign-up close, attendance,
+   a vote's cancellation or result) go through `settle`: they wait for an edit
+   in flight, replace any pending redraw, and land last. A redraw requested
+   afterwards renders the closed state, so a closed card is never redrawn as open.
+
+Pending redraws live in memory only. The giveaway, activity and moderation-vote
+plugins drop theirs on shutdown; after a restart the next press or closing edit
+redraws the card. Timers are unref'd and keep the guild's locale context.
+
 ## Temporary moderation and automatic replies
 
 Persistent [thread moderation](thread-moderation.md#implementation-contract) runs
@@ -354,7 +380,8 @@ vote: `button` votes keep each voter's ballot in the record (`castBallot`
 switches and withdraws it, and refuses `reaction` votes), while `reaction`
 marks a `/ban_user` poll started before buttons existed, judged from its 👍
 reactions. A record without the field predates it: `reaction` for `timeout`,
-`button` for `thread_ban`. Both kinds of button vote recount ballots at
+`button` for `thread_ban`. Ballots redraw the tally as a
+[live card](#live-cards). Both kinds of button vote recount ballots at
 judgement against current membership and the frozen voter roles, fetching
 voters fresh, 100 per gateway request (one by one if the gateway refuses a
 batch), and treating a voter not returned as having left; they show the result

@@ -4,6 +4,7 @@ import type { Job } from 'node-schedule';
 import type { GuildSettingsRuntime } from '../../core/guild-settings';
 import type { Translator } from '../../core/i18n';
 import type { Logger } from '../../core/logger';
+import type { CardRefresher } from '../../core/scheduling';
 import type { GuildLookup } from '../guild-lookup';
 
 /**
@@ -17,6 +18,7 @@ export interface ModerationVoteDeps {
   readonly botId: string;
   readonly registry: GuildLookup<'moderationVote' | 'threadModeration'>;
   readonly jobMap: Map<string, Job>;
+  readonly cardRefresher: CardRefresher;
   readonly logger: Logger;
   readonly translator: Translator | undefined;
   readonly settings: GuildSettingsRuntime | undefined;

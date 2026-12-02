@@ -15,9 +15,12 @@ import {
   closeActivity,
   createActivity,
   rebootActivityJobs,
+  requestAnnouncementRefresh,
   type ActivityDeps,
 } from '../../../src/application/activity/activity';
 import { echoTranslator } from '../../fixtures/runtime';
+import { cardButtonIds } from '../../fixtures/discord/v2-card';
+import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 
 const GUILD = 'g1';
 const NOW = Date.UTC(2026, 0, 15, 12);
@@ -67,6 +70,7 @@ const build = (stored = doc()) => {
       listGuildIds: () => [GUILD],
     },
     jobMap,
+    cardRefresher: new CardRefreshCoalescer(),
     logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
     translator: echoTranslator(),
   } as unknown as ActivityDeps;
@@ -82,6 +86,30 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('activity service', () => {
+  it('coalesces join and leave redraws and lets the close edit land last', async () => {
+    vi.useFakeTimers({ now: NOW });
+    const { deps, activity, edit } = build();
+    let release: () => void = () => undefined;
+    edit.mockImplementationOnce(
+      () => new Promise<undefined>((resolve) => (release = () => resolve(undefined))),
+    );
+    for (let i = 0; i < 3; i += 1) requestAnnouncementRefresh(deps, GUILD, 'a1');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(edit).toHaveBeenCalledTimes(1);
+
+    activity.findByActivityId.mockResolvedValue(ok(doc({ status: 'closed' })));
+    const closing = closeActivity(deps, GUILD, 'a1');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(edit).toHaveBeenCalledTimes(1);
+    release();
+    expect(await closing).toBe(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(edit).toHaveBeenCalledTimes(2);
+    const last = (edit.mock.calls as unknown[][])[1]?.[0] as { components: unknown[] };
+    expect(cardButtonIds(last.components)).not.toContain('activity|join');
+  });
+
   it('withdraws the post when the record cannot be stored', async () => {
     const { deps, activity, send, channel } = build();
     activity.create.mockResolvedValueOnce(

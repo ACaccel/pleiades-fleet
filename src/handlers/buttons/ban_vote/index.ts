@@ -4,6 +4,10 @@ import { unwrap } from '@core/result';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { v2Edit } from '../../../infra/discord/v2';
 import { isEligibleVoter, rawTally } from '../../../application/moderation-vote/ballots';
+import {
+  requestVoteCardRefresh,
+  settleVoteCard,
+} from '../../../application/moderation-vote/card-refresh';
 import { cancelModerationVote } from '../../../application/moderation-vote/service';
 import { buildTimeoutVoteCard } from '../../../application/moderation-vote/timeout-vote-view';
 import { buildModerationVoteDepsFromBot } from '../../moderation-vote-deps';
@@ -13,8 +17,9 @@ const ID = /^ban_vote\|(yes|no|cancel)\|([a-f0-9]{24})$/;
 
 /**
  * Ballot and cancel buttons on a `/ban_user` card. Eligible members vote
- * until the deadline; the initiator, configured bot admins and members who
- * can time members out themselves may cancel.
+ * until the deadline; the initiator and configured bot admins may cancel.
+ * A ballot is answered privately at once and the card's tally follows in a
+ * coalesced redraw; a cancellation redraws the card as its closing edit.
  */
 export default class ban_vote extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
@@ -47,24 +52,29 @@ export default class ban_vote extends ButtonHandler {
         return;
       }
       const userId = interaction.user.id;
+      const deps = buildModerationVoteDepsFromBot(bot);
       if (action === 'cancel') {
         if (userId !== vote.initiatorId && !bot.isAdmin(userId)) {
           await respond('cancel_forbidden');
           return;
         }
-        if (!(await cancelModerationVote(buildModerationVoteDepsFromBot(bot), vote))) {
+        if (!(await cancelModerationVote(deps, vote))) {
           await respond('ballot_closed');
           return;
         }
-        await interaction.update(
-          v2Edit([
-            buildTimeoutVoteCard(
-              bot.translator,
-              vote,
-              { ...rawTally(vote), status: 'cancelled', cancelledBy: userId },
-              { persona: bot.personaName },
-            ),
-          ]),
+        // Acknowledge before waiting for a redraw in flight.
+        await interaction.deferUpdate();
+        await settleVoteCard(deps, vote.id, () =>
+          interaction.editReply(
+            v2Edit([
+              buildTimeoutVoteCard(
+                bot.translator,
+                vote,
+                { ...rawTally(vote), status: 'cancelled', cancelledBy: userId },
+                { persona: bot.personaName },
+              ),
+            ]),
+          ),
         );
         return;
       }
@@ -83,22 +93,11 @@ export default class ban_vote extends ButtonHandler {
         await respond('ballot_closed');
         return;
       }
-      await interaction.update(
-        v2Edit([
-          buildTimeoutVoteCard(bot.translator, outcome.vote, undefined, {
-            flavor: bot.voteFlavor,
-          }),
-        ]),
+      const flavor = bot.voteFlavor;
+      requestVoteCardRefresh(deps, interaction.guildId, vote.id, (latest) =>
+        buildTimeoutVoteCard(bot.translator, latest, undefined, { flavor }),
       );
-      await interaction.followUp({
-        content:
-          bot.translator?.t(
-            outcome.status === 'retracted'
-              ? 'replies:ban_user.ballot_retracted'
-              : `replies:ban_user.ballot_cast_${choice}`,
-          ) ?? '',
-        flags: MessageFlags.Ephemeral,
-      });
+      await respond(outcome.status === 'retracted' ? 'ballot_retracted' : `ballot_cast_${choice}`);
     } catch (error) {
       await replyForError(
         interaction,

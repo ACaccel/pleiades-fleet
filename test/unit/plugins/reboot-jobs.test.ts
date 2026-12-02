@@ -8,7 +8,7 @@
  * it. The registry here holds two guilds with real rows so those three
  * outcomes are observable in the job map and the repos.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Job } from 'node-schedule';
 
 import { createGiveawayPlugin } from '../../../src/plugins/giveaway';
@@ -21,6 +21,7 @@ import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import type { Repos } from '../../../src/persistence/repositories';
 import { buildPluginContext } from '../../fixtures/runtime';
 import { expectV2Payload, texts } from '../../helpers/v2-message';
+import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 
 const HOUR_MS = 60 * 60 * 1000;
 const future = (): number => Date.now() + HOUR_MS;
@@ -133,6 +134,7 @@ const buildCtx = (registry: GuildRegistry, jobMap: Map<string, Job>) => {
       }) as never,
   );
   container.registerSingleton(TOKENS.JobMap, () => jobMap);
+  container.registerSingleton(TOKENS.CardRefresher, () => new CardRefreshCoalescer());
   return buildPluginContext({ resolve: container.resolve.bind(container) });
 };
 
@@ -251,4 +253,23 @@ describe('giveaway plugin onReady — unreadable jobs', () => {
       expect.stringMatching(/^🟡 /),
     ]);
   });
+});
+
+describe('card redraws on plugin shutdown', () => {
+  it.each([
+    ['giveaway', createGiveawayPlugin, ['giveaway-card:']],
+    ['activity', createActivityPlugin, ['activity-card:', 'roll-call-card:']],
+  ] as const)(
+    'the %s plugin drops only its own pending redraws',
+    async (_label, create, prefixes) => {
+      const cards = new CardRefreshCoalescer();
+      const cancelAll = vi.spyOn(cards, 'cancelAll');
+      const container = createContainer();
+      container.registerSingleton(TOKENS.CardRefresher, () => cards);
+      await create().onShutdown?.(
+        buildPluginContext({ resolve: container.resolve.bind(container) }),
+      );
+      expect(cancelAll.mock.calls.map(([prefix]) => prefix)).toEqual([...prefixes]);
+    },
+  );
 });

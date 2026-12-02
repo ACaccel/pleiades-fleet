@@ -4,6 +4,7 @@ import { GuildLocaleContext, type Translator } from '../../../src/core/i18n';
 import { rebootActivityJobs, type ActivityDeps } from '../../../src/application/activity/activity';
 import { ok } from '../../../src/core/result';
 import { silentLogger } from '../../fixtures/runtime';
+import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 
 const callbacks = new Map<string, () => unknown>();
 vi.mock('node-schedule', () => ({
@@ -68,6 +69,7 @@ describe('restored guild activity schedules', () => {
       translator,
       logger: silentLogger(),
       jobMap: new Map<string, Job>(),
+      cardRefresher: new CardRefreshCoalescer(),
       client: { guilds: { cache: guilds } },
       registry: {
         listGuildIds: () => ['a', 'b'],

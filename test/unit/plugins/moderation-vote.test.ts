@@ -4,6 +4,7 @@ import { createContainer } from '../../../src/core/ioc';
 import { createModerationVotePlugin } from '../../../src/plugins/moderation-vote';
 import * as service from '../../../src/application/moderation-vote/service';
 import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
+import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 
 const options = {
   botId: 'bot-1',
@@ -13,7 +14,7 @@ const options = {
   threadModerationEnabled: true,
 };
 
-const context = (logger = silentLogger()) => {
+const context = (logger = silentLogger(), cards = new CardRefreshCoalescer()) => {
   const container = createContainer();
   container.registerSingleton(TOKENS.DiscordClient, () => ({}) as never);
   container.registerSingleton(
@@ -21,6 +22,7 @@ const context = (logger = silentLogger()) => {
     () => ({ getRepos: () => undefined, listGuildIds: () => ['g1'] }) as never,
   );
   container.registerSingleton(TOKENS.JobMap, () => new Map());
+  container.registerSingleton(TOKENS.CardRefresher, () => cards);
   return buildPluginContext({ logger, resolve: container.resolve.bind(container) });
 };
 
@@ -51,5 +53,13 @@ describe('moderation-vote plugin', () => {
       createModerationVotePlugin(options).onReady?.(context(logger)),
     ).resolves.toBeUndefined();
     expect(error).toHaveBeenCalled();
+  });
+
+  it('drops pending vote-card redraws on shutdown and leaves other cards alone', async () => {
+    const cards = new CardRefreshCoalescer();
+    const cancelAll = vi.spyOn(cards, 'cancelAll');
+    await createModerationVotePlugin(options).onShutdown?.(context(silentLogger(), cards));
+    expect(cancelAll).toHaveBeenCalledTimes(1);
+    expect(cancelAll).toHaveBeenCalledWith('vote-card:');
   });
 });

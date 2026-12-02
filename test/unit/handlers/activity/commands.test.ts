@@ -25,6 +25,7 @@ import {
 } from '../../../fixtures/discord/interaction-builder';
 import { buildMessage } from '../../../fixtures/discord/message-builder';
 import { cardButtonIds, cardText } from '../../../fixtures/discord/v2-card';
+import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 
 const GUILD_ID = 'g-1';
 const NOW = Date.now();
@@ -97,6 +98,7 @@ const setup = (docs: readonly StoredActivity[], options: { fail?: Failure; db?: 
     guildRegistry: { getRepos },
     client: { guilds: { cache: new Map() } },
     jobMap: new Map(),
+    cardRefresher: new CardRefreshCoalescer(),
   });
   return { bot, store };
 };

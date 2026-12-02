@@ -14,9 +14,11 @@ vi.mock('node-schedule', () => ({
 
 import type { ModerationVoteDeps } from '../../../../src/application/moderation-vote/deps';
 import {
+  cancelModerationVote,
   rebootModerationVotes,
   settleModerationVote,
 } from '../../../../src/application/moderation-vote/service';
+import { requestVoteCardRefresh } from '../../../../src/application/moderation-vote/card-refresh';
 import { TIMEOUT_VOTE_GRACE_MS } from '../../../../src/application/moderation-vote/timeout-vote';
 import {
   buildTimeoutVoteCard,
@@ -29,6 +31,7 @@ import type { ModerationVote } from '../../../../src/persistence/repositories/mo
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { v2Accent, v2Buttons, v2Text } from '../../../fixtures/v2-card';
+import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 import { batchAwareMemberFetch } from '../../../fixtures/discord/member-builder';
 
 const GUILD = 'g1';
@@ -118,6 +121,7 @@ const harness = (options: HarnessOptions = {}) => {
       listGuildIds: () => [GUILD],
     },
     jobMap: new Map(),
+    cardRefresher: new CardRefreshCoalescer(),
     logger: spyLogger(),
     translator: echoTranslator(),
     settings: {
@@ -492,5 +496,61 @@ describe('/ban_user card and ping line', () => {
     expect(timeoutVotePasses({ yes: 3, no: 2 }, 2)).toBe(true);
     expect(timeoutVotePasses({ yes: 2, no: 2 }, 2)).toBe(false);
     expect(timeoutVotePasses({ yes: 1, no: 0 }, 2)).toBe(false);
+  });
+});
+
+describe('/ban_user card redraws', () => {
+  const render = (latest: ModerationVote) => buildTimeoutVoteCard(echoTranslator(), latest);
+  const lastEdit = (edit: ReturnType<typeof vi.fn>) =>
+    edit.mock.calls.at(-1)?.[0] as Parameters<typeof v2Buttons>[0];
+
+  it('lands the result after a ballot redraw in flight and never redraws the card as open', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness();
+      h.repo.seed(vote());
+      let release: () => void = () => undefined;
+      h.edit.mockImplementationOnce(
+        () => new Promise<undefined>((resolve) => (release = () => resolve(undefined))),
+      );
+      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.edit).toHaveBeenCalledTimes(1);
+
+      const judging = settleModerationVote(h.deps, GUILD, ID);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.edit).toHaveBeenCalledTimes(1);
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+      await judging;
+      expect(h.edit).toHaveBeenCalledTimes(2);
+
+      // A ballot accepted just before the judgement asks for a redraw after it.
+      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(h.edit).toHaveBeenCalledTimes(2);
+      expect(h.repo.votes.get(ID)?.status).toBe('passed');
+      expect(v2Text(lastEdit(h.edit))).toContain('replies:ban_user.result_passed');
+      expect(v2Buttons(lastEdit(h.edit)).every((button) => button.disabled)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves the card of a vote cancelled before a pending redraw to the cancellation', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness();
+      h.repo.seed(vote({ endsAt: NOW + 60_000 }));
+      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      await vi.advanceTimersByTimeAsync(0);
+      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      await cancelModerationVote(h.deps, { id: ID, guildId: GUILD });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(h.edit).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

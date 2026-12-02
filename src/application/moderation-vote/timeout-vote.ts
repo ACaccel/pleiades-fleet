@@ -10,6 +10,7 @@ import type {
 } from '../../persistence/repositories/moderation-vote.repo';
 import { countEligibleVotes } from '../guild-settings/vote';
 import { countValidBallots, fetchCurrentMember, rawTally } from './ballots';
+import { settleVoteCard } from './card-refresh';
 import { nowOf, type ModerationVoteDeps } from './deps';
 import {
   buildTimeoutVoteCard,
@@ -176,9 +177,13 @@ const publishTimeoutResult = async (
 ): Promise<void> => {
   const persona = deps.personaName();
   try {
-    if (!vote.messageId) throw new Error('Moderation vote message was never bound');
-    const message = await channel.messages.fetch(vote.messageId);
-    await message.edit(v2Edit([buildTimeoutVoteCard(deps.translator, vote, result, { persona })]));
+    await settleVoteCard(deps, vote.id, async () => {
+      if (!vote.messageId) throw new Error('Moderation vote message was never bound');
+      const message = await channel.messages.fetch(vote.messageId);
+      await message.edit(
+        v2Edit([buildTimeoutVoteCard(deps.translator, vote, result, { persona })]),
+      );
+    });
   } catch {
     await channel
       .send(

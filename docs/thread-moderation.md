@@ -71,6 +71,8 @@ pressing the same button again withdraws it. The initiator gets no automatic
 vote. The target, bots, members banned in the thread and members without a
 configured voter role cannot vote. The thread owner, delegated managers,
 configured admins and the initiator can cancel. Mentions on the card never ping.
+A ballot is confirmed privately at once; the card's counts follow within about
+3 seconds, as busy cards are [redrawn at most once per interval](architecture.md#live-cards).
 
 A vote **passes with at least n valid votes and more yes than no**; a tie fails.
 At the deadline each ballot is rechecked: voters who left the server, lost the

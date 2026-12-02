@@ -215,7 +215,9 @@ posted, the line is deleted and no poll starts.
 
 - **Ballots.** Each eligible member has one vote and can switch; pressing the
   same button again withdraws it. The target, bots and members without a voter
-  role cannot vote. The initiator gets no automatic vote.
+  role cannot vote. The initiator gets no automatic vote. A ballot is confirmed
+  privately at once; the card's count follows within about 3 seconds
+  ([live cards](architecture.md#live-cards)).
 - **Pass rule.** A poll passes with **at least n valid yes votes and more yes
   than no**; a tie fails. The yes count is compared with the threshold as the
   👍 count was, and the no votes can only stop a timeout, never cause one.

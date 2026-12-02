@@ -16,6 +16,7 @@ import {
 } from '../../fixtures/discord/interaction-builder';
 import { FakeModerationVoteRepo } from '../../fixtures/moderation-vote-repo';
 import { v2Buttons, v2Text } from '../../fixtures/v2-card';
+import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 
 const GUILD = '100000000000000001';
 const CHANNEL = '100000000000000002';
@@ -55,7 +56,14 @@ interface PressOptions {
 const harness = () => {
   const votes = new FakeModerationVoteRepo();
   const guild = buildGuild({ id: GUILD });
+  const edit = vi.fn(async (_view: unknown) => undefined);
+  const channel = {
+    id: CHANNEL,
+    isSendable: () => true,
+    messages: { fetch: vi.fn(async () => ({ edit })) },
+  };
   const { bot } = buildFakeBot({
+    client: { channels: { cache: new Map([[CHANNEL, channel]]) } },
     clientId: 'bot-1',
     isAdmin: (id: string) => id === 'admin',
     personaName: 'Persona',
@@ -63,6 +71,7 @@ const harness = () => {
     getRepos: () => ({ moderationVote: votes }),
     guildRegistry: { getRepos: () => ({ moderationVote: votes }), listGuildIds: () => [GUILD] },
     jobMap: new Map(),
+    cardRefresher: new CardRefreshCoalescer(),
   });
   const press = async (action: string, userId: string, options: PressOptions = {}) => {
     const sink = newInteractionSink();
@@ -80,7 +89,7 @@ const harness = () => {
     await new BanVoteButton().execute(interaction, bot);
     return sink;
   };
-  return { votes, press, bot };
+  return { votes, press, bot, edit };
 };
 
 type Update = Parameters<typeof v2Text>[0] & { content?: string; flags?: number };
@@ -90,29 +99,56 @@ afterEach(() => {
 });
 
 describe('/ban_user ballot buttons', () => {
-  it('casts, switches and withdraws a ballot, re-rendering the card as V2', async () => {
+  it('casts, switches and withdraws a ballot, answering privately at once', async () => {
     const h = harness();
     h.votes.seed(openVote());
     const first = await h.press('yes', VOTER);
     expect(h.votes.votes.get(VOTE_ID)?.ballots).toEqual({ [VOTER]: 'yes' });
-    const update = first.updates.at(-1) as Update;
-    expect(update).toMatchObject({
-      content: '',
-      embeds: [],
-      flags: MessageFlags.IsComponentsV2,
-      allowedMentions: { parse: [] },
-    });
-    expect(v2Text(update)).toContain('-# Burn!');
-    expect(v2Buttons(update).every((button) => !button.disabled)).toBe(true);
-    expect(first.followUps.at(-1)).toMatchObject({
-      content: 'replies:ban_user.ballot_cast_yes',
-      flags: MessageFlags.Ephemeral,
-    });
+    expect(first.replies).toEqual([
+      expect.objectContaining({
+        content: 'replies:ban_user.ballot_cast_yes',
+        flags: MessageFlags.Ephemeral,
+      }),
+    ]);
+    expect(first.updates).toEqual([]);
     await h.press('no', VOTER);
     expect(h.votes.votes.get(VOTE_ID)?.ballots).toEqual({ [VOTER]: 'no' });
     const withdrawn = await h.press('no', VOTER);
     expect(h.votes.votes.get(VOTE_ID)?.ballots).toEqual({});
-    expect(withdrawn.followUps.at(-1)?.content).toBe('replies:ban_user.ballot_retracted');
+    expect(withdrawn.replies.at(-1)?.content).toBe('replies:ban_user.ballot_retracted');
+  });
+
+  it('redraws the card once per burst of ballots, from the stored tally, as V2', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness();
+      h.votes.seed(openVote());
+      const voters = ['100000000000000011', '100000000000000012', '100000000000000013'];
+      for (const voter of voters) {
+        expect((await h.press('yes', voter)).replies.at(-1)?.content).toBe(
+          'replies:ban_user.ballot_cast_yes',
+        );
+      }
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.edit).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(h.edit).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(h.edit).toHaveBeenCalledTimes(2);
+
+      const card = h.edit.mock.calls.at(-1)?.[0] as Update;
+      expect(card).toMatchObject({
+        content: '',
+        embeds: [],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+      expect(v2Text(card)).toContain('-# Burn!');
+      expect(v2Text(card)).toContain('replies:ban_user.votes');
+      expect(v2Buttons(card).every((button) => !button.disabled)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('rejects the target, bots and members without a frozen voter role', async () => {
@@ -167,7 +203,8 @@ describe('/ban_user ballot buttons', () => {
     h.votes.seed(openVote({ ballots: { [VOTER]: 'yes' } }));
     const sink = await h.press('cancel', userId, permissions ? { permissions } : {});
     expect(h.votes.votes.get(VOTE_ID)?.status).toBe('cancelled');
-    const update = sink.updates.at(-1) as Update;
+    expect(sink.deferUpdates).toHaveLength(1);
+    const update = sink.editReplies.at(-1) as Update;
     expect(update).toMatchObject({ content: '', flags: MessageFlags.IsComponentsV2 });
     const text = v2Text(update);
     expect(text).toContain('replies:ban_user.result_cancelled');

@@ -9,4 +9,5 @@ export const buildRollCallDepsFromBot = (bot: BaseBot): RollCallDeps => ({
   jobMap: bot.jobMap,
   logger: bot.requireLogger(),
   translator: bot.translator,
+  cardRefresher: bot.cardRefresher,
 });

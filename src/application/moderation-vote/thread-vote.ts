@@ -14,6 +14,7 @@ import type {
 } from '../../persistence/repositories/moderation-vote.repo';
 import type { ThreadModerationRepo } from '../../persistence/repositories/thread-moderation.repo';
 import { countValidBallots, fetchCurrentMember, rawTally } from './ballots';
+import { settleVoteCard } from './card-refresh';
 import { nowOf, type ModerationVoteDeps } from './deps';
 import { buildThreadVoteCard, threadVoteBanHours, type ThreadVoteResult } from './thread-vote-view';
 
@@ -87,9 +88,11 @@ const publishResult = async (
   result: ThreadVoteResult,
 ): Promise<void> => {
   try {
-    if (!vote.messageId) throw new Error('Thread vote message was never bound');
-    const message = await thread.messages.fetch(vote.messageId);
-    await message.edit(v2Edit([buildThreadVoteCard(deps.translator, vote, result)]));
+    await settleVoteCard(deps, vote.id, async () => {
+      if (!vote.messageId) throw new Error('Thread vote message was never bound');
+      const message = await thread.messages.fetch(vote.messageId);
+      await message.edit(v2Edit([buildThreadVoteCard(deps.translator, vote, result)]));
+    });
   } catch {
     await thread
       .send(v2Message([buildThreadVoteCard(deps.translator, vote, result, { buttons: false })]))

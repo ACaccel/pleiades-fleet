@@ -6,7 +6,7 @@ import { bindTranslator } from '../../../core/i18n';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { sendFailureText, v2Edit } from '../../../infra/discord/v2';
 
-import { closeActivity, refreshAnnouncement } from '../../../application/activity/activity';
+import { closeActivity, requestAnnouncementRefresh } from '../../../application/activity/activity';
 import { startRollCall } from '../../../application/roll-call/roll-call';
 import type { ActivityDoc } from '../../../persistence/schemas/activity.schema';
 import { canManageActivity } from '../../commands/activity-shared/authority';
@@ -84,7 +84,7 @@ export default class activity extends ButtonHandler {
         const joined = await repos.activity.join(activityId, userId);
         if (!joined.ok) throw joined.error;
         if (!joined.value) return void (await answer(joinRefusal(doc, userId)));
-        await refreshAnnouncement(deps, guild.id, activityId);
+        requestAnnouncementRefresh(deps, guild.id, activityId);
         return void (await answer('joined', { title: doc.title }));
       }
       case 'leave': {
@@ -93,7 +93,7 @@ export default class activity extends ButtonHandler {
         if (!left.value) {
           return void (await answer((doc.status ?? 'open') !== 'open' ? 'not_open' : 'not_joined'));
         }
-        await refreshAnnouncement(deps, guild.id, activityId);
+        requestAnnouncementRefresh(deps, guild.id, activityId);
         return void (await answer('left', { title: doc.title }));
       }
       case 'close': {

@@ -2,6 +2,8 @@ import { ButtonStyle, ChannelType, MessageFlags } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { ModerationVoteDeps } from '../../../../src/application/moderation-vote/deps';
 import { settleModerationVote } from '../../../../src/application/moderation-vote/service';
+import { requestVoteCardRefresh } from '../../../../src/application/moderation-vote/card-refresh';
+import { echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 import { isEligibleVoter, rawTally } from '../../../../src/application/moderation-vote/ballots';
 import { threadVoteTargetRefusal } from '../../../../src/application/moderation-vote/thread-vote';
 import { buildThreadVoteCard } from '../../../../src/application/moderation-vote/thread-vote-view';
@@ -13,6 +15,7 @@ import type { ModerationVote } from '../../../../src/persistence/repositories/mo
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { v2Buttons, v2Text } from '../../../fixtures/v2-card';
+import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 import { batchAwareMemberFetch } from '../../../fixtures/discord/member-builder';
 
 const GUILD = '100000000000000001';
@@ -132,6 +135,7 @@ const harness = (options: HarnessOptions = {}) => {
       listGuildIds: () => [GUILD],
     },
     jobMap: new Map(),
+    cardRefresher: new CardRefreshCoalescer(),
     logger: spyLogger(),
     translator: echoTranslator(),
     settings: {
@@ -143,7 +147,7 @@ const harness = (options: HarnessOptions = {}) => {
     threadModerationEnabled: true,
     now: () => NOW,
   };
-  return { deps, repo, setBlocked, blockUntil, edit, send, threadRepo };
+  return { deps, repo, setBlocked, blockUntil, edit, send, threadRepo, thread };
 };
 
 const card = (...args: Parameters<typeof buildThreadVoteCard>) =>
@@ -450,5 +454,71 @@ describe('thread vote judgement edge paths', () => {
       vote({ threshold: { mode: 'dynamic', required: 300, active: 1000, activeCapped: true } }),
     );
     expect(v2Text(view)).toContain('replies:thread_vote.threshold_dynamic_capped');
+  });
+});
+
+describe('thread vote card redraws', () => {
+  const ID = 'a'.repeat(24);
+  const render = (latest: ModerationVote) => buildThreadVoteCard(echoTranslator(), latest);
+  const lastEdit = (edit: ReturnType<typeof vi.fn>) =>
+    edit.mock.calls.at(-1)?.[0] as Parameters<typeof v2Buttons>[0];
+
+  it('lands the result after a ballot redraw in flight and never redraws the card as open', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness();
+      h.deps.client.channels.cache.set(THREAD, { ...h.thread, isSendable: () => true } as never);
+      h.repo.seed(vote({ ballots: { [voter(1)]: 'yes', [voter(2)]: 'yes', [voter(3)]: 'yes' } }));
+      let release: () => void = () => undefined;
+      h.edit.mockImplementationOnce(
+        () => new Promise<undefined>((resolve) => (release = () => resolve(undefined))),
+      );
+      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.edit).toHaveBeenCalledTimes(1);
+
+      const judging = settleModerationVote(h.deps, GUILD, ID);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.edit).toHaveBeenCalledTimes(1);
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+      await judging;
+      expect(h.edit).toHaveBeenCalledTimes(2);
+
+      // A ballot accepted just before the judgement asks for a redraw after it.
+      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(h.edit).toHaveBeenCalledTimes(2);
+      expect(h.repo.votes.get(ID)?.status).toBe('passed');
+      expect(v2Buttons(lastEdit(h.edit)).every((button) => button.disabled)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('coalesces a burst of ballots into a leading and a trailing redraw of the stored tally', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness();
+      h.deps.client.channels.cache.set(THREAD, { ...h.thread, isSendable: () => true } as never);
+      h.repo.seed(vote({ endsAt: NOW + HOUR, ballots: {} }));
+      const counted = (latest: ModerationVote) =>
+        buildThreadVoteCard(echoTranslatorWithParams(), latest);
+      for (let i = 1; i <= 4; i += 1) {
+        await h.repo.castBallot('bot-1', ID, voter(i), 'yes', NOW);
+        requestVoteCardRefresh(h.deps, GUILD, ID, counted);
+      }
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.edit).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(h.edit).toHaveBeenCalledTimes(2);
+      expect(v2Text(lastEdit(h.edit))).toContain('replies:thread_vote.votes:{"yes":4,"no":0}');
+      expect(v2Buttons(lastEdit(h.edit)).every((button) => !button.disabled)).toBe(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(h.edit).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

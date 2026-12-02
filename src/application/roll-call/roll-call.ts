@@ -53,6 +53,10 @@ const K = 'replies:roll_call';
 
 const rollCallJobKey = (messageId: string): string => `roll-call:${messageId}`;
 
+/** Card-refresher keys of roll-call cards; the plugin drops them by this prefix on shutdown. */
+export const ROLL_CALL_CARD_PREFIX = 'roll-call-card:';
+const rollCallCardKey = (messageId: string): string => `${ROLL_CALL_CARD_PREFIX}${messageId}`;
+
 type RollCallView = Pick<
   RollCallDoc,
   'targets' | 'present' | 'closed' | 'deadline' | 'creator_id' | 'persona'
@@ -132,21 +136,32 @@ export const rollCallLine = (
 };
 
 /**
- * Re-render the card in place. The edit clears `content` and `embeds`, so a
- * roll call posted as one message with pings in its content converts to
- * the card without pinging again.
+ * Re-render the card in place from the stored roll call. The edit clears
+ * `content` and `embeds`, so a roll call posted as one message with pings
+ * in its content converts to the card without pinging again.
  */
-const refresh = async (deps: RollCallDeps, guild: Guild, doc: RollCallDoc): Promise<void> => {
+const refresh = async (
+  deps: RollCallDeps,
+  guild: Guild,
+  messageId: string,
+): Promise<RollCallDoc | undefined> => {
+  const found = await deps.registry.getRepos(guild.id)?.rollCall.findByMessageId(messageId);
+  if (found === undefined) return undefined;
+  if (!found.ok) throw found.error;
+  const doc = found.value;
+  if (!doc) return undefined;
   try {
     const channel =
       guild.channels.cache.get(doc.channel_id) ??
       (await deps.client.channels.fetch(doc.channel_id).catch(() => null));
-    if (!channel?.isSendable()) return;
-    const message = await channel.messages.fetch(doc.message_id);
-    await message.edit(v2Edit(renderRollCall(doc, bindTranslator(deps.translator))));
+    if (channel?.isSendable()) {
+      const message = await channel.messages.fetch(doc.message_id);
+      await message.edit(v2Edit(renderRollCall(doc, bindTranslator(deps.translator))));
+    }
   } catch (error) {
     logError(deps.logger, guild.id, error);
   }
+  return doc;
 };
 
 /**
@@ -165,11 +180,12 @@ export const closeRollCall = async (
   if (!repos || !guild) return false;
   const closed = await repos.rollCall.close(messageId, new Date(now + RETENTION_MS));
   if (!closed.ok) throw closed.error;
-  const found = await repos.rollCall.findByMessageId(messageId);
-  if (!found.ok) throw found.error;
-  const doc = found.value;
+  // After any redraw in flight and instead of any pending one, so the
+  // closed card is the last edit.
+  const doc = await deps.cardRefresher.settle(rollCallCardKey(messageId), () =>
+    refresh(deps, guild, messageId),
+  );
   if (!doc) return false;
-  await refresh(deps, guild, doc);
   if (closed.value && doc.activity_id) {
     await recordAttendance(deps, guildId, doc.activity_id, doc.present, doc.targets.length, now);
   }
@@ -253,7 +269,7 @@ export const startRollCall = async (
 
 export type CheckInOutcome = 'checked_in' | 'already' | 'not_called' | 'closed' | 'not_found';
 
-/** Check `userId` in and update the list. */
+/** Check `userId` in and schedule a coalesced redraw of the list. */
 export const checkIn = async (
   deps: RollCallDeps,
   guildId: string,
@@ -265,14 +281,18 @@ export const checkIn = async (
   if (!repos || !guild) return 'not_found';
   const changed = await repos.rollCall.checkIn(messageId, userId);
   if (!changed.ok) throw changed.error;
+  if (changed.value) {
+    deps.cardRefresher.request(rollCallCardKey(messageId), async () => {
+      await refresh(deps, guild, messageId).catch((error: unknown) =>
+        logError(deps.logger, guildId, error),
+      );
+    });
+    return 'checked_in';
+  }
   const found = await repos.rollCall.findByMessageId(messageId);
   if (!found.ok) throw found.error;
   const doc = found.value;
   if (!doc) return 'not_found';
-  if (changed.value) {
-    await refresh(deps, guild, doc);
-    return 'checked_in';
-  }
   if (doc.closed) return 'closed';
   return doc.targets.includes(userId) ? 'already' : 'not_called';
 };

@@ -1,5 +1,5 @@
 /* eslint-disable import/first */
-import { ChannelType, Collection } from 'discord.js';
+import { ChannelType, Collection, MessageFlags } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const scheduled: Array<{ when: Date }> = [];
@@ -32,7 +32,9 @@ import {
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
 import { FakeModerationVoteRepo } from '../../fixtures/moderation-vote-repo';
+import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 import { batchAwareMemberFetch } from '../../fixtures/discord/member-builder';
+import { v2Buttons } from '../../fixtures/v2-card';
 
 const GUILD = '100000000000000001';
 const THREAD = '100000000000000002';
@@ -107,6 +109,14 @@ const harness = (options: Options = {}) => {
   };
   const settings = options.settings ?? settingsWith();
   const repos = { moderationVote: votes, threadModeration: threadRepo };
+  // The vote card as the coalesced redraw reaches it, through the client's channel cache.
+  const cardEdit = vi.fn(async (_view: unknown) => undefined);
+  const cardChannels = new Map([
+    [
+      THREAD,
+      { id: THREAD, isSendable: () => true, messages: { fetch: async () => ({ edit: cardEdit }) } },
+    ],
+  ]);
   const { bot } = buildFakeBot({
     clientId: 'bot-1',
     threadModerationEnabled: true,
@@ -114,8 +124,9 @@ const harness = (options: Options = {}) => {
     getRepos: () => repos,
     guildRegistry: { getRepos: () => repos, listGuildIds: () => [GUILD] },
     jobMap: new Map(),
+    cardRefresher: new CardRefreshCoalescer(),
     guildSettings: { get: () => ({ settings }), isEnabled: () => true },
-    client: { guilds: { cache: new Map() }, channels: { cache: new Map() } },
+    client: { guilds: { cache: new Map() }, channels: { cache: cardChannels } },
   });
   const run = async (targetId: string, userId = INITIATOR, extra: Record<string, number> = {}) => {
     const sink = newInteractionSink();
@@ -142,7 +153,7 @@ const harness = (options: Options = {}) => {
     await new ThreadVoteButton().execute(interaction, bot);
     return sink;
   };
-  return { votes, threadRepo, send, run, press, thread, settings };
+  return { votes, threadRepo, send, run, press, thread, settings, cardEdit };
 };
 
 const openVote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
@@ -295,18 +306,44 @@ describe('/thread voteban', () => {
 });
 
 describe('thread vote buttons', () => {
-  it('casts, switches and withdraws a ballot, re-rendering the card', async () => {
+  it('casts, switches and withdraws a ballot, answering privately at once', async () => {
     const h = harness();
     h.votes.seed(openVote());
     const first = await h.press('yes', VOTER);
     expect(h.votes.votes.get(VOTE_ID)?.ballots).toEqual({ [VOTER]: 'yes' });
-    expect(first.updates).toHaveLength(1);
-    expect(first.followUps.at(-1)?.content).toBe('replies:thread_moderation.voteban_cast_yes');
+    expect(first.updates).toEqual([]);
+    expect(first.replies).toEqual([
+      expect.objectContaining({
+        content: 'replies:thread_moderation.voteban_cast_yes',
+        flags: MessageFlags.Ephemeral,
+      }),
+    ]);
     await h.press('no', VOTER);
     expect(h.votes.votes.get(VOTE_ID)?.ballots).toEqual({ [VOTER]: 'no' });
     const withdrawn = await h.press('no', VOTER);
     expect(h.votes.votes.get(VOTE_ID)?.ballots).toEqual({});
-    expect(withdrawn.followUps.at(-1)?.content).toBe('replies:thread_moderation.voteban_retracted');
+    expect(withdrawn.replies.at(-1)?.content).toBe('replies:thread_moderation.voteban_retracted');
+  });
+
+  it('redraws the card once per burst of ballots, with its buttons still enabled', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness();
+      h.votes.seed(openVote());
+      for (const voter of ['100000000000000011', '100000000000000012', '100000000000000013']) {
+        await h.press('yes', voter);
+      }
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.cardEdit).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(h.cardEdit).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(h.cardEdit).toHaveBeenCalledTimes(2);
+      const card = h.cardEdit.mock.calls.at(-1)?.[0] as Parameters<typeof v2Buttons>[0];
+      expect(v2Buttons(card).every((button) => !button.disabled)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('rejects the target, banned members and members without a voter role', async () => {
@@ -349,7 +386,9 @@ describe('thread vote buttons', () => {
     h.votes.seed(openVote());
     const sink = await h.press('cancel', userId);
     expect(h.votes.votes.get(VOTE_ID)?.status).toBe('cancelled');
-    expect(sink.updates).toHaveLength(1);
+    expect(sink.deferUpdates).toHaveLength(1);
+    expect(sink.editReplies).toHaveLength(1);
+    expect(v2Buttons(sink.editReplies[0] as never).every((button) => button.disabled)).toBe(true);
   });
 
   it('refuses cancellation by other members and of closed votes', async () => {

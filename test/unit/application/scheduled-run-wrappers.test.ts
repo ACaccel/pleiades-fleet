@@ -12,6 +12,7 @@ import { ok } from '../../../src/core/result';
 import { runGiveawayDraw } from '../../../src/application/giveaway/giveaway';
 import type { GiveawayDeps } from '../../../src/application/giveaway/giveaway';
 import { echoTranslator } from '../../fixtures/runtime';
+import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 
 const GUILD_ID = 'g1';
 
@@ -43,6 +44,7 @@ const buildDeps = (hasRepos: boolean, warn: ReturnType<typeof vi.fn>) =>
       listGuildIds: () => [GUILD_ID],
     },
     jobMap: new Map(),
+    cardRefresher: new CardRefreshCoalescer(),
     logger: { warn, error: vi.fn(), info: vi.fn() },
     translator: echoTranslator(),
   }) as unknown as GiveawayDeps;
