@@ -19,7 +19,8 @@ export interface GayReadingRepo {
   ): Promise<Result<StoredGayReading, DatabaseError>>;
 }
 
-const QUERY_OPTIONS = { maxTimeMS: 500, timeoutMS: 500 } as const;
+/** Server and client time limit of each snapshot query. */
+const QUERY_BUDGET_MS = 500;
 
 export class MongoGayReadingRepo implements GayReadingRepo {
   public constructor(private readonly conn: GuildConnection) {}
@@ -28,9 +29,14 @@ export class MongoGayReadingRepo implements GayReadingRepo {
     try {
       const db = this.conn.connection.db;
       if (db === undefined) throw new Error('Daily reading database is unavailable');
-      const doc = await db
-        .collection<GayReadingDoc>('gay_readings')
-        .findOne({ _id: key }, { ...QUERY_OPTIONS, projection: { percent: 1, commentKey: 1 } });
+      const doc = await db.collection<GayReadingDoc>('gay_readings').findOne(
+        { _id: key },
+        {
+          maxTimeMS: QUERY_BUDGET_MS,
+          signal: AbortSignal.timeout(QUERY_BUDGET_MS),
+          projection: { percent: 1, commentKey: 1 },
+        },
+      );
       return ok(doc === null ? undefined : this.readingOf(doc));
     } catch (error: unknown) {
       return err(databaseErrorFrom(error, { operation: 'MongoGayReadingRepo.find' }));
@@ -45,13 +51,12 @@ export class MongoGayReadingRepo implements GayReadingRepo {
     try {
       const db = this.conn.connection.db;
       if (db === undefined) throw new Error('Daily reading database is unavailable');
-      const doc = await db
-        .collection<GayReadingDoc>('gay_readings')
-        .findOneAndUpdate(
-          { _id: key },
-          { $setOnInsert: { ...reading, expiresAt } },
-          { ...QUERY_OPTIONS, upsert: true, returnDocument: 'after' },
-        );
+      const doc = await db.collection<GayReadingDoc>('gay_readings').findOneAndUpdate(
+        { _id: key },
+        { $setOnInsert: { ...reading, expiresAt } },
+        // The driver cannot abort a write client-side; the server limit bounds it.
+        { maxTimeMS: QUERY_BUDGET_MS, upsert: true, returnDocument: 'after' },
+      );
       if (doc === null) throw new Error('Daily reading was not stored');
       return ok(this.readingOf(doc));
     } catch (error: unknown) {

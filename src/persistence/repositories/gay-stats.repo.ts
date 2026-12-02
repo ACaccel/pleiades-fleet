@@ -47,7 +47,7 @@ export class MongoGayStatsRepo implements GayStatsRepo {
         .collection('messages')
         .aggregate<Output>(gayStatsPipeline(query, userIds), {
           maxTimeMS: remaining,
-          timeoutMS: remaining,
+          signal: AbortSignal.timeout(remaining),
           allowDiskUse: false,
           ...(hint ? { hint: { ...CHANNEL_TIME_INDEX } } : {}),
         })
@@ -106,7 +106,7 @@ export class MongoGayStatsRepo implements GayStatsRepo {
                 everyoneCanView: 1,
               },
               maxTimeMS: QUERY_BUDGET_MS,
-              timeoutMS: QUERY_BUDGET_MS,
+              signal: AbortSignal.timeout(QUERY_BUDGET_MS),
             },
           )
           .toArray(),

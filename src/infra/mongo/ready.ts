@@ -34,7 +34,6 @@ export const waitForMongoReady = async (
       serverSelectionTimeoutMS: budget,
       connectTimeoutMS: budget,
       socketTimeoutMS: budget,
-      timeoutMS: budget,
     });
     try {
       await client.connect();

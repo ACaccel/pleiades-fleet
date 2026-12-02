@@ -136,8 +136,9 @@ export class MongoArchiveControlRepo implements ArchiveControlRepo {
     await this.jobs().createIndex(
       { activeSlot: 1 },
       { unique: true, partialFilterExpression: { activeSlot: { $exists: true } } },
+      undefined,
     );
-    await this.confirmations().createIndex({ purgeAt: 1 }, { expireAfterSeconds: 0 });
+    await this.confirmations().createIndex({ purgeAt: 1 }, { expireAfterSeconds: 0 }, undefined);
     indexedDatabases.add(db);
   }
 

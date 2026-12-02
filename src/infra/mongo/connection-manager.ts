@@ -477,7 +477,7 @@ export class MongoConnectionManager implements ConnectionManager {
       .createConnection(
         uri,
         this.archiveOwner === 'msg-archive'
-          ? { appName: ARCHIVE_PROCESS_ID, writeConcern: { w: 'majority', j: true } }
+          ? { appName: ARCHIVE_PROCESS_ID, writeConcern: { w: 'majority', journal: true } }
           : {},
       )
       .asPromise();
