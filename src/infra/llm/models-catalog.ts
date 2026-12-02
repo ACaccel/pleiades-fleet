@@ -18,6 +18,7 @@
  */
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenAI } from '@google/genai';
 import type { Logger } from '../../core/logger';
 import { type LLMProviderName } from './types';
 import type { LlmProviderApiKeys } from './registry';
@@ -200,29 +201,20 @@ async function fetchAnthropicModels(apiKey: string): Promise<string[]> {
 }
 
 async function fetchGeminiModels(apiKey: string): Promise<string[]> {
-  // The @google/generative-ai SDK does not expose listModels; use the REST
-  // endpoint directly and keep only models supporting generateContent.
-  // The key travels in `x-goog-api-key`, never the query string: a URL
+  // The SDK sends the key in `x-goog-api-key`, never the query string: a URL
   // reaches request logs, proxy access logs, and error messages verbatim,
   // where the log redactor cannot reach inside it.
-  const url = 'https://generativelanguage.googleapis.com/v1/models?pageSize=200';
-  const res = await fetch(url, {
-    headers: { 'x-goog-api-key': apiKey },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  const client = new GoogleGenAI({
+    apiKey,
+    httpOptions: { timeout: FETCH_TIMEOUT_MS, retryOptions: { attempts: 1 } },
   });
-  if (!res.ok) {
-    throw new Error(`Gemini listModels HTTP ${res.status}`);
-  }
-  const json = (await res.json()) as {
-    models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
-  };
   const ids: string[] = [];
-  for (const m of json.models ?? []) {
-    if (!m.name) continue;
-    if (m.supportedGenerationMethods && !m.supportedGenerationMethods.includes('generateContent'))
-      continue;
-    // Strip the `models/` prefix returned by the REST API.
-    ids.push(m.name.replace(/^models\//, ''));
+  for await (const model of await client.models.list({ config: { pageSize: 200 } })) {
+    if (!model.name) continue;
+    // Keep only models that support generateContent.
+    if (model.supportedActions && !model.supportedActions.includes('generateContent')) continue;
+    // Strip the `models/` prefix returned by the API.
+    ids.push(model.name.replace(/^models\//, ''));
   }
   return ids;
 }

@@ -1,11 +1,11 @@
 /**
  * Gemini LLM provider adapter.
  *
- * Uses `@google/generative-ai`. The SDK's chat API takes a `history`
- * (everything but the most recent message) plus the last user
- * message. Errors funnel through {@link translateProviderError}.
+ * Uses `@google/genai`. `generateContent` takes the whole conversation as
+ * `contents`, with the assistant turns under the `model` role. Errors
+ * funnel through {@link translateProviderError}.
  */
-import { GoogleGenerativeAI, type Content, type Tool } from '@google/generative-ai';
+import { GoogleGenAI, type Content, type GenerateContentConfig } from '@google/genai';
 
 import { emptyResponseError, translateProviderError } from './error-translator';
 import type { LLMMessage, LLMProvider, LLMResult, LLMSettings } from './types';
@@ -15,42 +15,42 @@ const OPERATION = 'GeminiProvider.chat';
 export class GeminiProvider implements LLMProvider {
   public readonly supportsWebSearch = true;
 
-  private readonly client: GoogleGenerativeAI;
+  private readonly client: GoogleGenAI;
 
-  public constructor(apiKey?: string, client?: GoogleGenerativeAI) {
-    this.client = client ?? new GoogleGenerativeAI(apiKey ?? '');
+  public constructor(apiKey?: string, client?: GoogleGenAI) {
+    // One attempt, as before: the SDK otherwise retries up to five times.
+    this.client =
+      client ?? new GoogleGenAI({ apiKey, httpOptions: { retryOptions: { attempts: 1 } } });
   }
 
   public async chat(messages: readonly LLMMessage[], settings: LLMSettings): Promise<LLMResult> {
     try {
-      const tools: Tool[] = settings.webSearch ? [{ googleSearch: {} } as unknown as Tool] : [];
-      const model = this.client.getGenerativeModel({
-        model: settings.model,
-        ...(settings.systemPrompt.length > 0 ? { systemInstruction: settings.systemPrompt } : {}),
-        generationConfig: { temperature: settings.temperature },
-        ...(tools.length > 0 ? { tools } : {}),
-      });
-
-      const history: Content[] = messages.slice(0, -1).map((msg) => ({
-        role: msg.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: msg.content }],
-      }));
-      const lastMessage = messages[messages.length - 1];
-      if (lastMessage === undefined) {
+      if (messages.length === 0) {
         // Programmer error: caller passed an empty messages array.
         // DomainError taxonomy reserves itself for boundary failures;
         // this is a contract violation by upstream code (the plugin
         // would never knowingly call chat() with no messages).
         throw new TypeError('GeminiProvider.chat: no messages provided');
       }
-
-      const chat = model.startChat({ history });
-      const result = await chat.sendMessage(lastMessage.content);
-      const text = result.response.text();
+      const contents: Content[] = messages.map((msg) => ({
+        role: msg.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: msg.content }],
+      }));
+      const config: GenerateContentConfig = {
+        temperature: settings.temperature,
+        ...(settings.systemPrompt.length > 0 ? { systemInstruction: settings.systemPrompt } : {}),
+        ...(settings.webSearch ? { tools: [{ googleSearch: {} }] } : {}),
+      };
+      const response = await this.client.models.generateContent({
+        model: settings.model,
+        contents,
+        config,
+      });
+      const text = response.text ?? '';
       if (text.length === 0) {
         throw emptyResponseError('gemini', OPERATION);
       }
-      const meta = result.response.usageMetadata;
+      const meta = response.usageMetadata;
       return {
         content: text,
         usage:

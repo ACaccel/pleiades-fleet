@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenAI } from '@google/genai';
 import nock from 'nock';
 import { describe, expect, it } from 'vitest';
 
@@ -8,12 +8,15 @@ import { expectLlmError, settings, setupNock } from './_helpers';
 const BASE = 'https://generativelanguage.googleapis.com';
 const MODEL = 'gemini-2.0-flash';
 // SDK path includes the API version + the model + `:generateContent`.
-// The interceptor matches the path prefix; the query string (?key=...)
-// is matched separately via `.query(true)`.
-const GEN_PATH = new RegExp(`^/v1beta/models/${MODEL}:generateContent$`);
+// The key travels in the `x-goog-api-key` header; `.query(true)` keeps
+// the match independent of any query string.
+const GEN_PATH = new RegExp(`^/v1/models/${MODEL}:generateContent$`);
 
 const buildProvider = (): GeminiProvider =>
-  new GeminiProvider('fake-key', new GoogleGenerativeAI('fake-key'));
+  new GeminiProvider(
+    'fake-key',
+    new GoogleGenAI({ apiKey: 'fake-key', httpOptions: { retryOptions: { attempts: 1 } } }),
+  );
 
 const callerSettings = settings({ provider: 'gemini', model: MODEL });
 const callerMessages = [{ role: 'user', content: 'hi' } as const];
@@ -37,6 +40,54 @@ describe('GeminiProvider contract', () => {
     const result = await buildProvider().chat(callerMessages, callerSettings);
     expect(result.content).toBe('hello world');
     expect(result.usage).toEqual({ inputTokens: 5, outputTokens: 2 });
+  });
+
+  it('sends the conversation, settings and search tool, with the key in a header', async () => {
+    let body: Record<string, unknown> | undefined;
+    nock(BASE, { reqheaders: { 'x-goog-api-key': 'fake-key' } })
+      .post(GEN_PATH, (b: Record<string, unknown>) => {
+        body = b;
+        return true;
+      })
+      .query((query) => !('key' in query))
+      .reply(200, {
+        candidates: [{ content: { parts: [{ text: 'ok' }], role: 'model' }, finishReason: 'STOP' }],
+      });
+    const result = await buildProvider().chat(
+      [
+        { role: 'user', content: 'hi' },
+        { role: 'assistant', content: 'hello' },
+        { role: 'user', content: 'news?' },
+      ],
+      settings({
+        provider: 'gemini',
+        model: MODEL,
+        temperature: 0.4,
+        systemPrompt: 'be brief',
+        webSearch: true,
+      }),
+    );
+    expect(result).toEqual({ content: 'ok', usage: null });
+    expect(body).toMatchObject({
+      contents: [
+        { role: 'user', parts: [{ text: 'hi' }] },
+        { role: 'model', parts: [{ text: 'hello' }] },
+        { role: 'user', parts: [{ text: 'news?' }] },
+      ],
+      systemInstruction: { parts: [{ text: 'be brief' }] },
+      generationConfig: { temperature: 0.4 },
+      tools: [{ googleSearch: {} }],
+    });
+  });
+
+  it('empty candidate text: translates to LLM_UNKNOWN', async () => {
+    nock(BASE)
+      .post(GEN_PATH)
+      .query(true)
+      .reply(200, {
+        candidates: [{ content: { parts: [], role: 'model' }, finishReason: 'STOP' }],
+      });
+    await expectLlmError(buildProvider().chat(callerMessages, callerSettings), 'LLM_UNKNOWN');
   });
 
   it('401-ish (Gemini surfaces auth failures via 400 INVALID_ARGUMENT API key not valid): translates to LLM_INVALID_API_KEY', async () => {
