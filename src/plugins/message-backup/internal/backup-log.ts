@@ -10,6 +10,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from '../../../core/config/file-modes';
+
 /** The transcript surface `performBackup` writes through. */
 export interface BackupTranscript {
   writeln(line?: string): void;
@@ -23,8 +25,8 @@ export interface BackupTranscript {
 export class BackupLog implements BackupTranscript {
   private readonly fd: number;
   constructor(filePath: string) {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    this.fd = fs.openSync(filePath, 'w');
+    fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: PRIVATE_DIR_MODE });
+    this.fd = fs.openSync(filePath, 'w', PRIVATE_FILE_MODE);
   }
   writeln(line = ''): void {
     fs.writeSync(this.fd, line + '\n');

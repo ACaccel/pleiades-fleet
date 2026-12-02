@@ -353,6 +353,21 @@ describe('downloadToFile', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('creates the download directories and file readable by the service user only', async () => {
+    serveBody((signal) => trickle(signal, ['a'], 0));
+    const nested = path.join(dir, 'g-1', 'm-1', 'file.bin');
+
+    const result = downloadToFile('https://cdn.invalid/private.bin', nested);
+    await requestIssued();
+    await vi.advanceTimersByTimeAsync(10);
+
+    await expect(result).resolves.toBeUndefined();
+    const modeOf = (target: string): number => fs.statSync(target).mode & 0o777;
+    expect(modeOf(path.join(dir, 'g-1'))).toBe(0o700);
+    expect(modeOf(path.join(dir, 'g-1', 'm-1'))).toBe(0o700);
+    expect(modeOf(nested)).toBe(0o600);
+  });
+
   it('abandons a body that stops sending, naming the stall, and removes the partial file', async () => {
     // One chunk, then silence: a socket the CDN accepted and forgot.
     serveBody((signal) => {

@@ -65,6 +65,16 @@ describe('BackupLog', () => {
     expect(fs.readFileSync(filePath, 'utf8')).toBe('');
   });
 
+  it('creates the transcript directory and file for the service user only', () => {
+    const filePath = path.join(root, 'logs', 'backup', 'run.log');
+
+    open(filePath);
+
+    expect(fs.statSync(path.dirname(filePath)).mode & 0o777).toBe(0o700);
+    expect(fs.statSync(path.join(root, 'logs')).mode & 0o777).toBe(0o700);
+    expect(fs.statSync(filePath).mode & 0o777).toBe(0o600);
+  });
+
   it('terminates every line and writes it through synchronously', () => {
     // Synchronous writes are the point: a backup killed mid-pass must
     // still leave every line it reported already on disk, so the file is

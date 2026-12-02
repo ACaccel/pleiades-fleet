@@ -12,6 +12,7 @@ import {
   readFileSync,
   rmSync,
   existsSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -102,6 +103,27 @@ describe('file-router stream', () => {
     // stays in-record so downstream aggregators can still key on it.
     expect(parsed).toMatchObject({ guildId: 'guild-1', msg: 'hello' });
     expect(parsed).not.toHaveProperty('bot');
+  });
+
+  it('creates routed log directories and files for the service user only', async () => {
+    const now = new Date(2026, 4, 25, 13, 0, 0);
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+
+    await drain([
+      JSON.stringify({
+        level: 30,
+        time: now.toISOString(),
+        bot: 'bot-A',
+        guildId: 'g-1',
+        msg: 'x',
+      }),
+    ]);
+
+    const modeOf = (target: string): number => statSync(target).mode & 0o777;
+    expect(modeOf(join(rootDir, 'bot-A'))).toBe(0o700);
+    expect(modeOf(join(rootDir, 'bot-A', 'g-1'))).toBe(0o700);
+    expect(modeOf(join(rootDir, 'bot-A', 'g-1', `${dateKey(now)}.log`))).toBe(0o600);
   });
 
   it('routes a record without guildId to <root>/<bot>/<date>.log', async () => {
@@ -281,6 +303,15 @@ describe('fixed-path file stream', () => {
     await new Promise<void>((resolve) => sink.end(() => resolve()));
     expect(callbackCounts).toEqual([1, 1]);
     expect(readFileSync(filePath, 'utf8')).toContain('small');
+  });
+
+  it('creates the fixed-path directory and file for the service user only', async () => {
+    const filePath = join(rootDir, 'nested', 'error.log');
+    const sink = createFixedPathFileStream(filePath);
+    await new Promise<void>((resolve) => sink.end('record\n', () => resolve()));
+
+    expect(statSync(join(rootDir, 'nested')).mode & 0o777).toBe(0o700);
+    expect(statSync(filePath).mode & 0o777).toBe(0o600);
   });
 
   it('reports a sink failure on stderr instead of escalating to uncaughtException', async () => {

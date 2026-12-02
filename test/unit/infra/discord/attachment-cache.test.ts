@@ -124,6 +124,16 @@ describe('createAttachmentCache', () => {
       );
     });
 
+    it('keeps cached files and their directories private to the service user', async () => {
+      await cacheWith().store('g-1', 'm-1', [attachment(A1, 'pic.png')]);
+
+      const modeOf = (target: string): number => fs.statSync(target).mode & 0o777;
+      for (const dir of [cacheRoot, path.join(cacheRoot, 'g-1'), messageDir('g-1', 'm-1')]) {
+        expect(modeOf(dir)).toBe(0o700);
+      }
+      expect(modeOf(path.join(messageDir('g-1', 'm-1'), `${A1}-pic.png`))).toBe(0o600);
+    });
+
     it('swallows a download failure so a bad attachment never disturbs the message flow', async () => {
       const logger = fakeLogger();
       setAxiosGet(async () => {
@@ -167,6 +177,21 @@ describe('createAttachmentCache', () => {
       // archive keeps the timestamped upload name.
       expect(archived[0]).toMatch(/^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_pic\.png$/);
       expect(archived[0]).not.toContain(A1);
+    });
+
+    it('keeps archived files and their directories private to the service user', async () => {
+      const cache = cacheWith();
+      await cache.store('g-1', 'm-1', [attachment(A1, 'pic.png')]);
+
+      await cache.archiveCached('g-1', 'm-1');
+
+      const modeOf = (target: string): number => fs.statSync(target).mode & 0o777;
+      const dir = path.join(archiveRoot, 'g-1', 'm-1');
+      for (const created of [archiveRoot, path.join(archiveRoot, 'g-1'), dir]) {
+        expect(modeOf(created)).toBe(0o700);
+      }
+      const [file] = archivedFiles('g-1', 'm-1');
+      expect(modeOf(path.join(dir, file!))).toBe(0o600);
     });
 
     it('describes each archived file and reads it back from the archive tree', async () => {

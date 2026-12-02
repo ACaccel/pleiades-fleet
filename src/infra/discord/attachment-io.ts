@@ -26,6 +26,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 import { readDataDirectory } from '../../core/config/paths';
+import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from '../../core/config/file-modes';
 import { formatFileStamp } from '../../core/time';
 
 /**
@@ -312,7 +313,10 @@ export const downloadToFile = async (
 ): Promise<DownloadFailure | undefined> => {
   const staging = `${filePath}${PARTIAL_SUFFIX}`;
   try {
-    await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.promises.mkdir(path.dirname(filePath), {
+      recursive: true,
+      mode: PRIVATE_DIR_MODE,
+    });
   } catch (e) {
     return { stage: 'mkdir', error: toError(e), status: undefined };
   }
@@ -338,7 +342,11 @@ export const downloadToFile = async (
       // every stream in it; a hand-rolled `pipe` + `finish` listener
       // ignores source errors, leaving the promise pending and the
       // write handle open.
-      await pipeline(response.data, progressReporter(deadline), fs.createWriteStream(staging));
+      await pipeline(
+        response.data,
+        progressReporter(deadline),
+        fs.createWriteStream(staging, { mode: PRIVATE_FILE_MODE }),
+      );
       await publishFile(staging, filePath);
     } catch (e) {
       await fs.promises.unlink(staging).catch(() => undefined);
