@@ -129,6 +129,10 @@ export const translateProviderError = (
   operation: string,
   err: unknown,
 ): LlmProviderError<{ provider: string; status: string }> => {
+  // A provider adapter's own typed failure (an empty reply) passes through.
+  if (err instanceof LlmProviderError) {
+    return err as LlmProviderError<{ provider: string; status: string }>;
+  }
   const n = normalise(err);
   const code = codeFor(n);
   return new LlmProviderError({
@@ -163,6 +167,8 @@ const messageKeyFor = (code: LlmProviderErrorCode): string => {
       return 'errors:llm.upstream_failure';
     case 'LLM_TIMEOUT':
       return 'errors:llm.timeout';
+    case 'LLM_EMPTY_RESPONSE':
+      return 'errors:llm.empty_response';
     case 'LLM_UNKNOWN':
       return 'errors:llm.unknown';
   }
@@ -170,19 +176,18 @@ const messageKeyFor = (code: LlmProviderErrorCode): string => {
 
 /**
  * Construct a typed {@link LlmProviderError} for the "provider returned
- * an HTTP-200 but empty content" boundary failure. The SDK did not
- * throw — it returned a structurally invalid payload — so the generic
- * translator above does not apply. Surfaces as `LLM_UNKNOWN` so the
- * user message is the safe generic fallback; ops sees the typed kind
- * plus the operation string in the log.
+ * an HTTP-200 but no reply text" boundary failure. The SDK did not
+ * throw, so the generic translator above does not apply. Thinking
+ * models can produce this by spending their whole output budget on
+ * reasoning, so the user is told the reply was empty and how to retry.
  */
 export const emptyResponseError = (
   provider: LLMProviderName,
   operation: string,
 ): LlmProviderError<{ provider: string; status: string }> =>
   new LlmProviderError({
-    code: 'LLM_UNKNOWN',
-    messageKey: 'errors:llm.unknown',
+    code: 'LLM_EMPTY_RESPONSE',
+    messageKey: messageKeyFor('LLM_EMPTY_RESPONSE'),
     messageParams: { provider, status: 'empty_response' },
     context: { operation, input: { provider } },
   });

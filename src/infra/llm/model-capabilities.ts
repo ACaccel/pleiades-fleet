@@ -37,10 +37,30 @@ const ANTHROPIC_DYNAMIC_WEB_SEARCH_MODELS: ReadonlySet<string> = new Set([
   'claude-sonnet-4-6',
 ]);
 
+/**
+ * Claude models that think before answering unless told otherwise. Their
+ * thinking shares the output budget with the reply, so requests to them
+ * get a larger budget and low effort. Each accepts `output_config.effort`.
+ */
+const ANTHROPIC_DEFAULT_THINKING_MODELS: ReadonlySet<string> = new Set([
+  'claude-fable-5-2',
+  'claude-fable-5-1',
+  'claude-fable-5',
+  'claude-opus-5-5',
+  'claude-opus-5',
+  'claude-sonnet-5-5',
+  'claude-sonnet-5',
+  'claude-haiku-5-5',
+]);
+
 export type AnthropicWebSearchToolType = 'web_search_20250305' | 'web_search_20260209';
 
 /** Older Claude ids carry a snapshot date (`claude-haiku-4-5-20251001`). */
 const withoutSnapshotDate = (model: string): string => model.replace(/-\d{8}$/u, '');
+
+/** Whether this Claude model thinks by default (and accepts `effort`). */
+export const anthropicThinksByDefault = (model: string): boolean =>
+  ANTHROPIC_DEFAULT_THINKING_MODELS.has(withoutSnapshotDate(model));
 
 /** The web-search server-tool version this Claude model accepts. */
 export const anthropicWebSearchToolType = (model: string): AnthropicWebSearchToolType =>

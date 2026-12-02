@@ -27,7 +27,13 @@ const okReply = {
   usage: { input_tokens: 1, output_tokens: 1 },
 };
 
-type SentBody = { temperature?: number; tools?: Array<{ type: string; name: string }> };
+type SentBody = {
+  temperature?: number;
+  max_tokens?: number;
+  output_config?: { effort?: string };
+  messages?: Array<{ role: string; content: unknown }>;
+  tools?: Array<{ type: string; name: string }>;
+};
 
 /** Send one chat and return the JSON body that reached the wire. */
 const sentBody = async (
@@ -138,5 +144,107 @@ describe('AnthropicProvider contract', () => {
   ])('sends the web-search tool version %s accepts', async (model, type) => {
     const body = await sentBody(model, { webSearch: true });
     expect(body.tools).toEqual([{ type, name: 'web_search' }]);
+  });
+
+  it.each(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'])(
+    'gives %s, which thinks by default, room to think and low effort',
+    async (model) => {
+      const body = await sentBody(model);
+      expect(body.max_tokens).toBe(16_000);
+      expect(body.output_config).toEqual({ effort: 'low' });
+    },
+  );
+
+  it.each(['claude-sonnet-4-6', 'claude-haiku-4-5', 'claude-opus-4-8', 'claude-unreleased-x'])(
+    'keeps the 4096-token budget and no effort for %s',
+    async (model) => {
+      const body = await sentBody(model);
+      expect(body.max_tokens).toBe(4096);
+      expect(body).not.toHaveProperty('output_config');
+    },
+  );
+
+  it('resumes a turn paused during web search with the paused content', async () => {
+    const searching = [
+      { type: 'text', text: 'Searching. ' },
+      { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_search', input: { query: 'q' } },
+    ];
+    const bodies: SentBody[] = [];
+    const capture = (body: SentBody): boolean => {
+      bodies.push(body);
+      return true;
+    };
+    nock(BASE)
+      .post(MESSAGES_PATH, capture)
+      .reply(200, {
+        ...okReply,
+        content: searching,
+        stop_reason: 'pause_turn',
+        usage: { input_tokens: 10, output_tokens: 3 },
+      });
+    nock(BASE)
+      .post(MESSAGES_PATH, capture)
+      .reply(200, {
+        ...okReply,
+        content: [{ type: 'text', text: 'Found it.' }],
+        usage: { input_tokens: 20, output_tokens: 4 },
+      });
+
+    const result = await buildProvider().chat(
+      callerMessages,
+      settings({ provider: 'anthropic', model: 'claude-opus-5-5', webSearch: true }),
+    );
+    expect(result).toEqual({
+      content: 'Searching. Found it.',
+      usage: { inputTokens: 30, outputTokens: 7 },
+    });
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]?.messages).toEqual([
+      ...callerMessages,
+      { role: 'assistant', content: searching },
+    ]);
+  });
+
+  it('stops resuming after two continuations and reports an empty reply', async () => {
+    let requests = 0;
+    nock(BASE)
+      .post(MESSAGES_PATH)
+      .times(3)
+      .reply(200, () => {
+        requests += 1;
+        return {
+          ...okReply,
+          content: [
+            { type: 'server_tool_use', id: `srvtoolu_${requests}`, name: 'web_search', input: {} },
+          ],
+          stop_reason: 'pause_turn',
+        };
+      });
+    await expectLlmError(
+      buildProvider().chat(
+        callerMessages,
+        settings({ provider: 'anthropic', model: 'claude-opus-5-5', webSearch: true }),
+      ),
+      'LLM_EMPTY_RESPONSE',
+    );
+    expect(requests).toBe(3);
+  });
+
+  it('reports a reply that thinking used up as an empty response', async () => {
+    nock(BASE)
+      .post(MESSAGES_PATH)
+      .reply(200, {
+        ...okReply,
+        content: [{ type: 'thinking', thinking: '', signature: 'sig' }],
+        stop_reason: 'max_tokens',
+      });
+    const err = await expectLlmError(
+      buildProvider().chat(
+        callerMessages,
+        settings({ provider: 'anthropic', model: 'claude-opus-5-5' }),
+      ),
+      'LLM_EMPTY_RESPONSE',
+    );
+    expect(err.messageKey).toBe('errors:llm.empty_response');
   });
 });

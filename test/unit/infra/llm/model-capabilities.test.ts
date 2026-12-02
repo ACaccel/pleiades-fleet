@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  anthropicThinksByDefault,
   anthropicWebSearchToolType,
   modelHonorsTemperature,
   openaiAcceptsTemperature,
@@ -20,6 +21,30 @@ describe('openaiAcceptsTemperature', () => {
       expect(openaiAcceptsTemperature(model)).toBe(false);
     },
   );
+});
+
+describe('anthropicThinksByDefault', () => {
+  it.each([
+    'claude-fable-5-2',
+    'claude-fable-5',
+    'claude-opus-5-5',
+    'claude-opus-5',
+    'claude-sonnet-5-5',
+    'claude-sonnet-5',
+    'claude-haiku-5-5',
+  ])('treats %s as thinking by default', (model) => {
+    expect(anthropicThinksByDefault(model)).toBe(true);
+  });
+
+  it.each([
+    'claude-opus-4-8',
+    'claude-opus-4-7',
+    'claude-sonnet-4-6',
+    'claude-haiku-4-5-20251001',
+    'claude-unreleased-x',
+  ])('treats %s as answering without thinking', (model) => {
+    expect(anthropicThinksByDefault(model)).toBe(false);
+  });
 });
 
 describe('anthropicWebSearchToolType', () => {

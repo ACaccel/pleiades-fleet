@@ -92,14 +92,17 @@ describe('GeminiProvider contract', () => {
     expect(result.content).toBe('ok');
   });
 
-  it('empty candidate text: translates to LLM_UNKNOWN', async () => {
+  it('empty candidate text: translates to LLM_EMPTY_RESPONSE', async () => {
     nock(BASE)
       .post(GEN_PATH)
       .query(true)
       .reply(200, {
         candidates: [{ content: { parts: [], role: 'model' }, finishReason: 'STOP' }],
       });
-    await expectLlmError(buildProvider().chat(callerMessages, callerSettings), 'LLM_UNKNOWN');
+    await expectLlmError(
+      buildProvider().chat(callerMessages, callerSettings),
+      'LLM_EMPTY_RESPONSE',
+    );
   });
 
   it('401-ish (Gemini surfaces auth failures via 400 INVALID_ARGUMENT API key not valid): translates to LLM_INVALID_API_KEY', async () => {

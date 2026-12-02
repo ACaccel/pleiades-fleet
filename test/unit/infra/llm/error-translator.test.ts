@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { translateProviderError } from '../../../../src/infra/llm/error-translator';
+import {
+  emptyResponseError,
+  translateProviderError,
+} from '../../../../src/infra/llm/error-translator';
 
 describe('translateProviderError', () => {
   it('classifies HTTP 429 as LLM_RATE_LIMITED regardless of provider', () => {
@@ -78,5 +81,15 @@ describe('translateProviderError', () => {
       error: { type: 'invalid_request_error', message: 'malformed input' },
     });
     expect(err.code).toBe('LLM_UNKNOWN');
+  });
+
+  it("passes a provider adapter's own empty-reply error through unchanged", () => {
+    const empty = emptyResponseError('anthropic', 'AnthropicProvider.chat');
+    expect(empty).toMatchObject({
+      code: 'LLM_EMPTY_RESPONSE',
+      messageKey: 'errors:llm.empty_response',
+      messageParams: { provider: 'anthropic', status: 'empty_response' },
+    });
+    expect(translateProviderError('anthropic', 'AnthropicProvider.chat', empty)).toBe(empty);
   });
 });
