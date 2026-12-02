@@ -13,6 +13,7 @@ import {
 import { databaseUnavailableMessage } from './common';
 import { buildGiveawayDepsFromBot } from './deps-from-bot';
 import { ancestorChannelIdsOf } from '../../../infra/discord';
+import { MAX_GIVEAWAY_WINNERS, parseWinnerCount } from './winner-count';
 
 const MIN_DURATION_MS = 60_000;
 const MAX_DURATION_MS = 30 * 24 * 60 * 60_000;
@@ -41,11 +42,11 @@ export const handleGiveawayCreate = async (
       return;
     }
 
-    // `Number(...)` (not parseInt) so trailing junk like "3abc" is
-    // rejected rather than silently coerced to 3.
-    const winner_num = Number(winnerRaw);
-    if (!Number.isInteger(winner_num) || winner_num <= 0) {
-      await interaction.editReply({ content: t('replies:giveaway.invalid_winner_num') });
+    const winner_num = parseWinnerCount(winnerRaw);
+    if (winner_num === undefined) {
+      await interaction.editReply({
+        content: t('replies:giveaway.invalid_winner_num', { max: MAX_GIVEAWAY_WINNERS }),
+      });
       return;
     }
 
@@ -111,11 +112,8 @@ export const handleGiveawayCreate = async (
       return;
     }
 
-    // `create` returns Result<GiveawayDoc, DatabaseError>. An
-    // `err` is re-thrown into the surrounding catch. `channel_id`
-    // records the announcement channel so the reboot path
-    // (`scheduleGiveaway`) re-resolves the same channel when it
-    // announces the result.
+    // An `err` is re-thrown into the catch. `channel_id` lets the reboot
+    // path (`scheduleGiveaway`) re-resolve the channel for the result.
     const createResult = await repos.giveaway.create({
       winner_num,
       prize,

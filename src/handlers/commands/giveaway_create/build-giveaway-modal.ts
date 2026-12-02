@@ -39,7 +39,7 @@ export const buildGiveawayModal = (
     .setCustomId('winner_num')
     .setStyle(TextInputStyle.Short)
     .setRequired(true)
-    .setMaxLength(3)
+    .setMaxLength(2)
     .setPlaceholder(t('replies:giveaway.modal_winner_placeholder'));
 
   const descriptionInput = new TextInputBuilder()

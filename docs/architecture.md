@@ -107,7 +107,9 @@ Text that members author and the bot re-posts carries explicit `allowedMentions`
   it pings nobody. Personalities without server settings ping only the guild's
   `roles.ban_user`, and nobody when it is unset. Bots cannot be voted on.
 - Giveaway results ping only the winners and the prize owner through a plain-text
-  message; the prize text cannot, and the giveaway card pings nobody.
+  message; the prize text cannot, and the giveaway card pings nobody. A giveaway has
+  at most 50 winners so that message stays within Discord's 100-mention and
+  2000-character limits.
 - Guild-event cards (message edits and deletions, role changes) ping nobody.
 - An activity card pings nobody; its sign-up close and start reminder are plain-text
   messages that ping only the participants. A roll call pings only the members it

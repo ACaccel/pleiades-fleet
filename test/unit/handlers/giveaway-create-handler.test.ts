@@ -226,19 +226,21 @@ describe('handleGiveawayCreate (modal redesign)', () => {
     },
   );
 
-  it('rejects ephemerally when winner_num is not a positive integer', async () => {
+  it.each(['abc', '0', '51'])('rejects ephemerally when winner_num is %s', async (winnerNum) => {
     const repos = makeRepos();
     const channel = makeChannel(true);
     const { bot } = makeBot(repos, scheduledJobs);
     const { interaction, sink } = makeInteraction(channel.channel, {
       ...DEFAULT_FIELDS,
-      winner_num: 'abc',
+      winner_num: winnerNum,
     });
 
     await handleGiveawayCreate(interaction, bot);
 
     expect(sink.defers).toEqual([{ flags: MessageFlags.Ephemeral }]);
-    expect(sink.editReplies).toEqual([{ content: 'replies:giveaway.invalid_winner_num' }]);
+    expect(sink.editReplies).toEqual([
+      { content: 'replies:giveaway.invalid_winner_num:{"max":50}' },
+    ]);
     expect(repos.giveaway.create).not.toHaveBeenCalled();
     expect(sink.deletes).toEqual([]);
   });
