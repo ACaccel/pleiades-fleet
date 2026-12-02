@@ -14,7 +14,7 @@ import mongoose, { type mongo } from 'mongoose';
 
 import type { DatabaseError } from '../../core/errors/external-service-error';
 import { err, ok, type Result } from '../../core/result';
-import { databaseErrorFrom } from '../error-translator';
+import { databaseErrorFrom, dbResult } from '../error-translator';
 
 /** `substring` matches a string field case-insensitively; `eq` on an array matches an element. */
 type InspectOperator = 'eq' | 'substring' | 'gt' | 'lt' | 'exists';
@@ -168,10 +168,6 @@ export class MongoDbInspectRepo implements DbInspectRepo {
     return this.db.collection(name);
   }
 
-  private failure(operation: string, raw: unknown, input: Record<string, unknown>) {
-    return err(databaseErrorFrom(raw, { operation: `MongoDbInspectRepo.${operation}`, input }));
-  }
-
   private async collectionNames(): Promise<string[]> {
     const entries = await this.db
       .listCollections({}, { nameOnly: false, authorizedCollections: true })
@@ -183,62 +179,68 @@ export class MongoDbInspectRepo implements DbInspectRepo {
   }
 
   public async listCollections(): Promise<Result<readonly InspectCollectionInfo[], DatabaseError>> {
-    try {
-      const names = await this.collectionNames();
-      const counts = await Promise.all(
-        names.map((name) =>
-          this.collection(name).estimatedDocumentCount({ maxTimeMS: this.maxTimeMS }),
-        ),
-      );
-      return ok(names.map((name, i) => ({ name, estimatedCount: counts[i] ?? 0 })));
-    } catch (raw) {
-      return this.failure('listCollections', raw, { database: this.db.databaseName });
-    }
+    return dbResult(
+      {
+        operation: 'MongoDbInspectRepo.listCollections',
+        input: { database: this.db.databaseName },
+      },
+      async () => {
+        const names = await this.collectionNames();
+        const counts = await Promise.all(
+          names.map((name) =>
+            this.collection(name).estimatedDocumentCount({ maxTimeMS: this.maxTimeMS }),
+          ),
+        );
+        return names.map((name, i) => ({ name, estimatedCount: counts[i] ?? 0 }));
+      },
+    );
   }
 
   public async collectionStats(): Promise<
     Result<readonly InspectCollectionStats[], DatabaseError>
   > {
-    try {
-      const names = await this.collectionNames();
-      const stats = await Promise.all(
-        names.map(async (name) => {
-          const [result] = await this.collection(name)
-            .aggregate<CollStatsResult>([{ $collStats: { storageStats: {} } }], {
-              maxTimeMS: this.maxTimeMS,
-            })
-            .toArray();
-          const storage = result?.storageStats ?? {};
-          return {
-            name,
-            count: storage.count ?? 0,
-            size: storage.size ?? 0,
-            storageSize: storage.storageSize ?? 0,
-            indexCount: storage.nindexes ?? 0,
-            indexSize: storage.totalIndexSize ?? 0,
-          };
-        }),
-      );
-      return ok(stats);
-    } catch (raw) {
-      return this.failure('collectionStats', raw, { database: this.db.databaseName });
-    }
+    return dbResult(
+      {
+        operation: 'MongoDbInspectRepo.collectionStats',
+        input: { database: this.db.databaseName },
+      },
+      async () => {
+        const names = await this.collectionNames();
+        return Promise.all(
+          names.map(async (name) => {
+            const [result] = await this.collection(name)
+              .aggregate<CollStatsResult>([{ $collStats: { storageStats: {} } }], {
+                maxTimeMS: this.maxTimeMS,
+              })
+              .toArray();
+            const storage = result?.storageStats ?? {};
+            return {
+              name,
+              count: storage.count ?? 0,
+              size: storage.size ?? 0,
+              storageSize: storage.storageSize ?? 0,
+              indexCount: storage.nindexes ?? 0,
+              indexSize: storage.totalIndexSize ?? 0,
+            };
+          }),
+        );
+      },
+    );
   }
 
   public async indexes(
     collection: string,
   ): Promise<Result<readonly InspectIndex[], DatabaseError>> {
-    try {
-      const entries = await this.collection(collection).listIndexes().toArray();
-      return ok(
-        entries.map((entry) => ({
+    return dbResult(
+      { operation: 'MongoDbInspectRepo.indexes', input: { collection } },
+      async () => {
+        const entries = await this.collection(collection).listIndexes().toArray();
+        return entries.map((entry) => ({
           name: String(entry.name),
           keys: Object.keys((entry.key ?? {}) as Record<string, unknown>),
-        })),
-      );
-    } catch (raw) {
-      return this.failure('indexes', raw, { collection });
-    }
+        }));
+      },
+    );
   }
 
   public async find(
@@ -256,7 +258,12 @@ export class MongoDbInspectRepo implements DbInspectRepo {
       return ok(documents);
     } catch (raw) {
       if (raw instanceof TypeError) throw raw;
-      return this.failure('find', raw, { collection: query.collection });
+      return err(
+        databaseErrorFrom(raw, {
+          operation: 'MongoDbInspectRepo.find',
+          input: { collection: query.collection },
+        }),
+      );
     }
   }
 
@@ -279,7 +286,9 @@ export class MongoDbInspectRepo implements DbInspectRepo {
       return ok({ count: Math.min(counted, cap), capped: counted > cap });
     } catch (raw) {
       if (raw instanceof TypeError) throw raw;
-      return this.failure('count', raw, { collection });
+      return err(
+        databaseErrorFrom(raw, { operation: 'MongoDbInspectRepo.count', input: { collection } }),
+      );
     }
   }
 
@@ -289,15 +298,16 @@ export class MongoDbInspectRepo implements DbInspectRepo {
   ): Promise<Result<InspectDocument | undefined, DatabaseError>> {
     const candidates: unknown[] = [id];
     if (OBJECT_ID.test(id)) candidates.push(new mongoose.mongo.ObjectId(id));
-    try {
-      const document = await this.collection(collection).findOne(
-        { _id: { $in: candidates } } as mongo.Filter<mongo.Document>,
-        { maxTimeMS: this.maxTimeMS },
-      );
-      return ok(document ?? undefined);
-    } catch (raw) {
-      return this.failure('findById', raw, { collection });
-    }
+    return dbResult(
+      { operation: 'MongoDbInspectRepo.findById', input: { collection } },
+      async () => {
+        const document = await this.collection(collection).findOne(
+          { _id: { $in: candidates } } as mongo.Filter<mongo.Document>,
+          { maxTimeMS: this.maxTimeMS },
+        );
+        return document ?? undefined;
+      },
+    );
   }
 
   public async topValues(
@@ -310,22 +320,23 @@ export class MongoDbInspectRepo implements DbInspectRepo {
       options.prefix === undefined || options.prefix.length === 0
         ? { [path]: { $ne: null } }
         : { [path]: { $regex: `^${escapeRegex(options.prefix)}` } };
-    try {
-      const rows = await this.collection(collection)
-        .aggregate<{ _id: unknown; count: number }>(
-          [
-            ...(options.unwind ? [{ $unwind: `$${path}` }] : []),
-            { $match: match },
-            { $group: { _id: `$${path}`, count: { $sum: 1 } } },
-            { $sort: { count: -1 } },
-            { $limit: options.limit },
-          ],
-          { maxTimeMS: this.maxTimeMS },
-        )
-        .toArray();
-      return ok(rows.map((row) => ({ value: row._id, count: row.count })));
-    } catch (raw) {
-      return this.failure('topValues', raw, { collection, field: path });
-    }
+    return dbResult(
+      { operation: 'MongoDbInspectRepo.topValues', input: { collection, field: path } },
+      async () => {
+        const rows = await this.collection(collection)
+          .aggregate<{ _id: unknown; count: number }>(
+            [
+              ...(options.unwind ? [{ $unwind: `$${path}` }] : []),
+              { $match: match },
+              { $group: { _id: `$${path}`, count: { $sum: 1 } } },
+              { $sort: { count: -1 } },
+              { $limit: options.limit },
+            ],
+            { maxTimeMS: this.maxTimeMS },
+          )
+          .toArray();
+        return rows.map((row) => ({ value: row._id, count: row.count }));
+      },
+    );
   }
 }

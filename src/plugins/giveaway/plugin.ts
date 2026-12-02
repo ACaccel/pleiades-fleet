@@ -13,6 +13,7 @@ import {
   type GiveawayDeps,
   rebootGiveawayJobs,
 } from '../../application/giveaway/giveaway';
+import { toError } from '../../core/errors';
 
 const PLUGIN_ID = 'giveaway';
 const PLUGIN_VERSION = '1.0.0';
@@ -31,7 +32,7 @@ const rebuildJobs = async (ctx: PluginRuntimeContext, guildId?: string): Promise
     await rebootGiveawayJobs(deps, guildId);
   } catch (err: unknown) {
     ctx.logger.error(
-      { err: err instanceof Error ? err : new Error(String(err)) },
+      { err: toError(err) },
       'giveaway: rebootJobs failed; scheduled jobs may be missing',
     );
   }

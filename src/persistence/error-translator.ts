@@ -17,6 +17,7 @@
  */
 import { DatabaseError, type DatabaseErrorCode } from '../core/errors/external-service-error';
 import type { ErrorContext } from '../core/errors/error-context';
+import { err, ok, type Result } from '../core/result';
 
 interface MongoLikeError {
   readonly name?: string;
@@ -100,6 +101,29 @@ export const databaseErrorFrom = (raw: unknown, context: ErrorContext): Database
     context,
     cause: raw,
   });
+};
+
+/**
+ * Run one repository operation and return its value on the `Ok` rail, or
+ * the thrown driver error translated by {@link databaseErrorFrom} on the
+ * `Err` rail. `context` is the operation name (`"<Class>.<method>"`) or a
+ * full {@link ErrorContext} when the failure should carry sanitised input.
+ *
+ * Only what `operation` throws is translated: a programmer error raised
+ * before the call (argument validation) still throws, per the repository
+ * contract in `src/persistence/AGENTS.md`.
+ */
+export const dbResult = async <T>(
+  context: string | ErrorContext,
+  operation: () => Promise<T>,
+): Promise<Result<T, DatabaseError>> => {
+  try {
+    return ok(await operation());
+  } catch (raw: unknown) {
+    return err(
+      databaseErrorFrom(raw, typeof context === 'string' ? { operation: context } : context),
+    );
+  }
 };
 
 /**

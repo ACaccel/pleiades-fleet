@@ -13,9 +13,9 @@
  * (`ok(undefined)`).
  */
 import type { DatabaseError } from '../../core/errors/external-service-error';
-import { err, ok, type Result } from '../../core/result';
+import type { Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { dbResult } from '../error-translator';
 import type { TempRoleDoc } from '../schemas/temp-role.schema';
 
 /** Insertion shape — the schema fields without the Mongoose `_id`. */
@@ -43,54 +43,49 @@ export class MongoTempRoleRepo implements TempRoleRepo {
   constructor(private readonly conn: GuildConnection) {}
 
   public async listAll(): Promise<Result<readonly TempRoleDoc[], DatabaseError>> {
-    try {
-      return ok(await this.conn.models.TempRole.find({}).lean<TempRoleDoc[]>().exec());
-    } catch (rawErr: unknown) {
-      return err(databaseErrorFrom(rawErr, { operation: 'MongoTempRoleRepo.listAll' }));
-    }
+    return dbResult('MongoTempRoleRepo.listAll', () =>
+      this.conn.models.TempRole.find({}).lean<TempRoleDoc[]>().exec(),
+    );
   }
 
   public async findByRoleId(
     role_id: string,
   ): Promise<Result<TempRoleDoc | undefined, DatabaseError>> {
-    try {
-      const doc = await this.conn.models.TempRole.findOne({ role_id }).lean<TempRoleDoc>().exec();
-      return ok(doc ?? undefined);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoTempRoleRepo.findByRoleId',
-          input: { role_id },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoTempRoleRepo.findByRoleId',
+        input: { role_id },
+      },
+      async () => {
+        const doc = await this.conn.models.TempRole.findOne({ role_id }).lean<TempRoleDoc>().exec();
+        return doc ?? undefined;
+      },
+    );
   }
 
   public async create(input: TempRoleInput): Promise<Result<TempRoleDoc, DatabaseError>> {
-    try {
-      const created = await this.conn.models.TempRole.create({ ...input });
-      return ok(created.toObject<TempRoleDoc>());
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoTempRoleRepo.create',
-          input: { role_id: input.role_id },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoTempRoleRepo.create',
+        input: { role_id: input.role_id },
+      },
+      async () => {
+        const created = await this.conn.models.TempRole.create({ ...input });
+        return created.toObject<TempRoleDoc>();
+      },
+    );
   }
 
   public async deleteByRoleId(role_id: string): Promise<Result<boolean, DatabaseError>> {
-    try {
-      const res = await this.conn.models.TempRole.deleteOne({ role_id }).exec();
-      return ok(res.deletedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoTempRoleRepo.deleteByRoleId',
-          input: { role_id },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoTempRoleRepo.deleteByRoleId',
+        input: { role_id },
+      },
+      async () => {
+        const res = await this.conn.models.TempRole.deleteOne({ role_id }).exec();
+        return res.deletedCount > 0;
+      },
+    );
   }
 }

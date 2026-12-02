@@ -1,6 +1,6 @@
 import { FeedError } from '../../../core/errors';
 import { err, ok, type Result } from '../../../core/result';
-import { boundedHttp } from '../../http';
+import { fetchText } from '../../http';
 import {
   FEED_PLATFORM_DISPLAY_NAMES,
   type FeedFailure,
@@ -104,21 +104,17 @@ export class YouTubePlatform implements FeedPlatform {
 
   private async read(path: string, signal: AbortSignal): Promise<string> {
     const maxBytes = path.startsWith('/@') ? 4 * MAX_BODY_BYTES : MAX_BODY_BYTES;
-    const response = await boundedHttp.get<unknown>(`${ORIGIN}${path}`, {
+    const response = await fetchText(`${ORIGIN}${path}`, {
       signal,
-      timeout: this.timeoutMs,
+      timeoutMs: this.timeoutMs,
       maxRedirects: 0,
-      maxContentLength: maxBytes,
-      maxBodyLength: maxBytes,
-      responseType: 'text',
+      maxBytes,
       headers: {
         Accept: 'application/atom+xml, text/html;q=0.8',
         'User-Agent': 'Pleiades-social-feed/1.0',
       },
     });
-    if (typeof response.data !== 'string' || Buffer.byteLength(response.data, 'utf8') > maxBytes)
-      throw invalidResponseError(this.displayName, path, undefined, OPERATION);
-    return response.data;
+    return response.body;
   }
 
   /** Legacy interface shim; snapshot consumers must never infer chronology from video IDs. */

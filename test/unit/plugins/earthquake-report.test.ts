@@ -12,7 +12,8 @@ import fixture from '../../fixtures/earthquake/cwa-e-a0015-001.json';
 import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import { createDefaultTranslator, type Translator } from '../../../src/core/i18n';
 import type { Logger } from '../../../src/core/logger';
-import { boundedHttp } from '../../../src/infra/http';
+import { HttpError, fetchJson } from '../../../src/infra/http';
+import type * as Http from '../../../src/infra/http';
 import {
   EARTHQUAKE_REPORT_COLORS,
   EMBED_COLORS,
@@ -47,6 +48,11 @@ beforeAll(async () => {
     localesDir: 'src/i18n/locales',
     fallbackLocale: 'en',
   });
+});
+
+vi.mock('../../../src/infra/http', async (importOriginal) => {
+  const actual = await importOriginal<typeof Http>();
+  return { ...actual, fetchJson: vi.fn(actual.fetchJson) };
 });
 
 afterEach(() => {
@@ -161,22 +167,28 @@ describe('parseReportPayload', () => {
 
 describe('fetchSignificantReports', () => {
   it('requests the newest reports with the key as a query parameter', async () => {
-    const get = vi.spyOn(boundedHttp, 'get').mockResolvedValue({ data: fixture } as never);
+    const get = vi.mocked(fetchJson).mockResolvedValueOnce({
+      status: 200,
+      headers: new Headers(),
+      url: 'https://opendata.cwa.gov.tw/api/v1/rest/datastore/E-A0015-001',
+      body: fixture,
+    });
 
     const { reports } = await fetchSignificantReports('cwa-test-key');
 
     expect(reports).toHaveLength(2);
-    const [url, config] = get.mock.calls[0] ?? [];
+    const [url, options] = get.mock.calls[0] ?? [];
     expect(url).toBe('https://opendata.cwa.gov.tw/api/v1/rest/datastore/E-A0015-001');
-    const params = config?.params as { Authorization?: string; limit?: number } | undefined;
-    expect(params?.Authorization).toBe('cwa-test-key');
-    expect(params?.limit).toBeGreaterThan(0);
+    const query = options?.query as { Authorization?: string; limit?: number } | undefined;
+    expect(query?.Authorization).toBe('cwa-test-key');
+    expect(query?.limit).toBeGreaterThan(0);
   });
 
   it('propagates an HTTP failure such as a rejected key', async () => {
-    vi.spyOn(boundedHttp, 'get').mockRejectedValue(
-      Object.assign(new Error('Request failed with status code 401'), {
-        response: { status: 401 },
+    vi.mocked(fetchJson).mockRejectedValueOnce(
+      new HttpError('opendata.cwa.gov.tw/api answered HTTP 401', {
+        code: 'ERR_HTTP_STATUS',
+        status: 401,
       }),
     );
 
@@ -430,8 +442,9 @@ describe('createReportPoller', () => {
 
   it('retries after a failure and logs a repeated failure once', async () => {
     const unauthorised = (): Error =>
-      Object.assign(new Error('Request failed with status code 401'), {
-        response: { status: 401 },
+      new HttpError('opendata.cwa.gov.tw/api answered HTTP 401', {
+        code: 'ERR_HTTP_STATUS',
+        status: 401,
       });
     const { poller, published, warn, info } = setup(
       unauthorised(),

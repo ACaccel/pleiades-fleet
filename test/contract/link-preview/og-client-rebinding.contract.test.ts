@@ -1,23 +1,26 @@
 /**
  * Contract test for the OgClient DNS-rebinding guard at the real HTTP
- * boundary (nock + real axios). Only the first hop is stubbed; every other
- * host falls through to a real socket, whose `lookup` is the injected fake
- * resolver behind the unsafe-address filter. A refused hop therefore shows up
- * as an Err whose host the resolver was asked about, and never as a connect.
+ * boundary (nock + the shared fetch client). Only the first hop is stubbed;
+ * every other host falls through to a real socket, whose `lookup` is the
+ * injected fake resolver behind the unsafe-address filter. A refused hop
+ * therefore shows up as an Err whose host the resolver was asked about, and
+ * never as a connect.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import nock from 'nock';
 
 import { OgClient } from '../../../src/infra/link-preview';
 import type { LinkPreviewFailure } from '../../../src/infra/link-preview/types';
-import type { AddressResolver } from '../../../src/infra/link-preview/og-client';
+import { HttpError, type AddressResolver } from '../../../src/infra/http';
 import { isErr, isOk, type Result } from '../../../src/core/result';
 
 /** The guard's own refusal, not a DNS or connect failure that merely looks similar. */
 const expectUnsafeAddressRefusal = (result: Result<unknown, LinkPreviewFailure>): void => {
   expect(isErr(result)).toBe(true);
   if (!isErr(result)) return;
-  expect((result.error.cause as Error | undefined)?.message).toBe('Unsafe address');
+  const failure = result.error.cause;
+  expect(failure).toBeInstanceOf(HttpError);
+  expect(((failure as HttpError).cause as Error | undefined)?.message).toBe('Unsafe address');
 };
 
 const resolverFor = (v4: Record<string, string[]>, v6: Record<string, string[]> = {}) => {

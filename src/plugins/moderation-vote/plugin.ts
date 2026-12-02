@@ -11,6 +11,7 @@ import type { Plugin, PluginRuntimeContext } from '../../core/plugin';
 import type { ModerationVoteDeps } from '../../application/moderation-vote/deps';
 import { VOTE_CARD_PREFIX } from '../../application/moderation-vote/card-refresh';
 import { rebootModerationVotes } from '../../application/moderation-vote/service';
+import { toError } from '../../core/errors';
 
 const PLUGIN_ID = 'moderation-vote';
 const PLUGIN_VERSION = '1.0.0';
@@ -44,7 +45,7 @@ export const createModerationVotePlugin = (options: ModerationVotePluginOptions)
       await rebootModerationVotes(deps, guildId);
     } catch (err: unknown) {
       ctx.logger.error(
-        { err: err instanceof Error ? err : new Error(String(err)) },
+        { err: toError(err) },
         'moderation-vote: reboot failed; open votes may be missing',
       );
     }

@@ -1,7 +1,7 @@
 import type { DatabaseError } from '../../core/errors/external-service-error';
 import { err, ok, type Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { databaseErrorFrom, dbResult } from '../error-translator';
 
 export interface ThreadClaim {
   readonly id: string;
@@ -180,28 +180,27 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     threadId: string,
     now: number,
   ): Promise<Result<readonly ThreadBlock[], DatabaseError>> {
-    try {
-      const doc = await this.conn.models.ThreadModeration.findOne({
-        bot_id: botId,
-        thread_id: threadId,
-      })
-        .select({ blocked_user_ids: 1, blocked_until: 1, _id: 0 })
-        .lean()
-        .exec();
-      const permanent = doc?.blocked_user_ids ?? [];
-      const timed = timedEntries(doc?.blocked_until)
-        .filter(([userId, until]) => until > now && !permanent.includes(userId))
-        .sort(([, a], [, b]) => a - b)
-        .map(([userId, until]) => ({ userId, until }));
-      return ok([...permanent.map((userId) => ({ userId })), ...timed]);
-    } catch (raw: unknown) {
-      return err(
-        databaseErrorFrom(raw, {
-          operation: 'MongoThreadModerationRepo.listBlocked',
-          input: { botId, threadId },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoThreadModerationRepo.listBlocked',
+        input: { botId, threadId },
+      },
+      async () => {
+        const doc = await this.conn.models.ThreadModeration.findOne({
+          bot_id: botId,
+          thread_id: threadId,
+        })
+          .select({ blocked_user_ids: 1, blocked_until: 1, _id: 0 })
+          .lean()
+          .exec();
+        const permanent = doc?.blocked_user_ids ?? [];
+        const timed = timedEntries(doc?.blocked_until)
+          .filter(([userId, until]) => until > now && !permanent.includes(userId))
+          .sort(([, a], [, b]) => a - b)
+          .map(([userId, until]) => ({ userId, until }));
+        return [...permanent.map((userId) => ({ userId })), ...timed];
+      },
+    );
   }
 
   public async isBlocked(
@@ -210,26 +209,25 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     userId: string,
     now: number,
   ): Promise<Result<boolean, DatabaseError>> {
-    try {
-      const match = await this.conn.models.ThreadModeration.exists({
-        bot_id: botId,
-        thread_id: threadId,
-        manager_ids: { $ne: userId },
-        $or: [
-          { blocked_user_ids: userId },
-          // Only snowflakes can hold a timed ban; see `blockUntil`.
-          ...(SNOWFLAKE.test(userId) ? [{ [timedPath(userId)]: { $gt: now } }] : []),
-        ],
-      }).exec();
-      return ok(match !== null);
-    } catch (raw: unknown) {
-      return err(
-        databaseErrorFrom(raw, {
-          operation: 'MongoThreadModerationRepo.isBlocked',
-          input: { botId, threadId, userId },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoThreadModerationRepo.isBlocked',
+        input: { botId, threadId, userId },
+      },
+      async () => {
+        const match = await this.conn.models.ThreadModeration.exists({
+          bot_id: botId,
+          thread_id: threadId,
+          manager_ids: { $ne: userId },
+          $or: [
+            { blocked_user_ids: userId },
+            // Only snowflakes can hold a timed ban; see `blockUntil`.
+            ...(SNOWFLAKE.test(userId) ? [{ [timedPath(userId)]: { $gt: now } }] : []),
+          ],
+        }).exec();
+        return match !== null;
+      },
+    );
   }
 
   public async setBlocked(
@@ -287,17 +285,16 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
       if (!blocked || failure.code !== 'DATABASE_DUPLICATE_KEY') return err(failure);
       // Concurrent first bans can race to insert. Documents are retained
       // when unblocked, so the winner is available for a non-upsert retry.
-      try {
-        await write(false);
-        return ok(undefined);
-      } catch (retryError: unknown) {
-        return err(
-          databaseErrorFrom(retryError, {
-            operation: 'MongoThreadModerationRepo.setBlocked.retry',
-            input: { botId, threadId, blocked },
-          }),
-        );
-      }
+      return dbResult(
+        {
+          operation: 'MongoThreadModerationRepo.setBlocked.retry',
+          input: { botId, threadId, blocked },
+        },
+        async () => {
+          await write(false);
+          return undefined;
+        },
+      );
     }
   }
 
@@ -323,37 +320,36 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
         .exec();
       return timedEntries(doc?.blocked_until).find(([id]) => id === userId)?.[1];
     };
-    try {
-      await this.pruneExpiredBlocks(botId, threadId, now);
-      let end: number | undefined;
-      try {
-        end = await write(true);
-      } catch (raw: unknown) {
-        // A permanent ban, a manager, or a concurrent first insert blocks the
-        // upsert; the existing document decides which.
-        if (
-          databaseErrorFrom(raw, { operation: 'MongoThreadModerationRepo.blockUntil' }).code !==
-          'DATABASE_DUPLICATE_KEY'
-        )
-          throw raw;
-        end = await write(false);
-      }
-      if (end !== undefined) return ok(end);
-      const permanent = await this.conn.models.ThreadModeration.exists({
-        ...key,
-        manager_ids: { $ne: userId },
-        blocked_user_ids: userId,
-      }).exec();
-      if (permanent === null) throw new Error('Thread ban target protection changed');
-      return ok('permanent');
-    } catch (raw: unknown) {
-      return err(
-        databaseErrorFrom(raw, {
-          operation: 'MongoThreadModerationRepo.blockUntil',
-          input: { botId, threadId },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoThreadModerationRepo.blockUntil',
+        input: { botId, threadId },
+      },
+      async () => {
+        await this.pruneExpiredBlocks(botId, threadId, now);
+        let end: number | undefined;
+        try {
+          end = await write(true);
+        } catch (raw: unknown) {
+          // A permanent ban, a manager, or a concurrent first insert blocks the
+          // upsert; the existing document decides which.
+          if (
+            databaseErrorFrom(raw, { operation: 'MongoThreadModerationRepo.blockUntil' }).code !==
+            'DATABASE_DUPLICATE_KEY'
+          )
+            throw raw;
+          end = await write(false);
+        }
+        if (end !== undefined) return end;
+        const permanent = await this.conn.models.ThreadModeration.exists({
+          ...key,
+          manager_ids: { $ne: userId },
+          blocked_user_ids: userId,
+        }).exec();
+        if (permanent === null) throw new Error('Thread ban target protection changed');
+        return 'permanent';
+      },
+    );
   }
 
   /**
@@ -375,17 +371,6 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
       { $unset: clearTimed(expired) },
       { runValidators: true },
     ).exec();
-  }
-
-  private async execute<T>(
-    operation: string,
-    task: () => Promise<T>,
-  ): Promise<Result<T, DatabaseError>> {
-    try {
-      return ok(await task());
-    } catch (raw: unknown) {
-      return err(databaseErrorFrom(raw, { operation: `MongoThreadModerationRepo.${operation}` }));
-    }
   }
 
   private async ensureThread(botId: string, threadId: string): Promise<void> {
@@ -410,8 +395,8 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     threadId: string,
     userId: string,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute(
-      'isManager',
+    return dbResult(
+      'MongoThreadModerationRepo.isManager',
       async () =>
         (await this.conn.models.ThreadModeration.exists({
           bot_id: botId,
@@ -425,7 +410,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     botId: string,
     threadId: string,
   ): Promise<Result<readonly string[], DatabaseError>> {
-    return this.execute('listManagers', async () => {
+    return dbResult('MongoThreadModerationRepo.listManagers', async () => {
       const doc = await this.conn.models.ThreadModeration.findOne({
         bot_id: botId,
         thread_id: threadId,
@@ -440,7 +425,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
   public async listGuildManagers(
     botId: string,
   ): Promise<Result<readonly ThreadManagerAssignment[], DatabaseError>> {
-    return this.execute('listGuildManagers', async () => {
+    return dbResult('MongoThreadModerationRepo.listGuildManagers', async () => {
       const docs = await this.conn.models.ThreadModeration.find({
         bot_id: botId,
         'manager_ids.0': { $exists: true },
@@ -462,7 +447,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     granted: boolean,
     now: number,
   ): Promise<Result<void, DatabaseError>> {
-    return this.execute('setManager', async () => {
+    return dbResult('MongoThreadModerationRepo.setManager', async () => {
       await this.ensureThread(botId, threadId);
       if (!granted) {
         // Older restriction documents predate claims; array filters require the path.
@@ -513,7 +498,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     threadId: string,
     claim: ThreadClaim,
   ): Promise<Result<'created' | 'duplicate' | 'cooldown', DatabaseError>> {
-    return this.execute('createClaim', async () => {
+    return dbResult('MongoThreadModerationRepo.createClaim', async () => {
       if (
         claim.status !== 'pending' ||
         claim.notices.length !== 0 ||
@@ -583,7 +568,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     threadId: string,
     claimId: string,
   ): Promise<Result<ThreadClaim | undefined, DatabaseError>> {
-    return this.execute('findClaim', async () => {
+    return dbResult('MongoThreadModerationRepo.findClaim', async () => {
       const doc = await this.conn.models.ThreadModeration.findOne({
         bot_id: botId,
         thread_id: threadId,
@@ -619,7 +604,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     claimId: string,
     notices: ThreadClaim['notices'],
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute('bindClaimNotices', async () => {
+    return dbResult('MongoThreadModerationRepo.bindClaimNotices', async () => {
       if (notices.length === 0) return false;
       const result = await this.conn.models.ThreadModeration.updateOne(
         {
@@ -640,7 +625,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     claimId: string,
     now: number,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute('completeClaimDelivery', async () => {
+    return dbResult('MongoThreadModerationRepo.completeClaimDelivery', async () => {
       if (!Number.isFinite(now) || now <= 0) return false;
       const result = await this.conn.models.ThreadModeration.updateOne(
         {
@@ -669,7 +654,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     threadId: string,
     claimId: string,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute('failClaimDelivery', async () => {
+    return dbResult('MongoThreadModerationRepo.failClaimDelivery', async () => {
       const result = await this.conn.models.ThreadModeration.updateOne(
         {
           bot_id: botId,
@@ -693,7 +678,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     approved: boolean,
     now: number,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute('decideClaim', async () => {
+    return dbResult('MongoThreadModerationRepo.decideClaim', async () => {
       const doc = await this.conn.models.ThreadModeration.findOne({
         bot_id: botId,
         thread_id: threadId,
@@ -757,7 +742,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     messageId: string,
     userId: string,
   ): Promise<Result<void, DatabaseError>> {
-    return this.execute('recordMessageSource', async () => {
+    return dbResult('MongoThreadModerationRepo.recordMessageSource', async () => {
       const key = { bot_id: botId, thread_id: threadId, message_id: messageId };
       try {
         await this.conn.models.ThreadMessageSource.updateOne(
@@ -793,7 +778,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     threadId: string,
     messageId: string,
   ): Promise<Result<string | undefined, DatabaseError>> {
-    return this.execute('findMessageSource', async () => {
+    return dbResult('MongoThreadModerationRepo.findMessageSource', async () => {
       const doc = await this.conn.models.ThreadMessageSource.findOne({
         bot_id: botId,
         thread_id: threadId,

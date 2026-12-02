@@ -1,29 +1,21 @@
-import { promises as dnsPromises } from 'node:dns';
-import https from 'node:https';
-import { Readable } from 'node:stream';
+import type { Readable } from 'node:stream';
 
-import axios from 'axios';
-
-import { createPublicAddressLookup, isUnsafeRedirectHost } from './og-client';
+import { createPublicDispatcher, fetchStream, isUnsafeRedirectHost } from '../http';
 
 export interface PreviewVideo {
   readonly data: Buffer;
   readonly name: string;
 }
 
-/** Validate the addresses actually used by the socket, including redirect hosts. */
-export const createVideoLookup = createPublicAddressLookup;
-
-const agent = new https.Agent({
-  keepAlive: true,
-  lookup: createVideoLookup(new dnsPromises.Resolver({ timeout: 1000, tries: 2 })),
-});
+/** Refuses internal addresses on the initial host and every redirect hop. */
+const dispatcher = createPublicDispatcher();
 const MAX_DOWNLOADS = 2;
+const MAX_REDIRECTS = 5;
 const HARD_MAX_BYTES = 25 * 1024 * 1024;
 let activeDownloads = 0;
 
-const assertVideoUrl = (input: string): void => {
-  const url = new URL(input);
+/** Credential-free HTTPS on the default port to a public literal host. */
+const assertVideoUrl = (url: URL): void => {
   if (
     url.protocol !== 'https:' ||
     url.username !== '' ||
@@ -32,6 +24,14 @@ const assertVideoUrl = (input: string): void => {
     isUnsafeRedirectHost(url.hostname)
   )
     throw new Error('Unsafe video URL');
+};
+
+/** File name for a supported video media type; `undefined` for anything else. */
+const videoName = (contentType: string | null): string | undefined => {
+  const type = (contentType ?? '').split(';')[0]?.trim().toLowerCase();
+  if (type === 'video/mp4') return 'facebook.mp4';
+  if (type === 'video/quicktime') return 'facebook.mov';
+  return undefined;
 };
 
 /**
@@ -54,62 +54,36 @@ export const downloadPreviewVideo = async (
   )
     return null;
   let stream: Readable | undefined;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  timer.unref();
   activeDownloads += 1;
   try {
-    assertVideoUrl(url);
-    const response = await axios.get<Readable>(url, {
-      responseType: 'stream',
-      timeout: timeoutMs,
-      signal: controller.signal,
-      httpsAgent: agent,
-      proxy: false,
-      maxRedirects: 5,
-      beforeRedirect: (options) => {
-        if (options.auth) throw new Error('Unsafe video redirect credentials');
-        assertVideoUrl(
-          `https://${options.hostname ?? ''}${options.port ? `:${options.port}` : ''}/`,
-        );
-        if (options.protocol !== 'https:') throw new Error('Unsafe video redirect');
-      },
+    assertVideoUrl(new URL(url));
+    const response = await fetchStream(url, {
+      timeoutMs,
+      dispatcher,
+      maxRedirects: MAX_REDIRECTS,
+      maxBytes,
+      onRedirect: assertVideoUrl,
       headers: { Accept: 'video/mp4, video/quicktime', 'User-Agent': 'Discordbot/2.0' },
     });
-    stream = response.data;
-    const contentType = String(response.headers['content-type'] ?? '')
-      .split(';')[0]
-      ?.trim()
-      .toLowerCase();
-    const name =
-      contentType === 'video/mp4'
-        ? 'facebook.mp4'
-        : contentType === 'video/quicktime'
-          ? 'facebook.mov'
-          : undefined;
-    if (name === undefined || Number(response.headers['content-length']) > maxBytes) return null;
+    stream = response.body;
+    const name = videoName(response.headers.get('content-type'));
+    if (name === undefined) return null;
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of stream) {
-      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
+      const bytes = chunk as Buffer;
       size += bytes.length;
-      if (size > maxBytes) return null;
       chunks.push(bytes);
     }
     return size > 0 ? { data: Buffer.concat(chunks, size), name } : null;
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      const body: unknown = error.response?.data;
-      if (body instanceof Readable) stream = body;
-    }
+  } catch {
+    // Oversize, refused, failed or timed-out downloads all fall back to a link.
     return null;
   } finally {
-    clearTimeout(timer);
     if (stream !== undefined) {
       stream.on('error', () => undefined);
       stream.destroy();
     }
-    controller.abort();
     activeDownloads -= 1;
   }
 };

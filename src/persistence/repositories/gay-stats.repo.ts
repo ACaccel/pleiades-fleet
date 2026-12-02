@@ -1,8 +1,8 @@
 import { assertTimeZone, type ArchiveChannelInfo } from '../../core/archive/stats';
 import type { DatabaseError } from '../../core/errors/external-service-error';
-import { err, ok, type Result } from '../../core/result';
+import { ok, type Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { dbResult } from '../error-translator';
 import { assertWindow } from './archive-stats.report';
 import { gayStatsPipeline } from './gay-stats.pipeline';
 import type {
@@ -53,7 +53,7 @@ export class MongoGayStatsRepo implements GayStatsRepo {
         })
         .toArray();
     };
-    try {
+    return dbResult('MongoGayStatsRepo.summarize', async () => {
       let output: Output | undefined;
       try {
         [output] = await run(true);
@@ -62,7 +62,7 @@ export class MongoGayStatsRepo implements GayStatsRepo {
         if (!missingHint(cause)) throw cause;
         [output] = await run(false);
       }
-      if (output === undefined || output.members.length === 0) return ok(undefined);
+      if (output === undefined || output.members.length === 0) return undefined;
       const members = output.members.map(({ userId, messages, activeDays, emojiRatio }) => ({
         userId,
         messages,
@@ -80,40 +80,34 @@ export class MongoGayStatsRepo implements GayStatsRepo {
               sharedChannelDays: output.shared[0]?.days ?? 0,
             }
           : undefined;
-      return ok({ members, ...(pair === undefined ? {} : { pair }) });
-    } catch (cause: unknown) {
-      return err(databaseErrorFrom(cause, { operation: 'MongoGayStatsRepo.summarize' }));
-    }
+      return { members, ...(pair === undefined ? {} : { pair }) };
+    });
   }
 
   public async listChannels(): Promise<Result<readonly ArchiveChannelInfo[], DatabaseError>> {
-    try {
+    return dbResult('MongoGayStatsRepo.listChannels', async () => {
       const db = this.conn.connection.db;
       if (db === undefined) throw new Error('Archive database is unavailable');
-      return ok(
-        await db
-          .collection('archive_channels')
-          .find<ArchiveChannelInfo>(
-            {},
-            {
-              projection: {
-                _id: 0,
-                channelId: 1,
-                name: 1,
-                type: 1,
-                parentId: 1,
-                access: 1,
-                everyoneCanView: 1,
-              },
-              maxTimeMS: QUERY_BUDGET_MS,
-              signal: AbortSignal.timeout(QUERY_BUDGET_MS),
+      return await db
+        .collection('archive_channels')
+        .find<ArchiveChannelInfo>(
+          {},
+          {
+            projection: {
+              _id: 0,
+              channelId: 1,
+              name: 1,
+              type: 1,
+              parentId: 1,
+              access: 1,
+              everyoneCanView: 1,
             },
-          )
-          .toArray(),
-      );
-    } catch (cause: unknown) {
-      return err(databaseErrorFrom(cause, { operation: 'MongoGayStatsRepo.listChannels' }));
-    }
+            maxTimeMS: QUERY_BUDGET_MS,
+            signal: AbortSignal.timeout(QUERY_BUDGET_MS),
+          },
+        )
+        .toArray();
+    });
   }
 }
 

@@ -43,6 +43,7 @@ import {
 } from './register-batch';
 import { buildCommandsFromConfig } from './register-commands';
 import { fetchAllUserGuilds } from './register-guilds';
+import { toError } from './core/errors';
 
 // Register runs before the IoC container is built, so the typed `Logger`
 // bound to `TOKENS.Logger` is not available. Use the bootstrap logger
@@ -261,10 +262,7 @@ async function clearAllGuildCommands(rest: REST, clientId: string): Promise<void
       await rest.put(Routes.applicationGuildCommands(clientId, guild.id), { body: [] });
       logger.info({ guildName: guild.name, guildId: guild.id }, 'Cleared guild commands.');
     } catch (err) {
-      logger.error(
-        { guildId: guild.id, err: err instanceof Error ? err : new Error(String(err)) },
-        'Failed to clear commands for guild.',
-      );
+      logger.error({ guildId: guild.id, err: toError(err) }, 'Failed to clear commands for guild.');
     }
     await new Promise((resolve) => setTimeout(resolve, PER_ITER_DELAY_MS));
   }
@@ -345,9 +343,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  logger.error(
-    { err: err instanceof Error ? err : new Error(String(err)) },
-    'Register CLI failed.',
-  );
+  logger.error({ err: toError(err) }, 'Register CLI failed.');
   process.exitCode = 1;
 });

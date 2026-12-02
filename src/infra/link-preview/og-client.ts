@@ -19,32 +19,31 @@
  * SSRF mitigations (the initial host always comes from an operator or
  * provider allow-list; only the path and query are user-derived):
  *   - At most {@link SAFE_MAX_REDIRECTS} redirects are followed, because
- *     Discord's crawler follows them too, but `beforeRedirect` rejects any hop
- *     to a private / loopback / link-local address or a non-`http(s)` scheme.
+ *     Discord's crawler follows them too, but {@link assertSafeRedirect}
+ *     rejects any hop to a private / loopback / link-local literal host.
  *   - The body is streamed and capped at the `<head>` close or a byte limit,
  *     so a hostile or huge page cannot exhaust memory.
- *   - `timeout` bounds time-to-headers and a read deadline bounds the body,
- *     so a slow trickle cannot stall the event handler.
- *   - DNS is bounded separately: Node's `dns.lookup` blocks a libuv
- *     threadpool thread for tens of seconds on a dead proxy's silent name
- *     servers, and a few such probes stall every other lookup in the process.
- *     Probes resolve through a c-ares resolver with its own timeout instead
- *     (see {@link createBoundedLookup}).
- *   - Every resolved address of every hop, the initial request included, is
- *     screened by the same unsafe-address filter before a socket connects, so
- *     a hostname that resolves to a private address (DNS rebinding, or a
- *     redirect to such a name) is refused (see {@link createPublicAddressLookup}).
+ *   - One deadline covers the request and the body read, so a slow trickle
+ *     cannot stall the event handler.
+ *   - Requests go through the shared client's address-guard dispatcher: names
+ *     resolve through a bounded c-ares lookup, and every resolved address of
+ *     every hop is screened before a socket connects, so a hostname that
+ *     resolves to a private address (DNS rebinding, or a redirect to such a
+ *     name) is refused.
  */
-import { promises as dnsPromises, type LookupAddress, type LookupOptions } from 'node:dns';
-import http from 'node:http';
-import https from 'node:https';
-import { isIP, type LookupFunction } from 'node:net';
 import type { Readable } from 'node:stream';
 import { StringDecoder } from 'node:string_decoder';
 
-import axios from 'axios';
-
 import { ok, err, type Result } from '../../core/result';
+import {
+  HttpError,
+  createPublicDispatcher,
+  fetchJson,
+  fetchStream,
+  isUnsafeRedirectHost,
+  type AddressResolver,
+  type HttpResponse,
+} from '../http';
 
 import { invalidResponseError, translateLinkPreviewError } from './error-translator';
 import type { LinkPreviewFailure } from './types';
@@ -103,17 +102,6 @@ interface OgClientOptions {
 
 const DEFAULT_MAX_CONTENT_LENGTH = 512 * 1024;
 /**
- * First-attempt timeout of a probe's DNS query. Short because the hosts in
- * play are public, well-provisioned names: an answer that takes longer is
- * almost always a dead name server. c-ares doubles the wait on the retry,
- * so a silent name server costs about three seconds in total — inside the
- * operator's per-host request timeout, which would otherwise absorb the
- * whole wait and report it as a generic abort.
- */
-const DNS_TIMEOUT_MS = 1000;
-/** Query attempts per name server, so one dropped UDP packet is not a miss. */
-const DNS_TRIES = 2;
-/**
  * Discord's crawler User-Agent. Embed-proxy hosts (fxtwitter, kkinstagram,
  * facebed, ...) serve OpenGraph only to a recognised bot UA and redirect
  * normal browsers to the source site; using this UA both unlocks the OG
@@ -151,154 +139,23 @@ const HEAD_SCAN_LIMIT = 128 * 1024;
 /** Once seen in the streamed body, the rest is irrelevant — stop reading. */
 const HEAD_CLOSE_TAG = '</head>';
 
-/** Hostnames that must never be reached via a redirect (internal-only TLDs / aliases). */
-const UNSAFE_HOST_SUFFIXES = ['.localhost', '.internal', '.local'] as const;
-
-/** A label that a legacy URL parser would resolve to a numeric IPv4 (decimal/octal/hex). */
-const isNumericIpLabel = (label: string): boolean => /^(0x[0-9a-f]+|\d+)$/i.test(label);
-
-/** Refuse non-routable / internal IPv4 ranges (and the cloud metadata address). */
-const isUnsafeIpv4 = (host: string): boolean => {
-  const [a, b] = host.split('.').map((part) => Number.parseInt(part, 10));
-  if (a === undefined || b === undefined) return true;
-  if (a === 0 || a === 10 || a === 127) return true; // unspecified / private / loopback
-  if (a === 169 && b === 254) return true; // link-local (incl. metadata 169.254.169.254)
-  if (a === 192 && b === 168) return true; // private
-  if (a === 172 && b >= 16 && b <= 31) return true; // private
-  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT (RFC 6598)
-  return false;
-};
-
 /**
- * Expand a validated IPv6 literal into its 8 hextets, handling `::`
- * compression and a trailing embedded IPv4 (`::ffff:1.2.3.4`). Returns null
- * if malformed. Form-independent (works on compressed / expanded / dotted),
- * so it does not rely on the caller's URL parser normalizing the address.
+ * Redirect guard for every request this client makes. Throws (refusing the
+ * hop) when it targets a disallowed literal host; the shared client already
+ * refuses non-`http(s)` schemes. The refusal surfaces on the Result's Err
+ * rail, so the provider treats the host as failed and falls through to the
+ * next candidate.
  */
-const ipv6Hextets = (addr: string): number[] | null => {
-  let s = addr;
-  const dot = s.indexOf('.');
-  if (dot !== -1) {
-    // Fold a trailing embedded IPv4 into two hex groups.
-    const colon = s.lastIndexOf(':', dot);
-    if (colon === -1) return null;
-    const v4 = s
-      .slice(colon + 1)
-      .split('.')
-      .map((p) => Number(p));
-    if (v4.length !== 4 || v4.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
-    s = `${s.slice(0, colon)}:${((v4[0]! << 8) | v4[1]!).toString(16)}:${((v4[2]! << 8) | v4[3]!).toString(16)}`;
+const assertSafeRedirect = (target: URL): void => {
+  if (isUnsafeRedirectHost(target.hostname)) {
+    throw new Error(`link-preview: refusing redirect to disallowed host "${target.hostname}"`);
   }
-  const halves = s.split('::');
-  if (halves.length > 2) return null;
-  const toGroups = (part: string): number[] =>
-    part === '' ? [] : part.split(':').map((g) => Number.parseInt(g, 16));
-  const head = toGroups(halves[0] ?? '');
-  const groups =
-    halves.length === 2
-      ? (() => {
-          const tail = toGroups(halves[1] ?? '');
-          const missing = 8 - head.length - tail.length;
-          return missing < 0 ? null : [...head, ...Array<number>(missing).fill(0), ...tail];
-        })()
-      : head;
-  if (
-    groups === null ||
-    groups.length !== 8 ||
-    groups.some((g) => Number.isNaN(g) || g < 0 || g > 0xffff)
-  ) {
-    return null;
-  }
-  return groups;
-};
-
-/** Refuse non-routable / internal IPv6 (and IPv4-mapped/compatible/NAT64 forms). */
-const isUnsafeIpv6 = (addr: string): boolean => {
-  const h = ipv6Hextets(addr);
-  if (h === null) return true; // unparseable -> refuse
-  if (h.slice(0, 7).every((g) => g === 0) && (h[7] === 0 || h[7] === 1)) return true; // :: , ::1
-  // IPv4-mapped (::ffff:0:0/96) or -compatible (::/96): the embedded IPv4 is
-  // what the kernel actually reaches, so apply the IPv4 policy to it.
-  if (h.slice(0, 5).every((g) => g === 0) && (h[5] === 0xffff || h[5] === 0)) {
-    return isUnsafeIpv4(`${h[6]! >> 8}.${h[6]! & 0xff}.${h[7]! >> 8}.${h[7]! & 0xff}`);
-  }
-  if ((h[0]! & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local
-  if ((h[0]! & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
-  if (h[0] === 0x0064 && h[1] === 0xff9b) return true; // 64:ff9b::/96 NAT64
-  return false;
-};
-
-/**
- * True when a redirect target host must be refused (SSRF guard). Blocks
- * loopback / private / link-local / unspecified / CGNAT IP literals (IPv4,
- * IPv6, and IPv4-mapped IPv6), internal-only hostnames, and non-canonical
- * numeric IPv4 encodings. Public hostnames and public IPs pass. Exported for
- * unit testing.
- *
- * Note: this screens the literal host only. A public hostname that
- * *resolves* to a private IP (DNS rebinding) is refused at connect time by
- * {@link createPublicAddressLookup}, which every agent in this module uses.
- */
-export const isUnsafeRedirectHost = (hostname: string): boolean => {
-  const host = hostname
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '') // strip IPv6 brackets
-    .replace(/%.*$/, '') // strip IPv6 zone id
-    .replace(/\.+$/, ''); // strip the DNS root label(s): `localhost.` resolves like `localhost`
-  if (host === 'localhost' || host === '') return true;
-  if (UNSAFE_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))) return true;
-
-  const family = isIP(host);
-  if (family === 4) return isUnsafeIpv4(host);
-  if (family === 6) return isUnsafeIpv6(host);
-  // family === 0: not a canonical IP literal. Refuse non-canonical numeric
-  // IPv4 encodings (e.g. `2130706433`, `0x7f000001`, `010.0.0.1`, `127.1`)
-  // that a legacy URL parser would resolve to an IP but `net.isIP` rejects.
-  if (host.split('.').every(isNumericIpLabel)) return true;
-  return false; // a public hostname
-};
-
-/**
- * axios `beforeRedirect` callback. Throws (aborting the request) when a
- * redirect hop targets a non-`http(s)` scheme or a disallowed host; the
- * thrown error surfaces on the Result's Err rail, so the provider treats
- * the host as failed and falls through to the next candidate.
- */
-const assertSafeRedirect = (options: {
-  readonly protocol?: string;
-  readonly hostname?: string;
-  readonly host?: string;
-}): void => {
-  const protocol = (options.protocol ?? '').toLowerCase();
-  if (protocol !== 'http:' && protocol !== 'https:') {
-    throw new Error(`link-preview: refusing redirect to non-http(s) scheme "${protocol}"`);
-  }
-  const hostname = options.hostname ?? options.host ?? '';
-  if (isUnsafeRedirectHost(hostname)) {
-    throw new Error(`link-preview: refusing redirect to disallowed host "${hostname}"`);
-  }
-};
-
-/**
- * The final URL after any redirects (the http adapter sets `responseUrl`
- * even when no redirect occurred). Used to label a media response; falls
- * back to the requested URL when the adapter does not expose it (e.g. a
- * mocked client in tests).
- */
-const readFinalUrl = (response: { readonly request?: unknown }, requested: string): string => {
-  const request = response.request as
-    { res?: { responseUrl?: unknown }; responseUrl?: unknown } | undefined;
-  const viaRes = request?.res?.responseUrl;
-  if (typeof viaRes === 'string' && viaRes.length > 0) return viaRes;
-  const viaRequest = request?.responseUrl;
-  if (typeof viaRequest === 'string' && viaRequest.length > 0) return viaRequest;
-  return requested;
 };
 
 /**
  * Abandon a response stream we will not read (a media body classified from
- * its Content-Type). A late socket error on a destroyed stream must not be
- * allowed to crash the process, so a no-op error listener is attached first.
+ * its Content-Type). A late error on a destroyed stream must not be allowed
+ * to crash the process, so a no-op error listener is attached first.
  */
 const discardStream = (stream: Readable): void => {
   stream.on('error', () => undefined);
@@ -308,20 +165,6 @@ const discardStream = (stream: Readable): void => {
 /** A redirect-target path/URL ending in a directly-embeddable media file. */
 const VIDEO_FILE_RE = /\.(?:mp4|m4v|mov|webm)(?:$|[?#])/i;
 const IMAGE_FILE_RE = /\.(?:jpe?g|png|gif|webp|bmp)(?:$|[?#])/i;
-
-/** Reconstruct a redirect hop's target URL from a `beforeRedirect` options bag. */
-const redirectTargetUrl = (options: {
-  readonly protocol?: string;
-  readonly hostname?: string;
-  readonly host?: string;
-  readonly path?: string;
-  readonly pathname?: string;
-}): string => {
-  const protocol = options.protocol ?? 'https:';
-  const host = options.hostname ?? options.host ?? '';
-  const path = options.path ?? options.pathname ?? '';
-  return `${protocol}//${host}${path}`;
-};
 
 /**
  * Classify a recorded redirect chain by the first hop that targets a media
@@ -340,22 +183,6 @@ const classifyRedirectMedia = (targets: readonly string[]): OpenGraphMeta | unde
   const image = targets.find((t) => IMAGE_FILE_RE.test(t));
   if (image !== undefined) return { images: [image], url: image, finalUrl: image };
   return undefined;
-};
-
-/**
- * Destroy a response stream left attached to a rejected request (axios
- * exposes the error response's body stream on `error.response.data`), so a
- * failed probe never leaks an open socket.
- */
-const destroyResponseStream = (error: unknown): void => {
-  const data = (error as { response?: { data?: unknown } } | undefined)?.response?.data;
-  if (
-    data !== null &&
-    typeof data === 'object' &&
-    typeof (data as { destroy?: unknown }).destroy === 'function'
-  ) {
-    discardStream(data as Readable);
-  }
 };
 
 /** Image-bearing meta keys, in preference order, collected into `images`. */
@@ -453,92 +280,9 @@ export const parseOpenGraph = (html: string): OpenGraphMeta => {
   };
 };
 
-/**
- * The slice of a `dns.promises.Resolver` the bounded lookup relies on —
- * the plain-address overloads only, so a test can supply a fake without
- * reproducing the resolver's TTL-record overloads.
- */
-export interface AddressResolver {
-  resolve4(hostname: string): Promise<string[]>;
-  resolve6(hostname: string): Promise<string[]>;
-}
-
-/** Whether a `dns.lookup` family option asks for records of `target`. */
-const wantsFamily = (family: LookupOptions['family'], target: 4 | 6): boolean =>
-  family === undefined ||
-  family === 0 ||
-  family === target ||
-  family === (target === 4 ? 'IPv4' : 'IPv6');
-
-/**
- * The error a failed lookup reports. A timeout wins over any other reason
- * because it is the actionable one (a dead name server) and it maps to
- * `LINK_PREVIEW_TIMEOUT`; a non-`Error` rejection or an empty answer is
- * reported as `ENOTFOUND`, the code `getaddrinfo` would have used.
- */
-const lookupFailure = (
-  outcomes: readonly PromiseSettledResult<unknown>[],
-  hostname: string,
-): NodeJS.ErrnoException => {
-  const reasons = outcomes.flatMap((o) => (o.status === 'rejected' ? [o.reason as unknown] : []));
-  const errors = reasons.filter((r): r is NodeJS.ErrnoException => r instanceof Error);
-  const timeout = errors.find((e) => e.code === 'ETIMEOUT');
-  const chosen = timeout ?? errors[0];
-  if (chosen !== undefined) return chosen;
-  return Object.assign(new Error(`link-preview: no address for "${hostname}"`), {
-    code: 'ENOTFOUND',
-    hostname,
-  });
-};
-
-/**
- * A `net.connect`-compatible `lookup` that resolves through `resolver`
- * (c-ares: asynchronous, per-query timeout, no threadpool) instead of
- * `getaddrinfo`. Honours the `family` filter and the `all` flag the socket
- * layer passes (Node's happy-eyeballs path asks for `all` and both
- * families). `/etc/hosts` is not consulted, which is fine for the public
- * proxy and source hosts this client ever probes. Exported for unit tests.
- */
-export const createBoundedLookup =
-  (resolver: AddressResolver): LookupFunction =>
-  (hostname, options, callback) => {
-    const query = async (target: 4 | 6): Promise<LookupAddress[]> => {
-      if (!wantsFamily(options.family, target)) return [];
-      const records =
-        target === 4 ? await resolver.resolve4(hostname) : await resolver.resolve6(hostname);
-      return records.map((address) => ({ address, family: target }));
-    };
-    void Promise.allSettled([query(4), query(6)]).then((outcomes) => {
-      const addresses = outcomes.flatMap((o) => (o.status === 'fulfilled' ? o.value : []));
-      const first = addresses[0];
-      if (first === undefined) {
-        callback(lookupFailure(outcomes, hostname), []);
-      } else if (options.all === true) {
-        callback(null, addresses);
-      } else {
-        callback(null, first.address, first.family);
-      }
-    });
-  };
-
-/**
- * {@link createBoundedLookup} that refuses a name when any resolved address of
- * a family is private, loopback, link-local, unique-local or otherwise
- * internal. The check runs on the addresses the socket will actually use, so
- * it covers the initial host and every redirect hop, including a public name
- * that resolves to an internal address. Exported for the video and gallery
- * clients, which share the policy.
- */
-export const createPublicAddressLookup = (resolver: AddressResolver): LookupFunction => {
-  const check = (addresses: string[]): string[] => {
-    if (addresses.some(isUnsafeRedirectHost)) throw new Error('Unsafe address');
-    return addresses;
-  };
-  return createBoundedLookup({
-    resolve4: async (hostname) => check(await resolver.resolve4(hostname)),
-    resolve6: async (hostname) => check(await resolver.resolve6(hostname)),
-  });
-};
+/** The response's media type, lower-cased, or `''` when it declared none. */
+const contentTypeOf = (response: HttpResponse<unknown>): string =>
+  (response.headers.get('content-type') ?? '').toLowerCase();
 
 interface CacheEntry {
   readonly value: OpenGraphMeta;
@@ -553,9 +297,8 @@ export class OgClient {
   private readonly now: () => number;
   /** Insertion-ordered (Map preserves it) cache of successful fetches by URL. */
   private readonly cache = new Map<string, CacheEntry>();
-  /** Per-protocol agents whose sockets resolve names via the bounded lookup. */
-  private readonly httpAgent: http.Agent;
-  private readonly httpsAgent: https.Agent;
+  /** Address-guard dispatcher every request of this client goes through. */
+  private readonly dispatcher: ReturnType<typeof createPublicDispatcher>;
 
   public constructor(options: OgClientOptions = {}) {
     this.maxContentLength = options.maxContentLength ?? DEFAULT_MAX_CONTENT_LENGTH;
@@ -563,11 +306,7 @@ export class OgClient {
     this.cacheTtlMs = options.cacheTtlMs ?? 0;
     this.cacheMaxEntries = options.cacheMaxEntries ?? DEFAULT_CACHE_MAX_ENTRIES;
     this.now = options.now ?? Date.now;
-    const lookup = createPublicAddressLookup(
-      options.resolver ?? new dnsPromises.Resolver({ timeout: DNS_TIMEOUT_MS, tries: DNS_TRIES }),
-    );
-    this.httpAgent = new http.Agent({ keepAlive: true, lookup });
-    this.httpsAgent = new https.Agent({ keepAlive: true, lookup });
+    this.dispatcher = createPublicDispatcher(options.resolver);
   }
 
   /**
@@ -593,7 +332,6 @@ export class OgClient {
       this.writeCache(url, meta);
       return ok(meta);
     } catch (e: unknown) {
-      destroyResponseStream(e);
       // A proxy may 3xx straight to a media file on a CDN our host cannot
       // reach (but Discord can); the redirect target alone proves the media,
       // so treat it as a hit rather than a failed host.
@@ -625,17 +363,15 @@ export class OgClient {
     timeoutMs: number,
   ): Promise<Result<unknown, LinkPreviewFailure>> {
     try {
-      const response = await axios.get<unknown>(url, {
-        responseType: 'json',
-        timeout: timeoutMs,
-        httpAgent: this.httpAgent,
-        httpsAgent: this.httpsAgent,
+      const response = await fetchJson(url, {
+        timeoutMs,
+        dispatcher: this.dispatcher,
         maxRedirects: SAFE_MAX_REDIRECTS,
-        maxContentLength: MAX_JSON_BYTES,
-        beforeRedirect: (options) => assertSafeRedirect(options),
+        maxBytes: MAX_JSON_BYTES,
+        onRedirect: assertSafeRedirect,
         headers: { 'User-Agent': API_USER_AGENT, Accept: 'application/json' },
       });
-      return ok(response.data);
+      return ok(response.body);
     } catch (e: unknown) {
       return err(translateLinkPreviewError(provider, e));
     }
@@ -659,24 +395,12 @@ export class OgClient {
     timeoutMs: number,
   ): Promise<Result<string, LinkPreviewFailure>> {
     try {
-      const response = await axios.get<Readable>(url, {
-        responseType: 'stream',
-        timeout: timeoutMs,
-        httpAgent: this.httpAgent,
-        httpsAgent: this.httpsAgent,
-        maxRedirects: SAFE_MAX_REDIRECTS,
-        beforeRedirect: (options) => assertSafeRedirect(options),
-        headers: { 'User-Agent': API_USER_AGENT, Accept: 'image/gif' },
-      });
-      discardStream(response.data);
-      const contentType = String(
-        (response.headers as Record<string, unknown>)['content-type'] ?? '',
-      ).toLowerCase();
-      return contentType.startsWith('image/gif')
-        ? ok(readFinalUrl(response, url))
+      const response = await this.open(url, timeoutMs, API_USER_AGENT, 'image/gif');
+      discardStream(response.body);
+      return contentTypeOf(response).startsWith('image/gif')
+        ? ok(response.url)
         : err(invalidResponseError(provider));
     } catch (e: unknown) {
-      destroyResponseStream(e);
       return err(translateLinkPreviewError(provider, e));
     }
   }
@@ -706,7 +430,6 @@ export class OgClient {
     try {
       return ok(await this.chaseRedirects(url, timeoutMs, RESOLVE_USER_AGENT, []));
     } catch (e: unknown) {
-      destroyResponseStream(e);
       return err(translateLinkPreviewError(provider, e));
     }
   }
@@ -750,7 +473,6 @@ export class OgClient {
       await this.chaseRedirects(url, timeoutMs, userAgent, hops);
       return ok(hops);
     } catch (e: unknown) {
-      destroyResponseStream(e);
       if (hops.length > 0) return ok(hops);
       return err(translateLinkPreviewError(provider, e));
     }
@@ -769,23 +491,39 @@ export class OgClient {
     userAgent: string,
     hops: string[],
   ): Promise<string> {
-    const response = await axios.get<Readable>(url, {
-      responseType: 'stream',
-      timeout: timeoutMs,
-      httpAgent: this.httpAgent,
-      httpsAgent: this.httpsAgent,
+    // A non-crawler UA by default: the source only emits the short ->
+    // canonical redirect for a browser-like UA (the crawler UA gets a 200
+    // page).
+    const response = await this.open(url, timeoutMs, userAgent, 'text/html', hops);
+    discardStream(response.body);
+    return response.url;
+  }
+
+  /**
+   * One streamed GET through the address guard, following at most
+   * {@link SAFE_MAX_REDIRECTS} hops, each screened by
+   * {@link assertSafeRedirect} and appended to `hops` when given. The body is
+   * left unread for the caller to classify or discard; `maxBytes` is
+   * unbounded because every caller stops reading on its own.
+   */
+  private open(
+    url: string,
+    timeoutMs: number,
+    userAgent: string,
+    accept: string,
+    hops?: string[],
+  ): Promise<HttpResponse<Readable>> {
+    return fetchStream(url, {
+      timeoutMs,
+      dispatcher: this.dispatcher,
       maxRedirects: SAFE_MAX_REDIRECTS,
-      beforeRedirect: (options) => {
-        assertSafeRedirect(options);
-        hops.push(redirectTargetUrl(options));
+      maxBytes: Number.POSITIVE_INFINITY,
+      onRedirect: (target) => {
+        assertSafeRedirect(target);
+        hops?.push(target.href);
       },
-      // A non-crawler UA by default: the source only emits the short ->
-      // canonical redirect for a browser-like UA (the crawler UA gets a 200
-      // page).
-      headers: { 'User-Agent': userAgent, Accept: 'text/html' },
+      headers: { 'User-Agent': userAgent, Accept: accept },
     });
-    discardStream(response.data);
-    return readFinalUrl(response, url);
   }
 
   /**
@@ -801,30 +539,13 @@ export class OgClient {
     timeoutMs: number,
     redirectTargets: string[],
   ): Promise<OpenGraphMeta> {
-    const response = await axios.get<Readable>(url, {
-      // Stream so a media body is never pulled and a large HTML page is read
-      // only up to its <head>; axios does not enforce maxContentLength on a
-      // stream, so the read is bounded explicitly in `readHead`.
-      responseType: 'stream',
-      timeout: timeoutMs,
-      httpAgent: this.httpAgent,
-      httpsAgent: this.httpsAgent,
-      // Follow a few redirects (proxies redirect to a render / CDN host, as
-      // Discord does), but the SSRF guard refuses internal hops. Record each
-      // hop's target for media-file recognition on failure.
-      maxRedirects: SAFE_MAX_REDIRECTS,
-      beforeRedirect: (options) => {
-        assertSafeRedirect(options);
-        redirectTargets.push(redirectTargetUrl(options));
-      },
-      headers: { 'User-Agent': this.userAgent, Accept: 'text/html' },
-    });
-
-    const stream = response.data;
-    const contentType = String(
-      (response.headers as Record<string, unknown>)['content-type'] ?? '',
-    ).toLowerCase();
-    const finalUrl = readFinalUrl(response, url);
+    // Stream so a media body is never pulled and a large HTML page is read
+    // only up to its <head> (bounded in `readHead`). Each redirect hop's
+    // target is recorded for media-file recognition on failure.
+    const response = await this.open(url, timeoutMs, this.userAgent, 'text/html', redirectTargets);
+    const stream = response.body;
+    const contentType = contentTypeOf(response);
+    const finalUrl = response.url;
 
     if (contentType.startsWith('video/')) {
       discardStream(stream);
@@ -834,18 +555,18 @@ export class OgClient {
       discardStream(stream);
       return { images: [finalUrl], url: finalUrl, finalUrl };
     }
-    const html = await this.readHead(stream, timeoutMs);
+    const html = await this.readHead(stream);
     return { ...parseOpenGraph(html), finalUrl };
   }
 
   /**
    * Read a streamed HTML body only as far as the `</head>` close (or the
-   * configured byte cap), then stop and destroy the stream. A read deadline
-   * guards a body that trickles slowly after the headers arrive. Resolves
-   * with whatever was read — an empty / partial head simply yields no usable
-   * tags, which the caller treats as "no media".
+   * configured byte cap), then stop and destroy the stream. Resolves with
+   * whatever was read when the request deadline expires mid-body — an empty
+   * / partial head simply yields no usable tags, which the caller treats as
+   * "no media". Any other read failure rejects.
    */
-  private readHead(stream: Readable, timeoutMs: number): Promise<string> {
+  private readHead(stream: Readable): Promise<string> {
     const byteCap = this.maxContentLength;
     return new Promise<string>((resolve, reject) => {
       const decoder = new StringDecoder('utf8');
@@ -859,14 +580,9 @@ export class OgClient {
         action();
       };
       const finish = (): void => conclude(() => resolve(html + decoder.end()));
-      const fail = (e: Error): void => conclude(() => reject(e));
+      const fail = (e: Error): void =>
+        e instanceof HttpError && e.code === 'ETIMEDOUT' ? finish() : conclude(() => reject(e));
 
-      // Read deadline: a body that trickles slowly after the headers arrive
-      // (axios `timeout` only covers time-to-headers) must not hold the probe
-      // open. `conclude` is idempotent, so the timer simply no-ops once the
-      // stream has already settled; `unref` keeps it from holding the event
-      // loop open.
-      setTimeout(finish, timeoutMs).unref();
       stream.on('data', (chunk: Buffer) => {
         html += decoder.write(chunk);
         bytes += chunk.length;

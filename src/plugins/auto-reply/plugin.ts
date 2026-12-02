@@ -25,6 +25,7 @@ import { parseAutoReplyConfig } from './config';
 import type { GuildSettingsRuntime } from '../../core/guild-settings';
 import { ancestorChannelIdsOf } from '../../infra/discord';
 import { ReplyCooldown } from './cooldown';
+import { toError } from '../../core/errors';
 
 const PLUGIN_ID = 'auto-reply';
 const PLUGIN_VERSION = '1.0.0';
@@ -83,7 +84,7 @@ const safeLookup = async (
     return await lookupReply(registry, guildId, input);
   } catch (err: unknown) {
     logger.error(
-      { err: err instanceof Error ? err : new Error(String(err)), guildId, context },
+      { err: toError(err), guildId, context },
       'auto-reply: reply lookup threw; continuing with static behaviours',
     );
     return null;

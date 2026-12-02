@@ -5,9 +5,11 @@
  *
  * Only HTTPS URLs on Discord's CDN hosts are fetched, without redirects,
  * under a deadline and a byte cap; the bytes must start with a PNG, JPEG,
- * GIF or WebP signature whatever content type the upload claimed.
+ * GIF or WebP signature whatever content type the upload claimed. The
+ * Canvas image loader downloads emoji, sticker and avatar pictures through
+ * the same {@link fetchCdnBytes}.
  */
-import { boundedHttp } from '../http';
+import { HttpError, fetchBuffer } from '../http';
 
 export type DownloadedImageType = 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
 
@@ -23,7 +25,8 @@ export const SUPPORTED_IMAGE_TYPES: readonly DownloadedImageType[] = [
   'image/webp',
 ];
 
-const DISCORD_CDN_HOSTS = ['cdn.discordapp.com', 'media.discordapp.net'];
+/** Hosts Discord serves attachments, emoji, stickers and avatars from. */
+export const DISCORD_CDN_HOSTS: readonly string[] = ['cdn.discordapp.com', 'media.discordapp.net'];
 const DOWNLOAD_TIMEOUT_MS = 15_000;
 
 /** The image type the leading bytes identify, or `undefined` for anything else. */
@@ -43,42 +46,42 @@ export const sniffImageType = (bytes: Buffer): DownloadedImageType | undefined =
   return undefined;
 };
 
-export const isDiscordCdnUrl = (url: string): boolean => {
+/** Whether `url` is HTTPS on one of `hosts` (default: Discord's CDN). */
+export const isDiscordCdnUrl = (
+  url: string,
+  hosts: readonly string[] = DISCORD_CDN_HOSTS,
+): boolean => {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'https:' && DISCORD_CDN_HOSTS.includes(parsed.hostname);
+    return parsed.protocol === 'https:' && hosts.includes(parsed.hostname);
   } catch {
     return false;
   }
 };
 
 const isTooLarge = (error: unknown): boolean =>
-  error !== null &&
-  typeof error === 'object' &&
-  'code' in error &&
-  error.code === 'ERR_BAD_RESPONSE' &&
-  'message' in error &&
-  typeof error.message === 'string' &&
-  error.message.includes('maxContentLength');
+  error instanceof HttpError && error.code === 'ERR_BODY_TOO_LARGE';
+
+/**
+ * Download a CDN object of at most `maxBytes` under one `timeoutMs` deadline,
+ * following no redirects: a CDN URL that redirects is not one to trust.
+ */
+export const fetchCdnBytes = async (
+  url: string,
+  maxBytes: number,
+  timeoutMs: number,
+): Promise<Buffer> => (await fetchBuffer(url, { timeoutMs, maxBytes, maxRedirects: 0 })).body;
 
 type FetchBytes = (url: string, maxBytes: number) => Promise<Buffer>;
 
-const fetchWithBoundedHttp: FetchBytes = async (url, maxBytes) => {
-  const response = await boundedHttp.get<ArrayBuffer>(url, {
-    responseType: 'arraybuffer',
-    timeout: DOWNLOAD_TIMEOUT_MS,
-    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
-    maxContentLength: maxBytes,
-    maxRedirects: 0,
-  });
-  return Buffer.from(response.data);
-};
+const fetchUpload: FetchBytes = (url, maxBytes) =>
+  fetchCdnBytes(url, maxBytes, DOWNLOAD_TIMEOUT_MS);
 
 /** Download and verify one Discord-hosted image of at most `maxBytes`. */
 export const downloadDiscordImage = async (
   url: string,
   maxBytes: number,
-  fetchBytes: FetchBytes = fetchWithBoundedHttp,
+  fetchBytes: FetchBytes = fetchUpload,
 ): Promise<ImageDownloadResult> => {
   if (!isDiscordCdnUrl(url)) return { ok: false, reason: 'unsupported' };
   let bytes: Buffer;

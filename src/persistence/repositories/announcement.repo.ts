@@ -6,9 +6,9 @@
  * for one post publish it at most once and never overwrite each other.
  */
 import type { DatabaseError } from '../../core/errors/external-service-error';
-import { err, ok, type Result } from '../../core/result';
+import type { Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { dbResult } from '../error-translator';
 import type {
   ANNOUNCEMENT_ACCENTS,
   ANNOUNCEMENT_FAILURES,
@@ -215,7 +215,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     input: NewAnnouncement,
     now: number,
   ): Promise<Result<Announcement, DatabaseError>> {
-    return this.execute('create', async () => {
+    return dbResult('MongoAnnouncementRepo.create', async () => {
       await this.model.create({
         _id: input.id,
         bot_id: input.botId,
@@ -261,7 +261,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     botId: string,
     id: string,
   ): Promise<Result<Announcement | undefined, DatabaseError>> {
-    return this.execute('find', async () => {
+    return dbResult('MongoAnnouncementRepo.find', async () => {
       const doc = await this.model
         .findOne({ _id: id, bot_id: botId }, WITHOUT_BYTES)
         .lean<AnnouncementDoc>()
@@ -273,7 +273,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
   public async listScheduled(
     botId: string,
   ): Promise<Result<readonly Announcement[], DatabaseError>> {
-    return this.execute('listScheduled', async () => {
+    return dbResult('MongoAnnouncementRepo.listScheduled', async () => {
       const docs = await this.model
         .find({ bot_id: botId, status: 'scheduled' }, WITHOUT_BYTES)
         .sort({ publish_at: 1 })
@@ -287,7 +287,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     botId: string,
     publishedSince: number,
   ): Promise<Result<readonly Announcement[], DatabaseError>> {
-    return this.execute('listForManage', async () => {
+    return dbResult('MongoAnnouncementRepo.listForManage', async () => {
       const docs = await this.model
         .find(
           {
@@ -311,7 +311,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     processId: string,
     now: number,
   ): Promise<Result<Announcement | undefined, DatabaseError>> {
-    return this.execute('claim', async () => {
+    return dbResult('MongoAnnouncementRepo.claim', async () => {
       const doc = await this.model
         .findOneAndUpdate(
           { _id: id, bot_id: botId, status: 'scheduled' },
@@ -330,7 +330,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     processId: string,
     published: AnnouncementPublication,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute('markPublished', async () => {
+    return dbResult('MongoAnnouncementRepo.markPublished', async () => {
       const result = await this.model
         .updateOne(
           { _id: id, bot_id: botId, status: 'publishing', claimed_by: processId },
@@ -362,7 +362,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     failure: AnnouncementFailure,
     now: number,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute('markFailed', async () => {
+    return dbResult('MongoAnnouncementRepo.markFailed', async () => {
       const result = await this.model
         .updateOne(
           { _id: id, bot_id: botId, status: 'publishing', claimed_by: processId },
@@ -387,7 +387,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     id: string,
     now: number,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute('markMissed', async () => {
+    return dbResult('MongoAnnouncementRepo.markMissed', async () => {
       const result = await this.model
         .updateOne(
           { _id: id, bot_id: botId, status: 'scheduled' },
@@ -410,7 +410,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     processId: string,
     now: number,
   ): Promise<Result<number, DatabaseError>> {
-    return this.execute('failInterrupted', async () => {
+    return dbResult('MongoAnnouncementRepo.failInterrupted', async () => {
       const result = await this.model
         .updateMany(
           { bot_id: botId, status: 'publishing', claimed_by: { $ne: processId } },
@@ -438,7 +438,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     patch: AnnouncementPatch,
     now: number,
   ): Promise<Result<Announcement | undefined, DatabaseError>> {
-    return this.execute('updateContent', async () => {
+    return dbResult('MongoAnnouncementRepo.updateContent', async () => {
       const set: Record<string, unknown> = { updated_at: now };
       if (patch.channelId !== undefined) set.channel_id = patch.channelId;
       if (patch.title !== undefined) set.title = patch.title;
@@ -463,7 +463,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     publishAt: number,
     now: number,
   ): Promise<Result<Announcement | undefined, DatabaseError>> {
-    return this.execute('reschedule', async () => {
+    return dbResult('MongoAnnouncementRepo.reschedule', async () => {
       const doc = await this.model
         .findOneAndUpdate(
           { _id: id, bot_id: botId, status: { $in: [...PENDING] } },
@@ -490,7 +490,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     id: string,
     now: number,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute('cancel', async () => {
+    return dbResult('MongoAnnouncementRepo.cancel', async () => {
       const result = await this.model
         .updateOne(
           { _id: id, bot_id: botId, status: { $in: [...PENDING] } },
@@ -515,7 +515,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     id: string,
     now: number,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute('markDeleted', async () => {
+    return dbResult('MongoAnnouncementRepo.markDeleted', async () => {
       const result = await this.model
         .updateOne(
           { _id: id, bot_id: botId, status: 'published' },
@@ -532,16 +532,5 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
         .exec();
       return result.modifiedCount > 0;
     });
-  }
-
-  private async execute<T>(
-    operation: string,
-    task: () => Promise<T>,
-  ): Promise<Result<T, DatabaseError>> {
-    try {
-      return ok(await task());
-    } catch (raw: unknown) {
-      return err(databaseErrorFrom(raw, { operation: `MongoAnnouncementRepo.${operation}` }));
-    }
   }
 }

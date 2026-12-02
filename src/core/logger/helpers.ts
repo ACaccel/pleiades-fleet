@@ -12,7 +12,7 @@
  * way to reintroduce the duplicate.
  *
  * Depends only on the {@link Logger} interface; helpers that touch
- * discord.js / axios / fs live under `src/infra/discord/`.
+ * discord.js or the filesystem live under `src/infra/discord/`.
  */
 import type { Logger } from './logger';
 

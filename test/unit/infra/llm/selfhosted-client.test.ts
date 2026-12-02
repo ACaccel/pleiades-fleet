@@ -1,48 +1,51 @@
 /**
- * Unit tests for {@link SelfHostedLlmClient}. axios is auto-mocked so the
- * tests drive the request/response and failure-mapping logic without a
- * network. Each case reassigns `axios.post` (the `attachment-archive`
- * pattern) to control the resolved/rejected value.
+ * Unit tests for {@link SelfHostedLlmClient}. The shared HTTP client's
+ * `fetchJson` is mocked so the tests drive the request/response and
+ * failure-mapping logic without a network.
  */
-import { describe, expect, it, vi } from 'vitest';
-
-import axios from 'axios';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SelfHostedLlmClient } from '../../../../src/infra/llm';
+import { HttpError, fetchJson } from '../../../../src/infra/http';
+import type * as Http from '../../../../src/infra/http';
 import { isErr, isOk } from '../../../../src/core/result';
 
-vi.mock('axios');
+vi.mock('../../../../src/infra/http', async (importOriginal) => ({
+  ...(await importOriginal<typeof Http>()),
+  fetchJson: vi.fn(),
+}));
 
 const ENDPOINT = 'https://host.invalid/chat';
 const TIMEOUT_MS = 5000;
+const post = vi.mocked(fetchJson);
 
 const makeClient = (): SelfHostedLlmClient =>
   new SelfHostedLlmClient({ endpoint: ENDPOINT, timeoutMs: TIMEOUT_MS });
 
-const setPost = (impl: (...args: unknown[]) => Promise<unknown>): ReturnType<typeof vi.fn> => {
-  const post = vi.fn(impl);
-  (axios.post as unknown as ReturnType<typeof vi.fn>) = post;
-  return post;
+const answer = (body: unknown): void => {
+  post.mockResolvedValue({ status: 200, headers: new Headers(), url: ENDPOINT, body });
 };
+
+beforeEach(() => {
+  post.mockReset();
+});
 
 describe('SelfHostedLlmClient.reply', () => {
   it('posts the transcript as a single user message and returns the response (happy path)', async () => {
-    const post = setPost(async () => ({
-      data: { status: 'success', response: '很好啊 你賺了100萬' },
-    }));
+    answer({ status: 'success', response: '很好啊 你賺了100萬' });
     const result = await makeClient().reply('transcript-text');
 
     expect(isOk(result)).toBe(true);
     if (isOk(result)) expect(result.value).toBe('很好啊 你賺了100萬');
-    expect(post).toHaveBeenCalledWith(
-      ENDPOINT,
-      { messages: [{ role: 'user', content: 'transcript-text' }] },
-      expect.objectContaining({ timeout: TIMEOUT_MS }),
-    );
+    expect(post).toHaveBeenCalledWith(ENDPOINT, {
+      method: 'POST',
+      json: { messages: [{ role: 'user', content: 'transcript-text' }] },
+      timeoutMs: TIMEOUT_MS,
+    });
   });
 
   it('returns EXTERNAL_SERVICE_FAILURE when status is not "success"', async () => {
-    setPost(async () => ({ data: { status: 'error', response: '' } }));
+    answer({ status: 'error', response: '' });
     const result = await makeClient().reply('t');
 
     expect(isErr(result)).toBe(true);
@@ -50,17 +53,15 @@ describe('SelfHostedLlmClient.reply', () => {
   });
 
   it('returns INVALID_RESPONSE when the body shape is wrong', async () => {
-    setPost(async () => ({ data: { status: 'success' } })); // missing `response`
+    answer({ status: 'success' }); // missing `response`
     const result = await makeClient().reply('t');
 
     expect(isErr(result)).toBe(true);
     if (isErr(result)) expect(result.error.code).toBe('INVALID_RESPONSE');
   });
 
-  it('maps an axios timeout (ECONNABORTED) to TIMEOUT', async () => {
-    setPost(async () => {
-      throw Object.assign(new Error('timeout of 5000ms exceeded'), { code: 'ECONNABORTED' });
-    });
+  it('maps the client deadline (ETIMEDOUT) to TIMEOUT', async () => {
+    post.mockRejectedValue(new HttpError('timed out after 5000 ms', { code: 'ETIMEDOUT' }));
     const result = await makeClient().reply('t');
 
     expect(isErr(result)).toBe(true);
@@ -68,27 +69,34 @@ describe('SelfHostedLlmClient.reply', () => {
   });
 
   it('maps an HTTP 500 to EXTERNAL_SERVICE_FAILURE and preserves operation + cause', async () => {
-    const cause = Object.assign(new Error('Server Error'), { response: { status: 500 } });
-    setPost(async () => {
-      throw cause;
-    });
+    const cause = new HttpError('Server Error', { code: 'ERR_HTTP_STATUS', status: 500 });
+    post.mockRejectedValue(cause);
     const result = await makeClient().reply('t');
 
     expect(isErr(result)).toBe(true);
     if (isErr(result)) {
       expect(result.error.code).toBe('EXTERNAL_SERVICE_FAILURE');
+      expect(result.error.messageParams).toMatchObject({ status: '500' });
       expect(result.error.context.operation).toBe('SelfHostedLlmClient.reply');
       expect(result.error.cause).toBe(cause);
     }
   });
 
   it('maps an HTTP 429 to RATE_LIMITED', async () => {
-    setPost(async () => {
-      throw Object.assign(new Error('Too Many Requests'), { response: { status: 429 } });
-    });
+    post.mockRejectedValue(
+      new HttpError('Too Many Requests', { code: 'ERR_HTTP_STATUS', status: 429 }),
+    );
     const result = await makeClient().reply('t');
 
     expect(isErr(result)).toBe(true);
     if (isErr(result)) expect(result.error.code).toBe('RATE_LIMITED');
+  });
+
+  it('labels a transport failure without a status as "network"', async () => {
+    post.mockRejectedValue(new Error('opaque'));
+    const result = await makeClient().reply('t');
+
+    expect(isErr(result)).toBe(true);
+    if (isErr(result)) expect(result.error.messageParams).toMatchObject({ status: 'network' });
   });
 });

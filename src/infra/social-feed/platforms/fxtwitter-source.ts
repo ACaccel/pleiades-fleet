@@ -17,15 +17,15 @@
  *     stays hidden; the caller periodically re-reads without `since`.
  *   - Entries are not ordered by `created_timestamp` (a repost carries the
  *     original's timestamp), so callers sort defensively.
- *   - `404` with a JSON body means an unknown or renamed account;
- *     `validateStatus` below turns it into a thrown error for the taxonomy
+ *   - `404` with a JSON body means an unknown or renamed account; the
+ *     client throws it like any other non-accepted status for the taxonomy
  *     translator.
  */
-import axios from 'axios';
 import { z } from 'zod';
 
-import { isRetryableError, retryFetch } from '../../../core/retry';
+import { isRetryableError, retryWithBackoff } from '../../../core/retry';
 import { ok, err, type Result } from '../../../core/result';
+import { fetchJson } from '../../http';
 import { invalidResponseError, translateFeedError } from './error-translator';
 import { DEFAULT_X_API_BASE_URL, X_PLATFORM_DISPLAY_NAME, type XTimelineSource } from './x-types';
 import type { FeedFailure, FeedPost, FeedPostMedia, FeedTimelineFetchOptions } from '../types';
@@ -49,11 +49,9 @@ const MAX_CONTENT_LENGTH_BYTES = 4 * 1024 * 1024;
 const MAX_REDIRECTS = 2;
 
 /**
- * Attempts per read, including the first.
- *
- * Deliberately smaller than the shared default (5): this runs inside a
- * poll loop that comes back in minutes, so a failure is cheap to defer
- * and a long retry chain only delays the remaining accounts.
+ * Attempts per read, including the first. Kept small: this runs inside a
+ * poll loop that comes back in minutes, so a failure is cheap to defer and
+ * a long retry chain only delays the remaining accounts.
  */
 const RETRY_MAX_ATTEMPTS = 3;
 
@@ -77,8 +75,7 @@ const HTTP_TOO_MANY_REQUESTS = 429;
  */
 const isRetryableUpstreamFailure = (error: unknown): boolean => {
   if (!isRetryableError(error)) return false;
-  const status = (error as { response?: { status?: unknown } } | undefined)?.response?.status;
-  return status !== HTTP_TOO_MANY_REQUESTS;
+  return (error as { status?: unknown } | undefined)?.status !== HTTP_TOO_MANY_REQUESTS;
 };
 
 /**
@@ -182,37 +179,34 @@ export class FxTwitterTimelineSource implements XTimelineSource {
     const url = `${this.apiBaseUrl}/2/profile/${encodeURIComponent(account)}/statuses`;
     try {
       // A transient blip (502, dropped socket) is worth one more try
-      // rather than leaving the account unread until the next pass;
-      // `retryFetch` reruns only on retryable shapes, so a 404 or 400
+      // rather than leaving the account unread until the next pass; the
+      // predicate reruns only on retryable shapes, so a 404 or 400
       // still fails immediately. Each attempt gets a fresh deadline.
-      const res = await retryFetch(
+      const res = await retryWithBackoff(
         async () =>
-          axios.get(url, {
-            timeout: this.options.timeoutMs,
-            // axios's `timeout` is an inactivity timer, not a deadline: a
-            // response that trickles a byte at a time resets it forever
-            // and would wedge the serial poll loop. The signal is the
-            // absolute cap that actually bounds a pass.
-            signal: AbortSignal.timeout(this.options.timeoutMs),
+          fetchJson(url, {
+            // A total deadline, body included, so a response that trickles
+            // a byte at a time cannot wedge the serial poll loop.
+            timeoutMs: this.options.timeoutMs,
             headers: { 'User-Agent': this.userAgent, Accept: 'application/json' },
             // `since` omitted entirely when absent: the upstream rejects a
             // non-numeric value with 400, and an empty string is non-numeric.
-            params: options.sinceTimestamp === undefined ? {} : { since: options.sinceTimestamp },
+            query: options.sinceTimestamp === undefined ? {} : { since: options.sinceTimestamp },
             maxRedirects: MAX_REDIRECTS,
-            maxContentLength: MAX_CONTENT_LENGTH_BYTES,
+            maxBytes: MAX_CONTENT_LENGTH_BYTES,
             // 204 is a success ("nothing newer"); everything except 200/204
             // — 400, 404, 5xx — must throw so it reaches the translator.
-            validateStatus: (status: number): boolean =>
-              status === 200 || status === HTTP_NO_CONTENT,
+            acceptStatus: (status: number): boolean => status === 200 || status === HTTP_NO_CONTENT,
           }),
         {
-          maxAttempts: RETRY_MAX_ATTEMPTS,
+          attempts: RETRY_MAX_ATTEMPTS,
           initialDelayMs: RETRY_INITIAL_DELAY_MS,
-          shouldRetry: isRetryableUpstreamFailure,
+          isRetryable: isRetryableUpstreamFailure,
+          jitter: true,
         },
       );
       if (res.status === HTTP_NO_CONTENT) return ok([]);
-      return this.parseTimeline(account, res.data);
+      return this.parseTimeline(account, res.body);
     } catch (e: unknown) {
       return err(translateFeedError(X_PLATFORM_DISPLAY_NAME, account, e));
     }

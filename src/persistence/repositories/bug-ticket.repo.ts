@@ -5,7 +5,7 @@
 import type { DatabaseError } from '../../core/errors/external-service-error';
 import { err, ok, type Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { databaseErrorFrom, dbResult } from '../error-translator';
 import type { BugTicketDoc, BugTicketStatus, BugTicketType } from '../schemas/bug-ticket.schema';
 
 export interface BugTicketInput {
@@ -93,89 +93,75 @@ export class MongoBugTicketRepo implements BugTicketRepo {
     number: number,
     thread_id: string,
   ): Promise<Result<void, DatabaseError>> {
-    try {
+    return dbResult('MongoBugTicketRepo.setThread', async () => {
       await this.conn.models.BugTicket.updateOne(
         { bot_id, number },
         { $set: { thread_id } },
       ).exec();
-      return ok(undefined);
-    } catch (rawErr: unknown) {
-      return err(this.fail('setThread', rawErr));
-    }
+      return undefined;
+    });
   }
 
   public async deleteByNumber(
     bot_id: string,
     number: number,
   ): Promise<Result<void, DatabaseError>> {
-    try {
+    return dbResult('MongoBugTicketRepo.deleteByNumber', async () => {
       await this.conn.models.BugTicket.deleteOne({ bot_id, number }).exec();
-      return ok(undefined);
-    } catch (rawErr: unknown) {
-      return err(this.fail('deleteByNumber', rawErr));
-    }
+      return undefined;
+    });
   }
 
   public async findByNumber(
     bot_id: string,
     number: number,
   ): Promise<Result<BugTicketDoc | undefined, DatabaseError>> {
-    try {
+    return dbResult('MongoBugTicketRepo.findByNumber', async () => {
       const doc = await this.conn.models.BugTicket.findOne({ bot_id, number })
         .lean<BugTicketDoc>()
         .exec();
-      return ok(doc ?? undefined);
-    } catch (rawErr: unknown) {
-      return err(this.fail('findByNumber', rawErr));
-    }
+      return doc ?? undefined;
+    });
   }
 
   public async findByThread(
     thread_id: string,
   ): Promise<Result<BugTicketDoc | undefined, DatabaseError>> {
-    try {
+    return dbResult('MongoBugTicketRepo.findByThread', async () => {
       const doc = await this.conn.models.BugTicket.findOne({ thread_id })
         .lean<BugTicketDoc>()
         .exec();
-      return ok(doc ?? undefined);
-    } catch (rawErr: unknown) {
-      return err(this.fail('findByThread', rawErr));
-    }
+      return doc ?? undefined;
+    });
   }
 
   public async listOpenByReporter(
     bot_id: string,
     reporter_id: string,
   ): Promise<Result<readonly BugTicketDoc[], DatabaseError>> {
-    try {
-      return ok(
-        await this.conn.models.BugTicket.find({
-          bot_id,
-          reporter_id,
-          status: { $ne: 'closed' },
-        })
-          .sort({ number: -1 })
-          .lean<BugTicketDoc[]>()
-          .exec(),
-      );
-    } catch (rawErr: unknown) {
-      return err(this.fail('listOpenByReporter', rawErr));
-    }
+    return dbResult('MongoBugTicketRepo.listOpenByReporter', () =>
+      this.conn.models.BugTicket.find({
+        bot_id,
+        reporter_id,
+        status: { $ne: 'closed' },
+      })
+        .sort({ number: -1 })
+        .lean<BugTicketDoc[]>()
+        .exec(),
+    );
   }
 
   public async lastCreatedAt(
     bot_id: string,
     reporter_id: string,
   ): Promise<Result<number | undefined, DatabaseError>> {
-    try {
+    return dbResult('MongoBugTicketRepo.lastCreatedAt', async () => {
       const doc = await this.conn.models.BugTicket.findOne({ bot_id, reporter_id })
         .sort({ created_at: -1 })
         .lean<{ created_at: number }>()
         .exec();
-      return ok(doc?.created_at);
-    } catch (rawErr: unknown) {
-      return err(this.fail('lastCreatedAt', rawErr));
-    }
+      return doc?.created_at;
+    });
   }
 
   public async setStatus(
@@ -184,27 +170,23 @@ export class MongoBugTicketRepo implements BugTicketRepo {
     status: BugTicketStatus,
     closedBy?: { readonly at: number; readonly by: string },
   ): Promise<Result<void, DatabaseError>> {
-    try {
+    return dbResult('MongoBugTicketRepo.setStatus', async () => {
       const update =
         closedBy === undefined
           ? { $set: { status }, $unset: { closed_at: 1, closed_by: 1 } }
           : { $set: { status, closed_at: closedBy.at, closed_by: closedBy.by } };
       await this.conn.models.BugTicket.updateOne({ bot_id, number }, update).exec();
-      return ok(undefined);
-    } catch (rawErr: unknown) {
-      return err(this.fail('setStatus', rawErr));
-    }
+      return undefined;
+    });
   }
 
   public async markDmFailed(bot_id: string, number: number): Promise<Result<void, DatabaseError>> {
-    try {
+    return dbResult('MongoBugTicketRepo.markDmFailed', async () => {
       await this.conn.models.BugTicket.updateOne(
         { bot_id, number },
         { $set: { dm_failed: true } },
       ).exec();
-      return ok(undefined);
-    } catch (rawErr: unknown) {
-      return err(this.fail('markDmFailed', rawErr));
-    }
+      return undefined;
+    });
   }
 }

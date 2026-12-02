@@ -11,6 +11,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { toError } from './core/errors';
 
 /** Per-bot files registration needs; a bot missing either is skipped. */
 export const BOT_CONFIG_FILE = 'config.json';
@@ -93,7 +94,7 @@ export const runForEachBot = async (
       await run(bot);
       outcomes.push({ bot, ok: true });
     } catch (caught) {
-      const error = caught instanceof Error ? caught : new Error(String(caught));
+      const error = toError(caught);
       onFailure?.(bot, error);
       outcomes.push({ bot, ok: false, error });
     }

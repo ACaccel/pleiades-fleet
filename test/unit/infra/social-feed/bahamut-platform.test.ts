@@ -1,5 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { boundedHttp } from '../../../../src/infra/http';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type * as Http from '../../../../src/infra/http';
+import { HttpError, fetchText } from '../../../../src/infra/http';
 import { BahamutPlatform, normalizeBahamutTargetOffline } from '../../../../src/infra/social-feed';
 import {
   parseBahamutBoardPage,
@@ -14,6 +16,11 @@ import {
   bahamutTopic as topic,
 } from '../../../fixtures/social-feed/bahamut';
 
+vi.mock('../../../../src/infra/http', async (importOriginal) => ({
+  ...(await importOriginal<typeof Http>()),
+  fetchText: vi.fn(),
+}));
+
 const platform = new BahamutPlatform({
   baseUrl: 'https://forum.gamer.com.tw',
   timeoutMs: 8000,
@@ -21,6 +28,17 @@ const platform = new BahamutPlatform({
 });
 const cursor = (id: string): string => `${TIME}:${id}`;
 
+const get = vi.mocked(fetchText);
+const res = (body: string): Awaited<ReturnType<typeof fetchText>> => ({
+  status: 200,
+  headers: new Headers(),
+  url: 'https://forum.gamer.com.tw/',
+  body,
+});
+
+beforeEach(() => {
+  get.mockReset();
+});
 afterEach(() => vi.restoreAllMocks());
 
 describe('Bahamut source target resolution', () => {
@@ -36,7 +54,6 @@ describe('Bahamut source target resolution', () => {
     ['https://m.gamer.com.tw/forum/B.php?bsn=36476&subbsn=3', 'board:36476:3'],
     ['https://forum.gamer.com.tw/B.php?bsn=36476&subbsn=0', 'board:36476'],
   ])('canonicalizes %s without network', async (raw, expected) => {
-    const get = vi.spyOn(boundedHttp, 'get');
     expect(await platform.normalizeAccount(raw)).toEqual({ ok: true, value: expected });
     expect(normalizeBahamutTargetOffline(raw)).toEqual({ ok: true, value: expected });
     expect(get).not.toHaveBeenCalled();
@@ -63,21 +80,23 @@ describe('Bahamut source target resolution', () => {
     'https://forum.gamer.com.tw/Co.php?bsn=36476&sn=15574',
     'https://m.gamer.com.tw/forum/Co.php?bsn=36476&snB=15574',
   ])('resolves a single-floor URL to the same thread key: %s', async (url) => {
-    const get = vi.spyOn(boundedHttp, 'get').mockResolvedValue({
-      data: '<meta property="al:ios:url" content="bahamut://forumCo?bsn=36476&amp;snA=3047&amp;snB=15574">',
-    });
+    get.mockResolvedValue(
+      res(
+        '<meta property="al:ios:url" content="bahamut://forumCo?bsn=36476&amp;snA=3047&amp;snB=15574">',
+      ),
+    );
     expect(await platform.normalizeAccount(url)).toEqual({ ok: true, value: '36476/3047' });
     expect(get).toHaveBeenCalledWith(
       'https://forum.gamer.com.tw/Co.php',
-      expect.objectContaining({ params: { bsn: '36476', sn: '15574' }, maxRedirects: 0 }),
+      expect.objectContaining({ query: { bsn: '36476', sn: '15574' }, maxRedirects: 0 }),
     );
     expect(normalizeBahamutTargetOffline(url).ok).toBe(false);
   });
 
   it('rejects an unrelated parent thread response', async () => {
-    vi.spyOn(boundedHttp, 'get').mockResolvedValue({
-      data: '<meta property="al:ios:url" content="bahamut://forumCo?bsn=99&amp;snA=3047">',
-    });
+    get.mockResolvedValue(
+      res('<meta property="al:ios:url" content="bahamut://forumCo?bsn=99&amp;snA=3047">'),
+    );
     const result = await platform.normalizeAccount(
       'https://forum.gamer.com.tw/Co.php?bsn=36476&sn=15574',
     );
@@ -190,11 +209,11 @@ describe('Bahamut cursor-aware reads', () => {
     const listing = board(topic('43') + topic('42') + topic('40'));
     const deleted =
       '<section id="disable_500"><div class="c-disable"><div class="floor" data-floor="1">Deleted</div></div></section>';
-    vi.spyOn(boundedHttp, 'get')
-      .mockResolvedValueOnce({ data: listing })
-      .mockResolvedValueOnce({ data: deleted + floor('501', 'A much later reply', 2) })
-      .mockResolvedValueOnce({ data: listing })
-      .mockResolvedValueOnce({ data: floor('600', 'Following topic') });
+    get
+      .mockResolvedValueOnce(res(listing))
+      .mockResolvedValueOnce(res(deleted + floor('501', 'A much later reply', 2)))
+      .mockResolvedValueOnce(res(listing))
+      .mockResolvedValueOnce(res(floor('600', 'Following topic')));
     const first = await platform.fetchTimeline('board:12345', { afterId: cursor('40'), limit: 1 });
     expect(first.ok).toBe(true);
     if (!first.ok) throw first.error;
@@ -218,44 +237,42 @@ describe('Bahamut cursor-aware reads', () => {
 
   it('can initialize a board whose newest opening floor is explicitly deleted', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(TIME * 1000);
-    vi.spyOn(boundedHttp, 'get')
-      .mockResolvedValueOnce({ data: board(topic('42')) })
-      .mockResolvedValueOnce({
-        data: '<section id="disable_500"><div class="c-disable"><div class="floor" data-floor="1">Deleted</div></div></section>',
-      });
+    get
+      .mockResolvedValueOnce(res(board(topic('42'))))
+      .mockResolvedValueOnce(
+        res(
+          '<section id="disable_500"><div class="c-disable"><div class="floor" data-floor="1">Deleted</div></div></section>',
+        ),
+      );
     const result = await platform.fetchTimeline('board:12345');
     expect(result.ok && result.value).toMatchObject([{ id: cursor('42'), isDeleted: true }]);
   });
 
   it('still refuses a missing opening floor without an explicit deletion marker', async () => {
-    vi.spyOn(boundedHttp, 'get')
-      .mockResolvedValueOnce({ data: board(topic('42')) })
-      .mockResolvedValueOnce({ data: floor('501', 'Only a reply', 2) });
+    get
+      .mockResolvedValueOnce(res(board(topic('42'))))
+      .mockResolvedValueOnce(res(floor('501', 'Only a reply', 2)));
     const result = await platform.fetchTimeline('board:12345', { afterId: cursor('40') });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('FEED_INVALID_RESPONSE');
   });
   it('initializes a thread from its latest page without replaying older pages', async () => {
-    const get = vi
-      .spyOn(boundedHttp, 'get')
-      .mockResolvedValueOnce({ data: floor('1', 'old') + pager(7) })
-      .mockResolvedValueOnce({ data: floor('70', 'new', 131) + pager(7) });
+    get
+      .mockResolvedValueOnce(res(floor('1', 'old') + pager(7)))
+      .mockResolvedValueOnce(res(floor('70', 'new', 131) + pager(7)));
     const result = await platform.fetchTimeline('36476/3047');
     expect(result.ok && result.value.map((p) => p.id)).toEqual([cursor('70')]);
-    expect(get.mock.calls.map((c) => c[1]?.params)).toEqual([
+    expect(get.mock.calls.map((c) => c[1]?.query)).toEqual([
       { bsn: '36476', snA: '3047', page: 1 },
       { bsn: '36476', snA: '3047', page: 7 },
     ]);
   });
 
   it('reaches the old thread cursor before returning the oldest bounded new batch', async () => {
-    const get = vi
-      .spyOn(boundedHttp, 'get')
-      .mockResolvedValueOnce({ data: floor('1', 'old') + pager(7) })
-      .mockResolvedValueOnce({
-        data: floor('70', 'new', 131) + floor('69', 'previous', 130) + pager(7),
-      })
-      .mockResolvedValueOnce({ data: floor('60', 'seen', 120) + pager(7) });
+    get
+      .mockResolvedValueOnce(res(floor('1', 'old') + pager(7)))
+      .mockResolvedValueOnce(res(floor('70', 'new', 131) + floor('69', 'previous', 130) + pager(7)))
+      .mockResolvedValueOnce(res(floor('60', 'seen', 120) + pager(7)));
     const result = await platform.fetchTimeline('36476/3047', { afterId: cursor('60'), limit: 1 });
     expect(result.ok && result.value.map((p) => p.id)).toEqual([cursor('69')]);
     expect(get).toHaveBeenCalledTimes(3);
@@ -268,35 +285,32 @@ describe('Bahamut cursor-aware reads', () => {
       timeoutMs: 8000,
       maxPages: 1,
     });
-    vi.spyOn(boundedHttp, 'get')
-      .mockResolvedValueOnce({ data: floor('1', 'old') + pager(7) })
-      .mockResolvedValueOnce({ data: floor('70', 'new') + pager(7) });
+    get
+      .mockResolvedValueOnce(res(floor('1', 'old') + pager(7)))
+      .mockResolvedValueOnce(res(floor('70', 'new') + pager(7)));
     const result = await limited.fetchTimeline('1/2', { afterId: cursor('30') });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.messageKey).toBe('errors:feed.bahamut_lookback_exceeded');
   });
 
   it('handles deleted first-page floors while discovering the current thread head', async () => {
-    const get = vi
-      .spyOn(boundedHttp, 'get')
-      .mockResolvedValueOnce({
-        data:
+    get
+      .mockResolvedValueOnce(
+        res(
           '<section id="disable_1"><div class="c-disable"><div class="floor" data-floor="1">1</div></div></section>' +
-          pager(2),
-      })
-      .mockResolvedValueOnce({ data: floor('21', 'new', 21) + pager(2) });
+            pager(2),
+        ),
+      )
+      .mockResolvedValueOnce(res(floor('21', 'new', 21) + pager(2)));
     const result = await platform.fetchTimeline('1/2');
     expect(result.ok && result.value).toHaveLength(1);
     expect(get).toHaveBeenCalledTimes(2);
   });
 
   it('seeds a board at the newest topic and reads the actual opening body, not reply metadata', async () => {
-    const get = vi
-      .spyOn(boundedHttp, 'get')
-      .mockResolvedValueOnce({ data: board(topic('10', { sticky: true }) + topic('42')) })
-      .mockResolvedValueOnce({
-        data: floor('500', 'Opening body') + floor('501', 'Later reply', 2),
-      });
+    get
+      .mockResolvedValueOnce(res(board(topic('10', { sticky: true }) + topic('42'))))
+      .mockResolvedValueOnce(res(floor('500', 'Opening body') + floor('501', 'Later reply', 2)));
     const result = await platform.fetchTimeline('board:12345');
     expect(result.ok && result.value).toMatchObject([
       {
@@ -317,29 +331,24 @@ describe('Bahamut cursor-aware reads', () => {
     expect(get).toHaveBeenNthCalledWith(
       2,
       'https://forum.gamer.com.tw/C.php',
-      expect.objectContaining({ params: { bsn: '12345', snA: '42', page: 1 } }),
+      expect.objectContaining({ query: { bsn: '12345', snA: '42', page: 1 } }),
     );
   });
 
   it('ignores old pinned topics when deciding whether board pagination has reached the old cursor', async () => {
-    const get = vi
-      .spyOn(boundedHttp, 'get')
-      .mockResolvedValueOnce({ data: board(topic('10', { sticky: true }) + topic('45'), 2) })
-      .mockResolvedValueOnce({
-        data: board(topic('44') + topic('43') + topic('42') + topic('40'), 2),
-      })
-      .mockResolvedValueOnce({ data: floor('500', 'Body 42') })
-      .mockResolvedValueOnce({ data: floor('501', 'Body 43') });
+    get
+      .mockResolvedValueOnce(res(board(topic('10', { sticky: true }) + topic('45'), 2)))
+      .mockResolvedValueOnce(res(board(topic('44') + topic('43') + topic('42') + topic('40'), 2)))
+      .mockResolvedValueOnce(res(floor('500', 'Body 42')))
+      .mockResolvedValueOnce(res(floor('501', 'Body 43')));
     const result = await platform.fetchTimeline('board:12345', { afterId: cursor('40'), limit: 2 });
     expect(result.ok && result.value.map((p) => p.id)).toEqual([cursor('42'), cursor('43')]);
-    expect(get.mock.calls[1]?.[1]?.params).toEqual({ bsn: '12345', page: 2 });
+    expect(get.mock.calls[1]?.[1]?.query).toEqual({ bsn: '12345', page: 2 });
     expect(get).toHaveBeenCalledTimes(4);
   });
 
   it('does not notify when only an old topic was bumped', async () => {
-    const get = vi
-      .spyOn(boundedHttp, 'get')
-      .mockResolvedValue({ data: board(topic('40') + topic('39')) });
+    get.mockResolvedValue(res(board(topic('40') + topic('39'))));
     const result = await platform.fetchTimeline('board:12345', { afterId: cursor('40') });
     expect(result).toEqual({ ok: true, value: [] });
     expect(get).toHaveBeenCalledTimes(1);
@@ -351,7 +360,7 @@ describe('Bahamut cursor-aware reads', () => {
       timeoutMs: 8000,
       maxPages: 1,
     });
-    const get = vi.spyOn(boundedHttp, 'get').mockResolvedValue({ data: board(topic('45'), 2) });
+    get.mockResolvedValue(res(board(topic('45'), 2)));
     const result = await limited.fetchTimeline('board:12345', { afterId: cursor('40') });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.messageKey).toBe('errors:feed.bahamut_lookback_exceeded');
@@ -359,17 +368,18 @@ describe('Bahamut cursor-aware reads', () => {
   });
 
   it.each([
-    [{ response: { status: 429 } }, 'FEED_RATE_LIMITED'],
-    [{ code: 'ERR_CANCELED' }, 'FEED_TIMEOUT'],
-  ])('translates HTTP failures %j', async (cause, code) => {
-    vi.spyOn(boundedHttp, 'get').mockRejectedValue(cause);
+    [new HttpError('HTTP 429', { code: 'ERR_HTTP_STATUS', status: 429 }), 'FEED_RATE_LIMITED'],
+    [new HttpError('timed out', { code: 'ETIMEDOUT' }), 'FEED_TIMEOUT'],
+    [new HttpError('canceled', { code: 'ERR_CANCELED' }), 'FEED_FETCH_FAILED'],
+  ])('translates HTTP failures %s', async (cause, code) => {
+    get.mockRejectedValue(cause);
     const result = await platform.fetchTimeline('1/2');
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe(code);
   });
 
   it('surfaces a 200 challenge page as an invalid response', async () => {
-    vi.spyOn(boundedHttp, 'get').mockResolvedValue({ data: 'challenge' });
+    get.mockResolvedValue(res('challenge'));
     const result = await platform.fetchTimeline('1/2');
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('FEED_INVALID_RESPONSE');

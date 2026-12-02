@@ -15,6 +15,7 @@ import {
   rebootRollCalls,
   type RollCallDeps,
 } from '../../application/roll-call/roll-call';
+import { toError } from '../../core/errors';
 
 const PLUGIN_ID = 'activity';
 const PLUGIN_VERSION = '1.0.0';
@@ -34,7 +35,7 @@ const rebuildJobs = async (ctx: PluginRuntimeContext, guildId?: string): Promise
     await rebootRollCalls(deps, guildId);
   } catch (err: unknown) {
     ctx.logger.error(
-      { err: err instanceof Error ? err : new Error(String(err)) },
+      { err: toError(err) },
       'activity: rebootJobs failed; scheduled jobs may be missing',
     );
   }

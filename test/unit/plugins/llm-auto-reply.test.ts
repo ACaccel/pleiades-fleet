@@ -10,8 +10,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Message } from 'discord.js';
-import axios from 'axios';
 
+import { fetchJson } from '../../../src/infra/http';
+import type * as Http from '../../../src/infra/http';
 import { createLlmAutoReplyPlugin } from '../../../src/plugins/llm-auto-reply/plugin';
 import {
   buildTranscript,
@@ -36,6 +37,13 @@ import { ExternalServiceError } from '../../../src/core/errors';
 import type { Logger } from '../../../src/core/logger';
 import { buildMessage } from '../../fixtures/discord/message-builder';
 import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
+
+// The self-hosted client posts through the shared HTTP client; no case
+// below may reach the network.
+vi.mock('../../../src/infra/http', async (importOriginal) => ({
+  ...(await importOriginal<typeof Http>()),
+  fetchJson: vi.fn(),
+}));
 
 // --- Fakes -----------------------------------------------------------------
 
@@ -501,9 +509,12 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
   };
 
   it('keeps the configured endpoint until the plugin is rebuilt after a settings change', async () => {
-    const post = vi
-      .spyOn(axios, 'post')
-      .mockResolvedValue({ data: { status: 'success', response: 'reply' } });
+    const post = vi.mocked(fetchJson).mockResolvedValue({
+      status: 200,
+      headers: new Headers(),
+      url: 'https://first.invalid/chat',
+      body: { status: 'success', response: 'reply' },
+    });
     try {
       const config = { enabled: true, endpoint: 'https://first.invalid/chat', timeoutMs: 4321 };
       const plugin = createLlmAutoReplyPlugin(config, { clientId: BOT_ID });
@@ -525,15 +536,19 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
         expect(post).toHaveBeenNthCalledWith(
           call,
           'https://first.invalid/chat',
-          expect.objectContaining({ messages: [expect.objectContaining({ role: 'user' })] }),
-          expect.objectContaining({ timeout: 4321 }),
+          expect.objectContaining({
+            method: 'POST',
+            json: expect.objectContaining({
+              messages: [expect.objectContaining({ role: 'user' })],
+            }),
+            timeoutMs: 4321,
+          }),
         );
       }
       expect(post).toHaveBeenNthCalledWith(
         3,
         'https://second.invalid/chat',
-        expect.anything(),
-        expect.objectContaining({ timeout: 4321 }),
+        expect.objectContaining({ timeoutMs: 4321 }),
       );
       expect(send).toHaveBeenCalledTimes(3);
     } finally {

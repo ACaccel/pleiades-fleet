@@ -1,6 +1,6 @@
 import { FeedError } from '../../../core/errors';
 import { err, ok, type Result } from '../../../core/result';
-import { boundedHttp } from '../../http';
+import { fetchText } from '../../http';
 import {
   FEED_PLATFORM_DISPLAY_NAMES,
   type FeedFailure,
@@ -139,25 +139,19 @@ export class BahamutPlatform implements FeedPlatform {
     params: Readonly<Record<string, string | number>>,
     signal: AbortSignal,
   ): Promise<string> {
-    const response = await boundedHttp.get<unknown>(
-      `${this.options.baseUrl.replace(/\/+$/, '')}${path}`,
-      {
-        params,
-        signal,
-        timeout: this.options.timeoutMs,
-        maxContentLength: 4 * 1024 * 1024,
-        maxRedirects: 0,
-        responseType: 'text',
-        headers: {
-          'User-Agent': 'Pleiades-social-feed/1.0 (+https://github.com/ACaccel/pleiades-fleet)',
-          Accept: 'text/html',
-          ...(path === '/B.php' ? { Cookie: 'ckForumListOrder=post' } : {}),
-        },
+    const response = await fetchText(`${this.options.baseUrl.replace(/\/+$/, '')}${path}`, {
+      query: params,
+      signal,
+      timeoutMs: this.options.timeoutMs,
+      maxBytes: 4 * 1024 * 1024,
+      maxRedirects: 0,
+      headers: {
+        'User-Agent': 'Pleiades-social-feed/1.0 (+https://github.com/ACaccel/pleiades-fleet)',
+        Accept: 'text/html',
+        ...(path === '/B.php' ? { Cookie: 'ckForumListOrder=post' } : {}),
       },
-    );
-    if (typeof response.data !== 'string')
-      throw invalidResponseError(this.displayName, path, undefined, OPERATION);
-    return response.data;
+    });
+    return response.body;
   }
 
   private parseThread(

@@ -3,9 +3,9 @@
  * keyed by an exact-match `input` and produce a `reply` string.
  */
 import type { DatabaseError } from '../../core/errors/external-service-error';
-import { err, ok, type Result } from '../../core/result';
+import type { Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { dbResult } from '../error-translator';
 import type { ReplyDoc } from '../schemas/reply.schema';
 
 export interface ReplyRepo {
@@ -39,63 +39,44 @@ export class MongoReplyRepo implements ReplyRepo {
     input: string,
     reply: string,
   ): Promise<Result<readonly ReplyDoc[], DatabaseError>> {
-    try {
-      return ok(await this.conn.models.Reply.find({ input, reply }).lean<ReplyDoc[]>().exec());
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, { operation: 'MongoReplyRepo.findExactPair', input: { input } }),
-      );
-    }
+    return dbResult({ operation: 'MongoReplyRepo.findExactPair', input: { input } }, () =>
+      this.conn.models.Reply.find({ input, reply }).lean<ReplyDoc[]>().exec(),
+    );
   }
 
   public async findByInput(input: string): Promise<Result<readonly ReplyDoc[], DatabaseError>> {
-    try {
-      return ok(await this.conn.models.Reply.find({ input }).lean<ReplyDoc[]>().exec());
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, { operation: 'MongoReplyRepo.findByInput', input: { input } }),
-      );
-    }
+    return dbResult({ operation: 'MongoReplyRepo.findByInput', input: { input } }, () =>
+      this.conn.models.Reply.find({ input }).lean<ReplyDoc[]>().exec(),
+    );
   }
 
   public async countAll(): Promise<Result<number, DatabaseError>> {
-    try {
-      return ok(await this.conn.models.Reply.countDocuments({}).exec());
-    } catch (rawErr: unknown) {
-      return err(databaseErrorFrom(rawErr, { operation: 'MongoReplyRepo.countAll' }));
-    }
+    return dbResult('MongoReplyRepo.countAll', () =>
+      this.conn.models.Reply.countDocuments({}).exec(),
+    );
   }
 
   public async countByCreator(createdBy: string): Promise<Result<number, DatabaseError>> {
-    try {
-      return ok(await this.conn.models.Reply.countDocuments({ created_by: createdBy }).exec());
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoReplyRepo.countByCreator',
-          input: { createdBy },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoReplyRepo.countByCreator',
+        input: { createdBy },
+      },
+      () => this.conn.models.Reply.countDocuments({ created_by: createdBy }).exec(),
+    );
   }
 
   public async listAll(): Promise<Result<readonly ReplyDoc[], DatabaseError>> {
-    try {
-      return ok(await this.conn.models.Reply.find({}).lean<ReplyDoc[]>().exec());
-    } catch (rawErr: unknown) {
-      return err(databaseErrorFrom(rawErr, { operation: 'MongoReplyRepo.listAll' }));
-    }
+    return dbResult('MongoReplyRepo.listAll', () =>
+      this.conn.models.Reply.find({}).lean<ReplyDoc[]>().exec(),
+    );
   }
 
   public async findById(id: string): Promise<Result<ReplyDoc | undefined, DatabaseError>> {
-    try {
+    return dbResult({ operation: 'MongoReplyRepo.findById', input: { id } }, async () => {
       const doc = await this.conn.models.Reply.findById(id).lean<ReplyDoc>().exec();
-      return ok(doc ?? undefined);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, { operation: 'MongoReplyRepo.findById', input: { id } }),
-      );
-    }
+      return doc ?? undefined;
+    });
   }
 
   public async create(
@@ -103,24 +84,16 @@ export class MongoReplyRepo implements ReplyRepo {
     reply: string,
     createdBy: string,
   ): Promise<Result<ReplyDoc, DatabaseError>> {
-    try {
+    return dbResult({ operation: 'MongoReplyRepo.create', input: { input } }, async () => {
       const doc = await this.conn.models.Reply.create({ input, reply, created_by: createdBy });
-      return ok(doc.toObject<ReplyDoc>());
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, { operation: 'MongoReplyRepo.create', input: { input } }),
-      );
-    }
+      return doc.toObject<ReplyDoc>();
+    });
   }
 
   public async deleteById(id: string): Promise<Result<boolean, DatabaseError>> {
-    try {
+    return dbResult({ operation: 'MongoReplyRepo.deleteById', input: { id } }, async () => {
       const res = await this.conn.models.Reply.findByIdAndDelete(id).exec();
-      return ok(res !== null);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, { operation: 'MongoReplyRepo.deleteById', input: { id } }),
-      );
-    }
+      return res !== null;
+    });
   }
 }

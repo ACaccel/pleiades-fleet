@@ -40,6 +40,7 @@ Tomori 與 Nijika 會在讀取時升級已儲存的設定，並保留修訂與�
 - **檔案僅限擁有者存取。** 資料與 log 檔以 `0700`/`0600` 建立。部署後請以服務帳號對 `PLEIADES_DATA_DIR` 與 `LOG_DIR` 執行一次 `chmod -R go-rwx`；以其他帳號讀取 log 的程式需加入服務帳號的群組。
 - **連結預覽**在每一次抓取跳轉都會檢查解析後的位址；解析到私有位址的主機現在會失敗。
 - **AI temperature。** Claude 模型不再套用成員設定的 temperature（Anthropic SDK 使用的 API 版本對所有模型都拒絕此參數）；OpenAI 只對 gpt-4、gpt-3.5 與 chatgpt-4o 系列套用。`/ai status` 會標示未使用。每次供應商請求 60 秒逾時，並重試一次。
+- **對外 HTTP** 改用 Node 內建的 `fetch`，不再使用 axios：每個請求只有一個期限，並涵蓋回應內容的讀取；不再套用 `HTTP_PROXY`/`HTTPS_PROXY`；沒有自訂 User-Agent 的請求會送出 `node`。
 - **相依套件。** 以 Dependabot 取代 Renovate；請在 repository 設定開啟 Dependabot alerts 與 security updates。bot 的 `.env` 改由 Node 內建解析器讀取；程序中已設定的變數仍優先。
 
 ## 執行環境

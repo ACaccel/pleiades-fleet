@@ -80,7 +80,7 @@ const isPlainScalar = (v: unknown): v is Scalar =>
  * Return a deep-cloned shape with values at keys in {@link REDACT_FIELD_NAMES}
  * (case-insensitive) replaced by `[Redacted]`. Error instances are
  * unwrapped into `{ name, message, code, stack, cause }` — `cause` is
- * recursed; ad-hoc Error fields (axios `config`, mongoose `requestPath`,
+ * recursed; ad-hoc Error fields (an HTTP library's request `config`, mongoose `requestPath`,
  * etc.) are dropped, eliminating the most common nested-secret carrier.
  */
 export const scrubForLog = (value: unknown, depth = 0): unknown => {

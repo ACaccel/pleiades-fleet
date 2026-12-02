@@ -9,6 +9,7 @@
 import { TOKENS } from '../../bot/tokens';
 import type { Plugin, PluginRuntimeContext } from '../../core/plugin';
 import { type TempRoleDeps, rebootTempRoleJobs } from '../../application/temp-role/temp-role';
+import { toError } from '../../core/errors';
 
 const PLUGIN_ID = 'temp-role';
 const PLUGIN_VERSION = '1.0.0';
@@ -27,7 +28,7 @@ const rebuildJobs = async (ctx: PluginRuntimeContext, guildId?: string): Promise
     await rebootTempRoleJobs(deps, guildId);
   } catch (err: unknown) {
     ctx.logger.error(
-      { err: err instanceof Error ? err : new Error(String(err)) },
+      { err: toError(err) },
       'temp-role: rebootJobs failed; expiry jobs may be missing',
     );
   }

@@ -7,7 +7,8 @@ import { randomBytes } from 'node:crypto';
 import { withGuildContext } from '../../core/i18n';
 import { logError } from '../../core/logger';
 import { unwrap } from '../../core/result';
-import { JobManager, retryWithBackoff } from '../../core/scheduling';
+import { retryWithBackoff } from '../../core/retry';
+import { JobManager } from '../../core/scheduling';
 import type {
   ClosedModerationVoteStatus,
   ModerationVote,

@@ -4,12 +4,12 @@
  * `isRetryableError` is the branch-dense half — every accepted shape and
  * a representative rejection gets a case, because a wrongly-classified
  * error either burns the whole backoff budget on a permanent failure or
- * gives up on a recoverable one. `retryFetch` is driven with fake timers
- * so the backoff waits cost no wall-clock time.
+ * gives up on a recoverable one. `retryWithBackoff` is driven with fake
+ * timers so the backoff waits cost no wall-clock time.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { isRetryableError, retryFetch } from '../../../../src/core/retry';
+import { isRetryableError, retryWithBackoff } from '../../../../src/core/retry';
 
 describe('isRetryableError', () => {
   it.each([null, undefined])('rejects the empty value %s', (value) => {
@@ -24,21 +24,21 @@ describe('isRetryableError', () => {
     expect(isRetryableError({ httpStatus: 503 })).toBe(true);
   });
 
-  it('accepts an axios-style nested `response.status`', () => {
-    expect(isRetryableError({ response: { status: 500 } })).toBe(true);
+  it('accepts the shared HTTP client error shape', () => {
+    expect(isRetryableError({ name: 'HttpError', code: 'ERR_HTTP_STATUS', status: 502 })).toBe(
+      true,
+    );
+    expect(isRetryableError({ name: 'HttpError', code: 'ETIMEDOUT' })).toBe(true);
+    expect(isRetryableError({ name: 'HttpError', code: 'ERR_HTTP_STATUS', status: 404 })).toBe(
+      false,
+    );
   });
 
   it.each([400, 401, 403, 404, 422])('rejects a client-error status %i', (status) => {
     expect(isRetryableError({ status })).toBe(false);
   });
 
-  it('prefers the flat status over the nested one when both are present', () => {
-    // A flat 404 with a nested 500 must not be retried: the flat field is
-    // the one discord.js sets, and it is the authoritative outcome.
-    expect(isRetryableError({ status: 404, response: { status: 500 } })).toBe(false);
-  });
-
-  it.each(['ConnectTimeoutError', 'AbortError', 'FetchError'])(
+  it.each(['ConnectTimeoutError', 'AbortError', 'TimeoutError', 'FetchError'])(
     'accepts the transient error name %s',
     (name) => {
       expect(isRetryableError({ name })).toBe(true);
@@ -101,7 +101,7 @@ describe('isRetryableError', () => {
   });
 });
 
-describe('retryFetch', () => {
+describe('retryWithBackoff', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     // Pin the jitter so the asserted delays are exact rather than a range.
@@ -115,112 +115,112 @@ describe('retryFetch', () => {
 
   it('returns the value without waiting when the first attempt succeeds', async () => {
     const fn = vi.fn(async () => 'ok');
-    await expect(retryFetch(fn)).resolves.toBe('ok');
+    await expect(retryWithBackoff(fn)).resolves.toBe('ok');
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
-  it('retries a retryable failure and resolves with the later success', async () => {
+  it('retries any failure by default, waiting 250 ms then 500 ms', async () => {
     const fn = vi
       .fn<() => Promise<string>>()
-      .mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 503 }))
+      .mockRejectedValueOnce(new Error('1'))
+      .mockRejectedValueOnce(new Error('2'))
       .mockResolvedValue('recovered');
 
-    const promise = retryFetch(fn);
-    await vi.advanceTimersByTimeAsync(2000);
+    const promise = retryWithBackoff(fn);
+    await vi.advanceTimersByTimeAsync(249);
+    expect(fn).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fn).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(fn).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
 
     await expect(promise).resolves.toBe('recovered');
-    expect(fn).toHaveBeenCalledTimes(2);
+    expect(fn).toHaveBeenCalledTimes(3);
   });
 
-  it('rethrows a non-retryable failure immediately, without a backoff wait', async () => {
-    const cause = Object.assign(new Error('Unknown Channel'), { status: 404 });
-    const fn = vi.fn(async () => {
-      throw cause;
-    });
+  it('gives up after three attempts by default and rethrows the last error', async () => {
+    const fn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('first'))
+      .mockRejectedValueOnce(new Error('second'))
+      .mockRejectedValueOnce(new Error('last'));
 
-    await expect(retryFetch(fn)).rejects.toBe(cause);
-    expect(fn).toHaveBeenCalledTimes(1);
+    const promise = retryWithBackoff(fn);
+    const assertion = expect(promise).rejects.toThrow('last');
+    await vi.advanceTimersByTimeAsync(10_000);
+    await assertion;
+
+    expect(fn).toHaveBeenCalledTimes(3);
   });
 
-  it('gives up after `maxAttempts` and rethrows the last error', async () => {
+  it('honours `attempts` and `initialDelayMs`', async () => {
     const cause = Object.assign(new Error('still down'), { status: 500 });
     const fn = vi.fn(async () => {
       throw cause;
     });
 
-    const promise = retryFetch(fn, { maxAttempts: 3, initialDelayMs: 10 });
+    const promise = retryWithBackoff(fn, { attempts: 5, initialDelayMs: 10 });
     const assertion = expect(promise).rejects.toBe(cause);
     await vi.advanceTimersByTimeAsync(1000);
     await assertion;
 
-    expect(fn).toHaveBeenCalledTimes(3);
+    expect(fn).toHaveBeenCalledTimes(5);
   });
 
-  it('doubles the backoff between attempts', async () => {
+  it('makes exactly one attempt when `attempts` is 1', async () => {
+    const cause = new Error('down');
+    const fn = vi.fn(async () => {
+      throw cause;
+    });
+
+    await expect(retryWithBackoff(fn, { attempts: 1 })).rejects.toBe(cause);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('rethrows a failure `isRetryable` rejects immediately, without a wait', async () => {
+    const cause = Object.assign(new Error('Unknown Channel'), { status: 404 });
+    const fn = vi.fn(async () => {
+      throw cause;
+    });
+
+    await expect(retryWithBackoff(fn, { isRetryable: isRetryableError })).rejects.toBe(cause);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a failure `isRetryable` accepts', async () => {
     const fn = vi
       .fn<() => Promise<string>>()
-      .mockRejectedValueOnce(Object.assign(new Error('1'), { status: 500 }))
-      .mockRejectedValueOnce(Object.assign(new Error('2'), { status: 500 }))
+      .mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 503 }))
+      .mockResolvedValue('recovered');
+
+    const promise = retryWithBackoff(fn, { isRetryable: isRetryableError });
+    await vi.advanceTimersByTimeAsync(250);
+
+    await expect(promise).resolves.toBe('recovered');
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('scales each wait by the jitter factor when `jitter` is on', async () => {
+    vi.mocked(Math.random).mockReturnValue(0);
+    const fn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('1'))
+      .mockRejectedValueOnce(new Error('2'))
       .mockResolvedValue('done');
 
-    const promise = retryFetch(fn, { initialDelayMs: 100 });
+    const promise = retryWithBackoff(fn, { initialDelayMs: 100, jitter: true });
 
-    // Jitter is pinned to `0.5 + 0.5 = 1`, so the waits are exactly the
-    // nominal 100ms then 200ms.
-    await vi.advanceTimersByTimeAsync(99);
+    // `0.5 + 0` halves the nominal 100 ms and 200 ms waits.
+    await vi.advanceTimersByTimeAsync(49);
     expect(fn).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(fn).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(199);
+    await vi.advanceTimersByTimeAsync(99);
     expect(fn).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1);
 
     await expect(promise).resolves.toBe('done');
     expect(fn).toHaveBeenCalledTimes(3);
-  });
-
-  it('makes exactly one attempt when retrying is disabled', async () => {
-    const cause = Object.assign(new Error('down'), { status: 500 });
-    const fn = vi.fn(async () => {
-      throw cause;
-    });
-
-    await expect(retryFetch(fn, { maxAttempts: 1 })).rejects.toBe(cause);
-    expect(fn).toHaveBeenCalledTimes(1);
-  });
-
-  it('honours a caller-supplied predicate that narrows the default', async () => {
-    // The social-feed client uses this to stop retrying a 429: what counts as
-    // transient depends on who owns the rate-limit budget.
-    const cause = Object.assign(new Error('Too Many Requests'), { response: { status: 429 } });
-    const fn = vi.fn(async () => {
-      throw cause;
-    });
-
-    await expect(
-      retryFetch(fn, {
-        shouldRetry: (e) => isRetryableError(e) && !String(e).includes('Too Many'),
-      }),
-    ).rejects.toBe(cause);
-    // The default predicate would have retried this five times.
-    expect(fn).toHaveBeenCalledTimes(1);
-  });
-
-  it('can widen as well as narrow, and still respects maxAttempts', async () => {
-    const cause = new Error('normally not retryable');
-    const fn = vi.fn(async () => {
-      throw cause;
-    });
-
-    const promise = retryFetch(fn, {
-      shouldRetry: () => true,
-      maxAttempts: 2,
-      initialDelayMs: 10,
-    });
-    const assertion = expect(promise).rejects.toBe(cause);
-    await vi.advanceTimersByTimeAsync(1000);
-    await assertion;
-
-    expect(fn).toHaveBeenCalledTimes(2);
   });
 });

@@ -2,11 +2,10 @@
  * Translate outbound HTTP failures from an OpenGraph fetch into the
  * shared {@link LinkPreviewError} taxonomy.
  *
- * Duck-typed on the axios error shape (`code` for transport failures,
- * `response.status` for HTTP responses) rather than relying on
- * `axios.isAxiosError`, which an auto-mocked `axios` neuters in unit
- * tests — the same approach as `infra/llm/selfhosted-client.ts`. The
- * original error survives as `cause` for observability.
+ * Duck-typed on the shared HTTP client's `HttpError` shape (`code` for
+ * transport failures and deadlines, `status` for HTTP responses), so a
+ * plain object stands in for it in unit tests. The original error survives
+ * as `cause` for observability.
  */
 import { LinkPreviewError, type LinkPreviewErrorCode } from '../../core/errors';
 
@@ -18,26 +17,34 @@ const OPERATION = 'OgClient.fetch';
 interface NormalisedHttpError {
   /** HTTP status code, when the request reached the server. */
   readonly status: number | undefined;
-  /** Transport-level code (e.g. `ECONNABORTED`, `ENOTFOUND`, c-ares `ETIMEOUT`). */
+  /** Transport-level code (e.g. `ETIMEDOUT`, `ENOTFOUND`, c-ares `ETIMEOUT`). */
   readonly transportCode: string | undefined;
 }
 
+/**
+ * Codes meaning "too slow": the client's total deadline or socket timeout
+ * (`ETIMEDOUT`), undici's connect, header and body timeouts, and c-ares's
+ * `ETIMEOUT`, raised by the bounded DNS lookup when a host's name servers
+ * stay silent.
+ */
+const TIMEOUT_CODES: ReadonlySet<string> = new Set([
+  'ETIMEDOUT',
+  'ETIMEOUT',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+]);
+
 const normalise = (e: unknown): NormalisedHttpError => {
-  const errObj = (e ?? {}) as { code?: unknown; response?: { status?: unknown } };
+  const errObj = (e ?? {}) as { code?: unknown; status?: unknown };
   return {
-    status: typeof errObj.response?.status === 'number' ? errObj.response.status : undefined,
+    status: typeof errObj.status === 'number' ? errObj.status : undefined,
     transportCode: typeof errObj.code === 'string' ? errObj.code : undefined,
   };
 };
 
 const codeFor = (n: NormalisedHttpError): LinkPreviewErrorCode => {
-  // ETIMEOUT is c-ares's spelling, raised by the bounded DNS lookup when a
-  // host's name servers stay silent.
-  if (
-    n.transportCode === 'ECONNABORTED' ||
-    n.transportCode === 'ETIMEDOUT' ||
-    n.transportCode === 'ETIMEOUT'
-  ) {
+  if (n.transportCode !== undefined && TIMEOUT_CODES.has(n.transportCode)) {
     return 'LINK_PREVIEW_TIMEOUT';
   }
   if (n.status === 429) return 'LINK_PREVIEW_RATE_LIMITED';

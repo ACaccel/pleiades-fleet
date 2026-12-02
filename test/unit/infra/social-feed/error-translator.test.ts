@@ -16,6 +16,7 @@ import {
   translateFeedError,
 } from '../../../../src/infra/social-feed/platforms/error-translator';
 import { FeedError, type FeedErrorCode } from '../../../../src/core/errors';
+import { HttpError } from '../../../../src/infra/http';
 
 const { normalise, codeFor, statusLabel } = __test;
 
@@ -23,13 +24,13 @@ const PLATFORM = 'X';
 const ACCOUNT = 'someaccount';
 
 const httpError = (status: number): unknown =>
-  Object.assign(new Error(`HTTP ${String(status)}`), { response: { status } });
+  new HttpError(`HTTP ${String(status)}`, { code: 'ERR_HTTP_STATUS', status });
 
-const transportError = (code: string): unknown => Object.assign(new Error(code), { code });
+const transportError = (code: string): unknown => new HttpError(code, { code });
 
 describe('normalise', () => {
-  it('extracts a nested HTTP status', () => {
-    expect(normalise(httpError(503))).toEqual({ status: 503, transportCode: undefined });
+  it('extracts the HTTP status and code of an HttpError', () => {
+    expect(normalise(httpError(503))).toEqual({ status: 503, transportCode: 'ERR_HTTP_STATUS' });
   });
 
   it('extracts a transport code', () => {
@@ -44,7 +45,14 @@ describe('normalise', () => {
   });
 
   it('ignores a non-numeric status and a non-string code', () => {
-    expect(normalise({ response: { status: '500' }, code: 7 })).toEqual({
+    expect(normalise({ status: '500', code: 7 })).toEqual({
+      status: undefined,
+      transportCode: undefined,
+    });
+  });
+
+  it('does not read a nested response status', () => {
+    expect(normalise({ response: { status: 500 } })).toEqual({
       status: undefined,
       transportCode: undefined,
     });
@@ -52,10 +60,19 @@ describe('normalise', () => {
 });
 
 describe('codeFor', () => {
-  it.each(['ECONNABORTED', 'ETIMEDOUT', 'ERR_CANCELED'])(
-    'classifies the transport code %s as a timeout',
+  it.each([
+    'ETIMEDOUT',
+    'UND_ERR_CONNECT_TIMEOUT',
+    'UND_ERR_HEADERS_TIMEOUT',
+    'UND_ERR_BODY_TIMEOUT',
+  ])('classifies the transport code %s as a timeout', (transportCode) => {
+    expect(codeFor({ status: undefined, transportCode })).toBe('FEED_TIMEOUT');
+  });
+
+  it.each(['ECONNABORTED', 'ERR_CANCELED'])(
+    'no longer classifies the axios-era code %s as a timeout',
     (transportCode) => {
-      expect(codeFor({ status: undefined, transportCode })).toBe('FEED_TIMEOUT');
+      expect(codeFor({ status: undefined, transportCode })).toBe('FEED_FETCH_FAILED');
     },
   );
 
@@ -73,7 +90,7 @@ describe('codeFor', () => {
   it('prefers the timeout classification over the status', () => {
     // An aborted request can still carry a partial response; the timeout
     // is the more actionable diagnosis.
-    expect(codeFor({ status: 500, transportCode: 'ECONNABORTED' })).toBe('FEED_TIMEOUT');
+    expect(codeFor({ status: 500, transportCode: 'ETIMEDOUT' })).toBe('FEED_TIMEOUT');
   });
 
   it('falls back to fetch-failed with neither a status nor a code', () => {

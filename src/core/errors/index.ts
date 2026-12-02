@@ -11,6 +11,7 @@
  */
 export type { ErrorContext } from './error-context';
 export { isTransientNetworkError } from './transient-network-error';
+export { toError } from './to-error';
 export { DomainError, type DomainErrorInit, type AnyDomainError } from './domain-error';
 export { ConfigurationError } from './configuration-error';
 export {

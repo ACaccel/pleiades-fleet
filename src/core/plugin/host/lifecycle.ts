@@ -27,6 +27,7 @@ import type {
   RegisterInstance,
   TypedResolver,
 } from '../types';
+import { toError } from '../../errors';
 
 /**
  * Discrete lifecycle phases the runner walks through. `'idle'` is the
@@ -159,7 +160,7 @@ export class PluginLifecycleRunner {
         );
       } catch (err: unknown) {
         this.host.logger.error(
-          { plugin: id, guildId, err: err instanceof Error ? err : new Error(String(err)) },
+          { plugin: id, guildId, err: toError(err) },
           'plugin onGuildDatabaseReady threw; guild recovery may be incomplete',
         );
       }
@@ -192,7 +193,7 @@ export class PluginLifecycleRunner {
           this.host.logger.warn(
             {
               plugin: id,
-              err: err instanceof Error ? err : new Error(String(err)),
+              err: toError(err),
             },
             'plugin onShutdown threw; ignored',
           );
@@ -216,7 +217,7 @@ export class PluginLifecycleRunner {
           phase === 'init' ? this.buildInitContext(entry) : this.buildRuntimeContext(entry);
         await invoke(entry, ctx);
       } catch (err: unknown) {
-        const error = err instanceof Error ? err : new Error(String(err));
+        const error = toError(err);
         this.host.disabled.set(id, { id, phase, error });
         this.host.logger.error(
           { plugin: id, phase, err: error },

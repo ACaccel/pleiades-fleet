@@ -24,9 +24,9 @@ import {
   type StatsWindow,
 } from '../../core/archive/stats';
 import type { DatabaseError } from '../../core/errors/external-service-error';
-import { err, ok, type Result } from '../../core/result';
+import { map, ok, type Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { dbResult } from '../error-translator';
 import {
   activityPipeline,
   appUsagePipeline,
@@ -105,10 +105,8 @@ export class MongoArchiveStatsRepo implements ArchiveStatsRepo {
     const operation = 'MongoArchiveStatsRepo.activity';
     const plan = planActivity(query, operation);
     const pipeline = activityPipeline(query.scope.channelIds, plan);
-    let output: FacetOutput;
-    let lookup: ReadonlyMap<string, ArchiveChannelInfo>;
-    try {
-      [output = {}] = await this.aggregate<FacetOutput>(
+    const fetched = await dbResult(operation, async () => {
+      const [output = {}] = await this.aggregate<FacetOutput>(
         'messages',
         pipeline,
         await this.scanHint(query.scope.channelIds),
@@ -117,11 +115,13 @@ export class MongoArchiveStatsRepo implements ArchiveStatsRepo {
       for (const { filter } of plan.channels)
         for (const row of output[facetName('channels', filter, plan.filters)] ?? [])
           channelIds.add(String(row._id));
-      lookup = channelIds.size === 0 ? new Map() : await this.channelLookup([...channelIds]);
-    } catch (rawErr: unknown) {
-      return err(databaseErrorFrom(rawErr, { operation }));
-    }
-    return ok(buildReport(query, plan, output, lookup) as never);
+      const lookup: ReadonlyMap<string, ArchiveChannelInfo> =
+        channelIds.size === 0 ? new Map() : await this.channelLookup([...channelIds]);
+      return { output, lookup };
+    });
+    // Report building stays outside `dbResult`: a defect in it must throw,
+    // not masquerade as a database failure.
+    return map(fetched, ({ output, lookup }) => buildReport(query, plan, output, lookup) as never);
   }
 
   public async reactionsGiven(
@@ -131,19 +131,18 @@ export class MongoArchiveStatsRepo implements ArchiveStatsRepo {
   ): Promise<Result<ReactionsGivenStats, DatabaseError>> {
     const operation = 'MongoArchiveStatsRepo.reactionsGiven';
     assertWindow(window, operation);
-    let output: Row[];
-    try {
-      output = await this.aggregate<Row>(
+    const fetched = await dbResult(operation, () =>
+      this.aggregate<Row>(
         'archive_reactions',
         reactionsGivenPipeline(window, userId, scope.channelIds),
-      );
-    } catch (rawErr: unknown) {
-      return err(databaseErrorFrom(rawErr, { operation }));
-    }
-    const byEmoji = output.map((row) =>
-      reactionCount(String(row._id), record(row.emoji), num(row.count)),
+      ),
     );
-    return ok({ total: byEmoji.reduce((sum, row) => sum + row.count, 0), byEmoji });
+    return map(fetched, (output) => {
+      const byEmoji = output.map((row) =>
+        reactionCount(String(row._id), record(row.emoji), num(row.count)),
+      );
+      return { total: byEmoji.reduce((sum, row) => sum + row.count, 0), byEmoji };
+    });
   }
 
   public async appUsage(
@@ -162,14 +161,12 @@ export class MongoArchiveStatsRepo implements ArchiveStatsRepo {
       limit,
       time: options.trend !== undefined || options.heatmap !== undefined,
     });
-    let output: FacetOutput;
-    try {
+    const fetched = await dbResult(operation, async () => {
       const hint = await this.scanHint(scope.channelIds);
-      [output = {}] = await this.aggregate<FacetOutput>('messages', pipeline, hint);
-    } catch (rawErr: unknown) {
-      return err(databaseErrorFrom(rawErr, { operation }));
-    }
-    return ok(buildAppUsage(output, window, options));
+      const [output = {}] = await this.aggregate<FacetOutput>('messages', pipeline, hint);
+      return output;
+    });
+    return map(fetched, (output) => buildAppUsage(output, window, options));
   }
 
   public async emojiUsage(
@@ -179,27 +176,25 @@ export class MongoArchiveStatsRepo implements ArchiveStatsRepo {
     const operation = 'MongoArchiveStatsRepo.emojiUsage';
     assertWindow(window, operation);
     if (emojiIds.length === 0) return ok([]);
-    let output: FacetOutput;
-    try {
-      [output = {}] = await this.aggregate<FacetOutput>(
+    const fetched = await dbResult(operation, async () => {
+      const [output = {}] = await this.aggregate<FacetOutput>(
         'messages',
         emojiUsagePipeline(window, emojiIds),
         TIME_INDEX,
       );
-    } catch (rawErr: unknown) {
-      return err(databaseErrorFrom(rawErr, { operation }));
-    }
-    const content = new Map(rows(output.content).map((row) => [String(row._id), num(row.count)]));
-    const reactions = new Map(
-      rows(output.reactions).map((row) => [String(row._id), num(row.count)]),
-    );
-    return ok(
-      emojiIds.map((emojiId) => ({
+      return output;
+    });
+    return map(fetched, (output) => {
+      const content = new Map(rows(output.content).map((row) => [String(row._id), num(row.count)]));
+      const reactions = new Map(
+        rows(output.reactions).map((row) => [String(row._id), num(row.count)]),
+      );
+      return emojiIds.map((emojiId) => ({
         emojiId,
         messageUses: content.get(emojiId) ?? 0,
         reactionUses: reactions.get(emojiId) ?? 0,
-      })),
-    );
+      }));
+    });
   }
 
   public async stickerUsage(
@@ -209,40 +204,27 @@ export class MongoArchiveStatsRepo implements ArchiveStatsRepo {
     const operation = 'MongoArchiveStatsRepo.stickerUsage';
     assertWindow(window, operation);
     if (stickerIds.length === 0) return ok([]);
-    let output: Row[];
-    try {
-      output = await this.aggregate<Row>(
-        'messages',
-        stickerUsagePipeline(window, stickerIds),
-        TIME_INDEX,
-      );
-    } catch (rawErr: unknown) {
-      return err(databaseErrorFrom(rawErr, { operation }));
-    }
-    const counts = new Map(output.map((row) => [String(row._id), num(row.count)]));
-    return ok(stickerIds.map((stickerId) => ({ stickerId, uses: counts.get(stickerId) ?? 0 })));
+    const fetched = await dbResult(operation, () =>
+      this.aggregate<Row>('messages', stickerUsagePipeline(window, stickerIds), TIME_INDEX),
+    );
+    return map(fetched, (output) => {
+      const counts = new Map(output.map((row) => [String(row._id), num(row.count)]));
+      return stickerIds.map((stickerId) => ({ stickerId, uses: counts.get(stickerId) ?? 0 }));
+    });
   }
 
   public async listChannels(): Promise<Result<readonly ArchiveChannelInfo[], DatabaseError>> {
-    try {
-      return ok(await this.findChannels({}));
-    } catch (rawErr: unknown) {
-      return err(databaseErrorFrom(rawErr, { operation: 'MongoArchiveStatsRepo.listChannels' }));
-    }
+    return dbResult('MongoArchiveStatsRepo.listChannels', () => this.findChannels({}));
   }
 
   public async fullBackupCompleted(): Promise<Result<boolean, DatabaseError>> {
-    try {
+    return dbResult('MongoArchiveStatsRepo.fullBackupCompleted', async () => {
       const job = await this.conn.models.ArchiveJob.collection.findOne(
         { command: 'full-backup', status: 'complete' },
         { projection: { _id: 1 }, maxTimeMS: this.maxTimeMs },
       );
-      return ok(job !== null);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, { operation: 'MongoArchiveStatsRepo.fullBackupCompleted' }),
-      );
-    }
+      return job !== null;
+    });
   }
 
   /**
