@@ -302,7 +302,7 @@
       "menu_delete_msg": "Deletes a message this bot sent. Available to the member who triggered it, the member it replies to, members who manage messages and bot admins; messages with feature buttons (other than page turns) are left to the last two. In DMs, any bot message can be deleted.",
       "random_restaurant": "Suggests a random restaurant in Taipei and parts of New Taipei.",
       "reply": "After `add`, the bot answers any message **exactly** matching the keyword; the keyword `[*]` makes the bot interject at random. Replies never ping anyone. `delete` removes your own pairs; members who manage messages can remove any.",
-      "role": "`panel` posts role buttons (requires Manage Roles; only ordinary roles below you and the bot); `temp` creates notification roles that expire, up to three active per member; `sync` syncs MEE6 level roles, at most once every ten minutes.",
+      "role": "`panel` posts role buttons (requires Manage Roles; only ordinary roles below you and the bot); `temp` creates notification roles that expire, up to three active per member; `sync` syncs MEE6 level roles (requires Manage Roles), at most once every ten minutes, and is offered only where level roles are configured.",
       "roll_call": "Call `users`, a `role`, or an `activity`'s participants (up to 50; no @everyone). Called members press Check in; when the `deadline` passes or the caller closes it, absentees are listed. A roll call taken from an activity shows its attendance on the activity post.",
       "talk": "Signed as \"display name(username)\" by default; `channel` posts elsewhere, but only where you can post yourself. Members and roles can be pinged, @everyone/@here cannot. `anonymous` posts unsigned, bot admins only. `file1`–`file5` attach up to five files of at most 20 MB each; `content` is optional when a file is attached.",
       "thread": "`ban`/`allow`/`list` run inside a thread for its owner, delegates and bot admins; `voteban` lets any member who can see the thread start a vote to ban one member there; `claim` requests delegated management; `manager` is for bot admins.",
@@ -644,6 +644,7 @@
     }
   },
   "update_role": {
+    "manager_only": "Only bot admins and members with Manage Roles can sync level roles.",
     "no_config": "No level role configuration found in the config file.",
     "failed": "Could not update the roles. (error code: {{traceId}})",
     "cooldown": "Level roles were just synced; try again {{at}}.",

@@ -1,11 +1,12 @@
 /**
  * `/role sync` gives each ranked member exactly the role for their level,
  * reports one summary instead of a message per change, and runs at most
- * once per guild every ten minutes.
+ * once per guild every ten minutes. Only bot admins and Manage Roles
+ * holders may run it, and only the summary is public.
  */
 /* eslint-disable import/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MessageFlags, type GuildMember, type Role } from 'discord.js';
+import { MessageFlags, PermissionFlagsBits, type GuildMember, type Role } from 'discord.js';
 
 const { fetchMee6Leaderboard } = vi.hoisted(() => ({ fetchMee6Leaderboard: vi.fn() }));
 vi.mock('../../../../src/handlers/commands/mee6-shared/leaderboard', () => ({
@@ -195,13 +196,18 @@ describe('/role sync', () => {
   const run = async (
     guildId: string,
     config: unknown = { level_roles: { level_5: ROOKIE.id } },
+    { permissions = [PermissionFlagsBits.ManageRoles], admin = false } = {} as {
+      permissions?: readonly bigint[];
+      admin?: boolean;
+    },
   ) => {
     const sink = newInteractionSink();
     const interaction = buildChatInputInteraction({
       guild: guildWith([], guildId).guild,
+      memberPermissions: permissions,
       sink,
     });
-    const { bot } = buildFakeBot({ config });
+    const { bot } = buildFakeBot({ config, isAdmin: () => admin });
     await new LevelRoleSync().execute(interaction, bot);
     return sink;
   };
@@ -220,10 +226,13 @@ describe('/role sync', () => {
     ]);
   });
 
-  it('explains an unreadable leaderboard and allows an immediate retry', async () => {
+  it('explains an unreadable leaderboard privately and allows an immediate retry', async () => {
     fetchMee6Leaderboard.mockRejectedValueOnce(new Error('403'));
     const failed = await run('g-unavailable');
-    expect(failed.editReplies).toEqual([{ content: 'replies:update_role.unavailable' }]);
+    expect(failed.deletes).toEqual(['@original']);
+    expect(failed.followUps).toEqual([
+      { content: 'replies:update_role.unavailable', flags: MessageFlags.Ephemeral },
+    ]);
 
     fetchMee6Leaderboard.mockResolvedValueOnce([]);
     const retried = await run('g-unavailable');
@@ -236,5 +245,50 @@ describe('/role sync', () => {
       { content: 'replies:update_role.no_config', flags: MessageFlags.Ephemeral },
     ]);
     expect(sink.defers).toEqual([]);
+  });
+
+  it('refuses members without Manage Roles privately, before any work or cooldown', async () => {
+    const denied = await run('g-denied', undefined, { permissions: [] });
+    expect(denied.defers).toEqual([]);
+    expect(denied.replies).toEqual([
+      { content: 'replies:update_role.manager_only', flags: MessageFlags.Ephemeral },
+    ]);
+    expect(fetchMee6Leaderboard).not.toHaveBeenCalled();
+
+    // The refusal must not have consumed the guild's cooldown.
+    fetchMee6Leaderboard.mockResolvedValueOnce([]);
+    const allowed = await run('g-denied');
+    expect(allowed.editReplies).toEqual([{ content: 'replies:update_role.summary' }]);
+  });
+
+  it('lets a bot admin without Manage Roles run it', async () => {
+    fetchMee6Leaderboard.mockResolvedValueOnce([]);
+    const sink = await run('g-admin', undefined, { permissions: [], admin: true });
+    expect(sink.editReplies).toEqual([{ content: 'replies:update_role.summary' }]);
+  });
+
+  it('answers a failure privately', async () => {
+    fetchMee6Leaderboard.mockResolvedValueOnce([]);
+    const sink = newInteractionSink();
+    const interaction = buildChatInputInteraction({
+      guild: guildWith([], 'g-failed').guild,
+      memberPermissions: [PermissionFlagsBits.ManageRoles],
+      sink,
+    });
+    const { bot } = buildFakeBot({
+      config: { level_roles: { level_5: ROOKIE.id } },
+      isAdmin: () => false,
+    });
+    // A guild whose role cache cannot be read makes the sync throw.
+    Object.defineProperty(interaction.guild!.roles, 'cache', {
+      get: () => {
+        throw new Error('boom');
+      },
+    });
+    await new LevelRoleSync().execute(interaction, bot);
+    expect(sink.deletes).toEqual(['@original']);
+    expect(sink.followUps).toEqual([
+      { content: 'replies:update_role.failed', flags: MessageFlags.Ephemeral },
+    ]);
   });
 });

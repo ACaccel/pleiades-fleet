@@ -1,5 +1,15 @@
 # Upgrade notes
 
+## `/role sync` permission and availability
+
+- **Who.** `/role sync` needs **Manage Roles** or a configured bot admin; other
+  members get a private refusal. Refusals and failures are private, and only the
+  sync summary is posted publicly.
+- **Availability.** Bots without a valid `level_roles` block (Tomori) no longer
+  register `/role sync`. Re-register each bot that enables `role` (`npm run
+register -t <bot>`) so Discord drops it; until then the subcommand answers
+  that level roles are not configured.
+
 ## `/change_avatar` permissions and cooldown
 
 `/change_avatar` changes the bot account's avatar in every server, so it is no

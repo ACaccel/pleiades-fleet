@@ -210,7 +210,9 @@ or other non-ID value makes the block invalid. `/role sync` reads all MEE6 leade
 assigns each member's highest qualifying role and removes other configured level
 roles; unmanageable roles are skipped. It reports granted, removed and failed
 changes, with a ten-minute cooldown per guild; an unavailable leaderboard resets
-the cooldown for a retry.
+the cooldown for a retry. Running it needs Manage Roles or a configured bot
+admin. Refusals and failures are private; only the summary is public. Bots
+without a valid `level_roles` block do not register `/role sync`.
 
 `/talk` signs messages by default, accepts an optional destination channel and
 requires the member to be able to post there. It attaches up to five files

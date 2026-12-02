@@ -63,6 +63,7 @@ export const registerCommands = async (bot: BaseBot): Promise<void> => {
       const newCommand = createCommand(name);
       if (newCommand === undefined || newCommand === null) continue;
       newCommand.validateBotConfig?.(bot.config);
+      newCommand.applyBotConfig?.(bot.config);
       // Key by the *localised* command name so the map key
       // matches the name Discord registers and echoes back as
       // `interaction.commandName`. For chat-input commands the

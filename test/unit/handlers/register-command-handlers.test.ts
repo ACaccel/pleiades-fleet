@@ -43,8 +43,26 @@ vi.mock('../../../src/handlers/commands/registry.generated', async () => {
     }
   }
 
+  class Narrowing extends Healthy {
+    public constructor() {
+      super('narrowing');
+    }
+    public override applyBotConfig(botConfig: unknown): void {
+      this.setConfig({
+        name: 'narrowing',
+        category: 'utility',
+        guildOnly: botConfig !== undefined,
+      });
+    }
+  }
+
   return {
-    COMMAND_REGISTRY: { good_one: GoodOne, good_two: GoodTwo, needs_config: NeedsConfig },
+    COMMAND_REGISTRY: {
+      good_one: GoodOne,
+      good_two: GoodTwo,
+      needs_config: NeedsConfig,
+      narrowing: Narrowing,
+    },
   };
 });
 
@@ -70,6 +88,14 @@ describe('registerCommands', () => {
     expect([...bot.commandHandlers.keys()].sort()).toEqual(['good_one', 'good_two']);
     // Error level, not the previous info-level system line.
     expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it('narrows a command to the bot configuration before keeping it', async () => {
+    const { bot } = buildBot(['narrowing']);
+
+    await registerCommands(bot);
+
+    expect(bot.commandHandlers.get('narrowing')?.config.guildOnly).toBe(true);
   });
 
   it('attaches the original failure as the logged error cause', async () => {

@@ -35,7 +35,10 @@ for root subcommands with boolean and integer options.
 still validate guild scope and permissions at execution time.
 
 Grouped routes may set `adminOnly: true` to filter their paths in `/help`;
-retain the action's runtime authorization checks. Override `validateBotConfig`
+retain the action's runtime authorization checks. A route may also set
+`isAvailable(botConfig)` to stay out of the registered command (and `/help`) for
+bots whose `config.json` makes it useless; it still answers if a stale
+registration invokes it. Override `validateBotConfig`
 for command-specific settings that must fail startup. Executable-path metadata
 supplies help descriptions and option lists; keep it aligned with registration.
 

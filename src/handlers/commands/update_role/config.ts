@@ -38,3 +38,7 @@ export const parseUpdateRoleConfig = (
   if (present) onInvalid?.(result.error);
   return undefined;
 };
+
+/** Whether a personality's `config.json` carries a valid `level_roles` block. */
+export const hasLevelRoles = (botConfig: unknown): boolean =>
+  parseUpdateRoleConfig(botConfig) !== undefined;

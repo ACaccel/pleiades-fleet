@@ -43,6 +43,17 @@ describe('buildCommandsFromConfig', () => {
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
+  it('leaves /role sync out unless level roles are configured', () => {
+    const syncOffered = (config: unknown): boolean => {
+      const [role] = buildCommandsFromConfig(['role'], translator, config, { warn: vi.fn() }) as {
+        options: { name: string }[];
+      }[];
+      return role!.options.some((option) => option.name === 'sync');
+    };
+    expect(syncOffered({})).toBe(false);
+    expect(syncOffered({ level_roles: { level_5: '100000000000000001' } })).toBe(true);
+  });
+
   it('throws on a name that matches no handler', () => {
     expect(() =>
       buildCommandsFromConfig(['help', 'COMMAND_NAME'], translator, {}, { warn: vi.fn() }),

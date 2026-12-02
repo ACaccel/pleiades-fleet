@@ -193,7 +193,9 @@ their own highest role, and the button rechecks the role on every click.
 listing and early cancellation. Creation is serialized per guild within each
 process to enforce
 member caps and name uniqueness. Cancellation retains the stored record and
-expiry job if Discord refuses deletion. `/role sync` resolves configured level
+expiry job if Discord refuses deletion. `/role sync` requires Manage Roles or a
+bot admin and is registered only when `level_roles` is valid (a route-level
+`isAvailable` applied through `Command.applyBotConfig`); it resolves configured level
 roles by ID, bounds member batches and role-edit concurrency, and reports
 failures; it adds the target role before removing obsolete level roles.
 

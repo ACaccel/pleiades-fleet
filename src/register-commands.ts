@@ -32,6 +32,7 @@ export const buildCommandsFromConfig = (
       logger.warn({ command: name, err }, 'Skipping command with invalid bot configuration.');
       continue;
     }
+    instance.applyBotConfig?.(config);
     // Descriptions are i18n keys resolved against the `commands` catalog.
     out.push(buildCommandJsonBody(localizeCommandConfig(instance.config, translator)));
   }
