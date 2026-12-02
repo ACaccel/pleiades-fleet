@@ -220,6 +220,18 @@ ephemeral follow-up; otherwise it edits the reply and falls back to a follow-up
 when Discord reports that the reply is a V2 message. The
 [`/settings` panel](tomori-settings.md#panel-layout) is built from these helpers.
 
+### Navigation surfaces
+
+Navigation views edit one message in place with `update`, so their buttons and
+menus are plain custom IDs with no stored state, and a legacy message that is
+still on screen converts on its next press (`v2Edit`).
+
+- `/help` (ephemeral): the overview lists every command by category; the
+  category menu (`help_category`) and the `help_page` buttons switch between
+  the overview, a category page (one section per command with a details
+  button, eight per page) and a command's detail page with a return button.
+  Text that would exceed the 4000-character limit degrades to an "N more" line.
+
 ## Temporary moderation and automatic replies
 
 Persistent [thread moderation](thread-moderation.md#implementation-contract) runs

@@ -253,7 +253,13 @@
       "db": "Bot admins only, on Nijika. A read-only view of every guild database: statistics, fields, browsing with filters, and single documents. Every option offers a list to pick from, and it works in DMs.",
       "settings": "Open the private server settings panel, with features and their status in tabs; each form takes effect when submitted and can be undone. Use the feature option to jump straight to one feature. Managers can delegate selected preferences to roles or all members; access and protected settings remain manager-only.",
       "announce": "`create` opens a form to write an announcement (optionally with an image), previews it, then publishes it now or schedules it up to 30 days ahead; `manage` lists, edits, reschedules or deletes scheduled posts and those published in the last 30 days. Limited to Manage Server, bot admins and the announcement roles in server settings."
-    }
+    },
+    "details_button": "Details",
+    "back": "← Back",
+    "stale": "This button no longer works; run /help again.",
+    "more_commands": "…and {{count}} more commands; use `/help command:<name>`",
+    "more_paths": "…and {{count}} more subcommands",
+    "more_options": "…and {{count}} more options"
   },
   "level_detail": {
     "failed": "Could not get the level details. (error code: {{traceId}})",

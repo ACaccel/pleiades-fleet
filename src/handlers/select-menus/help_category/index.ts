@@ -2,13 +2,14 @@ import type { StringSelectMenuInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { SSMHandler } from '@select-menu';
 
+import { v2Edit } from '../../../infra/discord/v2';
 import type { CommandCategory } from '../../commands/command';
-import { buildCategoryEmbed } from '../../commands/help/build-help-embed';
+import { buildCategoryPage } from '../../commands/help/help-category-page';
 import { HELP_OVERVIEW_VALUE } from '../../commands/help/category-menu';
 import { CATEGORY_ORDER } from '../../commands/help/help-model';
 import { helpOverviewPayload } from '../../commands/help/overview-payload';
 
-/** The `/help` overview's category menu: swap the page for the chosen category or the overview. */
+/** The `/help` category menu: swap the page for the chosen category or the overview. */
 export default class help_category extends SSMHandler {
   public override async execute(
     interaction: StringSelectMenuInteraction,
@@ -26,12 +27,12 @@ export default class help_category extends SSMHandler {
       | undefined;
     if (category === undefined) return;
     // The overview is ephemeral, so whoever picks is the member who asked.
-    await interaction.update({
-      embeds: [
-        buildCategoryEmbed(bot.commandHandlers, bot.translator, category, {
+    await interaction.update(
+      v2Edit(
+        buildCategoryPage(bot.commandHandlers, bot.translator, category, {
           isAdmin: bot.isAdmin(interaction.user.id),
         }),
-      ],
-    });
+      ),
+    );
   }
 }

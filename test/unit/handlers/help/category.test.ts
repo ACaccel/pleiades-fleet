@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ActionRowBuilder, EmbedBuilder, StringSelectMenuBuilder } from 'discord.js';
+import { ComponentType, MessageFlags } from 'discord.js';
 
 import { createDefaultTranslator, type Translator } from '../../../../src/core/i18n';
 import type { Command } from '../../../../src/handlers/commands/command';
@@ -10,6 +10,8 @@ import {
   buildStringSelectInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
+import { expectV2Edit } from '../../../helpers/v2-edit';
+import { ofType, texts } from '../../../helpers/v2-message';
 
 let translator: Translator;
 
@@ -30,7 +32,19 @@ const fixture = (values: string[] = ['community'], isAdmin = false) => {
     sink,
   });
   const { bot } = buildFakeBot({
-    commandHandlers: new Map<string, Command>([['thread', new Thread()]]),
+    commandHandlers: new Map<string, Command>([
+      ['thread', new Thread()],
+      [
+        'staff',
+        {
+          config: {
+            name: 'staff',
+            category: 'community',
+            subcommands: [{ name: 'run', adminOnly: true }],
+          },
+        } as unknown as Command,
+      ],
+    ]),
     translator,
     helpMessage: 'Personality introduction',
     isAdmin: admin,
@@ -38,9 +52,9 @@ const fixture = (values: string[] = ['community'], isAdmin = false) => {
   return { handler: new HelpCategory(), bot, interaction, admin, sink };
 };
 
-/** The embed the select menu swapped in, as the member sees it. */
-const shownEmbed = (update: { embeds?: readonly unknown[] } | undefined) =>
-  (update?.embeds?.[0] as EmbedBuilder | undefined)?.toJSON();
+/** The text the select menu swapped in, as the member reads it. */
+const shownText = (update: Parameters<typeof expectV2Edit>[0] | undefined): string =>
+  texts(expectV2Edit(update ?? {})).join('\n');
 
 describe('/help category menu', () => {
   it('updates the category with public executable paths for a member', async () => {
@@ -50,10 +64,19 @@ describe('/help category menu', () => {
 
     expect(sink.updates).toHaveLength(1);
     expect(admin).toHaveBeenCalledWith('member-1');
-    const embed = shownEmbed(sink.updates[0]);
-    expect(embed?.title).toContain('Community');
-    expect(embed?.description).toContain('**`/thread ban`**');
-    expect(embed?.description).not.toContain('/thread manager');
+    const text = shownText(sink.updates[0]);
+    expect(text).toContain('Community');
+    expect(text).toContain('**/thread**');
+  });
+
+  it('converts a legacy overview by clearing its content and embeds', async () => {
+    const { handler, bot, interaction, sink } = fixture();
+
+    await handler.execute(interaction, bot);
+
+    expect(sink.updates[0]).toMatchObject({ content: '', embeds: [] });
+    expect(sink.updates[0]?.flags).toBe(MessageFlags.IsComponentsV2);
+    expect(sink.updates[0]?.allowedMentions).toEqual({ parse: [] });
   });
 
   it('rechecks admin status on each selection after permissions change', async () => {
@@ -65,8 +88,8 @@ describe('/help category menu', () => {
 
     expect(admin).toHaveBeenNthCalledWith(1, 'member-1');
     expect(admin).toHaveBeenNthCalledWith(2, 'member-1');
-    expect(shownEmbed(sink.updates[0])?.description).toContain('/thread manager add');
-    expect(shownEmbed(sink.updates[1])?.description).not.toContain('/thread manager');
+    expect(shownText(sink.updates[0])).toContain('**/staff**');
+    expect(shownText(sink.updates[1])).not.toContain('**/staff**');
   });
 
   it('returns to the overview with its category menu', async () => {
@@ -75,14 +98,13 @@ describe('/help category menu', () => {
     await handler.execute(interaction, bot);
 
     expect(admin).toHaveBeenCalledWith('member-1');
-    const embed = shownEmbed(sink.updates[0]);
-    expect(embed?.author?.name).toBe('Test Bot · Command Help');
-    expect(embed?.description).toContain('Personality introduction');
-    const menu = sink.updates[0]?.components?.[0] as
-      | ActionRowBuilder<StringSelectMenuBuilder>
+    const text = shownText(sink.updates[0]);
+    expect(text).toContain('## Test Bot · Command Help');
+    expect(text).toContain('Personality introduction');
+    const menu = ofType(expectV2Edit(sink.updates[0] ?? {}), ComponentType.StringSelect)[0] as
+      | { options: { value: string }[] }
       | undefined;
-    const options = menu?.components[0]?.options.map((option) => option.data.value);
-    expect(options).toEqual(['overview', 'community']);
+    expect(menu?.options.map((option) => option.value)).toEqual(['overview', 'community']);
   });
 
   it('shows an empty-state message for a valid category with no loaded commands', async () => {
@@ -90,7 +112,7 @@ describe('/help category menu', () => {
 
     await handler.execute(interaction, bot);
 
-    expect(shownEmbed(sink.updates[0])?.description).toBe(
+    expect(shownText(sink.updates[0])).toContain(
       'No commands in this category are available to you.',
     );
   });

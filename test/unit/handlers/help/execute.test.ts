@@ -1,10 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  MessageFlags,
-  type ActionRowBuilder,
-  type EmbedBuilder,
-  type StringSelectMenuBuilder,
-} from 'discord.js';
+import { ComponentType, MessageFlags } from 'discord.js';
 
 import { createDefaultTranslator, type Translator } from '../../../../src/core/i18n';
 import type { Command } from '../../../../src/handlers/commands/command';
@@ -16,6 +11,8 @@ import {
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
+import { expectV2Edit } from '../../../helpers/v2-edit';
+import { ofType, texts } from '../../../helpers/v2-message';
 
 let translator: Translator;
 
@@ -74,12 +71,12 @@ const fixture = ({ requested, isAdmin = false, failFirstEdit = false }: Fixture 
   return { handler, bot, interaction, commandHandlers, admin, sink, attempted };
 };
 
-const embedOf = (reply: { embeds?: readonly unknown[] } | undefined) =>
-  (reply?.embeds?.[0] as EmbedBuilder | undefined)?.toJSON();
+const shown = (reply: Parameters<typeof expectV2Edit>[0] | undefined) => expectV2Edit(reply ?? {});
 
-const menuOf = (reply: { components?: readonly unknown[] } | undefined) =>
-  (reply?.components?.[0] as ActionRowBuilder<StringSelectMenuBuilder> | undefined)?.toJSON()
-    .components[0];
+const menuOf = (reply: Parameters<typeof expectV2Edit>[0] | undefined) =>
+  ofType(shown(reply), ComponentType.StringSelect)[0] as unknown as
+    | { custom_id: string; options: { value: string }[] }
+    | undefined;
 
 describe('/help execute', () => {
   it('privately sends the overview and category menu in a DM', async () => {
@@ -91,13 +88,13 @@ describe('/help execute', () => {
     expect(admin).toHaveBeenCalledWith('member-1');
     expect(sink.editReplies).toHaveLength(1);
     const reply = sink.editReplies[0];
-    const embed = embedOf(reply);
-    expect(embed?.author).toMatchObject({
-      name: 'Test Bot · Command Help',
-      icon_url: 'https://example.com/avatar.png',
-    });
-    expect(embed?.description).toContain('Personality introduction');
-    expect(embed?.fields?.map((field) => field.value).join('\n')).toContain('`/thread`');
+    const text = texts(shown(reply)).join('\n');
+    expect(text).toContain('## Test Bot · Command Help');
+    expect(ofType(shown(reply), ComponentType.Thumbnail)[0]?.media?.url).toBe(
+      'https://example.com/avatar.png',
+    );
+    expect(text).toContain('Personality introduction');
+    expect(text).toContain('`/thread`');
     const menu = menuOf(reply);
     expect(menu).toMatchObject({ custom_id: 'help_category' });
     expect(menu?.options.map((option) => option.value)).toEqual([
@@ -116,16 +113,13 @@ describe('/help execute', () => {
 
       expect(sink.defers).toEqual([{ flags: MessageFlags.Ephemeral }]);
       const reply = sink.editReplies[0];
-      const embed = embedOf(reply);
-      expect(embed?.title).toBe('/thread');
-      expect(embed?.fields?.find((field) => field.name === '/thread ban')?.value).toContain(
-        '`users` (required)',
-      );
-      const privileged = embed?.fields?.filter((field) => field.name.startsWith('/thread manager'));
-      expect(privileged).toHaveLength(isAdmin ? 3 : 0);
-      if (isAdmin)
-        expect(privileged?.every((field) => field.value.includes('Bot admins only'))).toBe(true);
-      expect(reply?.components).toBeUndefined();
+      const text = texts(shown(reply)).join('\n');
+      expect(text).toContain('## /thread');
+      expect(text).toContain('`users` (required)');
+      expect(text.includes('**/thread manager add**')).toBe(isAdmin);
+      if (isAdmin) expect(text).toContain('Bot admins only');
+      // A direct lookup returns to the overview.
+      expect(JSON.stringify(shown(reply))).toContain('help_page|overview');
     },
   );
 
@@ -144,8 +138,10 @@ describe('/help execute', () => {
     await handler.execute(interaction, bot);
 
     const reply = sink.editReplies[0];
-    expect(reply?.components).toEqual([]);
-    expect(embedOf(reply)?.footer?.text).toBe('0 commands');
+    expect(menuOf(reply)).toBeUndefined();
+    expect(texts(shown(reply)).join('\n')).toContain(
+      'No commands in this category are available to you.',
+    );
   });
 
   it('reports a failed response through the private error reply', async () => {

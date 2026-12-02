@@ -1,10 +1,7 @@
-/** Pure labels, descriptions and field packing for the `/help` views. */
+/** Pure labels and descriptions for the `/help` views. */
 import type { Translator } from '../../../core/i18n';
 import type { Command } from '../command';
 import type { HelpPath } from './help-model';
-
-/** Discord's maximum embed field value length. */
-export const FIELD_MAX = 1024;
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
@@ -28,15 +25,3 @@ export const summary = (command: Command, t: T): string =>
 
 export const pathLabel = (path: HelpPath, t: T): string =>
   path.label.startsWith('/') ? path.label : t(path.label);
-
-/** Pack lines into as few fields as fit Discord's per-field limit. */
-export const packLines = (lines: readonly string[]): string[] => {
-  const chunks: string[] = [];
-  for (const line of lines) {
-    const last = chunks.at(-1);
-    if (last !== undefined && last.length + 1 + line.length <= FIELD_MAX) {
-      chunks[chunks.length - 1] = `${last}\n${line}`;
-    } else chunks.push(truncate(line, FIELD_MAX));
-  }
-  return chunks;
-};

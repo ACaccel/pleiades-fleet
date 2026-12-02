@@ -13,13 +13,14 @@ import { default as Handler_5 } from './feed_clear_cancel';
 import { default as Handler_6 } from './feed_clear_confirm';
 import { default as Handler_7 } from './feed_panel';
 import { default as Handler_8 } from './gallery_page';
-import { default as Handler_9 } from './level_page';
-import { default as Handler_10 } from './roll_call';
-import { default as Handler_11 } from './settings';
-import { default as Handler_12 } from './thread_claim';
-import { default as Handler_13 } from './thread_list';
-import { default as Handler_14 } from './thread_vote';
-import { default as Handler_15 } from './toggle_role';
+import { default as Handler_9 } from './help_page';
+import { default as Handler_10 } from './level_page';
+import { default as Handler_11 } from './roll_call';
+import { default as Handler_12 } from './settings';
+import { default as Handler_13 } from './thread_claim';
+import { default as Handler_14 } from './thread_list';
+import { default as Handler_15 } from './thread_vote';
+import { default as Handler_16 } from './toggle_role';
 export const BUTTON_REGISTRY = {
   activity: Handler_0,
   announce: Handler_1,
@@ -30,11 +31,12 @@ export const BUTTON_REGISTRY = {
   feed_clear_confirm: Handler_6,
   feed_panel: Handler_7,
   gallery_page: Handler_8,
-  level_page: Handler_9,
-  roll_call: Handler_10,
-  settings: Handler_11,
-  thread_claim: Handler_12,
-  thread_list: Handler_13,
-  thread_vote: Handler_14,
-  toggle_role: Handler_15,
+  help_page: Handler_9,
+  level_page: Handler_10,
+  roll_call: Handler_11,
+  settings: Handler_12,
+  thread_claim: Handler_13,
+  thread_list: Handler_14,
+  thread_vote: Handler_15,
+  toggle_role: Handler_16,
 } as const satisfies Readonly<Record<string, new () => ButtonHandler>>;

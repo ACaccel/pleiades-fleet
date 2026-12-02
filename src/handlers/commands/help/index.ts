@@ -8,7 +8,8 @@ import { Command, type CommandSuggestions } from '../command';
 
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { getOptionalString } from '../../../infra/discord/options';
-import { buildCommandDetail } from './build-help-embed';
+import { v2Edit } from '../../../infra/discord/v2';
+import { buildCommandPage } from './help-command-page';
 import { helpOverviewPayload } from './overview-payload';
 
 export default class help extends Command {
@@ -52,7 +53,7 @@ export default class help extends Command {
                 content:
                   bot.translator?.t('replies:help.unknown_command', { name: requested }) ?? '',
               }
-            : { embeds: [buildCommandDetail(command, bot.translator, viewer)] },
+            : v2Edit(buildCommandPage(command, bot.translator, viewer, undefined)),
         );
         return;
       }

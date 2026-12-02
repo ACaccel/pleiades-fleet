@@ -16,13 +16,20 @@ export const HELP_OVERVIEW_VALUE = 'overview';
 /** Discord's maximum select option label length. */
 const LABEL_MAX = 100;
 
-/** The overview entry first, then each category that has commands for the viewer. */
+/**
+ * The overview entry first, then each category that has commands for the
+ * viewer; `current` is preselected so the menu shows where the reader is.
+ */
 export const buildCategoryMenu = (
   categories: readonly CommandCategory[],
   t: (key: string) => string,
+  current: string = HELP_OVERVIEW_VALUE,
 ): ActionRowBuilder<StringSelectMenuBuilder> => {
   const option = (label: string, value: string): StringSelectMenuOptionBuilder =>
-    new StringSelectMenuOptionBuilder().setLabel(truncate(label, LABEL_MAX)).setValue(value);
+    new StringSelectMenuOptionBuilder()
+      .setLabel(truncate(label, LABEL_MAX))
+      .setValue(value)
+      .setDefault(value === current);
   const select = new StringSelectMenuBuilder()
     .setCustomId(HELP_CATEGORY_MENU)
     .setPlaceholder(t('replies:help.select_placeholder'))

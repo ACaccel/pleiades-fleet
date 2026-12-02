@@ -158,8 +158,10 @@ deployment: LCM builds and runs the bots from the
 
 A bot exposes only the command IDs listed in its `config.json` `commands`. Related
 actions are grouped under one root. `/help` shows a private root-command overview
-with a category selector, whose first entry returns to the overview; `/help command:<name>`
-lists that command's paths and options. Admin-only paths are hidden from non-admins.
+with a category selector, whose first entry returns to the overview. A category lists
+its commands, one section each with a **Details** button that opens that command's paths
+and options with a **Back** button; long categories page in place. `/help command:<name>`
+opens the detail page directly. Admin-only paths are hidden from non-admins.
 
 | Area              | Commands                                                                                                                 |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
