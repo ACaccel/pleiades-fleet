@@ -40,7 +40,7 @@ them. Access changes require a separate save from preference changes.
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | General           | Public response language and IANA time zone; managers only                                                                 |
 | Entertainment     | Individual command switches and per-member cooldowns                                                                       |
-| Moderation votes  | Threshold, window, default timeout and voter roles; managers only                                                          |
+| Moderation votes  | Threshold mode and values, window and default timeout in one form, voter roles in another; managers only                   |
 | Access            | Form for audience, editor roles and delegated categories; managers only                                                    |
 | Features          | Inline master switches; a scope form selects all/selected channels and exclusions                                          |
 | Channels          | One form for command-log, event-mirror and default giveaway destinations; managers only                                    |
@@ -138,24 +138,42 @@ Only managers may configure:
 
 | Preference      | Accepted values                                          | Default                          |
 | --------------- | -------------------------------------------------------- | -------------------------------- |
-| Required votes  | Integer 2-50                                             | 5                                |
+| Threshold mode  | Fixed or dynamic                                         | Fixed                            |
+| Required votes  | Integer 2-50; used in fixed mode                         | 5                                |
+| Active share    | Integer 1-100%; used in dynamic mode                     | 30%                              |
 | Voting window   | Integer 10-600 seconds                                   | 60                               |
 | Default timeout | Integer 1-5 minutes                                      | 1                                |
 | Voter roles     | Up to 25 current server roles; any listed role qualifies | Empty: all current human members |
+
+Dynamic mode requires `max(2, ⌈active × share⌉)` votes, with no upper bound.
+`active` is the number of distinct human authors in the vote channel during the
+last 24 hours, excluding bots, webhooks and the target. The bot reads at most
+1000 recent messages (10 requests) through the Discord API, not the message
+archive; at that limit the poll shows "at least N". It needs **Read Message
+History** in the channel. If the read fails, no poll starts and the member is
+asked to retry; the threshold is never guessed.
 
 An explicit `/ban_user duration` overrides the default within the existing
 1-5 minute command bounds. Configured roles are the only allowed role mentions;
 empty eligibility pings nobody. Neither bot uses the legacy `roles.ban_user`
 ping mapping for these new controls.
 
-The poll displays its chosen threshold, window and duration. Reaction users are
+The poll displays its chosen threshold, window and duration, and for a dynamic
+threshold the active count and share it came from. Reaction users are
 fetched in pages and membership/roles are fetched afresh at judgement; bots,
 departed members and users without a required role do not count. Failed reads do
 not authorize punishment. Existing polls retain their starting parameters;
 disabling the feature or changing its voter-role policy cancels pending punishment. Targets must remain moderatable
 by the bot at creation and judgement. Discord refusal applies no alternative
 punishment in Tomori or Nijika; other personalities retain their prior fallback behavior.
-Votes and their scheduled judgements remain in memory and do not survive restart.
+Tomori and Nijika persist each poll and its frozen parameters in the guild's
+[`moderation_votes`](architecture.md#persistence-and-external-services) collection;
+votes stay as 👍 reactions on Discord. After a restart, open polls are rescheduled.
+A poll whose deadline passed while the bot was offline is judged at once if it
+ended at most five minutes earlier; otherwise it is cancelled with a notice and
+no timeout, because a late one-to-five-minute timeout serves no purpose.
+Personalities without server settings keep their poll and deletion fallback in
+memory only.
 
 ## Defaults, migration and recovery
 
@@ -180,9 +198,11 @@ seed, including after a restart:
 | Secrets, provider endpoints, installed commands and operator ceilings        | Still deployment-controlled; the panel cannot override them                   |
 
 Configuration changes after seeding do not overwrite saved server preferences.
-The one exception is a schema upgrade: version 3 adds the nhentai and wnacg
-providers once to every record saved under an earlier version, keeping its
-revision and history; later removals stay.
+The exceptions are schema upgrades, which keep each record's revision and
+history: version 3 adds the nhentai and wnacg providers once to every record
+saved under an earlier version (later removals stay), and version 5 gives
+existing moderation-vote preferences the fixed threshold mode and a 30% active
+share, so current behavior is unchanged.
 Operator capability changes still restrict effective behavior. A missing
 database/settings snapshot stops policy-dependent outputs rather than reverting
 to permissive defaults. Failed loads and pending writes retry using

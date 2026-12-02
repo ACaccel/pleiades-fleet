@@ -381,7 +381,9 @@ describe('GuildSettingsService', () => {
     const session = await service.open(actor);
     session.draft.general = { language: 'zh-TW', timeZone: 'Asia/Taipei' };
     session.draft.moderationVote = {
+      thresholdMode: 'dynamic',
       threshold: 8,
+      activeRatioPercent: 40,
       voteWindowSeconds: 90,
       durationMinutes: 3,
       voterRoleIds: [roleId],

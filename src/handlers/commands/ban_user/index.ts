@@ -1,14 +1,13 @@
 import type { ChatInputCommandInteraction, GuildMember } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { Command } from '@cmd';
-import { msgReact, scheduleJob } from '../discord-helpers';
 
-import { logError } from '@core/logger';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { getOptionalNumber, getRequiredString } from '../../../infra/discord/options';
-import { buildVoteMessage } from './vote-message';
-import { judgeVote } from './judgement';
 import { ancestorChannelIdsOf } from '../../../infra/discord';
+import { startGovernedVote } from './governed-vote';
+import { startLegacyVote } from './legacy-vote';
+
 export default class ban_user extends Command {
   constructor() {
     super();
@@ -58,11 +57,8 @@ export default class ban_user extends Command {
         });
         return;
       }
-      const threshold = preferences?.threshold ?? 5;
-      const voteWindowSeconds = preferences?.voteWindowSeconds ?? 60;
       const user = getRequiredString(interaction, 'user');
       const member = interaction.guild?.members.cache.get(user);
-      const voterRoleId = bot.getGuildInfo(interaction.guild?.id as string)?.roles?.ban_user?.id;
       if (!member) {
         await interaction.editReply({
           content: bot.translator?.t('errors:command.user_not_found') ?? '',
@@ -93,49 +89,9 @@ export default class ban_user extends Command {
       );
 
       const initiator = (interaction.member as GuildMember) || interaction.user;
-      await interaction.deleteReply();
-      const ch = interaction.channel;
-      if (!ch?.isSendable()) return;
-      const judge_msg = await ch.send(
-        buildVoteMessage(bot.translator, {
-          initiator: initiator.displayName,
-          target: member.displayName,
-          duration,
-          judgeTime: voteWindowSeconds / 60,
-          judgeSeconds: preferences ? voteWindowSeconds : undefined,
-          threshold,
-          voterRoleId: preferences ? undefined : voterRoleId,
-          voterRoleIds: preferences?.voterRoleIds,
-          flavor: bot.voteFlavor,
-        }),
-      );
-      await msgReact(judge_msg, ['👍'], bot.logger, bot.clientId);
-
-      // judgement time
-      const current_time = Date.now();
-      const end_time = current_time + voteWindowSeconds * 1000;
-      const end_time_date = new Date(end_time);
-
-      const ban_judgement = () =>
-        judgeVote({
-          bot,
-          guild: interaction.guild,
-          judgeMessage: judge_msg,
-          member,
-          enforced: settings !== undefined,
-          voterRoleIds: preferences?.voterRoleIds,
-          threshold,
-          duration,
-          voteEnabled,
-        });
-      // node-schedule discards the value its callback returns, so the
-      // rejection has to be caught here or it escapes as a detached
-      // unhandledRejection with no link back to this vote.
-      scheduleJob(end_time_date, () => {
-        void ban_judgement().catch((err: unknown) =>
-          logError(bot.logger, interaction.guild?.id, err),
-        );
-      });
+      if (preferences)
+        await startGovernedVote(interaction, bot, { preferences, member, initiator, duration });
+      else await startLegacyVote(interaction, bot, { member, initiator, duration, voteEnabled });
     } catch (error) {
       await replyForError(
         interaction,

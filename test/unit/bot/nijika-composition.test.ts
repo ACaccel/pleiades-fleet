@@ -189,6 +189,7 @@ describe('Nijika composition', () => {
         'guild-events',
         'social-link-preview',
         'giveaway',
+        'moderation-vote',
         'temp-role',
         'bug-report',
         'activity',

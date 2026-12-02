@@ -241,7 +241,9 @@ const categoryForContext = (context: PanelModalContext): PanelCategory =>
     ? 'features'
     : context.startsWith('entertainment_')
       ? 'entertainment'
-      : (context as PanelCategory);
+      : context === 'moderation_roles'
+        ? 'moderation'
+        : (context as PanelCategory);
 const pathForContext = (context: PanelModalContext): string =>
   context.startsWith('scope_')
     ? `features.${context.slice(6)}.mode`
@@ -255,6 +257,7 @@ const pathForContext = (context: PanelModalContext): string =>
             auto_reply: 'autoReply.probability',
             social: 'socialPreview.videoEnabled',
             moderation: 'moderationVote.threshold',
+            moderation_roles: 'moderationVote.voterRoleIds',
             earthquake: 'earthquake.alertsEnabled',
           } as Record<string, string>
         )[context] ?? '');
@@ -456,7 +459,7 @@ export const handleSettingsInteraction = async (
           false,
         );
       } else if (context === 'access') await validateRoles(interaction, draft.access.roleIds, true);
-      else if (context === 'moderation')
+      else if (context === 'moderation_roles')
         await validateRoles(interaction, draft.moderationVote.voterRoleIds, false);
       else if (context.startsWith('entertainment_'))
         entertainmentCommand = context.slice(14) as EntertainmentCommand;

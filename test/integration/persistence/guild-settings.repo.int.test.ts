@@ -66,6 +66,31 @@ const installLegacyDocument = async (guild: GuildConnection): Promise<MongoGuild
   return repo;
 };
 describe('MongoGuildSettingsRepo', () => {
+  it('upgrades v4 moderation votes to the fixed threshold mode, preserving history', async () => {
+    await withFreshConnection(async (connection) => {
+      const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));
+      const repo = new MongoGuildSettingsRepo(guild);
+      unwrap(await repo.seed(seed()));
+      await guild.models.GuildSettings.collection.updateOne(
+        { botId, guildId },
+        {
+          $set: { schemaVersion: 4, revision: 5, 'settings.moderationVote.threshold': 9 },
+          $unset: {
+            'settings.moderationVote.thresholdMode': '',
+            'settings.moderationVote.activeRatioPercent': '',
+          },
+        },
+      );
+      const upgraded = unwrap(await repo.find(botId, guildId));
+      expect(upgraded?.revision).toBe(5);
+      expect(upgraded?.schemaVersion).toBe(GUILD_SETTINGS_SCHEMA_VERSION);
+      expect(upgraded?.settings.moderationVote).toMatchObject({
+        thresholdMode: 'fixed',
+        threshold: 9,
+        activeRatioPercent: 30,
+      });
+    });
+  });
   it('upgrades v3 without enabling earthquake delivery and removes the retired reply flag', async () => {
     await withFreshConnection(async (connection) => {
       const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));
@@ -132,7 +157,9 @@ describe('MongoGuildSettingsRepo', () => {
         roleId: null,
       });
       expect(upgraded?.settings.moderationVote).toEqual({
+        thresholdMode: 'fixed',
         threshold: 5,
+        activeRatioPercent: 30,
         voteWindowSeconds: 60,
         durationMinutes: 1,
         voterRoleIds: [],

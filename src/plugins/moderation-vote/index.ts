@@ -1,0 +1,1 @@
+export { createModerationVotePlugin } from './plugin';

@@ -31,8 +31,8 @@ guild's models in handlers, plugins and application) belongs in persistence
 repositories. `src/` cannot import `scripts/`; `tools/` owns operator workflows.
 
 The application layer holds code with more than one consumer: the activity,
-giveaway and temporary-role services, whose jobs plugins rebuild and commands
-create, and archive control with the panels that the archive worker and the
+giveaway, moderation-vote and temporary-role services, whose jobs plugins rebuild
+and commands create, and archive control with the panels that the archive worker and the
 `/archive` handlers both render. Code with a single consumer stays with it; the
 archive panel publisher, storage admission and owner recovery belong to the
 message-backup plugin runtime. Infra keeps adapters and probes only, such as
@@ -221,8 +221,20 @@ section has separate warning/report switches, a shared destination and an option
 warning role; all delivery starts disabled. Upstream capability checks constrain
 the switches, and delivery revalidates current preferences, destinations and roles.
 CWA reports never mention anyone. Schema version 4 adds disabled earthquake defaults
-and removes the retired targeted-reply flag while preserving revision/history.
+and removes the retired targeted-reply flag while preserving revision/history;
+version 5 adds the moderation-vote threshold mode with fixed-threshold defaults.
 Nijika's earthquake notifications and level-role sync retain deployment controls.
+
+Guild-governed `/ban_user` polls persist in each guild database's
+`moderation_votes` collection through `ModerationVoteRepo`, keyed by a random ID
+and isolated by bot ID. A record keeps the target, initiator, channel, vote
+message, frozen threshold (with its activity basis), voter roles, duration and
+deadline. The `moderation-vote` plugin reschedules open records on ready and
+after guild database recovery. Judgement first switches `open` to `judging` with
+a conditional update, so a timer and a recovery racing for one poll judge it
+once; the closing status (`passed`, `failed`, `cancelled`) is recorded and a
+`purge_at` TTL removes the record 30 days after it ends. A poll stranded in
+`judging` by a crash is not retried and expires the same way.
 
 [Repositories](../src/persistence/repositories/) form a per-guild bundle and can be
 replaced with test fakes. Operational failures return `Result<T, DatabaseError>`;

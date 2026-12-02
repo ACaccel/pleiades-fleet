@@ -1,0 +1,49 @@
+/**
+ * ModerationVotePlugin — reschedules persisted moderation votes on startup
+ * and guild database recovery, through the service the `/ban_user` and
+ * `/thread voteban` handlers share in `application/moderation-vote`.
+ */
+import { TOKENS } from '../../bot/tokens';
+import type { GuildSettingsRuntime } from '../../core/guild-settings';
+import type { Plugin, PluginRuntimeContext } from '../../core/plugin';
+import type { ModerationVoteDeps } from '../../application/moderation-vote/deps';
+import { rebootModerationVotes } from '../../application/moderation-vote/service';
+
+const PLUGIN_ID = 'moderation-vote';
+const PLUGIN_VERSION = '1.0.0';
+
+interface ModerationVotePluginOptions {
+  readonly botId: string;
+  readonly settings: GuildSettingsRuntime | undefined;
+  /** How results name this bot; read lazily, inside the guild's locale. */
+  readonly personaName: () => string;
+}
+
+export const createModerationVotePlugin = (options: ModerationVotePluginOptions): Plugin => {
+  const rebuild = async (ctx: PluginRuntimeContext, guildId?: string): Promise<void> => {
+    try {
+      const deps: ModerationVoteDeps = {
+        client: ctx.resolve(TOKENS.DiscordClient),
+        botId: options.botId,
+        registry: ctx.resolve(TOKENS.GuildRegistry),
+        jobMap: ctx.resolve(TOKENS.JobMap),
+        logger: ctx.logger,
+        translator: ctx.translator,
+        settings: options.settings,
+        personaName: options.personaName,
+      };
+      await rebootModerationVotes(deps, guildId);
+    } catch (err: unknown) {
+      ctx.logger.error(
+        { err: err instanceof Error ? err : new Error(String(err)) },
+        'moderation-vote: reboot failed; open votes may be missing',
+      );
+    }
+  };
+  return {
+    id: PLUGIN_ID,
+    version: PLUGIN_VERSION,
+    onReady: (ctx) => rebuild(ctx),
+    onGuildDatabaseReady: (ctx, guildId) => rebuild(ctx, guildId),
+  };
+};

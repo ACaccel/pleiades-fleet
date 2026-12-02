@@ -131,7 +131,12 @@
     "vote_ping_roles": "{{roles}} {{flavor}}",
     "vote_call_seconds": "**{{initiator}}** 發起了審判！\n是否禁言 **{{target}}** {{duration}} 分鐘？\n**{{judgeSeconds}}** 秒內累積 **{{threshold}}** 票則禁言。",
     "target_ineligible": "目前無法安全地禁言此成員，請檢查機器人的權限與身分組順序。",
-    "timeout_refused": "Discord 拒絕執行禁言，本次沒有套用任何處置。"
+    "timeout_refused": "Discord 拒絕執行禁言，本次沒有套用任何處置。",
+    "threshold_dynamic": "近 24 小時本頻道活躍 {{active}} 人 × {{ratio}}%，門檻 {{threshold}} 票。",
+    "threshold_dynamic_capped": "近 24 小時本頻道活躍至少 {{active}} 人 × {{ratio}}%，門檻 {{threshold}} 票。",
+    "activity_unavailable": "無法讀取本頻道近期的發言紀錄來計算門檻，請稍後再試。",
+    "unavailable": "投票禁言暫時無法使用，請稍後再試。",
+    "vote_expired": "這場投票在機器人離線期間就已結束，已取消，不會執行禁言。"
   },
   "bug_report": {
     "field_type": "類型",
@@ -219,7 +224,7 @@
       "activity": "`create` 在目前頻道發起活動並開啟表單(標題、說明、開始時間、報名截止、人數上限),選填 `role` 限定只有該身分組能報名。成員按按鈕報名或取消;截止時會通知參加者,有開始時間的話開始時也會提醒。發起人或管理員可以在活動訊息上結束報名、發起點名,或用 `cancel` 取消活動。",
       "ai": "與 AI 對話需要先被管理員加入白名單;`settings` 設定模型、溫度與系統提示,`status` 查看目前設定。",
       "archive": "僅限 bot 管理員在除錯頻道使用,管理完整備份與日常備份。",
-      "ban_user": "Tomori 與 Nijika 依照此伺服器設定的通過票數、投票時間、可投票身分組與預設時間發起投票，只計算目前符合資格的真人成員。禁言時間為 1–5 分鐘，並遵守 Discord 管理權限。其他人格維持既有預設值。",
+      "ban_user": "Tomori 與 Nijika 依照此伺服器的投票設定：固定票數，或依本頻道近 24 小時內不重複發言人數的比例計算的動態門檻（最少 2 票）。只計算目前符合資格的真人成員，bot 重啟後投票會繼續；若重啟時已逾期超過 5 分鐘，該投票會取消。禁言時間為 1–5 分鐘，並遵守 Discord 管理權限。其他人格維持既有預設值。",
       "bug_report": "回報會在 bot 管理員的論壇建立一則 ticket,管理員的回覆會私訊給你;直接回覆那則私訊即可補充。每人同時最多 3 則進行中的回報,10 分鐘內只能開一則。",
       "change_avatar": "切換 bot 的頭像、暱稱與代表色;Discord 限制頭像更換頻率,太頻繁時請稍後再試。",
       "feed": "訂閱公開社群、論壇與影片，並在私人面板中設定各平台篩選。",
@@ -1191,6 +1196,7 @@
       "gay_readings": "每日 /gay 結果",
       "giveaways": "抽獎",
       "messages": "備份的訊息",
+      "moderation_votes": "管理投票",
       "notificationthreads": "轉發通知訊息",
       "replies": "自動回覆",
       "rollcalls": "點名",
@@ -1229,6 +1235,7 @@
       "toggle": "切換功能",
       "scope": "切換頻道範圍",
       "edit": "修改參數",
+      "edit_roles": "修改投票身分組",
       "allowed": "允許頻道",
       "excluded": "排除頻道"
     },
@@ -1376,6 +1383,8 @@
       "voteWindowSeconds": "投票時間（秒）",
       "durationMinutes": "預設禁言時間（分鐘）",
       "voterRoleIds": "可投票的身分組",
+      "thresholdMode": "門檻模式",
+      "activeRatioPercent": "活躍人數比例（%）",
       "alertsEnabled": "地震即時速報",
       "reportsEnabled": "CWA 地震報告",
       "earthquakeChannelId": "通知頻道",
@@ -1390,15 +1399,19 @@
     "modal_channels": "輸出頻道",
     "modal_general": "語言與時區",
     "modal_moderation": "投票禁言參數",
+    "modal_moderation_roles": "投票禁言的可投票身分組",
     "modal_scope": "功能適用頻道",
     "modal_entertainment": "娛樂指令設定",
     "max_urls_range": "請填入 1–{{max}}；只計算成功產生的預覽。",
     "time_zone_hint": "填入 IANA 時區，例如 Asia/Taipei；留空則沿用部署者預設值。",
-    "threshold_range": "2–50 票。",
+    "threshold_range": "固定模式使用，2–50 票。",
+    "active_ratio_range": "動態模式使用，活躍人數的 1–100%，最少 2 票。",
     "vote_window_range": "10–600 秒。",
     "duration_range": "1–5 分鐘。",
     "cooldown_range": "0–86400 秒；0 表示沒有冷卻時間。",
     "voter_roles_hint": "未選擇身分組時，所有符合資格的成員都可投票。",
+    "threshold_note_title": "門檻",
+    "moderation_threshold_note": "動態模式計算投票頻道近 24 小時內不重複的真人發言者，門檻為 max(2, ⌈活躍人數 × 比例⌉) 票。",
     "entertainment_placeholder": "選擇娛樂指令",
     "entertainment_disabled": "此伺服器已停用這個娛樂指令。",
     "entertainment_cooldown": "請等待 {{seconds}} 秒後再使用此指令。",
@@ -1419,6 +1432,10 @@
     "modal_earthquake": "編輯地震通知",
     "earthquake_notice": "兩種通知預設關閉，開啟時必須指定頻道。身分組可留空；只有即時速報達設定震度門檻時才標記，CWA 報告不標記任何人。",
     "earthquake_alerts_unavailable": "即時速報尚未提供，請聯絡操作者設定速報來源。",
-    "earthquake_reports_unavailable": "CWA 報告尚未提供，請聯絡操作者設定 CWA API key。"
+    "earthquake_reports_unavailable": "CWA 報告尚未提供，請聯絡操作者設定 CWA API key。",
+    "threshold_mode": {
+      "fixed": "固定",
+      "dynamic": "動態"
+    }
   }
 }

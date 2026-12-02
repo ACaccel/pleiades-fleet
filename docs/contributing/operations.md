@@ -156,6 +156,8 @@ After a successful `/ban_user` vote, a rejected Discord timeout activates messag
 deletion and suppresses configured/self-hosted LLM auto-replies, even if deletion
 fails. This fallback lasts for the requested duration, applies only to that guild
 and bot process, and ends early on restart. Native timeouts remain managed by Discord.
+Tomori and Nijika do not use this fallback; their polls are stored and rescheduled
+after a restart, as described in [moderation-vote preferences](../tomori-settings.md#moderation-vote-preferences).
 
 ## Dependency overrides
 

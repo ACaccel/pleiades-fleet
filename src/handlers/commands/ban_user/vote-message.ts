@@ -1,6 +1,7 @@
 import type { MessageCreateOptions } from 'discord.js';
 
 import type { Translator } from '../../../core/i18n';
+import type { ModerationVoteThreshold } from '../../../persistence/repositories/moderation-vote.repo';
 
 interface VoteMessageInput {
   readonly initiator: string;
@@ -9,6 +10,8 @@ interface VoteMessageInput {
   readonly judgeTime: number;
   readonly judgeSeconds?: number;
   readonly threshold: number;
+  /** How a guild-governed threshold was chosen; a dynamic one is explained. */
+  readonly basis?: ModerationVoteThreshold;
   /** The guild's configured voter role; omitted means nobody is pinged. */
   readonly voterRoleId?: string;
   /** Per-guild voter restrictions; empty means all members and no role ping. */
@@ -23,15 +26,25 @@ interface VoteMessageInput {
  */
 export const buildVoteMessage = (
   translator: Translator | undefined,
-  { voterRoleId, voterRoleIds, flavor, ...params }: VoteMessageInput,
+  { voterRoleId, voterRoleIds, flavor, basis, ...params }: VoteMessageInput,
 ): Pick<MessageCreateOptions, 'content' | 'allowedMentions'> => {
-  const call =
+  const text =
     translator?.t(
       params.judgeSeconds === undefined
         ? 'replies:ban_user.vote_call'
         : 'replies:ban_user.vote_call_seconds',
       params,
     ) ?? '';
+  const explanation =
+    basis?.mode === 'dynamic'
+      ? (translator?.t(
+          basis.activeCapped
+            ? 'replies:ban_user.threshold_dynamic_capped'
+            : 'replies:ban_user.threshold_dynamic',
+          { active: basis.active ?? 0, ratio: basis.ratioPercent ?? 0, threshold: basis.required },
+        ) ?? '')
+      : '';
+  const call = explanation ? `${text}\n${explanation}` : text;
   if (voterRoleIds && voterRoleIds.length > 0) {
     const roles = [...new Set(voterRoleIds)];
     const ping =

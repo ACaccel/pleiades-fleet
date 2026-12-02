@@ -19,6 +19,8 @@ import {
   type GuildFeature,
   type GuildSettings,
   type OperatorCapabilities,
+  type VoteThresholdMode,
+  VOTE_THRESHOLD_MODES,
 } from '../../core/guild-settings';
 import type { GuildSettingsSession } from './session';
 import type { PanelTranslate } from './panel-view';
@@ -45,14 +47,22 @@ export type PanelModalContext =
   | 'auto_reply'
   | 'social'
   | 'moderation'
+  | 'moderation_roles'
   | 'earthquake'
   | `scope_${GuildFeature}`
   | `entertainment_${EntertainmentCommand}`;
 export const parseModalContext = (value: string): PanelModalContext | undefined => {
   if (
-    ['access', 'channels', 'general', 'auto_reply', 'social', 'moderation', 'earthquake'].includes(
-      value,
-    )
+    [
+      'access',
+      'channels',
+      'general',
+      'auto_reply',
+      'social',
+      'moderation',
+      'moderation_roles',
+      'earthquake',
+    ].includes(value)
   )
     return value as PanelModalContext;
   if (
@@ -139,6 +149,16 @@ const roles = (
       .setMaxValues(maximum)
       .setRequired(false)
       .setDefaultRoles(values.filter((value) => resources.availableRoleIds?.has(value) ?? true)),
+  );
+const thresholdMode = (current: VoteThresholdMode, t: PanelTranslate): LabelBuilder =>
+  select(
+    'threshold_mode',
+    t('parameter.thresholdMode'),
+    VOTE_THRESHOLD_MODES.map((value) => ({
+      label: t(`threshold_mode.${value}`),
+      value,
+      default: value === current,
+    })),
   );
 export const buildPanelModal = (
   session: GuildSettingsSession,
@@ -299,9 +319,15 @@ export const buildPanelModal = (
     );
   } else if (context === 'moderation') {
     labels.push(
+      thresholdMode(setting.moderationVote.thresholdMode, t),
       text('threshold', setting.moderationVote.threshold, t('parameter.threshold')).setDescription(
         t('threshold_range'),
       ),
+      text(
+        'ratio',
+        setting.moderationVote.activeRatioPercent,
+        t('parameter.activeRatioPercent'),
+      ).setDescription(t('active_ratio_range')),
       text(
         'window',
         setting.moderationVote.voteWindowSeconds,
@@ -312,6 +338,9 @@ export const buildPanelModal = (
         setting.moderationVote.durationMinutes,
         t('parameter.durationMinutes'),
       ).setDescription(t('duration_range')),
+    );
+  } else if (context === 'moderation_roles') {
+    labels.push(
       roles(
         'voter_roles',
         t('parameter.voterRoleIds'),
@@ -391,7 +420,12 @@ export const applyPanelModal = (
   manager: boolean,
   capabilities: OperatorCapabilities,
 ): void => {
-  if (['access', 'channels', 'general', 'moderation', 'earthquake'].includes(context) && !manager)
+  if (
+    ['access', 'channels', 'general', 'moderation', 'moderation_roles', 'earthquake'].includes(
+      context,
+    ) &&
+    !manager
+  )
     throw new GuildSettingsError('forbidden');
   if (context === 'earthquake') {
     if (!capabilities.earthquake) throw new GuildSettingsError('forbidden');
@@ -461,13 +495,22 @@ export const applyPanelModal = (
     ]) as GuildSettings['general']['language'];
     draft.general.timeZone = interaction.fields.getTextInputValue('time_zone').trim() || null;
   } else if (context === 'moderation') {
+    draft.moderationVote.thresholdMode = choice(
+      interaction,
+      'threshold_mode',
+      VOTE_THRESHOLD_MODES,
+    ) as VoteThresholdMode;
     draft.moderationVote.threshold = numeric(interaction.fields.getTextInputValue('threshold'));
+    draft.moderationVote.activeRatioPercent = numeric(
+      interaction.fields.getTextInputValue('ratio'),
+    );
     draft.moderationVote.voteWindowSeconds = numeric(
       interaction.fields.getTextInputValue('window'),
     );
     draft.moderationVote.durationMinutes = numeric(
       interaction.fields.getTextInputValue('duration'),
     );
+  } else if (context === 'moderation_roles') {
     draft.moderationVote.voterRoleIds = modalResourceValues(
       interaction,
       'voter_roles',

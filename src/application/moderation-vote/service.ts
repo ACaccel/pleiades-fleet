@@ -1,0 +1,89 @@
+/**
+ * Moderation vote lifecycle shared by `/ban_user`, its components and the
+ * recovery plugin: schedule a persisted vote's judgement, settle it at most
+ * once, and reschedule every open vote after a restart.
+ */
+import { withGuildContext } from '../../core/i18n';
+import { logError } from '../../core/logger';
+import { unwrap } from '../../core/result';
+import { JobManager, retryWithBackoff } from '../../core/scheduling';
+import type {
+  ClosedModerationVoteStatus,
+  ModerationVote,
+} from '../../persistence/repositories/moderation-vote.repo';
+import { nowOf, type ModerationVoteDeps } from './deps';
+import { settleTimeoutVote } from './timeout-vote';
+
+export const moderationVoteJobKey = (voteId: string): string => `moderation-vote:${voteId}`;
+
+const judge = (
+  deps: ModerationVoteDeps,
+  vote: ModerationVote,
+  now: number,
+): Promise<ClosedModerationVoteStatus> => {
+  if (vote.kind === 'timeout') return settleTimeoutVote(deps, vote, now);
+  throw new Error(`Unsupported moderation vote kind: ${vote.kind}`);
+};
+
+/**
+ * Judge a vote whose deadline has passed. The `open` to `judging` switch is
+ * atomic, so a timer and a restart recovery racing for the same vote judge
+ * it once. A judgement failure still closes the vote as cancelled.
+ */
+export const settleModerationVote = async (
+  deps: ModerationVoteDeps,
+  guildId: string,
+  voteId: string,
+): Promise<void> => {
+  deps.jobMap.delete(moderationVoteJobKey(voteId));
+  const repo = deps.registry.getRepos(guildId)?.moderationVote;
+  if (!repo) throw new Error('Moderation vote repository unavailable');
+  const vote = unwrap(await repo.beginJudging(deps.botId, voteId));
+  if (!vote) return;
+  let status: ClosedModerationVoteStatus = 'cancelled';
+  try {
+    status = await judge(deps, vote, nowOf(deps));
+  } finally {
+    const closed = await repo.close(deps.botId, voteId, 'judging', status, nowOf(deps));
+    if (!closed.ok) logError(deps.logger, guildId, closed.error);
+  }
+};
+
+/** Run the judgement at the deadline, or now when the deadline already passed. */
+export const scheduleModerationVote = (
+  deps: ModerationVoteDeps,
+  vote: Pick<ModerationVote, 'id' | 'guildId' | 'endsAt'>,
+): void => {
+  const jobs = new JobManager(deps.jobMap, deps.logger);
+  const key = moderationVoteJobKey(vote.id);
+  jobs.cancel(key);
+  const run = (): Promise<void> => settleModerationVote(deps, vote.guildId, vote.id);
+  if (vote.endsAt <= nowOf(deps)) {
+    void run().catch((error: unknown) => logError(deps.logger, vote.guildId, error));
+    return;
+  }
+  jobs.schedule(key, new Date(vote.endsAt), run);
+};
+
+/** Reschedule every open vote, for all guilds or the one whose database recovered. */
+export const rebootModerationVotes = async (
+  deps: ModerationVoteDeps,
+  recoveredGuildId?: string,
+): Promise<void> => {
+  const guildIds =
+    recoveredGuildId === undefined ? deps.registry.listGuildIds() : [recoveredGuildId];
+  await Promise.all(
+    guildIds.map((guildId) =>
+      withGuildContext(deps.translator, guildId, async () => {
+        try {
+          const repo = deps.registry.getRepos(guildId)?.moderationVote;
+          if (!repo) return;
+          const votes = await retryWithBackoff(async () => unwrap(await repo.listOpen(deps.botId)));
+          for (const vote of votes) scheduleModerationVote(deps, vote);
+        } catch (error: unknown) {
+          logError(deps.logger, guildId, error);
+        }
+      }),
+    ),
+  );
+};

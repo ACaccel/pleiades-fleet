@@ -28,6 +28,7 @@ import { fetchSchema, type FetchDoc } from './fetch.schema';
 import { giveawaySchema, type GiveawayDoc } from './giveaway.schema';
 import { gayReadingSchema, type GayReadingDoc } from './gay-reading.schema';
 import { messageSchema, type MessageDoc } from './message.schema';
+import { moderationVoteSchema, type ModerationVoteDoc } from './moderation-vote.schema';
 import { notificationThreadSchema, type NotificationThreadDoc } from './notification-thread.schema';
 import { replySchema, type ReplyDoc } from './reply.schema';
 import { rollCallSchema, type RollCallDoc } from './roll-call.schema';
@@ -62,6 +63,7 @@ export { fetchSchema, type FetchDoc } from './fetch.schema';
 export { giveawaySchema, type GiveawayDoc } from './giveaway.schema';
 export { gayReadingSchema, type GayReadingDoc } from './gay-reading.schema';
 export { messageSchema, type MessageDoc } from './message.schema';
+export { moderationVoteSchema, type ModerationVoteDoc } from './moderation-vote.schema';
 export { notificationThreadSchema, type NotificationThreadDoc } from './notification-thread.schema';
 export { replySchema, type ReplyDoc } from './reply.schema';
 export { rollCallSchema, type RollCallDoc } from './roll-call.schema';
@@ -96,6 +98,7 @@ export const SCHEMAS = {
   RollCall: rollCallSchema,
   BugTicket: bugTicketSchema,
   NotificationThread: notificationThreadSchema,
+  ModerationVote: moderationVoteSchema,
 } as const;
 
 export type SchemaName = keyof typeof SCHEMAS;
@@ -127,4 +130,5 @@ export interface DocByName {
   RollCall: RollCallDoc;
   BugTicket: BugTicketDoc;
   NotificationThread: NotificationThreadDoc;
+  ModerationVote: ModerationVoteDoc;
 }

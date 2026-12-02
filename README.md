@@ -53,7 +53,8 @@ Every bot shares the framework capabilities:
   [model and usage limits](docs/configuration.md#ai-models-and-usage-limits),
   and self-hosted auto-replies.
 - **Moderation.** [Temporary moderation](docs/contributing/operations.md#temporary-moderation)
-  through `/ban_user` votes with automatic reply suppression, and
+  through `/ban_user` votes that survive restarts, with a fixed or
+  activity-based threshold and automatic reply suppression, and
   [thread moderation](docs/thread-moderation.md) with paginated ban lists,
   delegated management approved by DM and deletion of attributable bot replies.
 - **Community tools.** Giveaways, activities, temporary notification roles,

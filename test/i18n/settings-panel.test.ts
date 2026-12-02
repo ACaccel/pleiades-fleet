@@ -80,6 +80,7 @@ describe.each(['en', 'zh-TW'] as const)('settings panel in %s', (locale) => {
     'auto_reply',
     'social',
     'moderation',
+    'moderation_roles',
     'earthquake',
     'scope_auto_reply',
     'entertainment_menu_author_avatar',

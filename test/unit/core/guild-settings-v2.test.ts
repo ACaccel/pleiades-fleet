@@ -63,7 +63,9 @@ describe('guild settings v2 model', () => {
     const normalized = normalizeGuildSettings(legacySettings());
     expect(normalized.general).toEqual({ language: 'inherit', timeZone: null });
     expect(normalized.moderationVote).toEqual({
+      thresholdMode: 'fixed',
       threshold: 5,
+      activeRatioPercent: 30,
       voteWindowSeconds: 60,
       durationMinutes: 1,
       voterRoleIds: [],
@@ -124,6 +126,10 @@ describe('guild settings v2 model', () => {
       { ...settings.moderationVote, voteWindowSeconds: 601 },
       { ...settings.moderationVote, durationMinutes: 6 },
       { ...settings.moderationVote, voterRoleIds: ['foreign'] },
+      { ...settings.moderationVote, thresholdMode: 'weighted' },
+      { ...settings.moderationVote, activeRatioPercent: 0 },
+      { ...settings.moderationVote, activeRatioPercent: 101 },
+      { ...settings.moderationVote, activeRatioPercent: 12.5 },
     ])
       expect(guildSettingsSchema.safeParse({ ...settings, moderationVote }).success).toBe(false);
   });
@@ -149,5 +155,37 @@ describe('guild settings v3 upgrade', () => {
     const stored = defaultGuildSettings(capabilities);
     stored.socialPreview.providers = [];
     expect(upgradeGuildSettings(3, stored).socialPreview.providers).toEqual([]);
+  });
+});
+
+describe('guild settings v5 upgrade', () => {
+  const version4 = () => {
+    const stored = defaultGuildSettings(capabilities);
+    const {
+      thresholdMode: _mode,
+      activeRatioPercent: _ratio,
+      ...moderationVote
+    } = stored.moderationVote;
+    return { ...stored, moderationVote: { ...moderationVote, threshold: 7 } };
+  };
+  it.each([1, 2, 3, 4])(
+    'keeps the fixed /ban_user threshold for records stored under version %s',
+    (version) => {
+      const upgraded = upgradeGuildSettings(version, version === 1 ? legacySettings() : version4());
+      expect(upgraded.moderationVote).toMatchObject({
+        thresholdMode: 'fixed',
+        activeRatioPercent: 30,
+      });
+      if (version !== 1) expect(upgraded.moderationVote.threshold).toBe(7);
+    },
+  );
+  it('rejects a version 4 record read as current', () => {
+    expect(() => normalizeGuildSettings(version4())).toThrow();
+  });
+  it('leaves current records as saved', () => {
+    const stored = defaultGuildSettings(capabilities);
+    stored.moderationVote.thresholdMode = 'dynamic';
+    stored.moderationVote.activeRatioPercent = 55;
+    expect(upgradeGuildSettings(5, stored).moderationVote).toEqual(stored.moderationVote);
   });
 });

@@ -91,6 +91,20 @@ their existing controls; feed and earthquake background posts still use the
 deployment language. See [server settings](tomori-settings.md) for migration,
 permissions and recovery details.
 
+## Server settings schema version 5 and persisted votes
+
+Deploying Tomori or Nijika upgrades stored server settings to version 5 on read.
+Existing moderation-vote preferences gain the fixed threshold mode and a 30%
+active share, so `/ban_user` keeps its current threshold until a manager selects
+dynamic mode. The moderation page now edits voter roles in a separate form. An
+earlier release refuses version-5 records, so rolling back stops server
+settings from loading until this release is restored.
+
+`/ban_user` polls are now stored in each guild database's `moderation_votes`
+collection, created on first use with a TTL index, and are rescheduled after a
+restart. The deployment account needs the same write access it already has to
+the guild database. No command re-registration is needed.
+
 ## Server settings schema version 3
 
 Deploying Tomori or Nijika upgrades every stored server settings record to

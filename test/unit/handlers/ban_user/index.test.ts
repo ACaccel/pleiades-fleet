@@ -35,6 +35,7 @@ import {
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
 import { buildGuildMember } from '../../../fixtures/discord/member-builder';
+import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 
 const GUILD_ID = 'g1';
 const TARGET_ID = 'u-target';
@@ -81,10 +82,25 @@ const build = (fixture: Fixture) => {
   Object.assign(member.user, { tag: 'target#1' });
   const clientListeners = new Map<string, unknown>();
   const send = vi.fn(async (_options: unknown) => judgeMessage);
+  const channel = {
+    id: 'c1',
+    isSendable: () => true,
+    send,
+    messages: { fetch: vi.fn(async () => judgeMessage) },
+  };
+  const guild = buildGuild({ id: GUILD_ID, members: [member] });
+  const repo = new FakeModerationVoteRepo();
+  const repos = { moderationVote: repo };
   const { bot, logger } = buildFakeBot({
+    clientId: 'bot-1',
+    jobMap: new Map(),
+    getRepos: () => repos,
+    guildRegistry: { getRepos: () => repos, listGuildIds: () => [GUILD_ID] },
     client: {
       prependListener: (event: string, fn: unknown) => clientListeners.set(event, fn),
       off: (event: string) => clientListeners.delete(event),
+      guilds: { cache: new Map([[GUILD_ID, guild]]) },
+      channels: { cache: new Map([['c1', channel]]) },
     },
     ...(fixture.settings
       ? {
@@ -100,13 +116,12 @@ const build = (fixture: Fixture) => {
         : { roles: { ban_user: { id: fixture.voterRoleId ?? 'role-1' } } },
   });
 
-  const channel = { id: 'c1', isSendable: () => true, send };
   const sink = newInteractionSink();
   const interaction = buildChatInputInteraction({
     userId: 'u-init',
     username: 'initiator',
     member: buildGuildMember({ id: 'u-init', displayName: 'Initiator' }),
-    guild: buildGuild({ id: GUILD_ID, members: [member] }),
+    guild,
     channel,
     options: { user: TARGET_ID },
     sink,
@@ -129,6 +144,8 @@ const build = (fixture: Fixture) => {
     error: logger.error,
     clientListeners,
     judgeMessage,
+    repo,
+    channel,
   };
 };
 
@@ -254,7 +271,9 @@ const guildSettings = (): GuildSettings => {
   };
   const settings = defaultGuildSettings(capabilities);
   settings.moderationVote = {
+    thresholdMode: 'fixed',
     threshold: 2,
+    activeRatioPercent: 30,
     voteWindowSeconds: 120,
     durationMinutes: 3,
     voterRoleIds: ['voter-role'],
@@ -370,5 +389,120 @@ describe('guild-configured moderation votes', () => {
     await vi.waitFor(() =>
       expect(timeout).toHaveBeenCalledWith(180000, 'replies:ban_user.timeout_reason'),
     );
+  });
+});
+
+describe('persisted and dynamic /ban_user votes', () => {
+  const recentMessages = (authors: readonly string[]) =>
+    new Collection(
+      authors.map((author, index) => [
+        String(900000000000000000n + BigInt(index)),
+        {
+          id: String(900000000000000000n + BigInt(index)),
+          author: { id: author, bot: false },
+          webhookId: null,
+          system: false,
+          createdTimestamp: Date.now(),
+        },
+      ]),
+    );
+
+  it('persists the vote, binds its message and closes it after judgement', async () => {
+    const { bot, interaction, repo, reply } = build({
+      votes: 0,
+      timeoutSucceeds: true,
+      settings: guildSettings(),
+    });
+    await new BanUser().execute(interaction, bot);
+    const [stored] = [...repo.votes.values()];
+    expect(stored).toMatchObject({
+      kind: 'timeout',
+      channelId: 'c1',
+      messageId: 'judge-1',
+      targetId: TARGET_ID,
+      initiatorId: 'u-init',
+      threshold: { mode: 'fixed', required: 2 },
+      voterRoleIds: ['voter-role'],
+      durationMinutes: 3,
+      status: 'open',
+    });
+    scheduledCallbacks[0]?.();
+    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith('replies:ban_user.vote_failed'));
+    await vi.waitFor(() => expect(repo.votes.get(stored!.id)?.status).toBe('failed'));
+  });
+
+  it('derives a dynamic threshold from the last day of channel activity', async () => {
+    const settings = guildSettings();
+    settings.moderationVote.thresholdMode = 'dynamic';
+    settings.moderationVote.activeRatioPercent = 50;
+    const { bot, interaction, repo, channel, send } = build({
+      votes: 0,
+      timeoutSucceeds: true,
+      settings,
+    });
+    channel.messages.fetch = vi.fn(async () =>
+      recentMessages(['a', 'b', 'c', 'd', 'e', 'f', 'g', TARGET_ID]),
+    ) as never;
+    const translate = vi.fn((key: string) => key);
+    bot.translator = { ...echoTranslator(), t: translate };
+    await new BanUser().execute(interaction, bot);
+    expect([...repo.votes.values()][0]?.threshold).toEqual({
+      mode: 'dynamic',
+      required: 4,
+      active: 7,
+      activeCapped: false,
+      ratioPercent: 50,
+    });
+    expect(translate).toHaveBeenCalledWith('replies:ban_user.threshold_dynamic', {
+      active: 7,
+      ratio: 50,
+      threshold: 4,
+    });
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: expect.stringContaining('replies:ban_user.threshold_dynamic'),
+      }),
+    );
+  });
+
+  it('refuses to start when channel activity cannot be read', async () => {
+    const settings = guildSettings();
+    settings.moderationVote.thresholdMode = 'dynamic';
+    const { bot, interaction, repo, channel, send, sink } = build({
+      votes: 0,
+      timeoutSucceeds: true,
+      settings,
+    });
+    channel.messages.fetch = vi.fn(async () => {
+      throw new Error('Missing Access');
+    }) as never;
+    await new BanUser().execute(interaction, bot);
+    expect(sink.editReplies).toEqual([{ content: 'replies:ban_user.activity_unavailable' }]);
+    expect(send).not.toHaveBeenCalled();
+    expect(repo.votes.size).toBe(0);
+  });
+
+  it('refuses to start without a guild database', async () => {
+    const { bot, interaction, send, sink } = build({
+      votes: 0,
+      timeoutSucceeds: true,
+      settings: guildSettings(),
+    });
+    Object.assign(bot, { getRepos: () => undefined });
+    await new BanUser().execute(interaction, bot);
+    expect(sink.editReplies).toEqual([{ content: 'replies:ban_user.unavailable' }]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('cancels the record when the vote message cannot be posted', async () => {
+    const { bot, interaction, repo, send } = build({
+      votes: 0,
+      timeoutSucceeds: true,
+      settings: guildSettings(),
+    });
+    send.mockRejectedValueOnce(new Error('Missing Permissions'));
+    await new BanUser().execute(interaction, bot);
+    expect([...repo.votes.values()][0]?.status).toBe('cancelled');
+    expect(scheduledCallbacks).toHaveLength(0);
   });
 });

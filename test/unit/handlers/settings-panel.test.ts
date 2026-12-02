@@ -648,6 +648,7 @@ describe('v2 settings modal contracts', () => {
     'channels',
     'general',
     'moderation',
+    'moderation_roles',
     'scope_auto_reply',
     'entertainment_menu_author_avatar',
   ] as const)('serializes %s with an exact context and optional native selectors', (context) => {
@@ -733,30 +734,50 @@ describe('v2 settings modal contracts', () => {
     );
     expect(guildSettingsDraftSchema.safeParse(settings).success).toBe(false);
   });
-  it('applies bounded moderation settings and optional voter roles', () => {
+  it('applies bounded moderation settings and the threshold mode', () => {
     const settings = session().draft;
     applyPanelModal(
       settings,
       {
-        fields: actualFields({ voter_roles: [] }, { threshold: '2', window: '10', duration: '5' }),
+        fields: actualFields(
+          { threshold_mode: ['dynamic'] },
+          { threshold: '2', ratio: '40', window: '10', duration: '5' },
+        ),
       },
       'moderation',
       true,
       caps,
     );
     expect(settings.moderationVote).toEqual({
+      thresholdMode: 'dynamic',
       threshold: 2,
+      activeRatioPercent: 40,
       voteWindowSeconds: 10,
       durationMinutes: 5,
       voterRoleIds: [],
     });
     expect(guildSettingsDraftSchema.safeParse(settings).success).toBe(true);
+    for (const ratio of ['0', '101']) {
+      applyPanelModal(
+        settings,
+        {
+          fields: actualFields(
+            { threshold_mode: ['fixed'] },
+            { threshold: '5', ratio, window: '10', duration: '5' },
+          ),
+        },
+        'moderation',
+        true,
+        caps,
+      );
+      expect(guildSettingsDraftSchema.safeParse(settings).success).toBe(false);
+    }
     applyPanelModal(
       settings,
       {
         fields: actualFields(
-          { voter_roles: [] },
-          { threshold: '51', window: '601', duration: '6' },
+          { threshold_mode: ['fixed'] },
+          { threshold: '51', ratio: '30', window: '601', duration: '6' },
         ),
       },
       'moderation',
@@ -764,8 +785,34 @@ describe('v2 settings modal contracts', () => {
       caps,
     );
     expect(guildSettingsDraftSchema.safeParse(settings).success).toBe(false);
+    expect(() =>
+      applyPanelModal(
+        session().draft,
+        {
+          fields: actualFields(
+            { threshold_mode: ['weighted'] },
+            { threshold: '5', ratio: '30', window: '10', duration: '5' },
+          ),
+        },
+        'moderation',
+        true,
+        caps,
+      ),
+    ).toThrow(GuildSettingsError);
   });
-  it.each(['access', 'channels', 'general', 'moderation'] as const)(
+  it('edits moderation voter roles in their own modal', () => {
+    const settings = session().draft;
+    applyPanelModal(
+      settings,
+      { fields: actualFields({ voter_roles: ['555555555555555555'] }) },
+      'moderation_roles',
+      true,
+      caps,
+    );
+    expect(settings.moderationVote.voterRoleIds).toEqual(['555555555555555555']);
+    expect(settings.moderationVote.threshold).toBe(5);
+  });
+  it.each(['access', 'channels', 'general', 'moderation', 'moderation_roles'] as const)(
     'denies delegated writes to %s before reading fields',
     (context) => {
       expect(() =>

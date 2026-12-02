@@ -56,7 +56,14 @@ export const settingsFieldLabel = (path: string, t: SettingsDiffTranslate): stri
     return t(`parameter.${name}`);
   if (
     section === 'moderationVote' &&
-    ['threshold', 'voteWindowSeconds', 'durationMinutes', 'voterRoleIds'].includes(name ?? '')
+    [
+      'thresholdMode',
+      'threshold',
+      'activeRatioPercent',
+      'voteWindowSeconds',
+      'durationMinutes',
+      'voterRoleIds',
+    ].includes(name ?? '')
   )
     return t(`parameter.${name}`);
   if (section === 'access')
@@ -106,7 +113,9 @@ const fieldValue = (
   if (typeof value === 'number')
     return path === 'autoReply.probability'
       ? `${Number((value * 100).toPrecision(12))}%`
-      : String(value);
+      : path.endsWith('.activeRatioPercent')
+        ? `${value}%`
+        : String(value);
   if (Array.isArray(value)) {
     const values = value
       .filter((entry): entry is string => typeof entry === 'string')
@@ -133,6 +142,7 @@ const fieldValue = (
     if (path.startsWith('channels.') || path === 'earthquake.channelId')
       return resources.visibleChannelIds.has(value) ? `<#${value}>` : t('hidden_resource');
     if (path === 'access.mode') return t(`mode.${value}`);
+    if (path.endsWith('.thresholdMode')) return t(`threshold_mode.${value}`);
     if (path.endsWith('.mode')) return t(value);
     if (path === 'socialPreview.originalMessageStrategy') return t(`strategies.${value}`);
   }

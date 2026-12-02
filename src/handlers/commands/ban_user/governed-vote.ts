@@ -1,0 +1,109 @@
+import { randomBytes } from 'node:crypto';
+import type { ChatInputCommandInteraction, GuildMember, Message } from 'discord.js';
+import type { BaseBot } from '@bot';
+import { logError } from '@core/logger';
+import { unwrap } from '@core/result';
+import type { GuildSettings } from '@core/guild-settings';
+import { scheduleModerationVote } from '../../../application/moderation-vote/service';
+import { countActiveAuthors, requiredVotes } from '../../../application/moderation-vote/threshold';
+import type { ModerationVoteThreshold } from '../../../persistence/repositories/moderation-vote.repo';
+import { buildModerationVoteDepsFromBot } from '../../moderation-vote-deps';
+import { msgReact } from '../discord-helpers';
+import { buildVoteMessage } from './vote-message';
+
+/** `/ban_user` counts authors active in the channel over this window. */
+const ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+interface GovernedVoteInput {
+  readonly preferences: GuildSettings['moderationVote'];
+  readonly member: GuildMember;
+  readonly initiator: { readonly id: string; readonly displayName: string };
+  readonly duration: number;
+}
+
+const reply = async (
+  interaction: ChatInputCommandInteraction,
+  bot: BaseBot,
+  key: string,
+): Promise<void> => {
+  await interaction.editReply({ content: bot.translator?.t(key) ?? '' });
+};
+
+/**
+ * Start a guild-governed poll. It is persisted before the call is posted,
+ * so a restart reschedules its judgement instead of dropping it.
+ */
+export const startGovernedVote = async (
+  interaction: ChatInputCommandInteraction,
+  bot: BaseBot,
+  { preferences, member, initiator, duration }: GovernedVoteInput,
+): Promise<void> => {
+  const guildId = interaction.guildId;
+  const channel = interaction.channel;
+  const repo = guildId ? bot.getRepos(guildId)?.moderationVote : undefined;
+  if (!guildId || !channel?.isSendable() || !repo) {
+    await reply(interaction, bot, 'replies:ban_user.unavailable');
+    return;
+  }
+  const now = Date.now();
+  let threshold: ModerationVoteThreshold = { mode: 'fixed', required: preferences.threshold };
+  if (preferences.thresholdMode === 'dynamic') {
+    let active;
+    try {
+      active = await countActiveAuthors(channel, now - ACTIVITY_WINDOW_MS, new Set([member.id]));
+    } catch (error: unknown) {
+      // The threshold is never guessed: without the activity count, no poll starts.
+      logError(bot.logger, guildId, error);
+      await reply(interaction, bot, 'replies:ban_user.activity_unavailable');
+      return;
+    }
+    const ratioPercent = preferences.activeRatioPercent;
+    threshold = {
+      mode: 'dynamic',
+      required: requiredVotes('dynamic', preferences.threshold, ratioPercent, active.count),
+      active: active.count,
+      activeCapped: active.capped,
+      ratioPercent,
+    };
+  }
+  const vote = {
+    id: randomBytes(12).toString('hex'),
+    botId: bot.clientId,
+    guildId,
+    channelId: channel.id,
+    kind: 'timeout' as const,
+    targetId: member.id,
+    initiatorId: initiator.id,
+    threshold,
+    voterRoleIds: [...preferences.voterRoleIds],
+    durationMinutes: duration,
+    endsAt: now + preferences.voteWindowSeconds * 1000,
+    createdAt: now,
+  };
+  unwrap(await repo.create(vote));
+  await interaction.deleteReply();
+  let message: Message;
+  try {
+    message = await channel.send(
+      buildVoteMessage(bot.translator, {
+        initiator: initiator.displayName,
+        target: member.displayName,
+        duration,
+        judgeTime: preferences.voteWindowSeconds / 60,
+        judgeSeconds: preferences.voteWindowSeconds,
+        threshold: threshold.required,
+        basis: threshold,
+        voterRoleIds: preferences.voterRoleIds,
+        flavor: bot.voteFlavor,
+      }),
+    );
+  } catch (error: unknown) {
+    const closed = await repo.close(bot.clientId, vote.id, 'open', 'cancelled', Date.now());
+    if (!closed.ok) logError(bot.logger, guildId, closed.error);
+    throw error;
+  }
+  await msgReact(message, ['👍'], bot.logger, bot.clientId);
+  const bound = await repo.bindMessage(bot.clientId, vote.id, message.id);
+  if (!bound.ok) logError(bot.logger, guildId, bound.error);
+  scheduleModerationVote(buildModerationVoteDepsFromBot(bot), vote);
+};

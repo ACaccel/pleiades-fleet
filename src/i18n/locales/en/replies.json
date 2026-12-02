@@ -131,7 +131,12 @@
     "vote_ping_roles": "{{roles}} {{flavor}}",
     "vote_call_seconds": "**{{initiator}}** has called a trial!\nTime out **{{target}}** for {{duration}} minutes?\nIf **{{threshold}}** votes accumulate within **{{judgeSeconds}}** seconds they will be timed out.",
     "target_ineligible": "This member cannot be safely timed out. Check the bot’s permissions and role hierarchy.",
-    "timeout_refused": "Discord refused the timeout. No punishment was applied."
+    "timeout_refused": "Discord refused the timeout. No punishment was applied.",
+    "threshold_dynamic": "Active in this channel over the last 24 hours: {{active}} × {{ratio}}% → threshold {{threshold}} votes.",
+    "threshold_dynamic_capped": "Active in this channel over the last 24 hours: at least {{active}} × {{ratio}}% → threshold {{threshold}} votes.",
+    "activity_unavailable": "Could not read this channel’s recent activity to set the threshold. Please try again later.",
+    "unavailable": "Moderation votes are temporarily unavailable. Please try again later.",
+    "vote_expired": "This vote ended while the bot was offline, so it was cancelled without a timeout."
   },
   "bug_report": {
     "field_type": "Type",
@@ -219,7 +224,7 @@
       "activity": "`create` opens a form (title, description, start time, sign-up deadline, capacity) and posts the activity here; the optional `role` limits who can join. Members join or withdraw with buttons; participants are pinged when sign-ups close and when it starts. The organizer or a moderator can close sign-ups, start a roll call from the post, or `cancel` it.",
       "ai": "Chatting needs a whitelist entry from an admin; `settings` picks the model, temperature and system prompt, and `status` shows them.",
       "archive": "Bot admins only, in the debug channel: manage full and periodic backups.",
-      "ban_user": "Tomori and Nijika use this server’s configured vote threshold, voting window, eligible roles and default timeout, counting current human voters. Timeouts stay within 1–5 minutes and require Discord moderation permission. Other personalities retain their existing defaults.",
+      "ban_user": "Tomori and Nijika use this server’s vote settings: a fixed threshold, or a dynamic one from the share of distinct members who posted in this channel during the last 24 hours (at least 2 votes). Only current eligible human voters count, and the vote survives bot restarts; one ending more than 5 minutes before the bot came back is cancelled. Timeouts stay within 1–5 minutes and require Discord moderation permission. Other personalities retain their existing defaults.",
       "bug_report": "Each report opens a ticket in the bot admins' forum; their replies reach you by DM, and replying to that DM adds details. At most three open reports each, and one new report per ten minutes.",
       "change_avatar": "Switch the bot's avatar, nickname and colour; Discord limits how often the avatar can change.",
       "feed": "Configure public social, forum and video subscriptions in a private platform-specific editor.",
@@ -1191,6 +1196,7 @@
       "gay_readings": "Daily /gay readings",
       "giveaways": "Giveaways",
       "messages": "Archived messages",
+      "moderation_votes": "Moderation votes",
       "notificationthreads": "Relayed notification messages",
       "replies": "Auto-replies",
       "rollcalls": "Roll calls",
@@ -1229,6 +1235,7 @@
       "toggle": "Toggle feature",
       "scope": "Change channel scope",
       "edit": "Edit parameters",
+      "edit_roles": "Edit voter roles",
       "allowed": "Allowed channels",
       "excluded": "Excluded channels"
     },
@@ -1376,6 +1383,8 @@
       "voteWindowSeconds": "Voting window (seconds)",
       "durationMinutes": "Default timeout (minutes)",
       "voterRoleIds": "Eligible voter roles",
+      "thresholdMode": "Threshold mode",
+      "activeRatioPercent": "Share of active members (%)",
       "alertsEnabled": "Early warnings",
       "reportsEnabled": "CWA reports",
       "earthquakeChannelId": "Notification channel",
@@ -1390,15 +1399,19 @@
     "modal_channels": "Output destinations",
     "modal_general": "Language and time zone",
     "modal_moderation": "Moderation vote parameters",
+    "modal_moderation_roles": "Moderation vote voter roles",
     "modal_scope": "Feature channel scope",
     "modal_entertainment": "Entertainment preferences",
     "max_urls_range": "Choose 1–{{max}} previews; successful previews count toward this limit.",
     "time_zone_hint": "Use an IANA time zone, e.g. Asia/Taipei; leave blank to inherit the operator default.",
-    "threshold_range": "2–50 votes.",
+    "threshold_range": "Fixed mode: 2–50 votes.",
+    "active_ratio_range": "Dynamic mode: 1–100% of active members, at least 2 votes.",
     "vote_window_range": "10–600 seconds.",
     "duration_range": "1–5 minutes.",
     "cooldown_range": "0–86400 seconds; 0 disables the cooldown.",
     "voter_roles_hint": "No selected roles means all eligible members may vote.",
+    "threshold_note_title": "Threshold",
+    "moderation_threshold_note": "Dynamic mode counts distinct human authors in the vote channel over the last 24 hours and requires max(2, ⌈active × share⌉) votes.",
     "entertainment_placeholder": "Choose an entertainment command",
     "entertainment_disabled": "This entertainment command is disabled for this server.",
     "entertainment_cooldown": "Please wait {{seconds}} seconds before using this command again.",
@@ -1419,6 +1432,10 @@
     "modal_earthquake": "Edit earthquake notifications",
     "earthquake_notice": "Both feeds start disabled. A channel is required when enabled. The optional role is mentioned only by early warnings at the configured intensity threshold; CWA reports never mention anyone.",
     "earthquake_alerts_unavailable": "Early warnings are unavailable until the operator configures the alert source.",
-    "earthquake_reports_unavailable": "CWA reports are unavailable until the operator configures the CWA API key."
+    "earthquake_reports_unavailable": "CWA reports are unavailable until the operator configures the CWA API key.",
+    "threshold_mode": {
+      "fixed": "Fixed",
+      "dynamic": "Dynamic"
+    }
   }
 }

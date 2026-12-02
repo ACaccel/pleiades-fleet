@@ -1,13 +1,21 @@
 import { z } from 'zod';
 
-export const GUILD_SETTINGS_SCHEMA_VERSION = 4;
+export const GUILD_SETTINGS_SCHEMA_VERSION = 5;
 
 /**
  * Older stored versions the repository upgrades on read. Version 2 added
  * defaulted sections; version 3 opens gallery previews; version 4 adds
- * opt-in earthquake destinations and removes targeted-user replies.
+ * opt-in earthquake destinations and removes targeted-user replies;
+ * version 5 adds the moderation vote threshold mode.
  */
-export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3];
+export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3, 4];
+
+/** How a vote's pass threshold is chosen when the vote starts. */
+export const VOTE_THRESHOLD_MODES = ['fixed', 'dynamic'] as const;
+export type VoteThresholdMode = (typeof VOTE_THRESHOLD_MODES)[number];
+
+/** Moderation vote fields version 5 adds; earlier records keep the fixed threshold. */
+const MODERATION_VOTE_V5_DEFAULTS = { thresholdMode: 'fixed', activeRatioPercent: 30 } as const;
 
 /**
  * Preview providers version 3 adds to every stored server once, so the
@@ -125,13 +133,21 @@ export const guildSettingsDraftSchema = z
     entertainment: entertainmentSettingsSchema,
     moderationVote: z
       .object({
+        thresholdMode: z.enum(VOTE_THRESHOLD_MODES),
         threshold: z.number().int().min(2).max(50),
+        activeRatioPercent: z.number().int().min(1).max(100),
         voteWindowSeconds: z.number().int().min(10).max(600),
         durationMinutes: z.number().int().min(1).max(5),
         voterRoleIds: ids,
       })
       .strict()
-      .prefault({ threshold: 5, voteWindowSeconds: 60, durationMinutes: 1, voterRoleIds: [] }),
+      .prefault({
+        ...MODERATION_VOTE_V5_DEFAULTS,
+        threshold: 5,
+        voteWindowSeconds: 60,
+        durationMinutes: 1,
+        voterRoleIds: [],
+      }),
     features: z.object(featureShape).strict(),
     access: guildSettingsAccessDraftSchema,
     channels: z
@@ -184,9 +200,21 @@ export const normalizeGuildSettings = (value: unknown): GuildSettings => {
   return guildSettingsSchema.parse(value);
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** Add the fields version 5 introduced without overwriting stored choices. */
+const addVersion5Fields = (value: unknown): unknown => {
+  if (!isRecord(value) || !isRecord(value.moderationVote)) return value;
+  return {
+    ...value,
+    moderationVote: { ...MODERATION_VOTE_V5_DEFAULTS, ...value.moderationVote },
+  };
+};
+
 /** Bring settings stored under `fromVersion` to the current schema version. */
 export const upgradeGuildSettings = (fromVersion: number, value: unknown): GuildSettings => {
-  const settings = normalizeGuildSettings(value);
+  const settings = normalizeGuildSettings(fromVersion < 5 ? addVersion5Fields(value) : value);
   if (fromVersion >= 3) return settings;
   const providers = settings.socialPreview.providers;
   return normalizeGuildSettings({

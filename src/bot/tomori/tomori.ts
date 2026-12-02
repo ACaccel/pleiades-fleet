@@ -12,6 +12,7 @@ import {
   createBugReportPlugin,
   createEarthquakePlugin,
   createGiveawayPlugin,
+  createModerationVotePlugin,
   createGuildEventsPlugin,
   createSocialFeedPlugin,
   createSocialLinkPreviewPlugin,
@@ -106,6 +107,14 @@ export class Tomori extends BaseBot<TomoriConfig> {
       }),
     );
     this.use(createGiveawayPlugin());
+    // Persisted `/ban_user` and thread votes are rescheduled after restarts.
+    this.use(
+      createModerationVotePlugin({
+        botId: clientId,
+        settings: this.guildSettings,
+        personaName: () => this.personaName,
+      }),
+    );
     this.use(createActivityPlugin());
     // Temporary, permission-less notification roles with a self-claim
     // button and a hard 30-day expiry (see `createTempRolePlugin`).

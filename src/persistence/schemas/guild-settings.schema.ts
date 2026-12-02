@@ -1,6 +1,7 @@
 import { Schema } from 'mongoose';
 import {
   CATEGORIES,
+  VOTE_THRESHOLD_MODES,
   GUILD_SETTINGS_SCHEMA_VERSION,
   UPGRADABLE_GUILD_SETTINGS_VERSIONS,
   ENTERTAINMENT_COMMANDS,
@@ -76,7 +77,9 @@ const settingsSchema = new Schema(
     moderationVote: {
       type: new Schema(
         {
+          thresholdMode: { type: String, required: true, enum: VOTE_THRESHOLD_MODES },
           threshold: { type: Number, required: true, min: 2, max: 50 },
+          activeRatioPercent: { type: Number, required: true, min: 1, max: 100 },
           voteWindowSeconds: { type: Number, required: true, min: 10, max: 600 },
           durationMinutes: { type: Number, required: true, min: 1, max: 5 },
           voterRoleIds: { type: [String], required: true },
@@ -85,7 +88,9 @@ const settingsSchema = new Schema(
       ),
       required: true,
       default: () => ({
+        thresholdMode: 'fixed',
         threshold: 5,
+        activeRatioPercent: 30,
         voteWindowSeconds: 60,
         durationMinutes: 1,
         voterRoleIds: [],

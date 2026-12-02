@@ -287,7 +287,10 @@ export const renderSettingsPanel = (
   } else if (category === 'moderation') {
     const setting = session.draft.moderationVote;
     embed.addFields(
-      ...(['threshold', 'voteWindowSeconds', 'durationMinutes'] as const).map((key) => ({
+      { name: t('parameter.thresholdMode'), value: t(`threshold_mode.${setting.thresholdMode}`) },
+      { name: t('parameter.threshold'), value: String(setting.threshold) },
+      { name: t('parameter.activeRatioPercent'), value: `${setting.activeRatioPercent}%` },
+      ...(['voteWindowSeconds', 'durationMinutes'] as const).map((key) => ({
         name: t(`parameter.${key}`),
         value: String(setting[key]),
       })),
@@ -302,8 +305,14 @@ export const renderSettingsPanel = (
             )
           : t('mode.everyone'),
       },
+      { name: t('threshold_note_title'), value: t('moderation_threshold_note') },
     );
-    edit('moderation');
+    components.push(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        button(session, 'edit', t('button.edit'), 'moderation'),
+        button(session, 'edit', t('button.edit_roles'), 'moderation_roles'),
+      ),
+    );
   } else if (category === 'auto_reply' || category === 'social') {
     const fields =
       category === 'auto_reply' ? session.draft.autoReply : session.draft.socialPreview;
