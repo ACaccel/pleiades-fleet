@@ -6,24 +6,25 @@
  *     gating the message. Discord purges the CDN object almost as soon as a
  *     message is deleted, so downloading at `messageDelete` usually 404s.
  *   - `messageUpdate` / `messageDelete`: when content changed (or on delete),
- *     record the event locally and mirror an embed; a delete also archives
+ *     record the event locally and mirror a card; a delete also archives
  *     every attachment, from the cache when possible, else by download.
  *   - `messageDeleteBulk`: carries no hydrated content, so it mirrors nothing;
  *     it rescues cached attachments and records one audit line per rescued
  *     message before the cache expires them.
- *   - `guildMemberUpdate`: role-delta embed.
+ *   - `guildMemberUpdate`: role-delta card.
  *   - `guildCreate`: onboard the guild through {@link GuildOnboardingPort},
  *     so no plugin code reaches into `BaseBot` internals.
  *
+ * Mirrored cards are rendered in the guild's language by ./views; their
+ * mentions never ping.
+ *
  * Rank gates disclosure only: {@link PermissionRankPolicy} may suppress the
- * `event`-channel embed for a channel, but the local record (the
+ * `event`-channel card for a channel, but the local record (the
  * `logGuildEvent` audit line and attachment archival) runs unconditionally
  * for every non-bot guild message. Private channels are therefore fully
  * recorded server-side yet never mirrored to Discord.
  */
-import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
 import {
-  EmbedBuilder,
   type Guild,
   type Message,
   type PartialMessage,
@@ -35,7 +36,11 @@ import { TOKENS } from '../../bot/tokens';
 import type { GuildRegistry } from '../../bot/guild-registry';
 import type { GuildSettingsRuntime } from '../../core/guild-settings';
 import type { Plugin } from '../../core/plugin';
-import type { GuildOnboardingPort, PermissionRankPolicy } from '../../core/plugin';
+import type {
+  GuildOnboardingPort,
+  PermissionRankPolicy,
+  PluginEventContext,
+} from '../../core/plugin';
 import { logError, logGuildEvent, logSystem, type Logger } from '../../core/logger';
 import {
   archiveDeletedAttachments,
@@ -44,11 +49,17 @@ import {
   type AttachmentCache,
 } from '../../infra/discord';
 import { parseGuildEventsConfig } from './config';
+import {
+  messageDeleteView,
+  messageUpdateView,
+  roleUpdateView,
+  type EventActor,
+  type EventPayload,
+} from './views';
 
 const PLUGIN_ID = 'guild-events';
 const PLUGIN_VERSION = '1.1.0';
 const EVENT_CHANNEL = 'event';
-const MAX_MESSAGE_PREVIEW = 1000;
 
 /**
  * How often the expired-cache sweep runs. Hourly is fine granularity
@@ -56,20 +67,16 @@ const MAX_MESSAGE_PREVIEW = 1000;
  */
 const CACHE_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
-const truncate = (text: string): string =>
-  text.length > MAX_MESSAGE_PREVIEW ? `${text.slice(0, MAX_MESSAGE_PREVIEW)}...` : text;
-
 const resolveEventChannel = (registry: GuildRegistry, guildId: string): TextChannel | undefined => {
   const channel = registry.getChannel(guildId, EVENT_CHANNEL);
   if (channel === undefined) return undefined;
   // Use `isSendable()` — discord.js's narrowing predicate models
-  // exactly the "this channel accepts .send" capability the embed
-  // mirror needs.
+  // exactly the "this channel accepts .send" capability the mirror needs.
   return channel.isSendable() ? (channel as TextChannel) : undefined;
 };
 
 /**
- * Mirror an embed to the event channel, swallowing send failures so a
+ * Mirror a card to the event channel, swallowing send failures so a
  * misconfigured channel (perms revoked, channel deleted between cache
  * read and send) never suppresses the audit-log side effects that
  * follow. Without the swallow, a Discord-side rejection here would
@@ -79,23 +86,30 @@ const resolveEventChannel = (registry: GuildRegistry, guildId: string): TextChan
  * logger's base bindings (`createBootstrapLogger` attaches `{ bot }`),
  * so no `clientId` parameter is threaded through.
  */
-const safeSendEmbed = async (
+const safeSend = async (
   channel: TextChannel,
-  embed: EmbedBuilder,
+  payload: EventPayload,
   logger: Logger | undefined,
   guildId: string,
   context: string,
 ): Promise<void> => {
   try {
-    await channel.send({ embeds: [embed] });
+    await channel.send(payload);
   } catch (err: unknown) {
     logError(
       logger,
       guildId,
-      new Error(`guild-events: failed to mirror ${context} embed: ${String(err)}`),
+      new Error(`guild-events: failed to mirror ${context} card: ${String(err)}`),
     );
   }
 };
+
+/** The card header's person: display name and avatar of a user or message author. */
+const actorOf = (user: {
+  readonly id: string;
+  readonly displayName: string;
+  displayAvatarURL(): string;
+}): EventActor => ({ id: user.id, name: user.displayName, avatarUrl: user.displayAvatarURL() });
 
 /** Everything the event handlers read, resolved once in `init`. */
 interface GuildEventsDeps {
@@ -239,12 +253,11 @@ export const createGuildEventsPlugin = (
         // `messageCreate` subscribers. `store` swallows its failures.
         void cacheMessageAttachments(cache, logger, message);
       },
-      messageUpdate: async (_ctx, oldMessage, newMessage) => {
-        const { registry, policy, logger, settings } = resolvedDeps();
-        await handleMessageUpdate(registry, policy, logger, oldMessage, newMessage, settings);
+      messageUpdate: async (ctx, oldMessage, newMessage) => {
+        await handleMessageUpdate(resolvedDeps(), ctx, oldMessage, newMessage);
       },
-      messageDelete: async (_ctx, message) => {
-        await handleMessageDelete(resolvedDeps(), message);
+      messageDelete: async (ctx, message) => {
+        await handleMessageDelete(resolvedDeps(), ctx, message);
       },
       messageDeleteBulk: async (_ctx, messages) => {
         const { cache, logger } = resolvedDeps();
@@ -254,7 +267,7 @@ export const createGuildEventsPlugin = (
         const { onboardingPort, logger } = resolvedDeps();
         await handleGuildCreate(onboardingPort, logger, guild);
       },
-      guildMemberUpdate: async (_ctx, oldMember, newMember) => {
+      guildMemberUpdate: async (ctx, oldMember, newMember) => {
         const { registry, logger } = resolvedDeps();
         const guildId = newMember.guild.id;
         const settings = resolvedDeps().settings;
@@ -269,35 +282,25 @@ export const createGuildEventsPlugin = (
         if (addedRoles.size === 0 && removedRoles.size === 0) return;
         if (oldMember.partial) await oldMember.fetch();
         if (newMember.partial) await newMember.fetch();
-        const addedRolesList = addedRoles.map((role) => `<@&${role.id}>`).join(', ');
-        const removedRolesList = removedRoles.map((role) => `<@&${role.id}>`).join(', ');
         const addedRoleMentions = addedRoles.map((role) => `<@&${role.id}>`);
         const removedRoleMentions = removedRoles.map((role) => `<@&${role.id}>`);
         if (eventChannel !== undefined) {
-          const embed = new EmbedBuilder()
-            .setColor(EMBED_COLORS.info)
-            .setTitle('Role Update')
-            .setAuthor({
-              name: newMember.user.username,
-              iconURL: newMember.user.displayAvatarURL(),
-            })
-            .addFields(
-              { name: 'user', value: `<@${newMember.user.id}>`, inline: true },
-              {
-                name: 'added roles',
-                value: addedRolesList.length > 0 ? addedRolesList : 'No roles added',
-                inline: true,
+          const view = roleUpdateView(
+            {
+              member: {
+                id: newMember.user.id,
+                name: newMember.user.username,
+                avatarUrl: newMember.user.displayAvatarURL(),
               },
-              {
-                name: 'removed roles',
-                value: removedRolesList.length > 0 ? removedRolesList : 'No roles removed',
-                inline: true,
-              },
-            )
-            .setTimestamp();
-          await safeSendEmbed(eventChannel, embed, logger, guildId, 'guild_member_update');
+              added: [...addedRoles.keys()],
+              removed: [...removedRoles.keys()],
+              at: ctx.clock.now(),
+            },
+            ctx.translator.t.bind(ctx.translator),
+          );
+          await safeSend(eventChannel, view, logger, guildId, 'guild_member_update');
         }
-        // Audit-log line, decoupled from the embed write so a missing
+        // Audit-log line, decoupled from the card write so a missing
         // `event` channel does not suppress the audit trail.
         logGuildEvent(
           logger,
@@ -338,12 +341,10 @@ const fetchPartialMessage = async (
 };
 
 const handleMessageUpdate = async (
-  registry: GuildRegistry,
-  policy: PermissionRankPolicy,
-  logger: Logger | undefined,
+  { registry, policy, logger, settings }: GuildEventsDeps,
+  ctx: Pick<PluginEventContext, 'translator' | 'clock'>,
   oldMessage: Message | PartialMessage,
   newMessage: Message | PartialMessage,
-  settings?: GuildSettingsRuntime,
 ): Promise<void> => {
   // Relevance guards: skip when either content side is missing, identical, or
   // the author / guild is unresolvable. These also filter the partial-message
@@ -358,7 +359,7 @@ const handleMessageUpdate = async (
   if (newMessage.author.bot) return;
 
   // Hydrate partials before recording so the local audit captures full content
-  // even for channels the embed mirror will skip.
+  // even for channels the mirror will skip.
   await fetchPartialMessage(oldMessage, logger, newMessage.guildId);
   await fetchPartialMessage(newMessage, logger, newMessage.guildId);
 
@@ -382,21 +383,18 @@ const handleMessageUpdate = async (
   if (!suppressed) {
     const eventChannel = resolveEventChannel(registry, newMessage.guildId);
     if (eventChannel !== undefined) {
-      const embed = new EmbedBuilder()
-        .setColor(EMBED_COLORS.info)
-        .setTitle('Message Updated')
-        .setAuthor({
-          name: newMessage.author.displayName,
-          iconURL: newMessage.author.displayAvatarURL(),
-        })
-        .addFields(
-          { name: 'author', value: `<@${newMessage.author.id}>`, inline: true },
-          { name: 'channel', value: `<#${newMessage.channel.id}>`, inline: true },
-          { name: 'old message', value: truncate(oldMessage.content), inline: false },
-          { name: 'new message', value: truncate(newMessage.content), inline: false },
-        )
-        .setTimestamp();
-      await safeSendEmbed(eventChannel, embed, logger, newMessage.guildId, 'message_update');
+      const view = messageUpdateView(
+        {
+          author: actorOf(newMessage.author),
+          channelId: newMessage.channel.id,
+          before: oldMessage.content,
+          after: newMessage.content,
+          url: newMessage.url,
+          at: ctx.clock.now(),
+        },
+        ctx.translator.t.bind(ctx.translator),
+      );
+      await safeSend(eventChannel, view, logger, newMessage.guildId, 'message_update');
     }
   }
 
@@ -449,7 +447,7 @@ const cacheMessageAttachments = async (
  * no per-message `messageDelete` for a bulk purge, so without this the
  * cached copies would sit untouched until the TTL sweep removed them.
  *
- * No embed and no message content: a bulk purge carries neither the
+ * No card and no message content: a bulk purge carries neither the
  * hydrated content the mirror would need nor a per-message disclosure
  * decision. What it does emit is one audit line per rescued message, so
  * every file the archive gains is reconcilable against the log rather
@@ -493,6 +491,7 @@ const handleMessageDeleteBulk = async (
 
 const handleMessageDelete = async (
   { registry, policy, logger, cache, settings }: GuildEventsDeps,
+  ctx: Pick<PluginEventContext, 'translator' | 'clock'>,
   message: Message | PartialMessage,
 ): Promise<void> => {
   if (message.guild === null || message.guildId === null) return;
@@ -521,38 +520,24 @@ const handleMessageDelete = async (
       ancestorChannelIdsOf(message.channel, message.guild?.channels.cache),
     );
 
-  const content =
-    message.content === null || message.content === undefined || message.content.length === 0
-      ? 'No content'
-      : truncate(message.content);
-
   if (!suppressed) {
     const eventChannel = resolveEventChannel(registry, message.guildId);
     if (eventChannel !== undefined) {
-      const embed = new EmbedBuilder()
-        .setColor(EMBED_COLORS.neutral)
-        .setTitle('Message Deleted')
-        .setAuthor({
-          name: message.author.displayName,
-          iconURL: message.author.displayAvatarURL(),
-        })
-        .addFields(
-          { name: 'author', value: `<@${message.author.id}>`, inline: true },
-          { name: 'channel', value: `<#${message.channel.id}>`, inline: true },
-          { name: 'message', value: content, inline: false },
-        )
-        .setTimestamp();
-      if (message.attachments.size > 0) {
-        message.attachments.forEach((attachment) => {
-          if (attachment.contentType === null) return;
-          if (attachment.contentType.includes('image')) {
-            embed.setImage(attachment.url);
-          } else {
-            embed.addFields({ name: 'attachment', value: attachment.url, inline: false });
-          }
-        });
-      }
-      await safeSendEmbed(eventChannel, embed, logger, message.guildId, 'message_delete');
+      const view = messageDeleteView(
+        {
+          author: actorOf(message.author),
+          channelId: message.channel.id,
+          content: message.content ?? '',
+          attachments: message.attachments.map((attachment) => ({
+            name: attachment.name,
+            url: attachment.url,
+            contentType: attachment.contentType,
+          })),
+          at: ctx.clock.now(),
+        },
+        ctx.translator.t.bind(ctx.translator),
+      );
+      await safeSend(eventChannel, view, logger, message.guildId, 'message_delete');
     }
   }
 
@@ -582,7 +567,7 @@ const handleMessageDelete = async (
 
 /**
  * Archive a deleted message's attachments — unconditional, regardless of rank,
- * and for every attachment including images the embed separately previews.
+ * and for every attachment including images the card separately previews.
  *
  * The cache comes first and without a network call: Discord purges the CDN
  * object nearly synchronously with the deletion, so a download started here
@@ -658,4 +643,4 @@ const handleGuildCreate = async (
 };
 
 /** Test-only access. Not part of the plugin's public API. */
-export const __test = { safeSendEmbed, handleGuildCreate };
+export const __test = { safeSend, handleGuildCreate };

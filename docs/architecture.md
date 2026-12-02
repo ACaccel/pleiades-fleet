@@ -104,6 +104,7 @@ Text that members author and the bot re-posts carries explicit `allowedMentions`
 - A `/ban_user` vote pings only the guild's `roles.ban_user`, and nobody when it is
   unset; bots cannot be voted on.
 - Giveaway results ping only the winners and the prize owner; the prize text cannot.
+- Guild-event cards (message edits and deletions, role changes) ping nobody.
 - Activity announcements ping only their participants, and a roll call only the
   members it calls (at most 50).
 - An [`/announce`](announcements.md) post pings only its chosen role, through a
@@ -408,7 +409,7 @@ process deletes dated files older than `LOG_RETENTION_DAYS` (default 60; see
 
 User-facing strings use aligned English and Traditional Chinese
 [catalogs](../src/i18n/locales/). CI scans handlers, plugins, application, bot and
-infra for CJK literals; the guild-event mirror is an English operator audit surface. See
+infra for CJK literals; the guild-event mirror renders in the guild's language. See
 [Adding a command](contributing/adding-a-command.md).
 
 ## Privacy-aware data commands

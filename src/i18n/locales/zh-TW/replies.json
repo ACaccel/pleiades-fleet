@@ -1652,5 +1652,30 @@
       "pick": "選擇一則公告",
       "line": "`{{index}}.` {{status}}・{{time}}・{{channel}}・{{title}}・{{author}}"
     }
+  },
+  "guild_events": {
+    "actor": "**{{name}}** · {{mention}}",
+    "channel": "頻道：{{channel}}",
+    "none": "無",
+    "list_separator": "、",
+    "more_one": "還有 {{count}} 個",
+    "more_other": "還有 {{count}} 個",
+    "no_content": "（沒有文字）",
+    "role_update": {
+      "title": "身分組變更",
+      "added": "新增",
+      "removed": "移除"
+    },
+    "message_update": {
+      "title": "訊息已編輯",
+      "before": "編輯前",
+      "after": "編輯後",
+      "jump": "前往訊息"
+    },
+    "message_delete": {
+      "title": "訊息已刪除",
+      "content": "內容",
+      "files": "檔案"
+    }
   }
 }

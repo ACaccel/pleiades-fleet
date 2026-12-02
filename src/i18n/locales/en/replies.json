@@ -1652,5 +1652,30 @@
       "pick": "Choose an announcement",
       "line": "`{{index}}.` {{status}} · {{time}} · {{channel}} · {{title}} · {{author}}"
     }
+  },
+  "guild_events": {
+    "actor": "**{{name}}** · {{mention}}",
+    "channel": "Channel: {{channel}}",
+    "none": "None",
+    "list_separator": ", ",
+    "more_one": "and {{count}} more",
+    "more_other": "and {{count}} more",
+    "no_content": "(no text)",
+    "role_update": {
+      "title": "Roles updated",
+      "added": "Added",
+      "removed": "Removed"
+    },
+    "message_update": {
+      "title": "Message edited",
+      "before": "Before",
+      "after": "After",
+      "jump": "Go to message"
+    },
+    "message_delete": {
+      "title": "Message deleted",
+      "content": "Content",
+      "files": "Files"
+    }
   }
 }

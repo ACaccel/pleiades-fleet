@@ -17,7 +17,14 @@ vi.mock('../../../src/infra/discord', async (importOriginal) => ({
   archiveDeletedAttachments: vi.fn(async () => undefined),
 }));
 
-import { Collection, EmbedBuilder, type Channel, type Message, type TextChannel } from 'discord.js';
+import {
+  Collection,
+  ComponentType,
+  MessageFlags,
+  type Channel,
+  type Message,
+  type TextChannel,
+} from 'discord.js';
 import { logGuildEvent } from '@core/logger';
 import { archiveDeletedAttachments } from '../../../src/infra/discord';
 import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
@@ -34,6 +41,8 @@ import { buildSendableChannel } from '../../fixtures/discord/channel-builder';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import { buildMessage } from '../../fixtures/discord/message-builder';
 import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
+import { messageUpdateView, type EventPayload } from '../../../src/plugins/guild-events/views';
+import { ofType, texts, topLevel } from '../../helpers/v2-message';
 
 describe('createGuildEventsPlugin', () => {
   it('declares its event subscriptions (config block optional)', () => {
@@ -59,20 +68,32 @@ describe('createGuildEventsPlugin', () => {
   });
 });
 
-describe('safeSendEmbed', () => {
+const card = (): EventPayload =>
+  messageUpdateView(
+    {
+      author: { id: 'u1', name: 'User', avatarUrl: 'https://example.test/a.png' },
+      channelId: 'c1',
+      before: 'a',
+      after: 'b',
+      url: 'https://discord.com/channels/g1/c1/m1',
+      at: 0,
+    },
+    (key) => key,
+  );
+
+describe('safeSend', () => {
   it('swallows channel.send rejections so the caller can keep running its audit-log side effects', async () => {
     const fakeChannel = {
       send: vi.fn(async () => {
         throw new Error('Missing Permissions');
       }),
     } as unknown as TextChannel;
-    const embed = new EmbedBuilder().setTitle('x');
     // Should NOT throw — that is the contract this regression test
     // protects: a Discord-side rejection here must not abort the
     // surrounding handler before its guildLogger / attachmentLogger
     // call sites run.
     await expect(
-      guildEventsTest.safeSendEmbed(fakeChannel, embed, undefined, 'guild-1', 'message_update'),
+      guildEventsTest.safeSend(fakeChannel, card(), undefined, 'guild-1', 'message_update'),
     ).resolves.toBeUndefined();
     expect(fakeChannel.send).toHaveBeenCalledTimes(1);
   });
@@ -81,8 +102,7 @@ describe('safeSendEmbed', () => {
     const fakeChannel = {
       send: vi.fn(async () => undefined),
     } as unknown as TextChannel;
-    const embed = new EmbedBuilder().setTitle('x');
-    await guildEventsTest.safeSendEmbed(fakeChannel, embed, undefined, 'guild-1', 'message_delete');
+    await guildEventsTest.safeSend(fakeChannel, card(), undefined, 'guild-1', 'message_delete');
     expect(fakeChannel.send).toHaveBeenCalledTimes(1);
   });
 });
@@ -190,6 +210,7 @@ describe('guild-events disclosure gating by permission_rank', () => {
       content,
       guild: { id: 'g1', name: 'Guild', channels: { cache: lookup } },
       channel: { id: channelId, parentId },
+      url: `https://discord.com/channels/g1/${channelId}/m1`,
     });
 
   type AttachmentStub = { id: string; name: string; url: string; contentType: string | null };
@@ -252,12 +273,19 @@ describe('guild-events disclosure gating by permission_rank', () => {
     vi.clearAllMocks();
   });
 
-  it('mirrors a message edit in a rank-0 (public) channel — embed AND audit fire', async () => {
+  it('mirrors a message edit in a rank-0 (public) channel — card AND audit fire', async () => {
     const { channel, send } = buildSendableChannel();
     await fireUpdate('public', channel);
     expect(send).toHaveBeenCalledTimes(1);
-    const payload = send.mock.calls[0]?.[0] as { embeds: EmbedBuilder[] };
-    expect(payload.embeds[0]?.toJSON().color).toBe(0x5865f2);
+    const payload = send.mock.calls[0]?.[0] as EventPayload;
+    expect(payload.flags).toBe(MessageFlags.IsComponentsV2);
+    expect(payload.allowedMentions).toEqual({ parse: [] });
+    const components = topLevel(payload);
+    expect(components[0]?.accent_color).toBe(0x5865f2);
+    expect(texts(components)).toContain('**replies:guild_events.message_update.before**\n> old');
+    expect(ofType(components, ComponentType.Button)[0]?.url).toBe(
+      'https://discord.com/channels/g1/public/m1',
+    );
     expect(logGuildEvent).toHaveBeenCalledTimes(1);
   });
 
@@ -292,12 +320,72 @@ describe('guild-events disclosure gating by permission_rank', () => {
     expect(logGuildEvent).toHaveBeenCalledTimes(1);
   });
 
-  it('mirrors a message delete in a rank-0 channel — embed AND audit fire', async () => {
+  it('mirrors a message delete in a rank-0 channel — card AND audit fire', async () => {
     const { channel, send } = buildSendableChannel();
     await fireDelete('public', channel);
     expect(send).toHaveBeenCalledTimes(1);
-    const payload = send.mock.calls[0]?.[0] as { embeds: EmbedBuilder[] };
-    expect(payload.embeds[0]?.toJSON().color).toBe(0x99aab5);
+    const payload = send.mock.calls[0]?.[0] as EventPayload;
+    expect(payload.flags).toBe(MessageFlags.IsComponentsV2);
+    expect(payload.allowedMentions).toEqual({ parse: [] });
+    expect(topLevel(payload)[0]?.accent_color).toBe(0x99aab5);
+    expect(logGuildEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows every image of a mirrored delete in one gallery and archives them all', async () => {
+    const { channel, send } = buildSendableChannel();
+    const { plugin, ctx } = await initedPlugin(registryWith(channel), policy);
+    const handler = plugin.events?.messageDelete;
+    if (handler === undefined) throw new Error('no messageDelete handler');
+    const attachments: AttachmentStub[] = [
+      { id: 'a1', name: 'one.png', url: 'https://cdn.test/one.png', contentType: 'image/png' },
+      { id: 'a2', name: 'two.jpg', url: 'https://cdn.test/two.jpg', contentType: 'image/jpeg' },
+      {
+        id: 'a3',
+        name: 'doc.pdf',
+        url: 'https://cdn.test/doc.pdf',
+        contentType: 'application/pdf',
+      },
+    ];
+    await handler(
+      ctx,
+      messageWithAttachments('public', 'gone', attachments) as Parameters<typeof handler>[1],
+    );
+    const components = topLevel(send.mock.calls[0]?.[0] as EventPayload);
+    expect(
+      ofType(components, ComponentType.MediaGallery)[0]?.items?.map((item) => item.media.url),
+    ).toEqual(['https://cdn.test/one.png', 'https://cdn.test/two.jpg']);
+    expect(texts(components).join('\n')).toContain('[doc.pdf](https://cdn.test/doc.pdf)');
+    expect(archiveDeletedAttachments).toHaveBeenCalledTimes(1);
+  });
+
+  it('mirrors a role change as a card whose role mentions never ping', async () => {
+    const { channel, send } = buildSendableChannel();
+    const { plugin, ctx } = await initedPlugin(registryWith(channel), policy);
+    const handler = plugin.events?.guildMemberUpdate;
+    if (handler === undefined) throw new Error('no guildMemberUpdate handler');
+    const roles = (ids: string[]) => new Collection(ids.map((id) => [id, { id }]));
+    const user = {
+      id: 'u1',
+      username: 'user',
+      displayAvatarURL: () => 'https://example.test/a.png',
+    };
+    const guild = { id: 'g1', name: 'Guild' };
+    const member = (ids: string[]) => ({
+      partial: false,
+      user,
+      guild,
+      roles: { cache: roles(ids) },
+    });
+    await handler(
+      ctx,
+      member(['r1', 'r2']) as unknown as Parameters<typeof handler>[1],
+      member(['r2', 'r3']) as unknown as Parameters<typeof handler>[2],
+    );
+    const payload = send.mock.calls[0]?.[0] as EventPayload;
+    expect(payload.allowedMentions).toEqual({ parse: [] });
+    const lines = texts(topLevel(payload));
+    expect(lines).toContain('**replies:guild_events.role_update.added**\n<@&r3>');
+    expect(lines).toContain('**replies:guild_events.role_update.removed**\n<@&r1>');
     expect(logGuildEvent).toHaveBeenCalledTimes(1);
   });
 
