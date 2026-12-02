@@ -7,6 +7,10 @@ import { requireGuildRepos } from '../../require-guild-repos';
 
 import { effectiveModel, parseAiPolicy } from '../../../application/ai/policy';
 import { replyForError } from '../../../infra/discord/reply-for-error';
+import { v2Edit } from '../../../infra/discord/v2';
+import { bindTranslator } from '../../../core/i18n';
+import { aiSettingsContainer } from '../ai-shared/settings-view';
+
 export default class ai_status extends Command {
   constructor() {
     super();
@@ -38,36 +42,20 @@ export default class ai_status extends Command {
         return;
       }
 
-      // Truncate system prompt to keep total reply well under Discord's 2000-char limit.
-      const PROMPT_PREVIEW_MAX = 1500;
-      const t = (key: string, params?: Record<string, string | number>): string =>
-        bot.translator?.t(key, params) ?? '';
-      const promptDisplay = doc.system_prompt
-        ? doc.system_prompt.length > PROMPT_PREVIEW_MAX
-          ? t('replies:ai_status.system_prompt_preview', {
-              preview: doc.system_prompt.slice(0, PROMPT_PREVIEW_MAX),
-              length: doc.system_prompt.length,
-            })
-          : `\`${doc.system_prompt}\``
-        : t('replies:ai_status.system_prompt_not_set');
-      const lines = [
-        `**Provider:** \`${doc.provider}\``,
-        `**Model:** \`${doc.model}\``,
-        `**Temperature:** \`${doc.temperature}\``,
-        t('replies:ai_status.web_search_status', {
-          value: t(
-            doc.web_search ? 'replies:ai_settings.toggle_on' : 'replies:ai_settings.toggle_off',
-          ),
-        }),
-        `**System Prompt:** ${promptDisplay}`,
-      ];
+      const t = bindTranslator(bot.translator);
       const used = effectiveModel(parseAiPolicy(bot.config), doc);
-      if (used.fellBack && !bot.isAdmin(userId)) {
-        lines.push(
-          t('replies:ai_status.model_fallback', { provider: used.provider, model: used.model }),
-        );
-      }
-      await interaction.editReply({ content: lines.join('\n') });
+      await interaction.editReply(
+        v2Edit([
+          aiSettingsContainer(t, doc, {
+            heading: t('replies:ai_status.title'),
+            userId,
+            // Admins are exempt from the allowlist, so their choice never falls back.
+            ...(used.fellBack && !bot.isAdmin(userId)
+              ? { fallback: { provider: used.provider, model: used.model } }
+              : {}),
+          }),
+        ]),
+      );
     } catch (err) {
       await replyForError(interaction, bot, err, 'replies:ai_status.failed', interaction.guildId);
     }

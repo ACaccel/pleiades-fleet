@@ -82,12 +82,17 @@
   },
   "ai_whitelist": {
     "empty": "The whitelist is currently empty.",
-    "header": "**AI whitelist ({{count}} users):**",
     "already_in": "{{user}} is already on the whitelist.",
     "added": "Added {{user}} to the whitelist (default provider: {{provider}}).",
     "not_in": "{{user}} is not on the whitelist.",
     "removed": "Removed {{user}} from the whitelist.",
-    "failed": "Hmm... the whitelist operation failed. Give it another try later! (error code: {{traceId}})"
+    "failed": "Hmm... the whitelist operation failed. Give it another try later! (error code: {{traceId}})",
+    "title_one": "AI whitelist · {{count}} user",
+    "title_other": "AI whitelist · {{count}} users",
+    "remove": "Remove",
+    "confirm_remove": "Confirm removal",
+    "confirm_hint": "Removing also deletes this member's AI settings. Press Confirm removal to proceed.",
+    "stale": "This panel is out of date. Run `/ai whitelist list` again."
   },
   "ai_settings": {
     "modal_id_error": "Modal identification error. Please run /ai settings again.",
@@ -105,20 +110,22 @@
     "label_web_search": "Web Search",
     "label_system_prompt": "System Prompt",
     "temperature_placeholder": "0.0 – 2.0",
-    "system_prompt_not_set": "(not set)",
-    "updated_header": "✅ AI settings updated:",
-    "modal_system_prompt_preview": "\n```\n{{preview}}\n…({{length}} characters total, truncated)\n```",
-    "web_search_status": "• Web Search: {{value}}",
     "failed": "Hmm... updating the AI settings failed. Give it another try later! (error code: {{traceId}})",
     "provider_not_allowed": "`{{provider}}` is not available to members; pick another provider.",
-    "model_not_allowed": "Model `{{model}}` is not available; reopen the settings to choose another."
+    "model_not_allowed": "Model `{{model}}` is not available; reopen the settings to choose another.",
+    "updated_title": "✅ AI settings updated"
   },
   "ai_status": {
-    "system_prompt_preview": "`{{preview}}…` ({{length}} characters total, truncated)",
     "system_prompt_not_set": "(not set)",
     "web_search_status": "**Web Search:** {{value}}",
     "failed": "Hmm... reading the AI settings failed. Give it another try later! (error code: {{traceId}})",
-    "model_fallback": "⚠️ Your chosen model is not available, so chats use `{{provider}}` / `{{model}}`."
+    "model_fallback": "⚠️ Your chosen model is not available, so chats use `{{provider}}` / `{{model}}`.",
+    "title": "AI settings",
+    "system_prompt_truncated": "Showing the first {{shown}} of {{length}} characters.",
+    "show_full_prompt": "Show full prompt",
+    "full_prompt_title": "System prompt",
+    "full_prompt_attached": "The prompt is long; the full text is attached.",
+    "prompt_not_yours": "Only the member these settings belong to can view the full prompt."
   },
   "ban_user": {
     "cannot_get_votes": "Could not get the vote count.",

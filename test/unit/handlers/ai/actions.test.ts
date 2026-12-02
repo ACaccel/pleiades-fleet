@@ -5,7 +5,7 @@
  * (The non-admin refusal of the whitelist edits is pinned by
  * `grouped-ai-thread-traffic.test.ts`.)
  */
-import { MessageFlags } from 'discord.js';
+import { ComponentType, MessageFlags } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
 import AiStatus from '../../../../src/handlers/commands/ai_status/action';
@@ -19,6 +19,7 @@ import {
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
+import { expectV2Payload, ofType, texts, topLevel } from '../../../helpers/v2-message';
 
 const GUILD_ID = 'g-1';
 
@@ -88,46 +89,69 @@ const run = async (
     bot,
   );
   expect(sink.defers).toEqual([{ flags: MessageFlags.Ephemeral }]);
-  return { store, content: sink.editReplies[0]?.content ?? '' };
+  const edit = sink.editReplies[0];
+  return {
+    store,
+    edit,
+    content: edit?.content ?? '',
+    text: edit?.components === undefined ? '' : texts(topLevel(edit)).join('\n'),
+  };
 };
 
 describe('/ai status', () => {
-  it("shows the member's own settings", async () => {
-    const { content } = await run(AiStatus, {
+  it("shows the member's own settings in one V2 container", async () => {
+    const { edit, text } = await run(AiStatus, {
       userId: 'member',
       stored: { member: setting({ web_search: true }) },
     });
 
-    expect(content.split('\n')).toEqual([
+    expect(edit).toMatchObject({
+      content: '',
+      embeds: [],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    expectV2Payload({ ...edit, content: undefined, embeds: undefined });
+    expect(text.split('\n')).toEqual([
+      '## replies:ai_status.title',
       '**Provider:** `openai`',
       '**Model:** `gpt-5-nano`',
       '**Temperature:** `0.7`',
       'replies:ai_status.web_search_status:{"value":"replies:ai_settings.toggle_on"}',
-      '**System Prompt:** `Be brief.`',
+      '**System Prompt:**',
+      '```',
+      'Be brief.',
+      '```',
     ]);
   });
 
   it('says when no system prompt is set', async () => {
-    const { content } = await run(AiStatus, {
+    const { text } = await run(AiStatus, {
       userId: 'member',
       stored: { member: setting({ system_prompt: '' }) },
     });
 
-    expect(content).toContain('replies:ai_settings.toggle_off');
-    expect(content).toContain('**System Prompt:** replies:ai_status.system_prompt_not_set');
+    expect(text).toContain('replies:ai_settings.toggle_off');
+    expect(text).toContain('**System Prompt:**\nreplies:ai_status.system_prompt_not_set');
   });
 
-  it('previews a long system prompt so the reply stays within Discord limits', async () => {
+  it('previews a long system prompt with a button for the full text', async () => {
     const prompt = 'p'.repeat(1600);
-    const { content } = await run(AiStatus, {
+    const { edit, text } = await run(AiStatus, {
       userId: 'member',
       stored: { member: setting({ system_prompt: prompt }) },
     });
 
-    expect(content).toContain(
-      `replies:ai_status.system_prompt_preview:{"preview":"${'p'.repeat(1500)}","length":1600}`,
+    expect(text).toContain(`${'p'.repeat(1000)}…`);
+    expect(text).not.toContain('p'.repeat(1001));
+    expect(text).toContain(
+      '-# replies:ai_status.system_prompt_truncated:{"shown":1000,"length":1600}',
     );
-    expect(content).not.toContain('p'.repeat(1501));
+    const [button] = ofType(topLevel(edit!), ComponentType.Button);
+    expect(button).toMatchObject({
+      custom_id: 'ai_prompt|member',
+      label: 'replies:ai_status.show_full_prompt',
+    });
   });
 
   describe('with a model policy that no longer allows the stored model', () => {
@@ -139,19 +163,19 @@ describe('/ai status', () => {
     const fallback = 'replies:ai_status.model_fallback:{"provider":"xai","model":"grok-a"}';
 
     it('tells a member which model their chats actually use', async () => {
-      const { content } = await run(AiStatus, {
+      const { text } = await run(AiStatus, {
         userId: 'member',
         config,
         stored: { member: setting() },
       });
 
-      expect(content.split('\n').at(-1)).toBe(fallback);
+      expect(text).toContain(`**Model:** \`gpt-5-nano\`\n-# ${fallback}`);
     });
 
     it('leaves the notice out for an admin, whose choice is not restricted', async () => {
-      const { content } = await run(AiStatus, { config, stored: { admin: setting() } });
+      const { text } = await run(AiStatus, { config, stored: { admin: setting() } });
 
-      expect(content).not.toContain('model_fallback');
+      expect(text).not.toContain('model_fallback');
     });
   });
 

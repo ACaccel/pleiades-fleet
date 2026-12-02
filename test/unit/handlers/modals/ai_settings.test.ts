@@ -9,6 +9,7 @@
  * The success path is pinned on what lands in the repo, not on the
  * confirmation text.
  */
+import { ComponentType, MessageFlags } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import ai_settings_modal from '../../../../src/handlers/modals/ai_settings';
@@ -17,6 +18,7 @@ import { databaseErrorFrom } from '../../../../src/persistence/error-translator'
 import type { Repos } from '../../../../src/persistence/repositories';
 import { buildFakeBot } from '../../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../../fixtures/discord/guild-builder';
+import { ofType, texts, topLevel } from '../../../helpers/v2-message';
 import {
   buildModalSubmitInteraction,
   newInteractionSink,
@@ -142,6 +144,24 @@ describe('ai_settings modal', () => {
       web_search: true,
       system_prompt: 'be terse',
     });
+  });
+
+  it('confirms the saved settings in a private V2 container', async () => {
+    const { sink } = await run({ systemPrompt: 'q'.repeat(1200) });
+
+    expect(sink.replies).toHaveLength(1);
+    const [reply] = sink.replies;
+    expect(reply?.flags).toBe(MessageFlags.Ephemeral | MessageFlags.IsComponentsV2);
+    expect(reply?.allowedMentions).toEqual({ parse: [] });
+    const components = topLevel(reply!);
+    const text = texts(components).join('\n');
+    expect(text).toContain('## replies:ai_settings.updated_title');
+    expect(text).toContain('**Model:** `gpt-4o`');
+    // A long prompt is previewed with a button for the rest, never cut silently.
+    expect(text).toContain(`${'q'.repeat(1000)}…`);
+    expect(ofType(components, ComponentType.Button)).toEqual([
+      expect.objectContaining({ custom_id: `ai_prompt|${USER_ID}` }),
+    ]);
   });
 
   it('stores web_search as false when the toggle came back off', async () => {

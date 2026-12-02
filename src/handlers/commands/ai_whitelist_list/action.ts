@@ -6,7 +6,8 @@ import { Command } from '../command';
 import { requireGuildRepos } from '../../require-guild-repos';
 
 import { replyForError } from '../../../infra/discord/reply-for-error';
-import { sendPagedEphemeralReply } from '../../../infra/discord/send-paged-reply';
+import { bindTranslator } from '../../../core/i18n';
+import { aiWhitelistPanel } from '../ai-shared/whitelist-view';
 export default class ai_whitelist_list extends Command {
   constructor() {
     super();
@@ -34,40 +35,9 @@ export default class ai_whitelist_list extends Command {
       // A repo `err` is re-thrown into the surrounding catch.
       const docsResult = await repos.userApiSetting.listAll();
       if (!docsResult.ok) throw docsResult.error;
-      const docs = docsResult.value;
-      if (docs.length === 0) {
-        await interaction.editReply({
-          content: bot.translator?.t('replies:ai_whitelist.empty') ?? '',
-        });
-        return;
-      }
-
-      const header = bot.translator?.t('replies:ai_whitelist.header', { count: docs.length }) ?? '';
-      const lines = docs.map((d) => `<@${d.userId}> — \`${d.provider}\` / \`${d.model}\``);
-
-      // Build pages that stay within Discord's 2000-character limit.
-      const MAX = 2000;
-      const pages: string[] = [];
-      let current = header;
-      for (const line of lines) {
-        const next = `${current}\n${line}`;
-        if (next.length > MAX) {
-          pages.push(current);
-          current = line;
-        } else {
-          current = next;
-        }
-      }
-      pages.push(current);
-
-      // Each page is delivered independently: a rejected follow-up used
-      // to escape to the catch below, where `replyForError` overwrote
-      // page 1 with the error line.
-      await sendPagedEphemeralReply(interaction, pages, {
-        logger: bot.logger,
-        partialNotice: (failed) =>
-          bot.translator?.t('replies:common.pages_failed', { count: failed }) ?? '',
-      });
+      await interaction.editReply(
+        aiWhitelistPanel(bindTranslator(bot.translator), docsResult.value, 0),
+      );
     } catch (err) {
       await replyForError(
         interaction,

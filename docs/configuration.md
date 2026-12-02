@@ -231,6 +231,14 @@ configured default without changing the saved settings; `/ai status` reports
 that fallback. Bot admins can choose any catalog model and bypass the model
 restriction and usage limits, but still require an AI whitelist entry.
 
+`/ai status` and the saved-settings confirmation are one private container with
+the provider and model, the parameters and the system prompt. A prompt over 1,000
+characters shows its opening with **Show full prompt**, which sends the whole
+prompt privately to its owner (as a text file when it exceeds the message limit).
+`/ai whitelist list` shows ten members per page, paged in place, with **Remove**
+beside each; removing deletes the member's settings, so it asks once more in
+place, and every press rechecks the `admin` list.
+
 | `ai.rateLimit` field | Default | Valid values     |
 | -------------------- | ------- | ---------------- |
 | `perUserPerHour`     | `30`    | Positive integer |

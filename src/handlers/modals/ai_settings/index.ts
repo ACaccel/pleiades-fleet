@@ -8,6 +8,10 @@ import { requireGuildRepos } from '../../require-guild-repos';
 import { isModelAllowed, parseAiPolicy } from '../../../application/ai/policy';
 
 import { replyForError } from '../../../infra/discord/reply-for-error';
+import { v2Message } from '../../../infra/discord/v2';
+import { bindTranslator } from '../../../core/i18n';
+import { aiSettingsContainer } from '../../commands/ai-shared/settings-view';
+
 const VALID_PROVIDERS: ReadonlySet<LLMProviderName> = new Set([
   'xai',
   'openai',
@@ -95,33 +99,22 @@ export default class ai_settings_modal extends ModalHandler {
       return;
     }
 
-    // Show the full system prompt. Cap below Discord's 2000-char message
-    // limit so the surrounding bullet lines still fit; truncate with an
-    // explicit marker rather than silently dropping the tail.
-    const PROMPT_DISPLAY_MAX = 1700;
-    const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(key, params) ?? '';
-    const promptDisplay = systemPrompt
-      ? systemPrompt.length > PROMPT_DISPLAY_MAX
-        ? t('replies:ai_settings.modal_system_prompt_preview', {
-            preview: systemPrompt.slice(0, PROMPT_DISPLAY_MAX),
-            length: systemPrompt.length,
-          })
-        : `\n\`\`\`\n${systemPrompt}\n\`\`\``
-      : t('replies:ai_settings.system_prompt_not_set');
-    const webSearchLabel = t(
-      webSearchValue === 'on' ? 'replies:ai_settings.toggle_on' : 'replies:ai_settings.toggle_off',
-    );
+    const t = bindTranslator(bot.translator);
     await interaction.reply({
-      content: [
-        t('replies:ai_settings.updated_header'),
-        `• Provider: \`${provider}\``,
-        `• Model: \`${model}\``,
-        `• Temperature: \`${temperature}\``,
-        t('replies:ai_settings.web_search_status', { value: webSearchLabel }),
-        `• System Prompt: ${promptDisplay}`,
-      ].join('\n'),
-      flags: MessageFlags.Ephemeral,
+      ...v2Message([
+        aiSettingsContainer(
+          t,
+          {
+            provider,
+            model,
+            temperature,
+            web_search: webSearchValue === 'on',
+            system_prompt: systemPrompt,
+          },
+          { heading: t('replies:ai_settings.updated_title'), userId },
+        ),
+      ]),
+      flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
     });
   }
 }

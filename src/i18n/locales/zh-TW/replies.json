@@ -82,12 +82,17 @@
   },
   "ai_whitelist": {
     "empty": "白名單目前為空。",
-    "header": "**AI 白名單({{count}} 位用戶):**",
     "already_in": "{{user}} 已在白名單中。",
     "added": "已將 {{user}} 加入白名單(預設 provider: {{provider}})。",
     "not_in": "{{user}} 不在白名單中。",
     "removed": "已將 {{user}} 從白名單移除。",
-    "failed": "唔...白名單操作失敗了,稍後再試一次看看吧!(錯誤代碼:{{traceId}})"
+    "failed": "唔...白名單操作失敗了,稍後再試一次看看吧!(錯誤代碼:{{traceId}})",
+    "title_one": "AI 白名單 · {{count}} 位用戶",
+    "title_other": "AI 白名單 · {{count}} 位用戶",
+    "remove": "移除",
+    "confirm_remove": "確認移除",
+    "confirm_hint": "移除會一併刪除這位成員的 AI 設定，請再按一次「確認移除」。",
+    "stale": "這個面板已過期，請重新執行 `/ai whitelist list`。"
   },
   "ai_settings": {
     "modal_id_error": "Modal 識別錯誤,請重新執行 /ai settings。",
@@ -105,20 +110,22 @@
     "label_web_search": "網頁搜尋",
     "label_system_prompt": "系統提示詞",
     "temperature_placeholder": "0.0 – 2.0",
-    "system_prompt_not_set": "(未設定)",
-    "updated_header": "✅ AI 設定已更新:",
-    "modal_system_prompt_preview": "\n```\n{{preview}}\n…(共 {{length}} 字,已截斷)\n```",
-    "web_search_status": "• Web Search: {{value}}",
     "failed": "唔...AI 設定更新失敗了,稍後再試一次看看吧!(錯誤代碼:{{traceId}})",
     "provider_not_allowed": "`{{provider}}` 沒有開放給一般成員使用,請改選其他 provider",
-    "model_not_allowed": "模型 `{{model}}` 沒有開放使用,請重新開啟設定選擇"
+    "model_not_allowed": "模型 `{{model}}` 沒有開放使用,請重新開啟設定選擇",
+    "updated_title": "✅ AI 設定已更新"
   },
   "ai_status": {
-    "system_prompt_preview": "`{{preview}}…`(共 {{length}} 字,已截斷)",
     "system_prompt_not_set": "(未設定)",
     "web_search_status": "**Web Search:** {{value}}",
     "failed": "唔...讀取 AI 設定失敗了,稍後再試一次看看吧!(錯誤代碼:{{traceId}})",
-    "model_fallback": "⚠️ 你選的模型目前沒有開放,對話會改用 `{{provider}}` / `{{model}}`"
+    "model_fallback": "⚠️ 你選的模型目前沒有開放,對話會改用 `{{provider}}` / `{{model}}`",
+    "title": "AI 設定",
+    "system_prompt_truncated": "只顯示前 {{shown}} 字，共 {{length}} 字。",
+    "show_full_prompt": "顯示完整內容",
+    "full_prompt_title": "系統提示詞",
+    "full_prompt_attached": "提示詞較長，完整內容在附件中。",
+    "prompt_not_yours": "只有這份設定的主人可以查看完整提示詞。"
   },
   "ban_user": {
     "cannot_get_votes": "無法取得投票數",
