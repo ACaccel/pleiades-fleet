@@ -49,6 +49,7 @@ Tomori 與 Nijika 會在讀取時升級已儲存的設定，並保留修訂與�
 
 ## 執行環境
 
-`.nvmrc` 在 `.runtime/` 下固定使用官方 Node.js 24.22.1 與 npm 10.9.2；Conda 現在只在 `.conda-fonts/` 提供字型。請執行一次 `bash scripts/setup-env.sh`。部署改用 [LCM release](ops/deploy.zh-TW.md)，不再使用 checkout。
+`.nvmrc` 在 `.runtime/` 下固定使用官方 Node.js 24.22.1 與 npm 10.9.2。請執行一次 `bash scripts/setup-env.sh`。部署改用 [LCM release](ops/deploy.zh-TW.md)，不再使用 checkout。
 
 - **編譯後的 release。** `npm run build:release` 會對 `src/` 做型別檢查並編譯到 `.release/dist/`，launcher 改執行這份 JavaScript（載入約 1 秒、200 MB，原本約 6 秒、660 MB）。`ts-node`、`typescript` 與 `tsconfig-paths` 只剩開發用相依套件。`npm run build:check` 取代 `typecheck:emit`，且不再寫出 `dist/`；請刪除 checkout 中殘留的 `dist/`。
+- **字型不再需要 Conda。** Setup 會把圖表字型下載到 `.fonts/`，不再需要 Conda（`CONDA_EXE` 與 `PLEIADES_CONDA_PREFIX` 不再使用）。請重新執行 setup，再刪除 `.conda-fonts/`。Setup 也會移除先前為其他版本安裝在 `.runtime/` 的 runtime。LCM 的 `fonts` 輸入不變。

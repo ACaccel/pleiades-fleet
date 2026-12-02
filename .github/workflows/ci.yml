@@ -49,6 +49,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/npm-install
+        with:
+          fonts: 'true'
       - name: Run coverage and record per-project test counts
         shell: bash
         run: |
@@ -74,6 +76,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/npm-install
+        with:
+          fonts: 'true'
       - run: npm run build:release
 
   security:

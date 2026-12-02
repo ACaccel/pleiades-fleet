@@ -172,7 +172,7 @@ data. Invariants: [`src/plugins/message-backup/AGENTS.md`](../src/plugins/messag
 ## Deployment boundary
 
 The launcher ([`scripts/runtime.mjs`](../scripts/runtime.mjs)) selects the exact
-official Node.js in `.nvmrc`; Conda provides fonts only. LCM builds one read-only
+official Node.js in `.nvmrc` and the pinned chart fonts in `.fonts/`. LCM builds one read-only
 release with `npm run build:release` and runs it through
 [`bin/start.cjs`](../bin/start.cjs); configuration, data and logs come from the
 environment. Running bots hold no repository credentials. See

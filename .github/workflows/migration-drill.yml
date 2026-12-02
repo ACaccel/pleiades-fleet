@@ -48,6 +48,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/npm-install
+        with:
+          conda: 'true'
       - name: Provision the pinned MongoDB runtime
         shell: bash
         run: CONDA_EXE="$CONDA/bin/conda" bash scripts/setup-mongo.sh "$RUNNER_TEMP/mongodb"

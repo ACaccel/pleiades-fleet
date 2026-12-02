@@ -8,8 +8,8 @@
  * enough for the compiler.
  *
  * Fonts come from `$LCM_INPUTS_DIR/fonts` when that variable is set; otherwise
- * from `$PLEIADES_FONT_DIR`, `$PLEIADES_CONDA_PREFIX/fonts` or `.conda-fonts/fonts`
- * (local development).
+ * from `$PLEIADES_FONT_DIR`, `.fonts` (written by `scripts/setup-fonts.mjs`) or a
+ * checkout's older `.conda-fonts/fonts`.
  */
 import { spawn } from 'node:child_process';
 import {
@@ -68,7 +68,8 @@ async function fontSource() {
     ? [join(process.env.LCM_INPUTS_DIR, 'fonts')]
     : [
         process.env.PLEIADES_FONT_DIR,
-        join(process.env.PLEIADES_CONDA_PREFIX ?? join(root, '.conda-fonts'), 'fonts'),
+        join(root, '.fonts'),
+        join(root, '.conda-fonts', 'fonts'),
       ].filter(Boolean);
   for (const candidate of candidates) {
     if (!isAbsolute(candidate)) throw new Error(`Font directory must be absolute: ${candidate}`);

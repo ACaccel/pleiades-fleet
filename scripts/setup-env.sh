@@ -1,23 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-project_prefix="${PLEIADES_CONDA_PREFIX:-$project_root/.conda-fonts}"
-if [[ "$project_prefix" != /* ]]; then
-  echo 'PLEIADES_CONDA_PREFIX must be an absolute path.' >&2
-  exit 1
-fi
-# Never prune Node from a legacy Conda environment that older checkouts may still use.
-if [[ -e "$project_prefix/bin/node" ]]; then
-  echo 'The selected Conda prefix contains Node.js. Select a new fonts-only PLEIADES_CONDA_PREFIX.' >&2
-  exit 1
-fi
 if [[ -n "${PLEIADES_NODE_PREFIX:-}" ]]; then
   echo 'Unset PLEIADES_NODE_PREFIX during setup; setup creates a versioned runtime under .runtime.' >&2
   exit 1
 fi
-conda_command="${CONDA_EXE:-$(command -v conda || true)}"
-if [[ -z "$conda_command" || ! -x "$conda_command" ]]; then
-  echo 'Conda is required. Set CONDA_EXE to the Conda executable and retry.' >&2
+if [[ -n "${PLEIADES_FONT_DIR:-}" && "$PLEIADES_FONT_DIR" != /* ]]; then
+  echo 'PLEIADES_FONT_DIR must be an absolute path.' >&2
   exit 1
 fi
 bootstrap_node="$(command -v node || true)"
@@ -25,15 +14,10 @@ if [[ -z "$bootstrap_node" ]]; then
   echo 'An existing Node.js with built-in fetch is required to bootstrap the official runtime.' >&2
   exit 1
 fi
-if [[ -d "$project_prefix/conda-meta" ]]; then
-  "$conda_command" env update --prefix "$project_prefix" --file "$project_root/environment.yml" --prune
-else
-  "$conda_command" env create --prefix "$project_prefix" --file "$project_root/environment.yml" --yes
-fi
-export PLEIADES_CONDA_PREFIX="$project_prefix"
-export PLEIADES_FONT_DIR="$project_prefix/fonts"
 unset NODE_PATH npm_config_prefix NPM_CONFIG_PREFIX
 cd "$project_root"
+PLEIADES_FONT_DIR="$("$bootstrap_node" scripts/setup-fonts.mjs)"
+export PLEIADES_FONT_DIR
 node_prefix="$("$bootstrap_node" scripts/setup-node.mjs)"
 export PLEIADES_NODE_PREFIX="$node_prefix"
 export PATH="$node_prefix/bin:$PATH"

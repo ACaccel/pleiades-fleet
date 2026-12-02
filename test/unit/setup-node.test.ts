@@ -7,6 +7,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -134,5 +135,53 @@ describe('official Node.js setup', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('already running');
     expect(existsSync(join(root, '.runtime/.setup-node.lock'))).toBe(true);
+  });
+});
+
+describe('runtime pruning', () => {
+  type Prune = (
+    root: string,
+    keep: string,
+    options?: { isInUse?: (directory: string) => Promise<boolean> },
+  ) => Promise<string[]>;
+  const prune = async (...args: Parameters<Prune>) =>
+    ((await import(installer)) as { pruneRuntimes: Prune }).pruneRuntimes(...args);
+  const runtime = (runtimeName: string, metadata = true) => {
+    const directory = join(root, '.runtime', runtimeName);
+    mkdirSync(join(directory, 'bin'), { recursive: true });
+    if (metadata) writeFileSync(join(directory, '.pleiades-runtime.json'), '{}');
+    return directory;
+  };
+
+  it('removes runtimes setup installed for other pins and keeps everything else', async () => {
+    runtime(name);
+    runtime('node-v22.23.4-linux-x64');
+    runtime('node-v24.1.0-linux-arm64');
+    runtime('node-v20.0.0-linux-x64', false);
+    mkdirSync(join(root, '.runtime', 'custom'));
+    const busy = runtime('node-v23.0.0-linux-x64');
+    const removed = await prune(root, name, {
+      isInUse: async (directory) => directory === busy,
+    });
+    expect(removed.sort()).toEqual(['node-v22.23.4-linux-x64', 'node-v24.1.0-linux-arm64']);
+    expect(readdirSync(join(root, '.runtime')).sort()).toEqual([
+      'custom',
+      'node-v20.0.0-linux-x64',
+      'node-v23.0.0-linux-x64',
+      name,
+    ]);
+  });
+
+  it('leaves a symlinked .runtime shared with another checkout alone', async () => {
+    const shared = mkdtempSync(join(tmpdir(), 'pleiades-shared-runtime-'));
+    try {
+      mkdirSync(join(shared, 'node-v22.23.4-linux-x64'));
+      writeFileSync(join(shared, 'node-v22.23.4-linux-x64/.pleiades-runtime.json'), '{}');
+      symlinkSync(shared, join(root, '.runtime'));
+      expect(await prune(root, name)).toEqual([]);
+      expect(existsSync(join(shared, 'node-v22.23.4-linux-x64'))).toBe(true);
+    } finally {
+      rmSync(shared, { recursive: true, force: true });
+    }
   });
 });

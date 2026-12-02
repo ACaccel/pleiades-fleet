@@ -40,13 +40,13 @@ member may run, with admin-only paths hidden.
 
 ## Quick start
 
-Requirements: Linux x64 or arm64, a bootstrap Node.js 18+, Conda or Miniforge,
-`tar` with xz, MongoDB (every bot except gopher) and a Discord application per bot.
+Requirements: Linux x64 or arm64, a bootstrap Node.js 18+, `tar` with xz, MongoDB
+(every bot except gopher) and a Discord application per bot.
 
 ```bash
 git clone https://github.com/ACaccel/pleiades-fleet.git
 cd pleiades-fleet
-CONDA_EXE="$HOME/miniforge3/bin/conda" bash scripts/setup-env.sh
+bash scripts/setup-env.sh
 export PATH="$(dirname "$(node scripts/runtime.mjs path)"):$PATH"
 cp src/bot/nijika/config.example.json src/bot/nijika/config.json
 ```

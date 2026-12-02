@@ -31,26 +31,26 @@ validate `config.json`: an invalid value or unknown key stops startup. Every
 
 ## Environment variables
 
-| Key                                                                                   | Requirement / default                                                                          |
-| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `TOKEN`, `CLIENT_ID`                                                                  | Required Discord token and application ID                                                      |
-| `MONGO_URI`                                                                           | Required except for gopher; server and options only, no database path                          |
-| `MONGO_READY_TIMEOUT_SECONDS`                                                         | Wait for MongoDB before login, default `120`; `0` skips; a timeout exits 1                     |
-| `MONGO_RECOVERY_INTERVAL_MS`                                                          | Guild database recovery polling, default `60000`                                               |
-| `MONGO_MAX_POOL_SIZE`, `MONGO_SERVER_SELECTION_TIMEOUT_MS`, `MONGO_SOCKET_TIMEOUT_MS` | The bot's one shared client: pool size `50`; server wait `30000` ms; socket timeout `0` (none) |
-| `NODE_ENV`, `LOG_LEVEL`                                                               | `development` (default), `test`, `production`; `info` (default) or another pino level          |
-| `LOG_DIR`, `LOG_RETENTION_DAYS`                                                       | File log root, default `logs` (blank: stdout only); days kept, default `60`, `0` keeps all     |
-| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`                | Keys for the LLM providers you use                                                             |
-| `CWA_API_KEY`                                                                         | Nijika/Tomori CWA earthquake reports; free key from opendata.cwa.gov.tw                        |
-| `EARTHQUAKE_ALERT_PORT`, `EARTHQUAKE_ALERT_KEY`                                       | Nijika/Tomori early-warning API port and bearer key (32+ characters)                           |
-| `NOTIFY_API_PORT`, `NOTIFY_API_KEY`                                                   | Konata notification relay port and bearer key (32+ characters)                                 |
-| `MONGO_INSPECT_URI`                                                                   | Read-only MongoDB account for nijika's `/db`; required once `db` is enabled                    |
-| `PLEIADES_CONFIG_FILE`                                                                | Absolute path of `config.json`, default `src/bot/<bot>/config.json`                            |
-| `PLEIADES_DATA_DIR`                                                                   | Writable root for attachment caches and avatars, default `./data`                              |
-| `PLEIADES_BOT`                                                                        | Bot that `bin/start.cjs` starts when no argument names it                                      |
-| `PLEIADES_READY_FILE`                                                                 | Startup marker a supervisor may request; not a health check                                    |
-| `PLEIADES_FONT_DIR`                                                                   | Font directory; the launcher sets it                                                           |
-| `PLEIADES_NODE_PREFIX`, `PLEIADES_CONDA_PREFIX`, `CONDA_EXE`                          | Runtime selection for setup and the launcher; see [local setup](ops/local-setup.md)            |
+| Key                                                                                   | Requirement / default                                                                                    |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `TOKEN`, `CLIENT_ID`                                                                  | Required Discord token and application ID                                                                |
+| `MONGO_URI`                                                                           | Required except for gopher; server and options only, no database path                                    |
+| `MONGO_READY_TIMEOUT_SECONDS`                                                         | Wait for MongoDB before login, default `120`; `0` skips; a timeout exits 1                               |
+| `MONGO_RECOVERY_INTERVAL_MS`                                                          | Guild database recovery polling, default `60000`                                                         |
+| `MONGO_MAX_POOL_SIZE`, `MONGO_SERVER_SELECTION_TIMEOUT_MS`, `MONGO_SOCKET_TIMEOUT_MS` | The bot's one shared client: pool size `50`; server wait `30000` ms; socket timeout `0` (none)           |
+| `NODE_ENV`, `LOG_LEVEL`                                                               | `development` (default), `test`, `production`; `info` (default) or another pino level                    |
+| `LOG_DIR`, `LOG_RETENTION_DAYS`                                                       | File log root, default `logs` (blank: stdout only); days kept, default `60`, `0` keeps all               |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`                | Keys for the LLM providers you use                                                                       |
+| `CWA_API_KEY`                                                                         | Nijika/Tomori CWA earthquake reports; free key from opendata.cwa.gov.tw                                  |
+| `EARTHQUAKE_ALERT_PORT`, `EARTHQUAKE_ALERT_KEY`                                       | Nijika/Tomori early-warning API port and bearer key (32+ characters)                                     |
+| `NOTIFY_API_PORT`, `NOTIFY_API_KEY`                                                   | Konata notification relay port and bearer key (32+ characters)                                           |
+| `MONGO_INSPECT_URI`                                                                   | Read-only MongoDB account for nijika's `/db`; required once `db` is enabled                              |
+| `PLEIADES_CONFIG_FILE`                                                                | Absolute path of `config.json`, default `src/bot/<bot>/config.json` (`dist/` in a release)               |
+| `PLEIADES_DATA_DIR`                                                                   | Writable root for attachment caches and avatars, default `./data`                                        |
+| `PLEIADES_BOT`                                                                        | Bot that `bin/start.cjs` starts when no argument names it                                                |
+| `PLEIADES_READY_FILE`                                                                 | Startup marker a supervisor may request; not a health check                                              |
+| `PLEIADES_FONT_DIR`                                                                   | Font directory; the launcher sets it                                                                     |
+| `PLEIADES_NODE_PREFIX`, `CONDA_EXE`                                                   | Node runtime for the launcher, Conda for `scripts/setup-mongo.sh`; see [local setup](ops/local-setup.md) |
 
 A read-only release must set `PLEIADES_DATA_DIR` and `LOG_DIR` to writable
 paths; see [deployment](ops/deploy.md#instance-settings).

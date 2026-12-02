@@ -13,8 +13,7 @@ function run(...args: string[]) {
     env: {
       ...process.env,
       PLEIADES_NODE_PREFIX: prefix,
-      PLEIADES_CONDA_PREFIX: prefix,
-      PLEIADES_FONT_DIR: undefined,
+      PLEIADES_FONT_DIR: join(prefix, 'fonts'),
       PATH: '/usr/bin:/bin',
     },
   });
@@ -23,9 +22,7 @@ function run(...args: string[]) {
 beforeEach(() => {
   prefix = mkdtempSync(join(tmpdir(), 'pleiades-runtime-'));
   mkdirSync(join(prefix, 'bin'));
-  mkdirSync(join(prefix, 'conda-meta'));
   mkdirSync(join(prefix, 'lib/node_modules/npm/bin'), { recursive: true });
-  writeFileSync(join(prefix, 'conda-meta/history'), 'fixture');
   writeFileSync(
     join(prefix, 'bin/node'),
     `#!/bin/sh
@@ -43,11 +40,10 @@ describe('project runtime launcher', () => {
       'exec',
       'node',
       '-e',
-      'console.log(JSON.stringify([process.env.CONDA_PREFIX,process.env.PATH.split(":")[0],process.env.npm_node_execpath,process.env.PLEIADES_FONT_DIR]))',
+      'console.log(JSON.stringify([process.env.PATH.split(":")[0],process.env.npm_node_execpath,process.env.PLEIADES_FONT_DIR]))',
     );
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual([
-      prefix,
       join(prefix, 'bin'),
       join(prefix, 'bin/node'),
       join(prefix, 'fonts'),
@@ -85,15 +81,17 @@ else console.log(JSON.stringify({ args: process.argv.slice(2), manager: process.
     expect(result.stderr).toContain('runtime is missing');
   });
 
-  it('refuses unsupported Node versions and unexpected activation hooks', () => {
+  it('refuses unsupported Node versions and a relative font directory', () => {
     rmSync(join(prefix, 'bin/node'));
     writeFileSync(join(prefix, 'bin/node'), '#!/bin/sh\necho v18.20.0\n', {
       mode: 0o755,
     });
     expect(run('path').stderr).toContain('requires Node 24.22.1');
-    mkdirSync(join(prefix, 'etc/conda/activate.d'), { recursive: true });
-    writeFileSync(join(prefix, 'etc/conda/activate.d/example.sh'), 'export EXAMPLE=1');
-    expect(run('path').stderr).toContain('activation hooks');
+    const relative = spawnSync(process.execPath, [launcher, 'path'], {
+      encoding: 'utf8',
+      env: { ...process.env, PLEIADES_NODE_PREFIX: prefix, PLEIADES_FONT_DIR: 'fonts' },
+    });
+    expect(relative.stderr).toContain('PLEIADES_FONT_DIR must be an absolute path');
   });
 
   it('rejects relative prefixes and clears inherited Node lookup overrides', () => {
@@ -117,7 +115,6 @@ else console.log(JSON.stringify({ args: process.argv.slice(2), manager: process.
         env: {
           ...process.env,
           PLEIADES_NODE_PREFIX: prefix,
-          PLEIADES_CONDA_PREFIX: prefix,
           NODE_PATH: '/unrelated/modules',
           npm_config_prefix: '/unrelated/npm',
           NPM_CONFIG_PREFIX: '/unrelated/npm',
@@ -142,7 +139,6 @@ else console.log(JSON.stringify({ args: process.argv.slice(2), manager: process.
       env: {
         ...process.env,
         PLEIADES_NODE_PREFIX: prefix,
-        PLEIADES_CONDA_PREFIX: prefix,
       },
       stdio: 'ignore',
     });
