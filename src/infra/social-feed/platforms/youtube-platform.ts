@@ -24,6 +24,17 @@ export interface YouTubePlatformOptions {
   readonly timeoutMs?: number;
 }
 
+/**
+ * YouTube source over the official public channel Atom feed, with no API key.
+ *
+ * It is a snapshot source: videos are tracked by native video ID, not by an
+ * ordered cursor, so an unseen ID can deliver even with an older publication
+ * time. The feed's recent-entry window bounds recovery after downtime, and it
+ * does not distinguish live state or Shorts and has no community posts. The
+ * source window is capped at `MAX_FEED_SNAPSHOT_POSTS` and each subscription's
+ * seen-ID ledger at `MAX_FEED_SEEN_IDS`; IDs outside that retained window
+ * cannot be recovered.
+ */
 export class YouTubePlatform implements FeedPlatform {
   public readonly id = 'youtube';
   public readonly displayName = FEED_PLATFORM_DISPLAY_NAMES.youtube;

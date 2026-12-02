@@ -6,7 +6,11 @@
  * uploads the bot's own archived copies and points its gallery and file
  * components at them with `attachment://` references. Everything that does not
  * fit Discord's upload limits (or could not be read back) stays a plain link,
- * exactly as the card behaved before.
+ * exactly as the card behaved before, and the card says such links may stop
+ * working. If Discord rejects the upload (an HTTP 413, or the bot lacking
+ * Attach Files in the event channel) the card is sent once more without files.
+ * Archiving itself never depends on this card: files are archived regardless
+ * of the channel's rank, and a rank-suppressed channel posts nothing.
  */
 import { AttachmentBuilder, GuildPremiumTier } from 'discord.js';
 

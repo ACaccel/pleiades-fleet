@@ -6,7 +6,8 @@
  * `LEVEL_PAGE_BUTTON_ID` is also the button handler's directory name.
  * The payload carries no authority: it names the member who may page
  * and the target page, and the handler re-reads the leaderboard and
- * clamps the page itself.
+ * clamps the page itself. Paging re-reads the per-guild cached MEE6
+ * leaderboard rather than carrying a snapshot in the ID.
  */
 import { requireCapture } from '../../../core/regex-capture';
 

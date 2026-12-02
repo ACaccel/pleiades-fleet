@@ -2,10 +2,11 @@
  * Catalog of the collections `/db` can describe.
  *
  * Schema-backed collections take their field list straight from the schema
- * registry, so a new model is described without further work; collections
- * that repositories read without a mongoose schema are listed by name and
- * have their fields inferred from stored documents. Anything else on the
- * server is shown as unregistered.
+ * registry, so a new model is described without further work (fields, enum
+ * values, index keys and timestamp fields); collections that repositories read
+ * without a mongoose schema are listed by name and have their fields inferred
+ * from the newest stored documents. Anything else on the server is shown as
+ * unregistered, with fields inferred the same way.
  */
 import mongoose, { type Schema, type SchemaType } from 'mongoose';
 

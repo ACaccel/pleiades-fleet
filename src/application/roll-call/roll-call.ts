@@ -297,7 +297,11 @@ export const checkIn = async (
   return doc.targets.includes(userId) ? 'already' : 'not_called';
 };
 
-/** Reschedule open roll calls' deadlines after a restart. */
+/**
+ * Reschedule open roll calls' deadlines after a restart or a guild database
+ * recovery. A deadline that passed while the bot was down closes the roll
+ * call now, which also records its attendance on the activity.
+ */
 export const rebootRollCalls = async (
   deps: RollCallDeps,
   recoveredGuildId?: string,

@@ -6,6 +6,21 @@
  * body shape, so an unauthenticated caller learns nothing about the
  * configured routes. Responses never echo the token, and request headers
  * are never logged.
+ *
+ * Contract: the body is at most 16 KB and unknown fields are rejected. Error
+ * bodies are `{"error": "<reason>"}`; an invalid body also lists up to five
+ * offending field paths.
+ *
+ * | Status | Meaning                                                   |
+ * | ------ | --------------------------------------------------------- |
+ * | 200    | `{"messageId", "created"}`                                |
+ * | 400    | invalid key or body                                       |
+ * | 401    | missing or wrong token (`WWW-Authenticate: Bearer`)       |
+ * | 404    | unknown route                                             |
+ * | 413    | body too large                                            |
+ * | 502    | Discord rejected the request                              |
+ * | 503    | Discord client not ready, or the thread store unavailable |
+ * | 500    | route channel misconfigured, or an unexpected failure     |
  */
 import express, {
   type Express,

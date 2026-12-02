@@ -7,6 +7,9 @@
  * no longer accepts. This resolver re-derives the default on a schedule (the
  * LLM-chat plugin runs it weekly) by intersecting each provider's live model
  * list with the local pricing table and picking the cheapest priced survivor.
+ * A model without a price entry is never chosen, so retired models are left
+ * unpriced in the table. The default only seeds new whitelist entries; it does
+ * not change members' saved choices.
  *
  * It is conservative: when a provider's live list cannot be fetched (no API
  * key, network error) or yields no priced model, the existing default is

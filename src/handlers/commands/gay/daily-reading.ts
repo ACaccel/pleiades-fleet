@@ -26,6 +26,23 @@ export const archiveWindow = (now: number, timeZone: string): StatsWindow => {
   return { startMs: midnight(30), endMs: midnight(0) };
 };
 
+/**
+ * The reading for one member or an ordered pair. It starts from the
+ * deterministic base reading (hashed IDs and local date) and, when the
+ * invoker may see any archived channel, folds in 30 days of archive activity.
+ *
+ * The first reading of a scope is stored in `gay_readings` and shared by every
+ * bot and restart, so repeating the command gives one answer for the day. The
+ * snapshot identity hashes the calculation version, time zone, local date,
+ * ordered subject IDs and the currently permitted channel set: changed
+ * permissions or a new calculation version start a different snapshot, and
+ * archive backfills show up only on the next date. Entries expire after three
+ * days through a TTL index. Archive reads and snapshot reads and writes each
+ * run under a 500 ms budget. A missing archive, failed summary or no
+ * permitted channel omits the archive input without penalty; if storage fails
+ * the base reading is returned rather than a volatile archive-derived score,
+ * which is why a later successful attempt may establish a different reading.
+ */
 export const dailyReading = async (input: DailyReadingInput): Promise<Reading> => {
   // Pair order is significant: `A x B` and `B x A` read differently.
   const userIds = [...new Set(input.userIds)];

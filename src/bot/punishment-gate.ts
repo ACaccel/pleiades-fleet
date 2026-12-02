@@ -24,6 +24,13 @@ const isUnknownMessage = (err: unknown): boolean =>
  * them from plugins and auto-replies, and any punishment refuses the
  * member's interactions with this bot. Bots and bot admins are exempt.
  * Lookups are in memory, so the gate costs a map read per event.
+ *
+ * The event bridge runs this gate before thread moderation in the same
+ * pre-fan-out sequence, and the first gate that refuses an event stops it,
+ * so the two compose and a bot without thread moderation still enforces
+ * punishments. Only bots that expose `/ban_user` get the gate, since
+ * nothing else adds punishments. Expired entries are ignored and pruned by
+ * `MemberPunishments`.
  */
 export class PunishmentGate {
   public constructor(private readonly deps: Dependencies) {}

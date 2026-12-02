@@ -5,6 +5,21 @@
  * Shared by the `/ai` handlers (what the settings form offers) and the
  * chat plugin (what each request actually uses), which may not import
  * each other.
+ *
+ * Model rules: without `ai.models` every catalog model is allowed. With it,
+ * `allowed` maps providers to 1-25 model IDs (a provider left out is
+ * unavailable to members) and `default` must be listed in it; an invalid
+ * block fails startup. A member's saved choice that is no longer allowed is
+ * replaced by the default at request time ({@link effectiveModel}) without
+ * rewriting the saved settings, and `/ai status` reports the fallback. Bot
+ * admins bypass both the model restriction and the usage limits, but still
+ * need an AI whitelist entry; the chat plugin applies that exemption.
+ *
+ * Usage rules: hourly and daily limits are rolling windows per member and
+ * guild that count admitted requests, including ones the provider then
+ * fails. Requests refused as busy, over quota, empty or belonging to another
+ * member's session consume no quota. Usage is stored (user ID and timestamp
+ * only) so limits survive restarts.
  */
 import { z } from 'zod';
 
@@ -116,6 +131,10 @@ export type Admission =
 /**
  * Admit and record one request, or report when the member may try again.
  * The log lives in MongoDB, so limits hold across restarts.
+ *
+ * The read-then-record is not atomic. The chat plugin serializes it per member
+ * within one process, but independent bot processes sharing a guild database
+ * can still race at the quota boundary and admit a request or two over it.
  */
 export const admitAiRequest = async (
   repo: AiUsageRepo,

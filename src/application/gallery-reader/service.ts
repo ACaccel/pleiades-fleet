@@ -2,6 +2,12 @@
  * Paged gallery reader shared by the link-preview plugin, which posts a
  * gallery's first page, and the page buttons, which turn it.
  *
+ * The bot downloads each page and uploads it to Discord itself rather than
+ * hot-linking the source, because source image URLs carry expiring
+ * signatures. The page buttons and jump form are stateless: their custom ID
+ * names only the target, so any member may turn pages and this service is
+ * published for them as `TOKENS.GalleryReader`.
+ *
  * Smooth paging comes from three layers, all in process memory:
  *   - gallery metadata (title, tags, page URLs) is cached for 30 minutes and
  *     concurrent reads of one gallery share a single request;

@@ -70,7 +70,12 @@ const fetchMembers = async (
   return failed;
 };
 
-/** Give each member exactly the role for their level, counting changes and failures. */
+/**
+ * Give each member exactly the role for their level, counting changes and
+ * failures. Only roles in `levelRoles` are touched. The target role is added
+ * before obsolete level roles are removed, so a failure between the two
+ * leaves a member with an extra level role rather than none.
+ */
 export const syncLevelRoles = async (
   guild: Guild,
   players: readonly Mee6Player[],

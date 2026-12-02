@@ -213,9 +213,11 @@ export class ArchiveWorker {
     // Events dropped before this guild had a state may hide any change.
     if (this.gateway.takeDropped(guildId)) await this.continuity.flagGapSafely(state);
     // Collection creation/index maintenance is explicit and occurs only after
-    // ownership. Existing messages without the schema 3 indexes are an archive
-    // that was not isolated before the upgrade; the guild stays in capture-only
-    // mode (`docs/upgrading.md#message-schema-3`).
+    // ownership. A `messages` collection that is not in schema 3 (the legacy
+    // `messageId_1` index, missing `createdTimestamp_1` or
+    // `channelId_1_createdTimestamp_1`, or documents of an earlier schema) is
+    // never read or converted: the guild stays in capture-only mode, where live
+    // events only queue in `archive_inbox`, until the archive is rebuilt.
     await storage.withReservation(1_048_576, false, async () => {
       await repos.owner.ensureArchiveCollections();
       try {

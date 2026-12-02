@@ -25,7 +25,10 @@ export interface RollCallRepo {
   create(input: RollCallInput): Promise<Result<RollCallDoc, DatabaseError>>;
   findByMessageId(message_id: string): Promise<Result<RollCallDoc | undefined, DatabaseError>>;
   listOpen(): Promise<Result<readonly RollCallDoc[], DatabaseError>>;
-  /** Mark `userId` present while open and called; `ok(false)` when nothing changed. */
+  /**
+   * Mark `userId` present while open and called; `ok(false)` when nothing changed.
+   * One conditional update, so concurrent clicks cannot count a member twice.
+   */
   checkIn(message_id: string, userId: string): Promise<Result<boolean, DatabaseError>>;
   /** Close an open roll call; `ok(false)` when it was already closed or absent. */
   close(message_id: string, purgeAt: Date): Promise<Result<boolean, DatabaseError>>;

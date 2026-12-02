@@ -44,7 +44,15 @@ const managementLogSchema = new Schema(
  * Guild isolation comes from the database; each bot owns its thread restrictions.
  * `blocked_user_ids` holds permanent bans; `blocked_until` maps a user ID to the
  * epoch milliseconds a vote ban ends. Expired entries are ignored on read and
- * pruned on the next ban write.
+ * pruned on the next ban write, with no scheduler: a user is banned while listed
+ * in `blocked_user_ids` or while their `blocked_until` entry is later than the
+ * caller's clock, and managers (`manager_ids`) never are. Only snowflake user IDs
+ * may become `blocked_until` keys, because they are used as document paths.
+ *
+ * `claims` embeds delegated-management requests and `management_log` the audit
+ * trail. A claim notice's `admin_id` holds the recipient of its review card.
+ * New claims store `review_scope: 'server'`; a claim without it predates server
+ * reviewers and stays admin-reviewed. Documents are kept when a thread is deleted.
  */
 export const threadModerationSchema = new Schema({
   bot_id: { type: String, required: true },

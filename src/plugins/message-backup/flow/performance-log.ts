@@ -4,6 +4,33 @@ import type { ArchiveScheduler } from './scheduler';
 
 type SchedulerSnapshot = ReturnType<ArchiveScheduler['snapshot']>;
 
+/**
+ * Fields of the cumulative `Archive pipeline performance` log, written at most
+ * once per 30 seconds on saved checkpoints and, with the same fields, when
+ * `Archive worker performance` closes at shutdown.
+ *
+ * - `pipeline`: the staging budget, reserved and waiting per lane, its peaks and
+ *   total queue wait. `grown` counts reaction responses larger than their
+ *   initial reservation estimate and `grownWaited` those that had to wait for
+ *   room; a growing `grown` means the estimate is too small for the guild. A
+ *   full reservation queue refuses new reads with a backpressure error, which
+ *   retries the source.
+ * - `stages`: `count`, `durationMs` and `bytes` per stage. Stage timings
+ *   overlap, so they must not be summed as wall time.
+ * - `scheduler`: requests running and queued for admission, channel routes held
+ *   by an announced wait, and `backgroundLimit` while invalid-request
+ *   protection slows background reads.
+ * - `rateLimits`: 429 responses by Discord scope, SDK rate-limit waits and
+ *   `invalidLast10Minutes`, the 401, 403 and non-shared 429 responses that count
+ *   toward Discord's invalid-request limit for this process's REST manager.
+ *
+ * `@discordjs/rest` runs every reaction read of a channel one after another, so
+ * a message refreshes at most two lists at once and parallel reaction reads come
+ * from other channels. Persistent `reactionWaiting` means the reaction lane, not
+ * the reader count, limits throughput; growing `globalWaitMs` or `global429`
+ * means Discord's limit does. The shutdown log adds one `writers` entry per
+ * guild with flat `writer*` and `inboxWriter*` counters.
+ */
 export interface ArchivePerformanceLog {
   readonly pipeline: Omit<PipelineSnapshot, 'stages'>;
   readonly stages: PipelineSnapshot['stages'];

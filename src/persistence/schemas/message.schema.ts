@@ -1,11 +1,66 @@
 /**
  * Discord message archived by the msg-archive bot (schema version 3).
  *
- * Field names follow discord.js. An absent field was not observed; an empty
- * array or `null` is authoritative emptiness. The archive worker writes raw
- * documents shaped by `core/archive/normalize`; this schema describes them for
- * readers and is checked against the normalizer by the contract tests. The full
- * field reference is `docs/message-archive.md`.
+ * This schema is the field reference. Field names follow discord.js. An absent
+ * field was not observed; an empty array or `null` is authoritative emptiness.
+ * The archive worker writes raw documents shaped by `core/archive/normalize`;
+ * this schema describes them for readers and is checked against the normalizer
+ * by the contract tests.
+ *
+ * Identity and authorship: `_id` is the Discord message ID (the primary key) and
+ * `schemaVersion` the document version; documents of other versions are never
+ * read. `author`, `webhookId` and `applicationId` are as last observed, and names
+ * are not updated after a rename. `interactionMetadata` is the interaction a bot
+ * reply answers, without the command name. `policy` records why a bot, webhook or
+ * unclassified message was kept (human messages carry none) and `excludedFields`
+ * the fields the policy deliberately does not keep.
+ *
+ * Content: `content`, `attachments`, `stickers`, `embeds`, `components`, `poll`
+ * and `messageSnapshots` hold the latest observation. `editedTimestamp` is `null`
+ * for a message never edited. `reference.authorId` is the replied-to author while
+ * Discord still provides it. `attachments[].url` is the CDN location without its
+ * expiring signature (`ex`, `is`, `hm`): it identifies the file but does not open
+ * it, and files are never downloaded, so a file can be fetched only by reading
+ * its message again through the Discord API while the message exists.
+ *
+ * Reactions: `reactions` holds counts. Membership lists live in
+ * `archive_reactions`, one document per chunk with its message and channel.
+ * `reactionGenerations` is keyed `<emoji>:0` for normal or `<emoji>:1` for burst
+ * (Super Reaction) users, where `<emoji>` is the custom emoji ID or the Unicode
+ * emoji, and names the published list generation of each stream.
+ * `reactionsFreshAt` is when the refresh that produced the lists began, so every
+ * change before it is in them; `reactionsStaleAt` marks lists known to lag. An
+ * incomplete refresh keeps the previous complete membership.
+ *
+ * Writes: an observation older than the stored content (an earlier edit time, or
+ * the same version observed earlier) only fills fields the document lacks; a
+ * newer one replaces only the fields it carries, so a partial Gateway update
+ * never erases the others. `mentions` and `reference` merge per field, and a poll
+ * observed without results keeps the stored vote counts. A live update that does
+ * not name its author stores only the message's identity until the following REST
+ * read classifies it, and a message the policy then rejects is removed.
+ *
+ * Tombstones: a deletion of a message the archive never observed leaves a bare
+ * document of `_id`, `schemaVersion`, `channelId`, `createdTimestamp`,
+ * `observedAt` and `deletedAt`, without `author` or content. It stops a create
+ * that arrives after the deletion from reviving the message, which only fills
+ * the tombstone and stays deleted. Readers must skip documents without `author`.
+ * Deletions are recorded only from Gateway events, so a message deleted while the
+ * bot was offline stays stored without `deletedAt`; its content is kept after a
+ * recorded deletion too.
+ *
+ * Edit history: when the edit time changes, the previous `content`, `attachments`,
+ * `embeds` and `components` move into `editHistory` (oldest first) in the same
+ * write. Link previews, poll votes and reactions are not edits, only versions the
+ * bot saw are recorded (edits made while it was offline leave only the last), and
+ * interaction records keep no content or history. At most 50 previous versions
+ * are kept; older ones are dropped and counted in `editHistoryDropped`.
+ *
+ * Channel names, types, parents and visibility are not stored per message: they
+ * live in `archive_channels`, which keeps a record of a deleted channel
+ * (`access: "deleted"`) with its last name, parent and `everyoneCanView`. A
+ * thread's visibility is recorded when the thread itself is observed and can lag
+ * behind its parent's permissions, so readers judge a thread through its parent.
  */
 import { Schema, type InferSchemaType } from 'mongoose';
 import {

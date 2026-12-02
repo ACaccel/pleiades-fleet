@@ -11,8 +11,13 @@
  * a single or bulk deletion find its files with one `readdir`.
  *
  * Privacy: a copy of every recent attachment sits on the bot host until the
- * TTL sweep removes it; see the `permission_rank` note in
- * `docs/architecture.md`.
+ * TTL sweep removes it, and files moved into the deleted-attachment archive
+ * stay there; the sweep never expires that archive. `permission_rank` gates
+ * only what the bot discloses in Discord, so neither tree is protected by
+ * it: disabling event mirroring or restricting a channel's rank does not stop
+ * local storage, and private-channel files can land here. Restrict filesystem
+ * access to the data directory. This is independent of msg-archive, which
+ * stores attachment metadata, not files.
  *
  * New entries stop while free space is under the configured floor, but
  * delete-time paths are never gated: declining to archive loses evidence

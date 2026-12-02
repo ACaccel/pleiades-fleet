@@ -18,7 +18,10 @@
  * `AND` / `&`, `OR` / `|` and `NOT` / `!` are operators; the words match in
  * any letter case but only as whole words. `!` negates only where a word
  * would start, so `!replay` is a negation while a trailing `notice!` stays
- * literal text. `A NOT B` reads as `A AND NOT B`.
+ * literal text. `A NOT B` reads as `A AND NOT B`. Precedence is `NOT`, then
+ * `AND`, then `OR`; parentheses group. Terms are case-insensitive substring
+ * tests, never regular expressions, and the keyword combines with a
+ * platform's other filters (such as media) using AND.
  * Adjacent bare words with no operator between them form one phrase, so a
  * plain keyword — the only form that existed before this language — still
  * means the same case-insensitive substring. Quoting a term keeps operator

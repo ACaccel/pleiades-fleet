@@ -30,7 +30,11 @@ export const NotificationSchema = z
       .max(10),
     status: z.enum(NOTIFICATION_STATUSES),
     summary: z.string().max(500).optional(),
-    /** When the caller produced this update; a retried update keeps its original time. */
+    /**
+     * When the caller produced this update (ISO 8601 UTC, `Z` suffix); a retried
+     * update keeps its original time. The card shows it instead of the delivery
+     * time, and an update delivered long after it is marked as late.
+     */
     occurredAt: z.string().datetime().optional(),
   })
   .strict();

@@ -112,6 +112,7 @@ export class ArchiveStorageMonitor {
     return this.pending;
   }
 
+  /** Samples in the background every half of `maxAgeMs` (15 seconds by default), so admission usually reads a fresh sample. */
   public start(): void {
     if (this.timer !== undefined) return;
     this.timer = setInterval(

@@ -2,6 +2,20 @@
  * Announcement lifecycle shared by `/announce` and the recovery plugin:
  * publish a stored post at most once, schedule it, and reschedule every
  * scheduled post after a restart or a guild database recovery.
+ *
+ * Publishing claims the post (`scheduled` to `publishing`, recording the
+ * claiming process) with a conditional update, so a timer, a recovery and a
+ * staff action publish it once. Recovery reads the claim: a post an earlier
+ * process left in `publishing` is failed as interrupted and never retried,
+ * because it may already have been posted. Scheduled posts overdue by at most
+ * {@link LATE_PUBLISH_WINDOW_MS} publish late; older ones are marked missed,
+ * which staff can still reschedule or publish now.
+ *
+ * A post with a role is two messages, the ping line and then the card; the
+ * record keeps both message IDs. The image is uploaded from the stored bytes
+ * as `attachment://<name>`, never linked, since the original URL expires.
+ * Unsent drafts and edit forms live in the handlers' memory and are lost on
+ * restart; nothing is stored before the staff member schedules or publishes.
  */
 import { randomBytes } from 'node:crypto';
 import { AttachmentBuilder, type Guild, type GuildMember } from 'discord.js';
