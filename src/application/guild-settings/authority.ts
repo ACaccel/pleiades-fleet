@@ -1,3 +1,4 @@
+import { PermissionFlagsBits, type PermissionsBitField } from 'discord.js';
 import {
   CATEGORIES,
   GuildSettingsError,
@@ -5,6 +6,16 @@ import {
   type GuildSettingsActor,
   type GuildSettingsCategory,
 } from '../../core/guild-settings';
+
+/**
+ * A server manager: the owner or a member with Manage Server. Managers
+ * always administer `/settings` and are the default thread claim reviewers.
+ */
+export const isGuildManager = (
+  ownerId: string,
+  userId: string,
+  permissions: Readonly<PermissionsBitField> | null | undefined,
+): boolean => ownerId === userId || permissions?.has(PermissionFlagsBits.ManageGuild) === true;
 
 export const canOpenSettings = (actor: GuildSettingsActor, settings: GuildSettings): boolean =>
   actor.manager ||

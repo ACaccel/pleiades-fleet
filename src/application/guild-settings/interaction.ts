@@ -34,7 +34,7 @@ import { logError, type Logger } from '../../core/logger';
 import { getOptionalString } from '../../infra/discord/options';
 import { replyForError } from '../../infra/discord/reply-for-error';
 import { sendFailureText, v2Edit } from '../../infra/discord/v2';
-import { canOpenSettings } from './authority';
+import { canOpenSettings, isGuildManager } from './authority';
 import { panelTranslate, type PanelContext } from './panel-context';
 import { previewSettingsChanges } from './panel-diff';
 import {
@@ -95,11 +95,11 @@ const actorFor = async (
     ? await interaction.guild.members.fetch({ user: interaction.user.id, force: true })
     : interaction.member;
   const roleIds = member instanceof GuildMember ? [...member.roles.cache.keys()] : member.roles;
-  const manager =
-    interaction.guild.ownerId === interaction.user.id ||
-    (member instanceof GuildMember
-      ? member.permissions.has(PermissionFlagsBits.ManageGuild)
-      : interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild) === true);
+  const manager = isGuildManager(
+    interaction.guild.ownerId,
+    interaction.user.id,
+    member instanceof GuildMember ? member.permissions : interaction.memberPermissions,
+  );
   const messageId = 'message' in interaction ? interaction.message?.id : undefined;
   return {
     botId: interaction.applicationId,

@@ -14,7 +14,7 @@ import {
   type OperatorCapabilities,
 } from '../core/guild-settings';
 import { GuildSettingsService } from '../application/guild-settings/service';
-import { assertSettingsAuthority } from '../application/guild-settings/authority';
+import { assertSettingsAuthority, isGuildManager } from '../application/guild-settings/authority';
 import { parseAutoReplyConfig } from '../plugins/auto-reply/config';
 import { parseSocialLinkPreviewConfig } from '../plugins/social-link-preview/config';
 import { LINK_PREVIEW_PROVIDER_NAMES } from '../infra/link-preview';
@@ -96,8 +96,7 @@ const validateResources = async (
   assertSettingsAuthority(
     {
       ...actor,
-      manager:
-        guild.ownerId === actor.userId || member.permissions.has(PermissionFlagsBits.ManageGuild),
+      manager: isGuildManager(guild.ownerId, actor.userId, member.permissions),
       roleIds: [...member.roles.cache.keys()],
     },
     committed,
@@ -192,9 +191,7 @@ export const createGuildSettings = (
       const member = await currentMember(guild, identity.userId);
       return {
         ...identity,
-        manager:
-          guild.ownerId === identity.userId ||
-          member.permissions.has(PermissionFlagsBits.ManageGuild),
+        manager: isGuildManager(guild.ownerId, identity.userId, member.permissions),
         roleIds: [...member.roles.cache.keys()],
       };
     },
