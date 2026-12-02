@@ -107,7 +107,8 @@ Text that members author and the bot re-posts carries explicit `allowedMentions`
 - Guild-event cards (message edits and deletions, role changes) ping nobody.
 - An activity card pings nobody; its sign-up close and start reminder are plain-text
   messages that ping only the participants. A roll call pings only the members it
-  calls (at most 50).
+  calls (at most 50), each once, through a plain-text line sent before its card;
+  the card allows no mentions.
 - An [`/announce`](announcements.md) post pings only its chosen role, through a
   plain-text line sent before the card (mobile push shows a message's `content`
   but no Components V2 text); the card allows no mentions. A role that is not
@@ -154,6 +155,13 @@ list (which fills the 4000-character budget, then ends in an "N more" line), and
 the roll-call button beside the latest attendance. Every update edits it in place
 with the kit's `v2Edit`, so an announcement posted as an embed converts on its
 next update. `/activity list` pages in place with the kit's page controls.
+A roll call is a line and card pair: the line names the caller and deadline, and
+the card lists each called member once with their check-in mark, the counts beside
+the check-in button and the deadline beside the close button. The card is edited in
+place and loses its buttons when the roll call closes. If the card cannot be sent,
+the line is deleted; if the record cannot be stored, both are. A roll call posted
+before the pair existed, as one message with its pings in the content, converts to
+the card on its next update without pinging again.
 
 Self-service role buttons grant only roles that pass
 [`isSelfAssignableRole`](../src/infra/discord/self-assignable-role.ts): below the

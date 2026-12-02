@@ -53,7 +53,8 @@ out of panels and reports; admin-only `/db` is the exception.
 
 `Activity` stores an activity's state, participants and roll-call attendance,
 keyed by its announcement message ID; `RollCall` stores who was called and who
-checked in. Joining and checking in are single conditional updates, so concurrent
+checked in, keyed by its card's message ID, with the pinging line's ID in
+`line_message_id` (absent on roll calls posted as one message). Joining and checking in are single conditional updates, so concurrent
 clicks cannot exceed a capacity or count twice. Both expire seven days after
 closing through a TTL index on `purge_at`; earlier activity rows without the new
 fields read as open activities with no creator.

@@ -1,11 +1,17 @@
 import { Schema, type InferSchemaType } from 'mongoose';
 
 /**
- * A `/roll_call` message: who was called, who has checked in, and when it
+ * A `/roll_call` post: who was called, who has checked in, and when it
  * closes. Kept a week after closing (TTL on `purge_at`).
  */
 export const rollCallSchema = new Schema({
+  /** The card, which carries the buttons. */
   message_id: { type: String, required: true },
+  /**
+   * The plain-text line before the card that holds the pings. Absent on
+   * roll calls posted as one message with the pings in its content.
+   */
+  line_message_id: { type: String, required: false },
   channel_id: { type: String, required: true },
   creator_id: { type: String, required: true },
   /** How the bot named itself when posting, so later edits keep the same title. */

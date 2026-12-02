@@ -35,4 +35,23 @@ describe('MongoRollCallRepo (integration)', () => {
       expect(unwrap(await repo.listOpen())).toHaveLength(0);
     });
   });
+
+  it('keeps the pinging line beside the card it belongs to', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = new MongoRollCallRepo(
+        await new StaticConnectionManager(connection).getConnection(guildId),
+      );
+      unwrap(
+        await repo.create({
+          message_id: 'card',
+          line_message_id: 'line',
+          channel_id: 'c1',
+          creator_id: 'caller',
+          persona: 'Bot',
+          targets: ['u1'],
+        }),
+      );
+      expect(unwrap(await repo.findByMessageId('card'))?.line_message_id).toBe('line');
+    });
+  });
 });

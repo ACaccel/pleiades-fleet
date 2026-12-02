@@ -3,22 +3,38 @@
  * in until a deadline or until closed, then mark who was absent. A roll
  * call taken from an activity records its attendance on the activity.
  *
+ * A roll call follows the notification rule: a plain-text line holding
+ * the mentions is the only message that pings (mobile push shows a
+ * message's `content` but no Components V2 text), and the V2 card after
+ * it pings nobody. The card's message ID keys the roll call, as its
+ * buttons sit there.
+ *
  * Shared by the roll-call command, the activity and roll-call buttons,
  * and the activity plugin's reboot path.
  */
 import {
-  ActionRowBuilder,
-  ButtonBuilder,
   ButtonStyle,
-  EmbedBuilder,
+  ContainerBuilder,
   time,
   TimestampStyles,
   type Guild,
-  type MessageEditOptions,
+  type Message,
   type SendableChannels,
 } from 'discord.js';
 
 import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
+import {
+  V2_MAX_TEXT_LENGTH,
+  actionButton,
+  divider,
+  joinWithinLimit,
+  sectionWithButton,
+  textBlock,
+  v2Edit,
+  v2Message,
+  v2TextLength,
+  type V2TopLevelComponent,
+} from '../../infra/discord/v2';
 import { bindTranslator, withGuildContext, type BoundTranslate } from '../../core/i18n';
 import { logError } from '../../core/logger';
 import { JobManager, retryWithBackoff } from '@core/scheduling';
@@ -33,7 +49,7 @@ export interface RollCallDeps extends Omit<ActivityDeps, 'registry'> {
 /** Button custom IDs; `buttons/roll_call` routes on the second segment. */
 const ROLL_CALL_BUTTON = { checkIn: 'roll_call|checkin', close: 'roll_call|close' } as const;
 const RETENTION_MS = 7 * 24 * 60 * 60_000;
-const DESCRIPTION_MAX = 4096;
+const K = 'replies:roll_call';
 
 const rollCallJobKey = (messageId: string): string => `roll-call:${messageId}`;
 
@@ -42,58 +58,84 @@ type RollCallView = Pick<
   'targets' | 'present' | 'closed' | 'deadline' | 'creator_id' | 'persona'
 >;
 
-/** The roll-call message for its current state. */
-const renderRollCall = (
-  view: RollCallView,
-  t: BoundTranslate,
-): Required<Pick<MessageEditOptions, 'embeds' | 'components'>> => {
+const unix = (at: number): number => Math.floor(at / 1000);
+
+/** The card with `list` as the check-in list text. */
+const buildCard = (view: RollCallView, list: string, t: BoundTranslate): ContainerBuilder => {
   const present = new Set(view.present);
-  const lines = view.targets.map((id) => `${present.has(id) ? '✅' : '⬜'} <@${id}>`);
-  const embed = new EmbedBuilder()
-    .setTitle(t('replies:roll_call.title', { persona: view.persona ?? '' }))
-    .setColor(view.closed ? EMBED_COLORS.neutral : EMBED_COLORS.info)
-    .setDescription(lines.join('\n').slice(0, DESCRIPTION_MAX))
-    .addFields(
-      {
-        name: t('replies:roll_call.field_present'),
-        value: `${String(present.size)} / ${String(view.targets.length)}`,
-        inline: true,
-      },
-      { name: t('replies:roll_call.field_caller'), value: `<@${view.creator_id}>`, inline: true },
-    );
+  const counts = t(view.closed ? `${K}.line_counts_closed` : `${K}.line_counts_open`, {
+    present: present.size,
+    total: view.targets.length,
+    absent: view.targets.filter((id) => !present.has(id)).length,
+  });
+  const caller = t(`${K}.line_caller`, { caller: `<@${view.creator_id}>` });
+  const deadline =
+    typeof view.deadline === 'number'
+      ? t(`${K}.line_deadline`, {
+          time: `${time(unix(view.deadline), TimestampStyles.ShortTime)} (${time(unix(view.deadline), TimestampStyles.RelativeTime)})`,
+        })
+      : t(`${K}.line_no_deadline`);
+  const card = new ContainerBuilder()
+    .setAccentColor(view.closed ? EMBED_COLORS.neutral : EMBED_COLORS.info)
+    .addTextDisplayComponents(
+      textBlock(`## ${t(`${K}.title`, { persona: view.persona ?? '' })}`),
+      textBlock(list),
+    )
+    .addSeparatorComponents(divider());
   if (view.closed) {
-    const absent = view.targets.filter((id) => !present.has(id));
-    embed.addFields({
-      name: t('replies:roll_call.field_absent'),
-      value:
-        absent
-          .map((id) => `<@${id}>`)
-          .join(' ')
-          .slice(0, 1024) || t('replies:roll_call.none'),
-    });
-    embed.setFooter({ text: t('replies:roll_call.footer_closed') });
-    return { embeds: [embed], components: [] };
+    return card.addTextDisplayComponents(
+      textBlock(counts, caller),
+      textBlock(`-# ${t(`${K}.footer_closed`)}`),
+    );
   }
-  if (typeof view.deadline === 'number') {
-    embed.addFields({
-      name: t('replies:roll_call.field_deadline'),
-      value: time(Math.floor(view.deadline / 1000), TimestampStyles.RelativeTime),
-      inline: true,
-    });
-  }
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(ROLL_CALL_BUTTON.checkIn)
-      .setLabel(t('replies:roll_call.button_check_in'))
-      .setStyle(ButtonStyle.Success),
-    new ButtonBuilder()
-      .setCustomId(ROLL_CALL_BUTTON.close)
-      .setLabel(t('replies:roll_call.button_close'))
-      .setStyle(ButtonStyle.Secondary),
+  return card.addSectionComponents(
+    sectionWithButton(
+      counts,
+      actionButton(ROLL_CALL_BUTTON.checkIn, t(`${K}.button_check_in`), ButtonStyle.Success),
+    ),
+    sectionWithButton(
+      [caller, deadline],
+      actionButton(ROLL_CALL_BUTTON.close, t(`${K}.button_close`)),
+    ),
   );
-  return { embeds: [embed], components: [row] };
 };
 
+/**
+ * The roll-call card for its current state: each called member once,
+ * marked checked in or not, with the counts beside the check-in button.
+ */
+export const renderRollCall = (view: RollCallView, t: BoundTranslate): V2TopLevelComponent[] => {
+  const present = new Set(view.present);
+  // Measured around a one-character placeholder: a text display cannot be empty.
+  const budget = V2_MAX_TEXT_LENGTH - (v2TextLength([buildCard(view, '-', t)]) - 1);
+  const list = joinWithinLimit(
+    view.targets.map((id) => `${present.has(id) ? '✅' : '⬜'} <@${id}>`),
+    { maxLength: budget, more: (count) => t(`${K}.and_more`, { count }) },
+  );
+  return [buildCard(view, list, t)];
+};
+
+/** The pinging line: every called member and one sentence naming the caller and deadline. */
+export const rollCallLine = (
+  view: Pick<RollCallView, 'targets' | 'creator_id' | 'deadline'>,
+  t: BoundTranslate,
+): string => {
+  const mentions = view.targets.map((id) => `<@${id}>`).join(' ');
+  const caller = `<@${view.creator_id}>`;
+  return typeof view.deadline === 'number'
+    ? t(`${K}.call_line`, {
+        mentions,
+        caller,
+        deadline: time(unix(view.deadline), TimestampStyles.RelativeTime),
+      })
+    : t(`${K}.call_line_no_deadline`, { mentions, caller });
+};
+
+/**
+ * Re-render the card in place. The edit clears `content` and `embeds`, so a
+ * roll call posted as one message with pings in its content converts to
+ * the card without pinging again.
+ */
 const refresh = async (deps: RollCallDeps, guild: Guild, doc: RollCallDoc): Promise<void> => {
   try {
     const channel =
@@ -101,7 +143,7 @@ const refresh = async (deps: RollCallDeps, guild: Guild, doc: RollCallDoc): Prom
       (await deps.client.channels.fetch(doc.channel_id).catch(() => null));
     if (!channel?.isSendable()) return;
     const message = await channel.messages.fetch(doc.message_id);
-    await message.edit(renderRollCall(doc, bindTranslator(deps.translator)));
+    await message.edit(v2Edit(renderRollCall(doc, bindTranslator(deps.translator))));
   } catch (error) {
     logError(deps.logger, guild.id, error);
   }
@@ -160,7 +202,11 @@ interface StartRollCallArgs {
   readonly deadline?: number;
 }
 
-/** Post a roll call that pings each called member once. */
+/**
+ * Post a roll call: the line that pings each called member once, then the
+ * card. A card that cannot be sent withdraws the line, and a record that
+ * cannot be stored withdraws both.
+ */
 export const startRollCall = async (
   deps: RollCallDeps,
   args: StartRollCallArgs,
@@ -176,14 +222,20 @@ export const startRollCall = async (
     persona: args.persona,
     ...(args.deadline === undefined ? {} : { deadline: args.deadline }),
   };
-  const message = await args.channel.send({
-    // Embeds never ping, so the call itself goes in the content.
-    content: args.targets.map((id) => `<@${id}>`).join(' '),
-    allowedMentions: { users: [...args.targets] },
-    ...renderRollCall(view, t),
+  const line = await args.channel.send({
+    content: rollCallLine(view, t),
+    allowedMentions: { parse: [], users: [...args.targets] },
   });
+  let card: Message;
+  try {
+    card = await args.channel.send(v2Message(renderRollCall(view, t)));
+  } catch (error) {
+    await line.delete().catch(() => undefined);
+    throw error;
+  }
   const created = await repos.rollCall.create({
-    message_id: message.id,
+    message_id: card.id,
+    line_message_id: line.id,
     channel_id: args.channel.id,
     creator_id: args.creatorId,
     persona: args.persona,
@@ -192,7 +244,7 @@ export const startRollCall = async (
     ...(args.deadline === undefined ? {} : { deadline: args.deadline }),
   });
   if (!created.ok) {
-    await message.delete().catch(() => undefined);
+    await Promise.all([card.delete().catch(() => undefined), line.delete().catch(() => undefined)]);
     throw created.error;
   }
   scheduleClose(deps, args.guild.id, created.value);

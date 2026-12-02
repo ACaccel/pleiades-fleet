@@ -12,6 +12,7 @@ import type { RollCallDoc } from '../schemas/roll-call.schema';
 
 export interface RollCallInput {
   readonly message_id: string;
+  readonly line_message_id?: string;
   readonly channel_id: string;
   readonly creator_id: string;
   readonly persona: string;
