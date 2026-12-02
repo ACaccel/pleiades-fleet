@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import {
+  DISCORD_EPOCH_MS,
   archiveAuthorKind,
   fillSnapshot,
   isStaleObservation,
@@ -8,6 +9,7 @@ import {
   normalizeMessage,
   reactionKey,
   reactionStreamKey,
+  snowflakeAt,
   snowflakeTimestamp,
   unsignedDiscordUrl,
 } from '../../../../src/core/archive/normalize';
@@ -655,5 +657,28 @@ describe('Shared project capacity guard', () => {
     expect(checkArchiveCapacity({ ...capacity, projectBytes: 99_000_000_000 }, 'live').reason).toBe(
       'project-budget',
     );
+  });
+});
+
+describe('Snowflake time helpers', () => {
+  it('round-trips a timestamp through snowflakeAt and snowflakeTimestamp', () => {
+    const at = Date.UTC(2024, 0, 2, 3, 4, 5, 678);
+    expect(snowflakeTimestamp(snowflakeAt(at).toString())).toBe(at);
+  });
+
+  it('returns the lowest snowflake of the millisecond', () => {
+    const at = Date.UTC(2024, 0, 1);
+    const lowest = snowflakeAt(at);
+    expect(snowflakeTimestamp((lowest - 1n).toString())).toBe(at - 1);
+    expect(snowflakeTimestamp((lowest + 4_194_303n).toString())).toBe(at);
+  });
+
+  it('clamps times at or before the Discord epoch to zero', () => {
+    expect(snowflakeAt(DISCORD_EPOCH_MS)).toBe(0n);
+    expect(snowflakeAt(DISCORD_EPOCH_MS - 1000)).toBe(0n);
+  });
+
+  it('floors fractional milliseconds', () => {
+    expect(snowflakeAt(DISCORD_EPOCH_MS + 1.9)).toBe(1n << 22n);
   });
 });

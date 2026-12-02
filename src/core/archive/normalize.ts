@@ -21,7 +21,8 @@ import {
   type NormalizeContext,
 } from './types';
 
-const DISCORD_EPOCH = 1420070400000;
+/** Discord's snowflake epoch (2015-01-01T00:00:00Z) in Unix milliseconds. */
+export const DISCORD_EPOCH_MS = 1_420_070_400_000;
 const DISCORD_CDN_HOSTS: ReadonlySet<string> = new Set([
   'cdn.discordapp.com',
   'media.discordapp.net',
@@ -57,7 +58,17 @@ const optional = <T extends object>(value: T): T | undefined => {
 };
 
 /** Creation time encoded in a Discord snowflake. */
-export const snowflakeTimestamp = (id: string): number => Number(BigInt(id) >> 22n) + DISCORD_EPOCH;
+export const snowflakeTimestamp = (id: string): number =>
+  Number(BigInt(id) >> 22n) + DISCORD_EPOCH_MS;
+
+/**
+ * Lowest snowflake created at or after `timestampMs`, the inverse of
+ * {@link snowflakeTimestamp}. A time before the Discord epoch clamps to `0n`.
+ */
+export const snowflakeAt = (timestampMs: number): bigint => {
+  const sinceEpoch = BigInt(Math.floor(timestampMs)) - BigInt(DISCORD_EPOCH_MS);
+  return sinceEpoch > 0n ? sinceEpoch << 22n : 0n;
+};
 
 /**
  * A Discord CDN URL without its expiring signature. The signed form stops working

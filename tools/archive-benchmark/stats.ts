@@ -6,7 +6,7 @@ import type { ArchiveChannelInfo, StatsWindow } from '../../src/core/archive/sta
 import type { ArchiveMessage } from '../../src/core/archive/types';
 import { asGuildId } from '../../src/core/ids';
 import { StaticConnectionManager } from '../../src/infra/mongo/connection-manager';
-import { snowflakeAt } from '../../src/persistence/repositories/archive-stats.pipelines';
+import { snowflakeAt } from '../../src/core/archive/normalize';
 import { MongoArchiveStatsRepo } from '../../src/persistence/repositories/archive-stats.repo';
 import type { ArchiveReactionDoc } from '../../src/persistence/schemas/archive.schema';
 import { summarize } from './metrics';

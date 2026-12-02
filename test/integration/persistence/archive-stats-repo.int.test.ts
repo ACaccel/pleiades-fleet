@@ -25,11 +25,11 @@ import {
   emojiUsagePipeline,
   reactionsGivenPipeline,
   scanIndexHint,
-  snowflakeAt,
   stickerUsagePipeline,
   type Stage,
 } from '../../../src/persistence/repositories/archive-stats.pipelines';
 import { MongoArchiveRepo } from '../../../src/persistence/repositories/archive.repo';
+import { snowflakeAt } from '../../../src/core/archive/normalize';
 import { MongoArchiveStatsRepo } from '../../../src/persistence/repositories/archive-stats.repo';
 import { planActivity } from '../../../src/persistence/repositories/archive-stats.report';
 import type { ArchiveStatsScope } from '../../../src/persistence/repositories/archive-stats.types';

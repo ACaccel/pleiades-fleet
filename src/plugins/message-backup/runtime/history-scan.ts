@@ -17,6 +17,7 @@ import type { ArchiveHistoryCheckpoint as HistoryCheckpoint } from '../../../cor
 import type { Logger } from '../../../core/logger';
 import { collectChannels } from '../internal/collect-channels';
 import { ARCHIVE_LIMITS } from '../../../core/archive/limits';
+import { snowflakeAt, snowflakeTimestamp } from '../../../core/archive/normalize';
 import { ArchivePipelineBudget, type PipelineSnapshot } from '../flow/pipeline';
 import {
   ARCHIVE_SOURCE_RETRY,
@@ -108,8 +109,6 @@ interface HistoryResult {
   /** Known coverage gaps (permissions, unsupported types) that retrying cannot close. */
   gaps: string[];
 }
-const snowflakeAt = (timestamp: number): string =>
-  (BigInt(Math.max(0, Math.floor(timestamp) - 1420070400000)) << 22n).toString();
 /**
  * Exclusive lower bound of an incremental source scan: the overlap window before the
  * source watermark, or before `rescanFrom` when that is earlier.
@@ -120,8 +119,8 @@ export const incrementalLowerBound = (
   rescanFrom?: number,
 ): string => {
   const overlapMs = overlapMinutes * 60_000;
-  const watermarkAt = Number(BigInt(watermark) >> 22n) + 1420070400000;
-  return snowflakeAt(Math.min(watermarkAt, rescanFrom ?? watermarkAt) - overlapMs);
+  const watermarkAt = snowflakeTimestamp(watermark);
+  return snowflakeAt(Math.min(watermarkAt, rescanFrom ?? watermarkAt) - overlapMs).toString();
 };
 
 /** One sweep's sources in the order `hooks.order` gives, else in discovery order. */

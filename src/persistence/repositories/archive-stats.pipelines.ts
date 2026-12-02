@@ -13,11 +13,10 @@ import {
   VOICE_MESSAGE_FLAG,
   type StatsWindow,
 } from '../../core/archive/stats';
+import { snowflakeAt } from '../../core/archive/normalize';
 
 export type Stage = Record<string, unknown>;
 type Facets = Record<string, Stage[]>;
-
-const DISCORD_EPOCH = 1_420_070_400_000n;
 
 const timeRange = (window: StatsWindow): Stage => ({ $gte: window.startMs, $lt: window.endMs });
 const spanOf = (windows: readonly StatsWindow[]): StatsWindow => ({
@@ -541,12 +540,6 @@ export const activityPipeline = (channelIds: readonly string[], plan: ActivityPl
   if (plan.topMessages) Object.assign(facets, topMessagesFacet(plan.topMessages.limit, window));
   const windows = [window, ...(previousWindow === undefined ? [] : [previousWindow])];
   return [memberActivityMatch(windows, channelIds), { $facet: facets }];
-};
-
-/** Lowest snowflake created at or after `timestampMs`. */
-export const snowflakeAt = (timestampMs: number): bigint => {
-  const sinceEpoch = BigInt(Math.floor(timestampMs)) - DISCORD_EPOCH;
-  return sinceEpoch > 0n ? sinceEpoch << 22n : 0n;
 };
 
 /**

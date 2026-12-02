@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { snowflakeAt } from '../../src/persistence/repositories/archive-stats.pipelines';
+import { snowflakeAt } from '../../src/core/archive/normalize';
 import { statsChannels, statsMessages } from './stats';
 
 describe('synthetic statistics dataset', () => {
