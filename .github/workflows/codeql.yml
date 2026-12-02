@@ -1,15 +1,15 @@
 name: CodeQL
 
 # PR branches are exercised by `pull_request`; the `push` trigger
-# stays scoped to the long-lived branches (`main`, `dev`) and the weekly
+# stays scoped to the long-lived `main` branch and the weekly
 # schedule so a push to a feature branch does not fire two parallel
 # CodeQL analyses on the same commit — CodeQL TS analysis is the slowest
 # workflow in the repo and the duplicate was the dominant queue cost.
 on:
   pull_request:
-    branches: [main, dev]
+    branches: [main]
   push:
-    branches: [main, dev]
+    branches: [main]
   schedule:
     - cron: '0 6 * * 1'
 

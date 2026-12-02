@@ -95,12 +95,12 @@ npm run security
 ```
 
 The project hooks run fast staged checks before a commit and these local gates
-before a push to `dev`; see `docs/contributing/local-setup.md`. Two CI checks
+before a push to `main`; see `docs/contributing/local-setup.md`. Two CI checks
 cannot run locally — **`gitleaks`** (secret scan) and CodeQL — and run only on
 GitHub. A separate workflow runs the isolated MongoDB migration drill, which
 `test:coverage` skips without database binaries, when its inputs change and
-weekly (see `tools/migration/README.md#tests`). A `dev` commit triggers the full CI on push, so after
-committing you MUST confirm that CI run is green (`gh run list --branch dev`)
+weekly (see `tools/migration/README.md#tests`). A `main` commit triggers the full CI on push, so after
+committing you MUST confirm that CI run is green (`gh run list --branch main`)
 and fix any red immediately — CI is a gate, not a passive signal.
 
 No `--no-verify`, no skipped tests, no loosened assertions. If a gate fails,
@@ -109,4 +109,4 @@ root-cause it; do not bypass.
 ## Commit protocol
 
 - Commits are small and focused: `<type>(<scope>): <subject>` where `<type>` is `feat`, `fix`, `refactor`, `chore`, `docs`, or `test`. The body explains the why.
-- Routine work is committed **directly to `dev`** — no per-change branch or PR. PRs are required only for `dev` → `main` releases and hotfixes, and are optional for large / risky `feature/*` work. The full branching model is in `docs/contributing/branching-and-releases.md`.
+- Routine work is committed **directly to `main`** — no per-change branch or PR. LCM deploys `main` after its CI run passes. PRs are optional for large / risky `feature/*` work; releases are tags. The full branching model is in `docs/contributing/branching-and-releases.md`.

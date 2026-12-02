@@ -8,25 +8,20 @@ and confirm green CI after pushing. Never bypass hooks; amend or force-push only
 
 ## Branching model
 
-| Branch      | Purpose and merge path                                                                      |
-| ----------- | ------------------------------------------------------------------------------------------- |
-| `dev`       | Routine features, fixes, and documentation are committed directly here; no per-change PR    |
-| `main`      | Released state; every merge is a tagged release with a GitHub Release                       |
-| `feature/*` | Optional isolation for large or risky work; branch from and merge into `dev`                |
-| `release/*` | Optional stabilization from `dev`; only fixes, version bumps, and changelog edits           |
-| `hotfix/*`  | Urgent production fixes from `main`; merge into both `main` and `dev`, with a patch release |
+| Branch      | Purpose and merge path                                                              |
+| ----------- | ----------------------------------------------------------------------------------- |
+| `main`      | The only long-lived branch; routine work is committed directly; LCM deploys it      |
+| `feature/*` | Optional isolation for large or risky work; branch from and merge into `main` by PR |
 
-`dev` blocks deletion/force-pushes. `main` requires an up-to-date PR passing
-`quality`, `tests`, `security`, and `analyze`; the author may merge without another
-approval. Optional feature PRs also require the full CI gate set.
+`main` blocks deletion and force-pushes. LCM deploys a `main` commit only after its
+CI run passes. Optional feature PRs require the full CI gate set.
 
 ## Releasing
 
-1. On `dev`, review `git log <last-tag>..HEAD`; record every notable change under
+1. On `main`, review `git log <last-tag>..HEAD`; record every notable change under
    the new version/date and add a fresh empty `[Unreleased]` section above it.
-2. Bump the version and open a `dev` → `main` PR (optionally stabilize on `release/*`).
-3. After CI passes, use a merge commit, tag `vX.Y.Z`, and publish the GitHub Release.
-4. Merge `main` back into `dev`.
+2. Bump the version, commit, and wait for green CI.
+3. Tag `vX.Y.Z` on that commit and publish the GitHub Release.
 
 Write changelog entries only at release time: one imperative sentence per notable
 change with its commit link:
@@ -43,6 +38,6 @@ link. Mark breaking changes and link the operator guide through the README:
 
 ## Submitting a PR
 
-For releases, hotfixes and optional large/risky work, run local gates and fill in
+For optional large/risky work, run local gates and fill in
 the PR template with behavior, validation and rollback. Review the diff/CI, merge
 after required checks pass, and delete short-lived branches.

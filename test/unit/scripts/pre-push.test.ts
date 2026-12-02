@@ -77,7 +77,7 @@ if (process.argv[3] === 'test:coverage') {
       const result = spawnSync('sh', [resolve('.githooks/pre-push')], {
         cwd: repo,
         encoding: 'utf8',
-        input: `refs/heads/dev ${head} refs/heads/dev ${'0'.repeat(40)}\n`,
+        input: `refs/heads/main ${head} refs/heads/main ${'0'.repeat(40)}\n`,
         env: {
           ...env,
           PATH: `${bin}:${env.PATH ?? ''}`,

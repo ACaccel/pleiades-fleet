@@ -97,7 +97,7 @@ spec:
     source:
       {
         url: https://github.com/ACaccel/pleiades-fleet.git,
-        branch: dev,
+        branch: main,
         build: npm run build:release,
         timeout: 20m,
       }
