@@ -1,3 +1,5 @@
+English | [繁體中文](README.zh-TW.md)
+
 # Migrate databases and local files
 
 Git clone supplies the application code. This tool moves **all application
@@ -123,7 +125,7 @@ for bot commands, and verify the checkout's pinned Node/npm versions. Historical
 source commits retain their own launcher contract. Otherwise complete the split
 setup below before starting bots.
 For persistent deployment, complete the split-runtime transition below and follow
-[LCM release](../../docs/contributing/lcm-release.md). To recheck before bot startup:
+[deployment](../../docs/ops/deploy.md). To recheck before bot startup:
 
 ```bash
 bash ~/pleiades-backup/tool/migration.sh verify ~/pleiades-backup
@@ -151,7 +153,7 @@ To transition the recovered host to the normal split layout:
    do not combine this transition with a database upgrade.
 3. Update local migration configuration to the new application and database
    prefixes. Preserve the restored data path, MongoDB configuration, and credentials.
-4. Register the services in LCM ([LCM release](../../docs/contributing/lcm-release.md)),
+4. Register the services in LCM ([deployment](../../docs/ops/deploy.md)),
    stop the recovery server cleanly, and cut over once. Do not run two servers against
    the same `dbPath`. Validate readiness before enabling bots.
 
