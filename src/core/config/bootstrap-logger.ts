@@ -68,9 +68,17 @@ export const createBootstrapLogger = (
   const fileRouterEnabled = options?.fileRouter ?? true;
   // `silent` short-circuits every sink inside `createLogger`, so
   // building a file sink that pino will never write to is a wasted fd.
+  const botId = base?.['bot'];
   const extraStreams =
     fileRouterEnabled && fileRootDir.length > 0 && level !== 'silent'
-      ? [createFileSink({ rootDir: fileRootDir, level, retentionDays })]
+      ? [
+          createFileSink({
+            rootDir: fileRootDir,
+            botId: typeof botId === 'string' ? botId : '',
+            level,
+            retentionDays,
+          }),
+        ]
       : [];
   return createLogger({
     level,

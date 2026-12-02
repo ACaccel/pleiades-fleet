@@ -116,7 +116,7 @@ describe('runOrExit', () => {
         level: 'info',
         pretty: false,
         base: { bot: 'bot-X' },
-        extraStreams: [createFileSink({ rootDir: logDir, level: 'info' })],
+        extraStreams: [createFileSink({ rootDir: logDir, botId: 'bot-X', level: 'info' })],
       });
 
     const loginFailure = (): Error =>

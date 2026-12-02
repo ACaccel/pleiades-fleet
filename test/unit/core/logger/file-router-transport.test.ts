@@ -1,17 +1,18 @@
 /**
  * Unit tests for the in-process file-router sink.
  *
- * The sink is exercised directly as a `Writable` — pino is not in the
- * loop here; we simply pump JSON Lines through it and assert on the
- * files that land under a per-test temp directory.
+ * Records go through a real pino logger, because the sink routes by the
+ * metadata pino publishes at write time; the files land under a per-test
+ * temp directory.
  */
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
-  existsSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -25,6 +26,7 @@ import {
   createFixedPathFileStream,
   flushFileSinks,
 } from '../../../../src/core/logger/file-router-transport';
+import { createLogger, type Logger } from '../../../../src/core/logger/logger';
 
 let rootDir: string;
 
@@ -34,6 +36,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   rmSync(rootDir, { recursive: true, force: true });
 });
 
@@ -64,145 +67,180 @@ const captureStderr = (): { text: () => string; restore: () => void } => {
   };
 };
 
-/** Pump `lines` through the sink and await graceful close. */
-const drain = async (lines: readonly string[]): Promise<void> => {
-  const stream = createFileRouterStream({ rootDir });
-  for (const line of lines) {
-    stream.write(`${line}\n`);
-  }
-  await new Promise<void>((resolve, reject) => {
-    stream.end((err?: unknown) => {
-      if (err !== undefined && err !== null) reject(err as Error);
-      else resolve();
-    });
+/** A bot logger writing only to a router sink, as `createBootstrapLogger` wires it. */
+const routed = (options: { botId?: string; retentionDays?: number } = {}) => {
+  const botId = options.botId ?? 'bot-A';
+  const stream = createFileRouterStream({
+    rootDir,
+    botId,
+    ...(options.retentionDays === undefined ? {} : { retentionDays: options.retentionDays }),
   });
+  const logger: Logger = createLogger({
+    level: 'trace',
+    pretty: false,
+    base: { bot: botId },
+    extraStreams: [{ level: 'trace', stream }],
+  });
+  const end = (): Promise<void> =>
+    new Promise<void>((resolve, reject) => {
+      stream.end((err?: unknown) => {
+        if (err !== undefined && err !== null) reject(err as Error);
+        else resolve();
+      });
+    });
+  return { stream, logger, end };
 };
 
+const readRecords = (file: string): Record<string, unknown>[] =>
+  readFileSync(file, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+
+/** Whether this process holds `file` open (Linux only). */
+const holdsOpen = (file: string): boolean =>
+  readdirSync('/proc/self/fd').some((fd) => {
+    try {
+      return readlinkSync(join('/proc/self/fd', fd)) === file;
+    } catch {
+      return false;
+    }
+  });
+const linux = existsSync('/proc/self/fd');
+
 describe('file-router stream', () => {
-  it('routes a record with guildId to <root>/<bot>/<guildId>/<date>.log', async () => {
-    const now = new Date(2026, 4, 25, 13, 0, 0);
-    vi.useFakeTimers();
-    vi.setSystemTime(now);
+  it('routes a guild-bound record to <root>/<bot>/<guildId>/<date>.log without `bot`', async () => {
+    const { logger, end } = routed();
+    logger.child({ guildId: '111' }).info({ extra: 1 }, 'hello');
+    await end();
 
-    const record = {
-      level: 30,
-      time: now.toISOString(),
-      bot: 'bot-A',
-      guildId: 'guild-1',
-      msg: 'hello',
-    };
-    await drain([JSON.stringify(record)]);
-
-    const expected = join(rootDir, 'bot-A', 'guild-1', `${dateKey(now)}.log`);
-    expect(existsSync(expected)).toBe(true);
-    const contents = readFileSync(expected, 'utf8').trim().split('\n');
-    expect(contents).toHaveLength(1);
-    const parsed = JSON.parse(contents[0]!) as Record<string, unknown>;
-    // `bot` is path-encoded only (parent directory `bot-A`); the field
-    // is stripped from the JSON record before serialising. `guildId`
+    const expected = join(rootDir, 'bot-A', '111', `${dateKey(new Date())}.log`);
+    const [record] = readRecords(expected);
+    // `bot` is path-encoded only (parent directory `bot-A`); `guildId`
     // stays in-record so downstream aggregators can still key on it.
-    expect(parsed).toMatchObject({ guildId: 'guild-1', msg: 'hello' });
-    expect(parsed).not.toHaveProperty('bot');
+    expect(record).toMatchObject({ guildId: '111', extra: 1, msg: 'hello', level: 30 });
+    expect(record).not.toHaveProperty('bot');
+  });
+
+  it('routes by a guildId passed with the log call', async () => {
+    const { logger, end } = routed();
+    logger.warn({ guildId: '222' }, 'merged');
+    await end();
+    const [record] = readRecords(join(rootDir, 'bot-A', '222', `${dateKey(new Date())}.log`));
+    expect(record).toMatchObject({ guildId: '222', msg: 'merged' });
+  });
+
+  it('routes a record without a guild to <root>/<bot>/<date>.log', async () => {
+    const { logger, end } = routed();
+    logger.info('system line');
+    await end();
+    const [record] = readRecords(join(rootDir, 'bot-A', `${dateKey(new Date())}.log`));
+    expect(record).toMatchObject({ msg: 'system line' });
+    expect(record).not.toHaveProperty('bot');
+  });
+
+  it('keeps a guildId that is not a directory name in the bot-level file', async () => {
+    const { logger, end } = routed();
+    logger.child({ guildId: '../escape' }).info('odd');
+    await end();
+    expect(readRecords(join(rootDir, 'bot-A', `${dateKey(new Date())}.log`))[0]).toMatchObject({
+      guildId: '../escape',
+    });
+    expect(readdirSync(join(rootDir, 'bot-A'))).toEqual([`${dateKey(new Date())}.log`]);
+  });
+
+  it('sends a record written without pino metadata to the bot-level file verbatim', async () => {
+    const { stream, end } = routed();
+    stream.write('{"level":30,"guildId":"333","msg":"raw"}\n');
+    await end();
+    expect(readRecords(join(rootDir, 'bot-A', `${dateKey(new Date())}.log`))).toEqual([
+      { level: 30, guildId: '333', msg: 'raw' },
+    ]);
+  });
+
+  it('does not parse records to route them', async () => {
+    const { logger, end } = routed();
+    const child = logger.child({ guildId: '444' });
+    const parse = vi.spyOn(JSON, 'parse');
+    for (let i = 0; i < 20; i += 1) child.info({ i }, 'busy');
+    // The child's bindings are read once and remembered.
+    expect(parse.mock.calls.length).toBeLessThanOrEqual(1);
+    parse.mockRestore();
+    await end();
+    expect(readRecords(join(rootDir, 'bot-A', '444', `${dateKey(new Date())}.log`))).toHaveLength(
+      20,
+    );
   });
 
   it('creates routed log directories and files for the service user only', async () => {
-    const now = new Date(2026, 4, 25, 13, 0, 0);
-    vi.useFakeTimers();
-    vi.setSystemTime(now);
-
-    await drain([
-      JSON.stringify({
-        level: 30,
-        time: now.toISOString(),
-        bot: 'bot-A',
-        guildId: 'g-1',
-        msg: 'x',
-      }),
-    ]);
+    const { logger, end } = routed();
+    logger.child({ guildId: '555' }).info('x');
+    await end();
 
     const modeOf = (target: string): number => statSync(target).mode & 0o777;
     expect(modeOf(join(rootDir, 'bot-A'))).toBe(0o700);
-    expect(modeOf(join(rootDir, 'bot-A', 'g-1'))).toBe(0o700);
-    expect(modeOf(join(rootDir, 'bot-A', 'g-1', `${dateKey(now)}.log`))).toBe(0o600);
+    expect(modeOf(join(rootDir, 'bot-A', '555'))).toBe(0o700);
+    expect(modeOf(join(rootDir, 'bot-A', '555', `${dateKey(new Date())}.log`))).toBe(0o600);
   });
 
-  it('routes a record without guildId to <root>/<bot>/<date>.log', async () => {
-    const now = new Date(2026, 4, 25, 13, 0, 0);
-    vi.useFakeTimers();
-    vi.setSystemTime(now);
-
-    await drain([
-      JSON.stringify({ level: 30, time: now.toISOString(), bot: 'bot-A', msg: 'system line' }),
-    ]);
-
-    const expected = join(rootDir, 'bot-A', `${dateKey(now)}.log`);
-    expect(existsSync(expected)).toBe(true);
-    const contents = readFileSync(expected, 'utf8').trim().split('\n');
-    expect(contents).toHaveLength(1);
-    const parsed = JSON.parse(contents[0]!) as Record<string, unknown>;
-    expect(parsed).toMatchObject({ msg: 'system line' });
-    expect(parsed).not.toHaveProperty('bot');
+  it('keeps each guild in its own file', async () => {
+    const { logger, end } = routed();
+    logger.child({ guildId: '1' }).info('a1');
+    logger.child({ guildId: '2' }).info('a2');
+    await end();
+    const today = dateKey(new Date());
+    expect(existsSync(join(rootDir, 'bot-A', '1', `${today}.log`))).toBe(true);
+    expect(existsSync(join(rootDir, 'bot-A', '2', `${today}.log`))).toBe(true);
   });
 
-  it('throws inside the write path when `bot` binding is missing (no _unbound fallback)', async () => {
-    const now = new Date(2026, 4, 25, 13, 0, 0);
-    vi.useFakeTimers();
-    vi.setSystemTime(now);
+  it.runIf(linux)(
+    'rotates at the local date change and closes every stream of the past day',
+    async () => {
+      const day1 = new Date(2026, 4, 25, 23, 59, 30);
+      const day2 = new Date(2026, 4, 26, 0, 0, 30);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(day1);
+      const { logger, end } = routed();
+      logger.child({ guildId: '1' }).info('before');
+      logger.child({ guildId: '2' }).info('idle guild');
+      await flushFileSinks(5_000);
+      const idle = join(rootDir, 'bot-A', '2', `${dateKey(day1)}.log`);
+      expect(holdsOpen(idle)).toBe(true);
 
-    // The composition root attaches `{ bot: clientId }` on the root
-    // logger, so any record reaching the file sink must carry it.
-    // Surfacing the contract violation loudly beats silently writing
-    // to a junk directory that nobody monitors.
-    const stream = createFileRouterStream({ rootDir });
-    const errored = new Promise<Error>((resolve) => {
-      stream.once('error', (err: Error) => resolve(err));
-    });
-    stream.write(`${JSON.stringify({ level: 30, time: now.toISOString(), msg: 'orphan' })}\n`);
-    const err = await errored;
-    expect(err.message).toMatch(/missing required `bot` binding/);
-    expect(existsSync(join(rootDir, '_unbound'))).toBe(false);
+      vi.setSystemTime(day2);
+      logger.child({ guildId: '1' }).info('after');
+      await vi.waitFor(() => expect(holdsOpen(idle)).toBe(false));
+      await end();
+
+      const guildDir = join(rootDir, 'bot-A', '1');
+      expect(readdirSync(guildDir).sort()).toEqual([
+        `${dateKey(day1)}.log`,
+        `${dateKey(day2)}.log`,
+      ]);
+      expect(readFileSync(join(guildDir, `${dateKey(day1)}.log`), 'utf8')).toContain('"before"');
+      expect(readFileSync(join(guildDir, `${dateKey(day2)}.log`), 'utf8')).toContain('"after"');
+    },
+  );
+
+  it.runIf(linux)('closes the past day’s streams at midnight without a new record', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date(2026, 4, 25, 23, 59, 0));
+    const { logger, end } = routed();
+    logger.child({ guildId: '7' }).info('last words');
+    await flushFileSinks(5_000);
+    const file = join(rootDir, 'bot-A', '7', '2026-05-25.log');
+    expect(holdsOpen(file)).toBe(true);
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    await vi.waitFor(() => expect(holdsOpen(file)).toBe(false));
+    await end();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('keeps each (bot,guild) bucket in its own file', async () => {
-    const now = new Date(2026, 4, 25, 13, 0, 0);
-    vi.useFakeTimers();
-    vi.setSystemTime(now);
-
-    await drain([
-      JSON.stringify({ level: 30, bot: 'bot-A', guildId: 'g1', msg: 'a1' }),
-      JSON.stringify({ level: 30, bot: 'bot-A', guildId: 'g2', msg: 'a2' }),
-      JSON.stringify({ level: 30, bot: 'bot-B', guildId: 'g1', msg: 'b1' }),
-    ]);
-
-    expect(existsSync(join(rootDir, 'bot-A', 'g1', `${dateKey(now)}.log`))).toBe(true);
-    expect(existsSync(join(rootDir, 'bot-A', 'g2', `${dateKey(now)}.log`))).toBe(true);
-    expect(existsSync(join(rootDir, 'bot-B', 'g1', `${dateKey(now)}.log`))).toBe(true);
-  });
-
-  it('rotates to a new file when the local-time date changes between records', async () => {
-    const day1 = new Date(2026, 4, 25, 23, 59, 30);
-    const day2 = new Date(2026, 4, 26, 0, 0, 30);
-    vi.useFakeTimers();
-    vi.setSystemTime(day1);
-
-    const stream = createFileRouterStream({ rootDir });
-    stream.write(`${JSON.stringify({ level: 30, bot: 'bot-A', guildId: 'g1', msg: 'before' })}\n`);
-    vi.setSystemTime(day2);
-    stream.write(`${JSON.stringify({ level: 30, bot: 'bot-A', guildId: 'g1', msg: 'after' })}\n`);
-    await new Promise<void>((resolve) => stream.end(() => resolve()));
-
-    const guildDir = join(rootDir, 'bot-A', 'g1');
-    const files = readdirSync(guildDir).sort();
-    expect(files).toEqual([`${dateKey(day1)}.log`, `${dateKey(day2)}.log`]);
-    // Rotated streams close independently of the current file's final flush.
-    await vi.waitFor(() => {
-      expect(readFileSync(join(guildDir, files[0]!), 'utf8')).toContain('"before"');
-      expect(readFileSync(join(guildDir, files[1]!), 'utf8')).toContain('"after"');
-    });
-  });
-
-  it('rejects an empty rootDir option', () => {
-    expect(() => createFileRouterStream({ rootDir: '' })).toThrow(/rootDir/);
+  it('rejects an empty rootDir and a botId that is not a directory name', () => {
+    expect(() => createFileRouterStream({ rootDir: '', botId: 'bot' })).toThrow(/rootDir/);
+    for (const botId of ['', '..', 'a/b']) {
+      expect(() => createFileRouterStream({ rootDir, botId })).toThrow(/botId/);
+    }
   });
 
   it('degrades to stderr when the target file cannot be opened', async () => {
@@ -211,18 +249,17 @@ describe('file-router stream', () => {
     // `mkdirSync` rejects it with ENOTDIR.
     writeFileSync(join(rootDir, 'bot-A'), 'not a directory');
     const stderr = captureStderr();
-
     try {
       // Must not throw: an unopenable log file would otherwise surface as
       // an uncaughtException and the process-level net treats that as fatal.
-      await expect(
-        drain([JSON.stringify({ level: 30, bot: 'bot-A', msg: 'hello' })]),
-      ).resolves.toBeUndefined();
+      const { logger, end } = routed();
+      logger.info('hello');
+      logger.info('again, within the retry cooldown');
+      await expect(end()).resolves.toBeUndefined();
     } finally {
       stderr.restore();
     }
-
-    expect(stderr.text()).toContain('log sink');
+    expect(stderr.text().match(/log sink/g)).toHaveLength(1);
   });
 });
 
@@ -240,7 +277,7 @@ describe('file-router retention', () => {
     mkdirSync(join(rootDir, 'bot1'));
     writeFileSync(stale, 'x');
 
-    const sink = createFileRouterStream({ rootDir, retentionDays: 60 });
+    const sink = createFileRouterStream({ rootDir, botId: 'bot1', retentionDays: 60 });
     await waitGone(stale);
     expect(vi.getTimerCount()).toBe(1);
 
@@ -248,10 +285,11 @@ describe('file-router retention', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('clears its timer when the stream is destroyed without ending', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    const sink = createFileRouterStream({ rootDir, retentionDays: 60 });
-    expect(vi.getTimerCount()).toBe(1);
+  it('clears its timers when the stream is destroyed without ending', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    const sink = createFileRouterStream({ rootDir, botId: 'bot1', retentionDays: 60 });
+    // The retention interval and the midnight sweep.
+    expect(vi.getTimerCount()).toBe(2);
 
     await new Promise<void>((resolve) => {
       sink.once('close', () => resolve());
@@ -266,8 +304,8 @@ describe('file-router retention', () => {
     mkdirSync(join(rootDir, 'bot1'));
     writeFileSync(stale, 'x');
 
-    const plain = createFileRouterStream({ rootDir });
-    const zero = createFileRouterStream({ rootDir, retentionDays: 0 });
+    const plain = createFileRouterStream({ rootDir, botId: 'bot1' });
+    const zero = createFileRouterStream({ rootDir, botId: 'bot1', retentionDays: 0 });
     await new Promise<void>((r) => setImmediate(r));
 
     expect(vi.getTimerCount()).toBe(0);
@@ -342,9 +380,9 @@ describe('flushFileSinks', () => {
   });
 
   it('puts a record on disk without closing the sink', async () => {
-    const stream = createFileRouterStream({ rootDir });
+    const { stream, logger, end } = routed({ botId: 'bot-F' });
     try {
-      stream.write(`${JSON.stringify({ bot: 'bot-F', msg: 'before exit' })}\n`);
+      logger.info('before exit');
       // The append stream opens its file asynchronously, so nothing is
       // readable yet; this is what a `process.exit` right after the write
       // would discard.
@@ -356,16 +394,14 @@ describe('flushFileSinks', () => {
       expect(readFileSync(file, 'utf8')).toContain('before exit');
       expect(stream.writable).toBe(true);
     } finally {
-      await new Promise<void>((resolve) => {
-        stream.end(() => {
-          resolve();
-        });
-      });
+      await end();
     }
   });
 
   it('stops tracking a sink once it is closed', async () => {
-    await drain([JSON.stringify({ bot: 'bot-G', msg: 'closed' })]);
+    const { logger, end } = routed({ botId: 'bot-G' });
+    logger.info('closed');
+    await end();
     await expect(flushFileSinks(1_000)).resolves.toBeUndefined();
   });
 });

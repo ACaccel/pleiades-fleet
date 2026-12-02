@@ -1,7 +1,6 @@
 /**
  * In-process file-routing sink for pino: each JSON Lines record goes to a
- * file chosen from its `bot` / `guildId` bindings, rotating at local
- * midnight.
+ * file chosen from its `guildId`, rotating at local midnight.
  *
  * The sink is a `Writable` in a {@link import('pino').multistream}, not a
  * worker-thread transport, and that is deliberate: it shares the bot's event
@@ -11,23 +10,22 @@
  *
  * Routing: records with `guildId` go to
  * `<rootDir>/<bot>/<guildId>/<YYYY-MM-DD>.log`; others to
- * `<rootDir>/<bot>/<YYYY-MM-DD>.log`.
- *
- * Every record MUST carry `bot` (the composition root binds it). A record
- * without it throws synchronously; there is deliberately no fallback file,
- * which would hide the mis-binding. `bot` is stripped from the record because
- * the directory already names it; `guildId` stays as a join key for
- * downstream aggregators that never see the file path.
+ * `<rootDir>/<bot>/<YYYY-MM-DD>.log`. One sink serves one bot process, so the
+ * bot comes from the sink's options. The guild comes from pino's write-time
+ * metadata (the call's merge object, then the logger's bindings) rather than
+ * from parsing each serialized record; the record is written as serialized,
+ * minus the root logger's `bot` binding, which the directory already names.
  *
  * `time` stays pino's UTC ISO so files read unambiguously across time zones;
- * only file selection uses local time. When `retentionDays` is set the stream
- * also runs {@link startLogRetention} over `rootDir`.
+ * only file selection uses local time. Streams of a past day are closed at
+ * local midnight and on the first record of a new day. When `retentionDays`
+ * is set the stream also runs {@link startLogRetention} over `rootDir`.
  */
 import { createWriteStream, mkdirSync, type WriteStream } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Writable } from 'node:stream';
 
-import type { StreamEntry } from 'pino';
+import { symbols, type StreamEntry } from 'pino';
 
 import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from '../config/file-modes';
 import { startLogRetention, type LogRetention } from './log-retention';
@@ -36,6 +34,8 @@ import { toError } from '../errors';
 interface FileRouterOptions {
   /** Root directory under which `<botId>[/<guildId>]/<date>.log` lives. */
   readonly rootDir: string;
+  /** The bot this process runs; the logger's `bot` binding. */
+  readonly botId: string;
   /**
    * Delete dated log files older than this many local days, once at
    * start and then daily, for as long as the stream is open. Omitted or
@@ -61,21 +61,50 @@ const localDateKey = (now: Date): string => {
   return `${y}-${m}-${d}`;
 };
 
+/** Directory names a record may select; anything else stays in the bot-level file. */
+const PATH_SEGMENT = /^[\w-]+$/;
+
 const targetFilePath = (
   rootDir: string,
   botId: string,
   guildId: string | undefined,
   date: string,
-): string => {
-  if (guildId !== undefined && guildId.length > 0) {
-    return join(rootDir, botId, guildId, `${date}.log`);
-  }
-  return join(rootDir, botId, `${date}.log`);
+): string =>
+  guildId === undefined
+    ? join(rootDir, botId, `${date}.log`)
+    : join(rootDir, botId, guildId, `${date}.log`);
+
+/** Milliseconds until one second past the next local midnight. */
+const untilNextLocalDay = (now: Date): number => {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+  return next.getTime() - now.getTime();
 };
 
-const cacheKey = (botId: string, guildId: string | undefined): string => {
-  const guild = guildId !== undefined && guildId.length > 0 ? guildId : '';
-  return `${botId}|${guild}`;
+/**
+ * The write-time metadata pino sets on a stream that asks for it: the call's
+ * merge object and the (child) logger that wrote the record.
+ */
+interface PinoWriteMetadata {
+  lastObj?: unknown;
+  lastLogger?: { bindings?: () => Record<string, unknown> };
+}
+
+const guildIdOf = (value: unknown): string | undefined =>
+  typeof value === 'string' && PATH_SEGMENT.test(value) ? value : undefined;
+
+/** Guild bindings per logger instance: `bindings()` parses JSON, so read each logger once. */
+const boundGuilds = new WeakMap<object, string | undefined>();
+
+const routeGuild = (meta: PinoWriteMetadata): string | undefined => {
+  const merged = meta.lastObj;
+  if (typeof merged === 'object' && merged !== null && 'guildId' in merged) {
+    const guildId = guildIdOf(merged.guildId);
+    if (guildId !== undefined) return guildId;
+  }
+  const logger = meta.lastLogger;
+  if (logger === undefined) return undefined;
+  if (!boundGuilds.has(logger)) boundGuilds.set(logger, guildIdOf(logger.bindings?.().guildId));
+  return boundGuilds.get(logger);
 };
 
 /**
@@ -175,14 +204,10 @@ export const flushFileSinks = async (timeoutMs: number): Promise<void> => {
 
 /**
  * Build a pino-compatible `Writable` that routes each JSON Lines
- * record to a per-(bot,guild) file with local-date rotation. Pass
- * the returned stream into `pino.multistream(...)` alongside any
- * other targets (pretty console, alternate sinks).
- *
- * The stream receives whatever `pino.multistream` writes — by default
- * a single JSON Lines string per record, no trailing partial line. We
- * split defensively on `\n` to tolerate batched writes from future
- * pino versions that might coalesce multiple records into one chunk.
+ * record to a per-guild file with local-date rotation. Pass the
+ * returned stream into `pino.multistream(...)` alongside any other
+ * targets (pretty console, alternate sinks). A record written without
+ * pino's metadata (not through a logger) goes to the bot-level file.
  */
 export const createFileRouterStream = (options: FileRouterOptions): Writable => {
   if (typeof options.rootDir !== 'string' || options.rootDir.length === 0) {
@@ -190,17 +215,20 @@ export const createFileRouterStream = (options: FileRouterOptions): Writable => 
       'file-router-transport: rootDir option is required and must be a non-empty string',
     );
   }
-  const rootDir = options.rootDir;
+  if (!PATH_SEGMENT.test(options.botId)) {
+    throw new Error('file-router-transport: botId must be a non-empty directory name');
+  }
+  const { rootDir, botId } = options;
+  /** The `bot` binding exactly as pino serializes the root logger's `base`. */
+  const botField = `,"bot":${JSON.stringify(botId)}`;
   const cache = new Map<string, CachedStream>();
   /**
-   * Cache key -> earliest time the sink may retry it. A persistent
-   * failure (ENOSPC, a revoked mount) would otherwise re-open the file
-   * and re-report on *every* record, turning one disk problem into an
-   * unbounded stderr flood at log volume.
+   * Guild (`''` for the bot-level file) -> earliest time the sink may retry
+   * it. A persistent failure (ENOSPC, a revoked mount) would otherwise
+   * re-open the file and re-report on *every* record, turning one disk
+   * problem into an unbounded stderr flood at log volume.
    */
   const retryAfter = new Map<string, number>();
-  // Buffer for partial lines (defensive; pino writes complete lines).
-  let pending = '';
   // Owned by the stream so closing the sink also stops the schedule; the
   // timer is unref'd and must never outlive `final` / `destroy`.
   const retention: LogRetention | undefined =
@@ -212,72 +240,44 @@ export const createFileRouterStream = (options: FileRouterOptions): Writable => 
         })
       : undefined;
 
-  const writeRecord = (line: string): void => {
-    if (line.length === 0) return;
-    let obj: Record<string, unknown>;
-    try {
-      obj = JSON.parse(line) as Record<string, unknown>;
-    } catch (parseErr) {
-      // A malformed JSON line is a contract violation — pino emits
-      // well-formed records by construction and the only writer for
-      // this stream is pino. Surfacing the error loudly is preferable
-      // to silently shuttling junk into a fallback file.
-      throw new Error(
-        `file-router-transport: failed to parse JSON record: ${(parseErr as Error).message}`,
-        { cause: parseErr },
-      );
+  let today = localDateKey(new Date());
+  /** Close every stream opened on an earlier day, so idle guilds release their fd. */
+  const sweep = (date: string): void => {
+    today = date;
+    for (const [key, entry] of cache) {
+      if (entry.date === date) continue;
+      cache.delete(key);
+      void endStreamAsync(entry.stream);
     }
-    const botId = typeof obj['bot'] === 'string' ? (obj['bot'] as string) : undefined;
-    if (botId === undefined || botId.length === 0) {
-      // The composition root binds `{ bot: clientId }` on the root
-      // logger; every child inherits it. A record arriving here without
-      // `bot` means the file sink was wired without the binding — a
-      // setup bug we want to surface immediately so the operator fixes
-      // it rather than chase a hidden `_unbound` directory later.
-      throw new Error(
-        'file-router-transport: record is missing required `bot` binding; ' +
-          'the composition root must call createLogger with `base: { bot: <clientId> }`.',
-      );
-    }
-    const guildId = typeof obj['guildId'] === 'string' ? (obj['guildId'] as string) : undefined;
-    const cached = openOrRefresh(botId, guildId);
-    // The file sink is degraded (the target could not be opened); the
-    // failure is already on stderr and the other configured streams
-    // still carry this record.
-    if (cached === undefined) return;
-    // `bot` is path-encoded (the parent directory names the bot), so
-    // strip it from the JSON record before serialising. `guildId` stays
-    // — cross-guild aggregators key on it without seeing the file path.
-    // Re-serialising rather than string-splicing the original `line`
-    // is the only correct path: pino emits records with no canonical
-    // field order, and JSON.parse + JSON.stringify is the
-    // straightforward way to drop a key without writing a fragile
-    // regex over the source string.
-    const { bot: _stripped, ...rest } = obj;
-    void _stripped;
-    cached.stream.write(`${JSON.stringify(rest)}\n`);
+  };
+  let sweepTimer: ReturnType<typeof setTimeout> | undefined;
+  const scheduleSweep = (): void => {
+    sweepTimer = setTimeout(() => {
+      sweep(localDateKey(new Date()));
+      scheduleSweep();
+    }, untilNextLocalDay(new Date()));
+    sweepTimer.unref();
+  };
+  scheduleSweep();
+  const stopSweep = (): void => {
+    if (sweepTimer !== undefined) clearTimeout(sweepTimer);
+    sweepTimer = undefined;
   };
 
   /**
-   * Return the cached stream for `(bot, guild)`, opening or rotating it
-   * as needed. Returns `undefined` when the target cannot be opened —
-   * the sink degrades rather than propagating a disk failure into the
-   * caller's write path.
+   * Return the cached stream for the guild, opening or rotating it as
+   * needed. Returns `undefined` when the target cannot be opened — the sink
+   * degrades rather than propagating a disk failure into the caller's write
+   * path.
    */
-  const openOrRefresh = (botId: string, guildId: string | undefined): CachedStream | undefined => {
-    const key = cacheKey(botId, guildId);
+  const openOrRefresh = (guildId: string | undefined): CachedStream | undefined => {
+    const key = guildId ?? '';
     const date = localDateKey(new Date());
+    if (date !== today) sweep(date);
     const existing = cache.get(key);
-    if (existing !== undefined && existing.date === date) {
-      return existing;
-    }
+    if (existing !== undefined) return existing;
     const backoffUntil = retryAfter.get(key);
     if (backoffUntil !== undefined && Date.now() < backoffUntil) return undefined;
-    if (existing !== undefined) {
-      // Day rolled over — fire-and-forget close the prior stream.
-      void endStreamAsync(existing.stream);
-      cache.delete(key);
-    }
     const filePath = targetFilePath(rootDir, botId, guildId, date);
     let fresh: CachedStream;
     try {
@@ -324,45 +324,36 @@ export const createFileRouterStream = (options: FileRouterOptions): Writable => 
     ).then(() => undefined);
   liveFlushers.add(flush);
 
-  return new Writable({
+  const sink = new Writable({
     decodeStrings: false,
+    // pino writes one serialized record per call and sets the metadata just
+    // before it, and this callback runs synchronously inside that call.
     write(chunk: string | Buffer, _enc, cb): void {
-      const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
-      pending += text;
-      try {
-        let idx = pending.indexOf('\n');
-        while (idx !== -1) {
-          const line = pending.slice(0, idx);
-          pending = pending.slice(idx + 1);
-          writeRecord(line);
-          idx = pending.indexOf('\n');
-        }
-      } catch (err: unknown) {
-        // Surface contract violations (missing `bot` binding, malformed
-        // JSON) through the Writable `error` event so downstream
-        // observers can react without the throw bubbling out of pino's
-        // sync write path and crashing the process.
-        cb(toError(err));
-        return;
+      const record = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+      const target = openOrRefresh(routeGuild(this as PinoWriteMetadata));
+      // A degraded sink (target could not be opened) has already reported
+      // on stderr; the other configured streams still carry the record.
+      if (target !== undefined) {
+        const at = record.indexOf(botField);
+        target.stream.write(
+          at === -1 ? record : record.slice(0, at) + record.slice(at + botField.length),
+        );
       }
       cb();
     },
     destroy(err, cb): void {
-      // `destroy` skips `final`, so stop the schedule here too.
+      // `destroy` skips `final`, so stop the schedules here too.
       retention?.stop();
+      stopSweep();
       liveFlushers.delete(flush);
       cb(err);
     },
     final(cb): void {
-      // Drain any trailing partial line, then close every cached
-      // stream. `Promise.all` is awaited inline so the pino flush path
-      // sees a clean shutdown.
+      // Close every cached stream; `Promise.all` is awaited inline so the
+      // pino flush path sees a clean shutdown.
       retention?.stop();
+      stopSweep();
       liveFlushers.delete(flush);
-      if (pending.length > 0) {
-        writeRecord(pending);
-        pending = '';
-      }
       const streams = Array.from(cache.values()).map((c) => c.stream);
       cache.clear();
       Promise.all(streams.map((s) => endStreamAsync(s)))
@@ -374,6 +365,9 @@ export const createFileRouterStream = (options: FileRouterOptions): Writable => 
         });
     },
   });
+  // Ask pino (and multistream) to publish each record's metadata on the sink.
+  Object.assign(sink, { [symbols.needsMetadataGsym]: true });
+  return sink;
 };
 
 /**
@@ -389,12 +383,14 @@ export const createFileRouterStream = (options: FileRouterOptions): Writable => 
  */
 export const createFileSink = (options: {
   readonly rootDir: string;
+  readonly botId: string;
   readonly level: StreamEntry['level'];
   readonly retentionDays?: number;
 }): StreamEntry => ({
   level: options.level,
   stream: createFileRouterStream({
     rootDir: options.rootDir,
+    botId: options.botId,
     ...(options.retentionDays !== undefined ? { retentionDays: options.retentionDays } : {}),
   }),
 });
@@ -411,9 +407,8 @@ export const createFileSink = (options: {
  * filtering a per-day routed log. Pair it with `level: 'error'` on
  * the {@link StreamEntry} so only `error` / `fatal` records arrive.
  *
- * Records are written verbatim — no field stripping, no JSON
- * re-serialisation. The router's `bot`-stripping behaviour is
- * specific to its path-encoding contract; a flat append sink has no
+ * Records are written verbatim. The router's `bot`-stripping behaviour
+ * is specific to its path-encoding contract; a flat append sink has no
  * such contract.
  */
 export const createFixedPathFileStream = (filePath: string): Writable => {
