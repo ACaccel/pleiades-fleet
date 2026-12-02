@@ -83,9 +83,9 @@ export const prepareThreadVote = async ({
   const initiator = await fetchCurrentMember(thread.guild, initiatorId);
   if (!initiator || !thread.permissionsFor(initiator)?.has(PermissionFlagsBits.ViewChannel))
     throw new ThreadManagementError('voteban_no_access');
-  if (unwrap(await repo.isBlocked(deps.botId, thread.id, initiatorId)))
+  if (unwrap(await repo.isBlocked(deps.botId, thread.id, initiatorId, now)))
     throw new ThreadManagementError('blocked');
-  const refusal = await threadVoteTargetRefusal(deps, repo, thread, targetId);
+  const refusal = await threadVoteTargetRefusal(deps, repo, thread, targetId, now);
   if (refusal) throw new ThreadManagementError(refusal);
   const me = await thread.guild.members.fetchMe();
   if (
@@ -96,7 +96,9 @@ export const prepareThreadVote = async ({
     throw new ThreadManagementError('voteban_missing_permissions');
   if (await hasRecentFailure(now - THREAD_VOTE_FAILURE_COOLDOWN_MS))
     throw new ThreadManagementError('voteban_cooldown');
-  const blocked = unwrap(await repo.listBlocked(deps.botId, thread.id));
+  const blocked = unwrap(await repo.listBlocked(deps.botId, thread.id, now)).map(
+    (entry) => entry.userId,
+  );
   let threshold: ModerationVoteThreshold;
   try {
     threshold = await threadVoteThreshold(
@@ -120,6 +122,7 @@ export const prepareThreadVote = async ({
     initiatorId,
     threshold,
     voterRoleIds: [...preferences.voterRoleIds],
+    banDurationHours: preferences.banDurationHours,
     endsAt: now + preferences.voteWindowMinutes * 60 * 1000,
     createdAt: now,
   };

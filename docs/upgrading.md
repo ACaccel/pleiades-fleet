@@ -91,6 +91,25 @@ their existing controls; feed and earthquake background posts still use the
 deployment language. See [server settings](tomori-settings.md) for migration,
 permissions and recovery details.
 
+## Timed thread vote bans (server settings schema version 7)
+
+A passing `/thread voteban` now bans for a set length instead of permanently;
+`/thread ban` stays permanent. Deploying Tomori or Nijika upgrades stored server
+settings to version 7 on read, adding the thread vote ban length (default 24
+hours, at most one week) without changing other choices. The settings page now
+edits thread vote voter roles in a separate form. No command re-registration is
+needed.
+
+Vote bans applied before this release were stored as permanent bans, which
+cannot be told apart from `/thread ban`; they stay until `/thread allow`. Votes
+still running at deployment ban for 24 hours. See
+[vote bans](thread-moderation.md#vote-bans).
+
+An earlier release refuses version-7 records, so rolling back stops server
+settings from loading until this release is restored or the database is
+restored from a backup taken before the upgrade. It also ignores the new timed
+bans, so vote bans applied after the upgrade stop being enforced.
+
 ## Thread vote bans
 
 Deploying Tomori or Nijika upgrades stored server settings to version 6 on read,

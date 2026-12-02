@@ -3,6 +3,7 @@ import { MessageFlags, type ActionRowBuilder, type ButtonBuilder } from 'discord
 import ThreadList from '../../../src/handlers/buttons/thread_list';
 import { err, ok, type Result } from '../../../src/core/result';
 import { databaseErrorFrom } from '../../../src/persistence/error-translator';
+import type { ThreadBlock } from '../../../src/persistence/repositories/thread-moderation.repo';
 import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import {
@@ -34,7 +35,8 @@ interface BuildOptions {
 
 const build = (opts: BuildOptions = {}) => {
   const listBlocked = vi.fn(
-    async (_bot: string, _thread: string): Promise<Result<string[]>> => ok(USERS),
+    async (_bot: string, _thread: string, _now: number): Promise<Result<ThreadBlock[]>> =>
+      ok(USERS.map((userId) => ({ userId }))),
   );
   const isManager = vi.fn(
     async (_bot: string, _thread: string, _user: string): Promise<Result<boolean>> => ok(false),
@@ -76,7 +78,7 @@ describe('thread list navigation', () => {
     await run(f);
     expect(f.sink.deferUpdates).toHaveLength(1);
     expect(f.fetch).toHaveBeenCalledOnce();
-    expect(f.listBlocked).toHaveBeenCalledWith(BOT, THREAD);
+    expect(f.listBlocked).toHaveBeenCalledWith(BOT, THREAD, expect.any(Number));
     const reply = f.sink.editReplies[0];
     expect(reply?.content).toContain('"page":2,"pages":3');
     expect(reply?.content).toContain(USERS[20]);
@@ -92,9 +94,23 @@ describe('thread list navigation', () => {
 
   it('clamps a stale page when bans have been removed', async () => {
     const f = build();
-    f.listBlocked.mockResolvedValue(ok([USERS[0] as string]));
+    f.listBlocked.mockResolvedValue(ok([{ userId: USERS[0] as string }]));
     await run(f);
     expect(f.sink.editReplies[0]?.content).toContain('"page":1,"pages":1');
+  });
+
+  it('shows when a timed vote ban ends on refreshed pages', async () => {
+    const f = build({ customId: `thread_list|${OWNER}|${THREAD}|1` });
+    const until = Date.now() + 7_200_000;
+    f.listBlocked.mockResolvedValue(
+      ok([{ userId: USERS[0] as string }, { userId: USERS[1] as string, until }]),
+    );
+    await run(f);
+    const seconds = Math.floor(until / 1000);
+    const lines = (f.sink.editReplies[0]?.content ?? '').split('\n');
+    expect(lines[1]).toBe(`<@${USERS[0]}> (\`${USERS[0]}\`)`);
+    expect(lines[2]).toContain('replies:thread_moderation.list_entry_until');
+    expect(lines[2]).toContain(`<t:${seconds}:f> (<t:${seconds}:R>)`);
   });
 
   it('clears removed users and disables navigation on an empty list', async () => {

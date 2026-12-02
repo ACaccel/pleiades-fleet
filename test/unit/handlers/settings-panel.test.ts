@@ -650,6 +650,7 @@ describe('v2 settings modal contracts', () => {
     'moderation',
     'moderation_roles',
     'thread_vote',
+    'thread_vote_roles',
     'scope_auto_reply',
     'entertainment_menu_author_avatar',
   ] as const)('serializes %s with an exact context and optional native selectors', (context) => {
@@ -801,14 +802,14 @@ describe('v2 settings modal contracts', () => {
       ),
     ).toThrow(GuildSettingsError);
   });
-  it('applies thread vote settings with voter roles in one form', () => {
+  it('applies thread vote settings and the vote ban length in one form', () => {
     const settings = session().draft;
     applyPanelModal(
       settings,
       {
         fields: actualFields(
-          { threshold_mode: ['fixed'], voter_roles: ['555555555555555555'] },
-          { threshold: '7', ratio: '25', window: '1440' },
+          { threshold_mode: ['fixed'] },
+          { threshold: '7', ratio: '25', window: '1440', ban_duration: '168' },
         ),
       },
       'thread_vote',
@@ -820,22 +821,52 @@ describe('v2 settings modal contracts', () => {
       threshold: 7,
       activeRatioPercent: 25,
       voteWindowMinutes: 1440,
-      voterRoleIds: ['555555555555555555'],
+      banDurationHours: 168,
+      voterRoleIds: [],
     });
     expect(settings.moderationVote.threshold).toBe(5);
+    for (const [window, banDuration] of [
+      ['1441', '24'],
+      ['10', '169'],
+      ['10', '0'],
+    ] as const) {
+      const invalid = session().draft;
+      applyPanelModal(
+        invalid,
+        {
+          fields: actualFields(
+            { threshold_mode: ['dynamic'] },
+            { threshold: '7', ratio: '25', window, ban_duration: banDuration },
+          ),
+        },
+        'thread_vote',
+        true,
+        caps,
+      );
+      expect(guildSettingsDraftSchema.safeParse(invalid).success).toBe(false);
+    }
+  });
+  it('edits thread vote voter roles in their own modal', () => {
+    const settings = session().draft;
     applyPanelModal(
       settings,
-      {
-        fields: actualFields(
-          { threshold_mode: ['dynamic'], voter_roles: [] },
-          { threshold: '7', ratio: '25', window: '1441' },
-        ),
-      },
-      'thread_vote',
+      { fields: actualFields({ voter_roles: ['555555555555555555'] }) },
+      'thread_vote_roles',
       true,
       caps,
     );
-    expect(guildSettingsDraftSchema.safeParse(settings).success).toBe(false);
+    expect(settings.threadVote.voterRoleIds).toEqual(['555555555555555555']);
+    expect(settings.threadVote.banDurationHours).toBe(24);
+  });
+  it('shows the vote ban length and separate edit buttons on the thread vote page', () => {
+    const translate = vi.fn(t);
+    const panel = renderSettingsPanel(session(), actor, caps, translate, 'thread_vote');
+    expect(translate).toHaveBeenCalledWith('parameter.banDurationHours');
+    const ids = JSON.stringify(panel.components);
+    expect(ids).toContain('thread_vote_roles');
+    const modal = buildPanelModal(session(), 'thread_vote', 'nonce', true, caps, t).toJSON();
+    expect(JSON.stringify(modal.components)).toContain('"ban_duration"');
+    expect(JSON.stringify(modal.components)).not.toContain('"voter_roles"');
   });
   it('edits moderation voter roles in their own modal', () => {
     const settings = session().draft;
@@ -856,6 +887,7 @@ describe('v2 settings modal contracts', () => {
     'moderation',
     'moderation_roles',
     'thread_vote',
+    'thread_vote_roles',
   ] as const)('denies delegated writes to %s before reading fields', (context) => {
     expect(() =>
       applyPanelModal(session().draft, { fields: actualFields() }, context, false, caps),

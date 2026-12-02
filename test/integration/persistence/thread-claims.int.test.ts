@@ -1,12 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asGuildId } from '../../../src/core/ids';
-import { unwrap } from '../../../src/core/result';
+import type { DatabaseError } from '../../../src/core/errors';
+import { unwrap, type Result } from '../../../src/core/result';
 import { StaticConnectionManager } from '../../../src/infra/mongo/connection-manager';
 import {
   MongoThreadModerationRepo,
+  type ThreadBlock,
   type ThreadClaim,
 } from '../../../src/persistence/repositories/thread-moderation.repo';
 import { withFreshConnection } from '../helpers/mongo';
+
+const NOW = 1_000_000;
+const blockedIds = (result: Result<readonly ThreadBlock[], DatabaseError>): string[] =>
+  unwrap(result).map((block) => block.userId);
 
 const claim = (id = 'claim', requestedAt = 1_000_000, applicant = 'applicant'): ThreadClaim => ({
   id,
@@ -127,10 +133,10 @@ describe('thread claims and managers (integration)', () => {
 
   it('approves atomically with unblocking and never regrants after revocation', async () => {
     await fixture(async (repo, conn) => {
-      unwrap(await repo.setBlocked('bot', 'thread', ['applicant', 'other'], true));
+      unwrap(await repo.setBlocked('bot', 'thread', ['applicant', 'other'], true, NOW));
       await submit(repo);
       expect(unwrap(await decide(repo, true))).toBe(true);
-      expect(unwrap(await repo.listBlocked('bot', 'thread'))).toEqual(['other']);
+      expect(blockedIds(await repo.listBlocked('bot', 'thread', NOW))).toEqual(['other']);
       expect(unwrap(await repo.listManagers('bot', 'thread'))).toEqual(['applicant']);
       expect(unwrap(await repo.isManager('other', 'thread', 'applicant'))).toBe(false);
       expect(unwrap(await repo.isManager('bot', 'other', 'applicant'))).toBe(false);
@@ -166,7 +172,7 @@ describe('thread claims and managers (integration)', () => {
       unwrap(await repo.setManager('other-bot', 'thread', 'excluded', 'admin', true, 4));
       unwrap(await repo.setManager('bot', 'revoked', 'excluded', 'admin', true, 5));
       unwrap(await repo.setManager('bot', 'revoked', 'excluded', 'admin', false, 6));
-      unwrap(await repo.setBlocked('bot', 'banned-only', ['blocked'], true));
+      unwrap(await repo.setBlocked('bot', 'banned-only', ['blocked'], true, NOW));
       await conn.models.ThreadModeration.collection.insertOne({
         bot_id: 'bot',
         thread_id: 'legacy',
@@ -192,15 +198,15 @@ describe('thread claims and managers (integration)', () => {
       for (let i = 0; i < 8; i++) {
         const id = `user-${i}`;
         const [, grant] = await Promise.all([
-          repo.setBlocked('bot', 'thread', [id], true),
+          repo.setBlocked('bot', 'thread', [id], true, NOW),
           repo.setManager('bot', 'thread', id, 'admin', true, 1_000_000),
         ]);
         unwrap(grant);
-        expect(unwrap(await repo.isBlocked('bot', 'thread', id))).toBe(false);
+        expect(unwrap(await repo.isBlocked('bot', 'thread', id, NOW))).toBe(false);
         expect(unwrap(await repo.isManager('bot', 'thread', id))).toBe(true);
       }
-      expect((await repo.setBlocked('bot', 'thread', ['user-0', 'new'], true)).ok).toBe(false);
-      expect(unwrap(await repo.isBlocked('bot', 'thread', 'new'))).toBe(false);
+      expect((await repo.setBlocked('bot', 'thread', ['user-0', 'new'], true, NOW)).ok).toBe(false);
+      expect(unwrap(await repo.isBlocked('bot', 'thread', 'new', NOW))).toBe(false);
       const doc = await conn.models.ThreadModeration.findOne().lean().exec();
       expect(doc?.blocked_user_ids).toEqual([]);
       // Protect reads even if legacy data contains an inconsistent restriction.
@@ -208,7 +214,7 @@ describe('thread claims and managers (integration)', () => {
         {},
         { $addToSet: { blocked_user_ids: 'user-0' } },
       );
-      expect(unwrap(await repo.isBlocked('bot', 'thread', 'user-0'))).toBe(false);
+      expect(unwrap(await repo.isBlocked('bot', 'thread', 'user-0', NOW))).toBe(false);
     });
   });
 
@@ -221,7 +227,7 @@ describe('thread claims and managers (integration)', () => {
       });
       unwrap(await repo.setManager('bot', 'thread', 'applicant', 'admin', false, 1_000_000));
       expect(unwrap(await repo.listManagers('bot', 'thread'))).toEqual([]);
-      expect(unwrap(await repo.listBlocked('bot', 'thread'))).toEqual(['blocked']);
+      expect(blockedIds(await repo.listBlocked('bot', 'thread', NOW))).toEqual(['blocked']);
       await submit(repo);
       expect(unwrap(await decide(repo, true))).toBe(true);
     });

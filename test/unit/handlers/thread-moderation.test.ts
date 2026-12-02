@@ -7,6 +7,7 @@ import {
 } from 'discord.js';
 import { err, ok, type Result } from '../../../src/core/result';
 import { databaseErrorFrom } from '../../../src/persistence/error-translator';
+import type { ThreadBlock } from '../../../src/persistence/repositories/thread-moderation.repo';
 import ThreadBan from '../../../src/handlers/commands/thread_ban/action';
 import ThreadAllow from '../../../src/handlers/commands/thread_allow/action';
 import ThreadList from '../../../src/handlers/commands/thread_list/action';
@@ -38,23 +39,33 @@ const build = (opts: BuildOptions = {}) => {
   // The repo mocks run over this set, so a test reads back who ended up
   // restricted rather than only which repo method was called.
   const blocked = new Set<string>([TARGET, OTHER]);
+  // Timed vote bans: user ID to the epoch milliseconds the ban ends.
+  const timed = new Map<string, number>();
   const setBlocked = vi.fn(
     async (
       _bot: string,
       _thread: string,
       users: string[],
       enabled: boolean,
+      _now: number,
       _actor?: string,
     ): Promise<Result<void>> => {
       for (const user of users) {
         if (enabled) blocked.add(user);
         else blocked.delete(user);
+        timed.delete(user);
       }
       return ok(undefined);
     },
   );
   const listBlocked = vi.fn(
-    async (_bot: string, _thread: string): Promise<Result<string[]>> => ok([...blocked]),
+    async (_bot: string, _thread: string, now: number): Promise<Result<ThreadBlock[]>> =>
+      ok([
+        ...[...blocked].map((userId) => ({ userId })),
+        ...[...timed]
+          .filter(([, until]) => until > now)
+          .map(([userId, until]) => ({ userId, until })),
+      ]),
   );
   const isManager = vi.fn(
     async (_bot: string, _thread: string, _user: string): Promise<Result<boolean>> => ok(false),
@@ -91,6 +102,7 @@ const build = (opts: BuildOptions = {}) => {
     interaction,
     sink,
     blocked,
+    timed,
     getInteger,
     setBlocked,
     isManager,
@@ -123,7 +135,13 @@ describe('thread moderation commands', () => {
       PermissionFlagsBits.ViewChannel,
       PermissionFlagsBits.ManageMessages,
     ]);
-    expect(f.setBlocked).toHaveBeenCalledWith('this-bot', 'thread', [TARGET, OTHER], true);
+    expect(f.setBlocked).toHaveBeenCalledWith(
+      'this-bot',
+      'thread',
+      [TARGET, OTHER],
+      true,
+      expect.any(Number),
+    );
     expect([...f.blocked]).toEqual([TARGET, OTHER]);
     expectReply(f, 'banned');
   });
@@ -150,8 +168,28 @@ describe('thread moderation commands', () => {
     f.fetchMember.mockRejectedValue(new Error('Member left'));
     await new ThreadAllow().execute(f.interaction, f.bot);
     expect(f.fetchMember).not.toHaveBeenCalled();
-    expect(f.setBlocked).toHaveBeenCalledWith('this-bot', 'thread', [TARGET], false);
+    expect(f.setBlocked).toHaveBeenCalledWith(
+      'this-bot',
+      'thread',
+      [TARGET],
+      false,
+      expect.any(Number),
+    );
     expect([...f.blocked]).toEqual([OTHER]);
+    expectReply(f, 'allowed');
+  });
+
+  it('lifts a timed vote ban with the same allow write', async () => {
+    const f = build();
+    f.blocked.clear();
+    f.timed.set(TARGET, Date.now() + 3_600_000);
+    const before = Date.now();
+    await new ThreadAllow().execute(f.interaction, f.bot);
+    const now = f.setBlocked.mock.calls[0]?.[4] ?? 0;
+    expect(now).toBeGreaterThanOrEqual(before);
+    expect(now).toBeLessThanOrEqual(Date.now());
+    expect(f.setBlocked).toHaveBeenCalledWith('this-bot', 'thread', [TARGET], false, now);
+    expect(f.timed.size).toBe(0);
     expectReply(f, 'allowed');
   });
 
@@ -249,7 +287,7 @@ describe('thread_list', () => {
       await new ThreadList().execute(f.interaction, f.bot);
       expect(f.sink.defers).toEqual([{ flags: MessageFlags.Ephemeral }]);
       expect(f.fetchThread).toHaveBeenCalledOnce();
-      expect(f.listBlocked).toHaveBeenCalledWith('this-bot', 'thread');
+      expect(f.listBlocked).toHaveBeenCalledWith('this-bot', 'thread', expect.any(Number));
       expect(f.sink.editReplies.at(-1)).toEqual({
         content: `replies:thread_moderation.list_header\n<@${TARGET}> (\`${TARGET}\`)\n<@${OTHER}> (\`${OTHER}\`)`,
         allowedMentions: { parse: [] },
@@ -308,6 +346,26 @@ describe('thread_list', () => {
     expect(f.sink.editReplies[0]?.content).toContain(`<@${TARGET}>`);
   });
 
+  it('shows when each timed vote ban ends and hides expired ones', async () => {
+    const f = build();
+    f.bot.translator = echoTranslatorWithParams();
+    const third = '100000000000000005';
+    const until = Date.now() + 3_600_000;
+    f.timed.set(third, until);
+    f.timed.set('100000000000000006', Date.now() - 1);
+    await new ThreadList().execute(f.interaction, f.bot);
+    const lines = (f.sink.editReplies.at(-1)?.content ?? '').split('\n');
+    const seconds = Math.floor(until / 1000);
+    expect(lines).toHaveLength(4);
+    expect(lines[1]).toBe(`<@${TARGET}> (\`${TARGET}\`)`);
+    expect(lines[3]).toBe(
+      `replies:thread_moderation.list_entry_until:${JSON.stringify({
+        user: `<@${third}> (\`${third}\`)`,
+        until: `<t:${seconds}:f> (<t:${seconds}:R>)`,
+      })}`,
+    );
+  });
+
   it('explains when no users are banned', async () => {
     const f = build();
     f.blocked.clear();
@@ -357,8 +415,8 @@ describe('thread_list', () => {
     expectReply(f, 'allowed');
     expect(f.blocked.size).toBe(0);
     expect(f.setBlocked.mock.calls).toEqual([
-      ['this-bot', 'thread', [TARGET], true, OTHER],
-      ['this-bot', 'thread', [TARGET], false, OTHER],
+      ['this-bot', 'thread', [TARGET], true, expect.any(Number), OTHER],
+      ['this-bot', 'thread', [TARGET], false, expect.any(Number), OTHER],
     ]);
   });
 
@@ -375,6 +433,7 @@ describe('thread_list', () => {
         'thread',
         [TARGET],
         Handler === ThreadBan,
+        expect.any(Number),
         OTHER,
       );
       expect(f.sink.editReplies.at(-1)).toEqual({

@@ -216,6 +216,7 @@ describe('guild settings v6 upgrade', () => {
       threshold: 5,
       activeRatioPercent: 30,
       voteWindowMinutes: 10,
+      banDurationHours: 24,
       voterRoleIds: [],
     });
   });
@@ -237,6 +238,9 @@ describe('guild settings v6 upgrade', () => {
       { ...settings.threadVote, activeRatioPercent: 0 },
       { ...settings.threadVote, voteWindowMinutes: 0 },
       { ...settings.threadVote, voteWindowMinutes: 1441 },
+      { ...settings.threadVote, banDurationHours: 0 },
+      { ...settings.threadVote, banDurationHours: 169 },
+      { ...settings.threadVote, banDurationHours: 1.5 },
       { ...settings.threadVote, voterRoleIds: ['foreign'] },
       { ...settings.threadVote, thresholdMode: 'weighted' },
     ])
@@ -244,8 +248,36 @@ describe('guild settings v6 upgrade', () => {
     expect(
       guildSettingsSchema.safeParse({
         ...settings,
-        threadVote: { ...settings.threadVote, voteWindowMinutes: 1440 },
+        threadVote: { ...settings.threadVote, voteWindowMinutes: 1440, banDurationHours: 168 },
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('guild settings v7 upgrade', () => {
+  const version6 = (threadVote: Record<string, unknown>) => ({
+    ...defaultGuildSettings(capabilities),
+    threadVote,
+  });
+  const { banDurationHours: _hours, ...storedThreadVote } =
+    defaultGuildSettings(capabilities).threadVote;
+  it('adds the 24-hour vote ban duration to a version 6 record', () => {
+    expect(upgradeGuildSettings(6, version6(storedThreadVote)).threadVote.banDurationHours).toBe(
+      24,
+    );
+  });
+  it('keeps the other thread vote choices and an existing duration', () => {
+    const choices = { ...storedThreadVote, threshold: 9, voteWindowMinutes: 60 };
+    expect(upgradeGuildSettings(6, version6(choices)).threadVote).toEqual({
+      ...choices,
+      banDurationHours: 24,
+    });
+    expect(
+      upgradeGuildSettings(6, version6({ ...choices, banDurationHours: 72 })).threadVote
+        .banDurationHours,
+    ).toBe(72);
+  });
+  it('rejects a version 6 record read as current', () => {
+    expect(() => normalizeGuildSettings(version6(storedThreadVote))).toThrow();
   });
 });

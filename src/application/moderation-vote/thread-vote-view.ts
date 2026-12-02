@@ -23,11 +23,23 @@ export interface ThreadVoteTally {
   readonly no: number;
 }
 
-/** How a closed vote ended; `reason` names why a passing vote was not enforced. */
+/**
+ * How a closed vote ended; `reason` names why a passing vote was not enforced.
+ * A passed vote carries `bannedUntil`, or none when the target already had a
+ * permanent ban.
+ */
 export interface ThreadVoteResult extends ThreadVoteTally {
   readonly status: ClosedModerationVoteStatus;
   readonly reason?: string;
+  readonly bannedUntil?: number;
 }
+
+/** Votes stored before the ban duration setting existed ban for this long. */
+const LEGACY_BAN_DURATION_HOURS = 24;
+
+/** How many hours a pass of this vote bans the target. */
+export const threadVoteBanHours = (vote: Pick<ModerationVote, 'banDurationHours'>): number =>
+  vote.banDurationHours ?? LEGACY_BAN_DURATION_HOURS;
 
 export const rawTally = (vote: Pick<ModerationVote, 'ballots'>): ThreadVoteTally => {
   const choices = Object.values(vote.ballots ?? {});
@@ -51,6 +63,22 @@ const thresholdText = (t: ReturnType<typeof bindTranslator>, vote: ModerationVot
       threshold: threshold.required,
     },
   );
+};
+
+const resultText = (
+  t: ReturnType<typeof bindTranslator>,
+  vote: ModerationVote,
+  result: ThreadVoteResult,
+): string => {
+  const target = `<@${vote.targetId}>`;
+  if (result.status !== 'passed') return t(`replies:thread_vote.result_${result.status}`);
+  if (result.bannedUntil === undefined)
+    return t('replies:thread_vote.result_passed_permanent', { target });
+  const until = new Date(result.bannedUntil);
+  return t('replies:thread_vote.result_passed', {
+    target,
+    until: `${time(until, TimestampStyles.LongDateShortTime)} (${time(until, TimestampStyles.RelativeTime)})`,
+  });
 };
 
 const button = (
@@ -87,7 +115,7 @@ export const buildThreadVoteMessage = (
   const deadline = new Date(vote.endsAt);
   const status = result
     ? [
-        t(`replies:thread_vote.result_${result.status}`, { target: `<@${vote.targetId}>` }),
+        resultText(t, vote, result),
         result.reason ? t(`replies:thread_vote.reason_${result.reason}`) : '',
       ]
         .filter(Boolean)
@@ -107,6 +135,10 @@ export const buildThreadVoteMessage = (
         name: t('replies:thread_vote.field_deadline'),
         value: `${time(deadline, TimestampStyles.ShortTime)} (${time(deadline, TimestampStyles.RelativeTime)})`,
         inline: true,
+      },
+      {
+        name: t('replies:thread_vote.field_ban_duration'),
+        value: t('replies:thread_vote.ban_duration', { count: threadVoteBanHours(vote) }),
       },
       { name: t('replies:thread_vote.field_threshold'), value: thresholdText(t, vote) },
       {

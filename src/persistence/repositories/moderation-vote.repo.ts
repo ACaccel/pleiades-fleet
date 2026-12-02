@@ -44,6 +44,8 @@ export interface ModerationVote {
   readonly threshold: ModerationVoteThreshold;
   readonly voterRoleIds: readonly string[];
   readonly durationMinutes?: number;
+  /** Thread votes: how long a pass bans the target, fixed when the vote starts. */
+  readonly banDurationHours?: number;
   readonly endsAt: number;
   readonly status: ModerationVoteStatus;
   readonly createdAt: number;
@@ -142,6 +144,7 @@ const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => ({
   },
   voterRoleIds: [...doc.voter_role_ids],
   ...(doc.duration_minutes === undefined ? {} : { durationMinutes: doc.duration_minutes }),
+  ...(doc.ban_duration_hours === undefined ? {} : { banDurationHours: doc.ban_duration_hours }),
   endsAt: doc.ends_at,
   status: doc.status,
   createdAt: doc.created_at,
@@ -203,6 +206,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
       },
       voter_role_ids: [...vote.voterRoleIds],
       ...(vote.durationMinutes === undefined ? {} : { duration_minutes: vote.durationMinutes }),
+      ...(vote.banDurationHours === undefined ? {} : { ban_duration_hours: vote.banDurationHours }),
       ends_at: vote.endsAt,
       status: 'open',
       created_at: vote.createdAt,

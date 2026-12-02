@@ -68,7 +68,7 @@ export default class thread_vote extends ButtonHandler {
       const roleIds =
         member instanceof GuildMember ? [...member.roles.cache.keys()] : (member?.roles ?? []);
       const blocked = unwrap(
-        await repos.threadModeration.isBlocked(bot.clientId, thread.id, userId),
+        await repos.threadModeration.isBlocked(bot.clientId, thread.id, userId, Date.now()),
       );
       if (
         !isEligibleVoter(

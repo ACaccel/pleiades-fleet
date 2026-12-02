@@ -88,14 +88,16 @@ export const executeThreadModeration = async (
         }
       }
     }
+    const now = Date.now();
     const result =
       bot.isAdmin(interaction.user.id) || thread.ownerId === interaction.user.id
-        ? await repos.threadModeration.setBlocked(bot.clientId, thread.id, userIds, blocked)
+        ? await repos.threadModeration.setBlocked(bot.clientId, thread.id, userIds, blocked, now)
         : await repos.threadModeration.setBlocked(
             bot.clientId,
             thread.id,
             userIds,
             blocked,
+            now,
             interaction.user.id,
           );
     if (!result.ok) throw result.error;
@@ -132,7 +134,7 @@ const listThreadRestrictions = async (
     await reply(bot.translator?.t('replies:thread_moderation.unavailable') ?? '');
     return;
   }
-  const result = await repos.threadModeration.listBlocked(bot.clientId, threadId);
+  const result = await repos.threadModeration.listBlocked(bot.clientId, threadId, Date.now());
   if (!result.ok) throw result.error;
   await interaction.editReply(
     buildThreadListReply(bot, threadId, interaction.user.id, result.value, 1),

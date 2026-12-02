@@ -12,8 +12,13 @@ import type {
   ModerationVote,
 } from '../../persistence/repositories/moderation-vote.repo';
 import type { ThreadModerationRepo } from '../../persistence/repositories/thread-moderation.repo';
-import type { ModerationVoteDeps } from './deps';
-import { buildThreadVoteMessage, rawTally, type ThreadVoteResult } from './thread-vote-view';
+import { nowOf, type ModerationVoteDeps } from './deps';
+import {
+  buildThreadVoteMessage,
+  rawTally,
+  threadVoteBanHours,
+  type ThreadVoteResult,
+} from './thread-vote-view';
 
 /** Permissions the bot needs in the thread to enforce a thread vote. */
 export const THREAD_VOTE_BOT_PERMISSIONS = [
@@ -21,6 +26,8 @@ export const THREAD_VOTE_BOT_PERMISSIONS = [
   PermissionFlagsBits.ManageMessages,
   PermissionFlagsBits.ReadMessageHistory,
 ] as const;
+
+const HOUR_MS = 60 * 60 * 1000;
 
 /** A target whose vote failed cannot face another one in the thread for this long. */
 export const THREAD_VOTE_FAILURE_COOLDOWN_MS = 30 * 60 * 1000;
@@ -41,12 +48,13 @@ export const fetchCurrentMember = async (
   }
 };
 
-/** Why `targetId` cannot be banned by vote in this thread, or `undefined` when they can. */
+/** Why `targetId` cannot be banned by vote in this thread now, or `undefined` when they can. */
 export const threadVoteTargetRefusal = async (
   deps: Pick<ModerationVoteDeps, 'isAdmin' | 'botId'>,
   repo: ThreadModerationRepo,
   thread: Pick<ThreadChannel, 'id' | 'ownerId' | 'guild'>,
   targetId: string,
+  now: number,
 ): Promise<'voteban_target_left' | 'protected_user' | 'voteban_target_blocked' | undefined> => {
   if (targetId === thread.ownerId || deps.isAdmin(targetId) || targetId === deps.botId)
     return 'protected_user';
@@ -54,7 +62,7 @@ export const threadVoteTargetRefusal = async (
   const member = await fetchCurrentMember(thread.guild, targetId);
   if (!member) return 'voteban_target_left';
   if (member.user.bot) return 'protected_user';
-  if (unwrap(await repo.isBlocked(deps.botId, thread.id, targetId)))
+  if (unwrap(await repo.isBlocked(deps.botId, thread.id, targetId, now)))
     return 'voteban_target_blocked';
   return undefined;
 };
@@ -100,6 +108,7 @@ const enforcementRefusal = async (
   guild: Guild,
   thread: ThreadChannel,
   vote: ModerationVote,
+  now: number,
 ): Promise<string | undefined> => {
   const ancestors = thread.parentId
     ? [
@@ -112,7 +121,7 @@ const enforcementRefusal = async (
     (deps.settings && !deps.settings.isEnabled(guild.id, 'thread_vote', thread.id, ancestors))
   )
     return 'disabled';
-  const target = await threadVoteTargetRefusal(deps, repo, thread, vote.targetId);
+  const target = await threadVoteTargetRefusal(deps, repo, thread, vote.targetId, now);
   if (target === 'voteban_target_blocked') return undefined;
   if (target) return target === 'voteban_target_left' ? 'target_left' : 'protected';
   const me = guild.members.me ?? (await guild.members.fetchMe());
@@ -148,23 +157,36 @@ const judgeThreadVote = async (
 ): Promise<ThreadVoteResult> => {
   const repo = deps.registry.getRepos(guild.id)?.threadModeration;
   if (!repo) throw new Error('Thread moderation repository unavailable');
-  const blocked = new Set(unwrap(await repo.listBlocked(deps.botId, channel.id)));
+  const now = nowOf(deps);
+  const blocked = new Set(
+    unwrap(await repo.listBlocked(deps.botId, channel.id, now)).map((entry) => entry.userId),
+  );
   const tally = await countValidBallots(guild, vote, blocked);
   if (tally.yes + tally.no < vote.threshold.required || tally.yes <= tally.no) {
     return { ...tally, status: 'failed' };
   }
-  const reason = await enforcementRefusal(deps, repo, guild, channel, vote);
+  const reason = await enforcementRefusal(deps, repo, guild, channel, vote, now);
   if (reason) return { ...tally, status: 'cancelled', reason };
-  const banned = await repo.setBlocked(deps.botId, channel.id, [vote.targetId], true);
-  if (banned.ok) return { ...tally, status: 'passed' };
+  const banned = await repo.blockUntil(
+    deps.botId,
+    channel.id,
+    vote.targetId,
+    now + threadVoteBanHours(vote) * HOUR_MS,
+    now,
+  );
+  if (banned.ok)
+    return banned.value === 'permanent'
+      ? { ...tally, status: 'passed' }
+      : { ...tally, status: 'passed', bannedUntil: banned.value };
   logError(deps.logger, guild.id, banned.error);
   return { ...tally, status: 'cancelled', reason: 'enforcement_failed' };
 };
 
 /**
  * Judge a thread vote at its deadline. Ballots are rechecked against current
- * membership, voter roles and bans; a pass bans the target exactly like
- * `/thread ban`, after rechecking the feature, the target and permissions.
+ * membership, voter roles and bans; after rechecking the feature, the target
+ * and permissions, a pass bans the target for the vote's ban duration. A
+ * longer ban already in force is kept, and a permanent one stays permanent.
  */
 export const settleThreadVote = async (
   deps: ModerationVoteDeps,

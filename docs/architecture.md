@@ -189,7 +189,9 @@ plain text.
 Persistent [thread moderation](thread-moderation.md#implementation-contract) runs
 in `ClientEventBridge` before concurrent plugin dispatch and interaction routing.
 It is opt-in per bot; the Tomori and Nijika configuration examples enable it.
-Its repository isolates restrictions by guild, bot and thread.
+Its repository isolates restrictions by guild, bot and thread. Bans are
+permanent or, for vote bans, timed; expiry is checked on read against the
+caller's clock, so no scheduler runs.
 Delegated authority and recipient-bound DM review decisions share the thread
 document for atomic approval. Source-ID records with a seven-day TTL support
 deletion of attributable public replies from external bots; unknown origins are
@@ -222,25 +224,29 @@ warning role; all delivery starts disabled. Upstream capability checks constrain
 the switches, and delivery revalidates current preferences, destinations and roles.
 CWA reports never mention anyone. Schema version 4 adds disabled earthquake defaults
 and removes the retired targeted-reply flag while preserving revision/history;
-version 5 adds the moderation-vote threshold mode with fixed-threshold defaults.
+version 5 adds the moderation-vote threshold mode with fixed-threshold defaults;
+version 6 adds thread votes and version 7 their ban length.
 Nijika's earthquake notifications and level-role sync retain deployment controls.
 
-Guild-governed `/ban_user` polls and [`/thread voteban`](thread-moderation.md#vote-bans)
-votes persist in each guild database's `moderation_votes` collection through
-`ModerationVoteRepo`, keyed by a random ID and isolated by bot ID; `kind`
-distinguishes them (`timeout`, `thread_ban`). A record keeps the target, initiator, channel, vote
-message, frozen threshold (with its activity basis), voter roles, duration and
-deadline. Thread votes also keep each voter's ballot in the record, since they use
-buttons rather than reactions, and hold an `open_lock` flag while undecided: two
-partial unique indexes on it allow one undecided vote per target and per
-initiator in a thread. The `moderation-vote` plugin reschedules open records on ready and
-after guild database recovery. Judgement first switches `open` to `judging` with
-a conditional update, so a timer and a recovery racing for one poll judge it
-once; the closing status (`passed`, `failed`, `cancelled`) is recorded and a
+Guild-governed `/ban_user` polls and
+[`/thread voteban`](thread-moderation.md#vote-bans) votes persist in each guild database's
+`moderation_votes` collection through `ModerationVoteRepo`, keyed by a random ID
+and isolated by bot ID; `kind` distinguishes them (`timeout`, `thread_ban`). A
+record keeps the target, initiator, channel, vote message, frozen threshold
+(with its activity basis), voter roles, duration (the timeout for `/ban_user`,
+the ban length for thread votes) and deadline. Thread votes also keep each
+voter's ballot in the record, since they use buttons rather than reactions, and
+hold an `open_lock` flag while undecided: two partial unique indexes on it allow
+one undecided vote per target and per initiator in a thread. The
+`moderation-vote` plugin reschedules open records on ready and after guild
+database recovery. Judgement first switches `open` to `judging` with a
+conditional update, so a timer and a recovery racing for one poll judge it once;
+the closing status (`passed`, `failed`, `cancelled`) is recorded and a
 `purge_at` TTL removes the record 30 days after it ends. The switch records the
-claiming process; recovery reopens `judging` polls claimed by an earlier process,
-so a poll a restart interrupted is judged again instead of keeping its lock. A
-failed thread-vote judgement closes as cancelled and says so on the card.
+claiming process; recovery reopens `judging` polls claimed by an earlier
+process, so a poll a restart interrupted is judged again instead of keeping its
+lock. A failed thread-vote judgement closes as cancelled and says so on the
+card.
 
 [Repositories](../src/persistence/repositories/) form a per-guild bundle and can be
 replaced with test fakes. Operational failures return `Result<T, DatabaseError>`;

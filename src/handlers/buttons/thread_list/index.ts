@@ -49,7 +49,7 @@ export default class thread_list extends ButtonHandler {
         await refuse('replies:thread_moderation.forbidden');
         return;
       }
-      const result = await repos.threadModeration.listBlocked(bot.clientId, thread.id);
+      const result = await repos.threadModeration.listBlocked(bot.clientId, thread.id, Date.now());
       if (!result.ok) throw result.error;
       await interaction.editReply(
         buildThreadListReply(bot, thread.id, interaction.user.id, result.value, Number(match[3])),

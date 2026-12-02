@@ -321,6 +321,7 @@ export const renderSettingsPanel = (
       { name: t('parameter.threshold'), value: String(setting.threshold) },
       { name: t('parameter.activeRatioPercent'), value: `${setting.activeRatioPercent}%` },
       { name: t('parameter.voteWindowMinutes'), value: String(setting.voteWindowMinutes) },
+      { name: t('parameter.banDurationHours'), value: String(setting.banDurationHours) },
       {
         name: t('parameter.voterRoleIds'),
         value: setting.voterRoleIds.length
@@ -334,7 +335,12 @@ export const renderSettingsPanel = (
       },
       { name: t('threshold_note_title'), value: t('thread_vote_threshold_note') },
     );
-    edit('thread_vote');
+    components.push(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        button(session, 'edit', t('button.edit'), 'thread_vote'),
+        button(session, 'edit', t('button.edit_roles'), 'thread_vote_roles'),
+      ),
+    );
   } else if (category === 'auto_reply' || category === 'social') {
     const fields =
       category === 'auto_reply' ? session.draft.autoReply : session.draft.socialPreview;

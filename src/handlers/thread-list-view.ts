@@ -2,20 +2,32 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  time,
+  TimestampStyles,
   type InteractionEditReplyOptions,
 } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { bindTranslator } from '../core/i18n';
+import type { ThreadBlock } from '../persistence/repositories/thread-moderation.repo';
 
 export const buildThreadListReply = (
   bot: BaseBot,
   threadId: string,
   actorId: string,
-  userIds: readonly string[],
+  blocks: readonly ThreadBlock[],
   requestedPage: number,
 ): InteractionEditReplyOptions => {
   const t = bindTranslator(bot.translator);
-  const users = [...userIds].sort();
+  const users = [...blocks].sort((a, b) =>
+    a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0,
+  );
+  const line = ({ userId, until }: ThreadBlock): string =>
+    until === undefined
+      ? `<@${userId}> (\`${userId}\`)`
+      : t('replies:thread_moderation.list_entry_until', {
+          user: `<@${userId}> (\`${userId}\`)`,
+          until: `${time(new Date(until), TimestampStyles.LongDateShortTime)} (${time(new Date(until), TimestampStyles.RelativeTime)})`,
+        });
   const pages = Math.max(1, Math.ceil(users.length / 20));
   const page = Math.min(pages, Math.max(1, requestedPage));
   const button = (label: string, target: number, disabled: boolean): ButtonBuilder =>
@@ -30,7 +42,7 @@ export const buildThreadListReply = (
         ? t('replies:thread_moderation.list_empty')
         : [
             t('replies:thread_moderation.list_header', { count: users.length, page, pages }),
-            ...users.slice((page - 1) * 20, page * 20).map((id) => `<@${id}> (\`${id}\`)`),
+            ...users.slice((page - 1) * 20, page * 20).map(line),
           ].join('\n'),
     allowedMentions: { parse: [] },
     components: [

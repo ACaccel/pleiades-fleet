@@ -49,6 +49,7 @@ export type PanelModalContext =
   | 'moderation'
   | 'moderation_roles'
   | 'thread_vote'
+  | 'thread_vote_roles'
   | 'earthquake'
   | `scope_${GuildFeature}`
   | `entertainment_${EntertainmentCommand}`;
@@ -63,6 +64,7 @@ export const parseModalContext = (value: string): PanelModalContext | undefined 
       'moderation',
       'moderation_roles',
       'thread_vote',
+      'thread_vote_roles',
       'earthquake',
     ].includes(value)
   )
@@ -357,6 +359,14 @@ export const buildPanelModal = (
         setting.threadVote.voteWindowMinutes,
         t('parameter.voteWindowMinutes'),
       ).setDescription(t('vote_window_minutes_range')),
+      text(
+        'ban_duration',
+        setting.threadVote.banDurationHours,
+        t('parameter.banDurationHours'),
+      ).setDescription(t('ban_duration_hours_range')),
+    );
+  } else if (context === 'thread_vote_roles') {
+    labels.push(
       roles(
         'voter_roles',
         t('parameter.voterRoleIds'),
@@ -453,6 +463,7 @@ export const applyPanelModal = (
       'moderation',
       'moderation_roles',
       'thread_vote',
+      'thread_vote_roles',
       'earthquake',
     ].includes(context) &&
     !manager
@@ -550,6 +561,10 @@ export const applyPanelModal = (
     draft.threadVote.threshold = numeric(interaction.fields.getTextInputValue('threshold'));
     draft.threadVote.activeRatioPercent = numeric(interaction.fields.getTextInputValue('ratio'));
     draft.threadVote.voteWindowMinutes = numeric(interaction.fields.getTextInputValue('window'));
+    draft.threadVote.banDurationHours = numeric(
+      interaction.fields.getTextInputValue('ban_duration'),
+    );
+  } else if (context === 'thread_vote_roles') {
     draft.threadVote.voterRoleIds = modalResourceValues(
       interaction,
       'voter_roles',

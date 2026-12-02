@@ -22,6 +22,13 @@ const THREAD = '100000000000000002';
 const OWNER = '100000000000000003';
 const TARGET = '100000000000000004';
 const NOW = 50_000_000;
+const HOUR = 60 * 60 * 1000;
+
+/** Records each key with its parameters so tests can assert the rendered values. */
+const paramTranslator = () => {
+  const translator = echoTranslator();
+  return { ...translator, t: vi.fn(translator.t) };
+};
 const voter = (index: number): string => String(200000000000000000n + BigInt(index));
 
 const vote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
@@ -56,8 +63,16 @@ interface HarnessOptions {
 const harness = (options: HarnessOptions = {}) => {
   const repo = new FakeModerationVoteRepo();
   const setBlocked = vi.fn(async (): Promise<Result<void, DatabaseError>> => ok(undefined));
+  const blockUntil = vi.fn(
+    async (
+      _bot: string,
+      _thread: string,
+      _user: string,
+      until: number,
+    ): Promise<Result<number | 'permanent', DatabaseError>> => ok(until),
+  );
   const threadRepo = {
-    listBlocked: vi.fn(async () => ok(options.blocked ?? [])),
+    listBlocked: vi.fn(async () => ok((options.blocked ?? []).map((userId) => ({ userId })))),
     isBlocked: vi.fn(async (_bot: string, _thread: string, user: string) =>
       ok((options.blocked ?? []).includes(user)),
     ),
@@ -65,6 +80,7 @@ const harness = (options: HarnessOptions = {}) => {
       ok((options.managers ?? []).includes(user)),
     ),
     setBlocked,
+    blockUntil,
   };
   const members = {
     me: { id: 'bot-1' },
@@ -126,7 +142,7 @@ const harness = (options: HarnessOptions = {}) => {
     threadModerationEnabled: true,
     now: () => NOW,
   };
-  return { deps, repo, setBlocked, edit, send, threadRepo };
+  return { deps, repo, setBlocked, blockUntil, edit, send, threadRepo };
 };
 
 const buttonsOf = (view: ReturnType<typeof buildThreadVoteMessage>): APIButtonComponent[] => {
@@ -142,13 +158,56 @@ const resultOf = (edit: ReturnType<typeof vi.fn>) => {
 };
 
 describe('thread vote judgement', () => {
-  it('bans the target when enough valid votes favour the ban', async () => {
+  it('bans the target for the legacy 24 hours when the vote predates the setting', async () => {
     const h = harness();
     h.repo.seed(vote({ ballots: { [voter(1)]: 'yes', [voter(2)]: 'yes', [voter(3)]: 'yes' } }));
     await settleModerationVote(h.deps, GUILD, 'a'.repeat(24));
-    expect(h.setBlocked).toHaveBeenCalledWith('bot-1', THREAD, [TARGET], true);
+    expect(h.blockUntil).toHaveBeenCalledWith('bot-1', THREAD, TARGET, NOW + 24 * HOUR, NOW);
+    expect(h.setBlocked).not.toHaveBeenCalled();
     expect(h.repo.votes.get('a'.repeat(24))?.status).toBe('passed');
     expect(resultOf(h.edit)?.description).toContain('replies:thread_vote.result_passed');
+  });
+
+  it('bans for the snapshotted duration and shows when the ban ends', async () => {
+    const h = harness();
+    const translator = paramTranslator();
+    h.repo.seed(
+      vote({
+        banDurationHours: 6,
+        ballots: { [voter(1)]: 'yes', [voter(2)]: 'yes', [voter(3)]: 'yes' },
+      }),
+    );
+    await settleModerationVote({ ...h.deps, translator }, GUILD, 'a'.repeat(24));
+    const until = NOW + 6 * HOUR;
+    expect(h.blockUntil).toHaveBeenCalledWith('bot-1', THREAD, TARGET, until, NOW);
+    expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.result_passed', {
+      target: `<@${TARGET}>`,
+      until: `<t:${until / 1000}:f> (<t:${until / 1000}:R>)`,
+    });
+  });
+
+  it('reports the longer existing end or a permanent ban the repository kept', async () => {
+    const later = harness();
+    const translator = paramTranslator();
+    later.blockUntil.mockResolvedValue(ok(NOW + 48 * HOUR));
+    later.repo.seed(vote({ ballots: { [voter(1)]: 'yes', [voter(2)]: 'yes', [voter(3)]: 'yes' } }));
+    await settleModerationVote({ ...later.deps, translator }, GUILD, 'a'.repeat(24));
+    const seconds = (NOW + 48 * HOUR) / 1000;
+    expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.result_passed', {
+      target: `<@${TARGET}>`,
+      until: `<t:${seconds}:f> (<t:${seconds}:R>)`,
+    });
+
+    const permanent = harness({ blocked: [TARGET] });
+    permanent.blockUntil.mockResolvedValue(ok('permanent'));
+    permanent.repo.seed(
+      vote({ ballots: { [voter(1)]: 'yes', [voter(2)]: 'yes', [voter(3)]: 'yes' } }),
+    );
+    await settleModerationVote(permanent.deps, GUILD, 'a'.repeat(24));
+    expect(permanent.repo.votes.get('a'.repeat(24))?.status).toBe('passed');
+    expect(resultOf(permanent.edit)?.description).toBe(
+      'replies:thread_vote.result_passed_permanent',
+    );
   });
 
   it('fails on a tie or below the threshold, even with a yes majority of raw ballots', async () => {
@@ -165,7 +224,7 @@ describe('thread vote judgement', () => {
     );
     await settleModerationVote(tie.deps, GUILD, 'a'.repeat(24));
     expect(tie.repo.votes.get('a'.repeat(24))?.status).toBe('failed');
-    expect(tie.setBlocked).not.toHaveBeenCalled();
+    expect(tie.blockUntil).not.toHaveBeenCalled();
 
     const few = harness({ departed: [voter(3)] });
     few.repo.seed(vote());
@@ -209,14 +268,14 @@ describe('thread vote judgement', () => {
     const h = harness(options);
     h.repo.seed(vote({ ballots: { [voter(1)]: 'yes', [voter(2)]: 'yes', [voter(3)]: 'yes' } }));
     await settleModerationVote(h.deps, GUILD, 'a'.repeat(24));
-    expect(h.setBlocked).not.toHaveBeenCalled();
+    expect(h.blockUntil).not.toHaveBeenCalled();
     expect(h.repo.votes.get('a'.repeat(24))?.status).toBe('cancelled');
     expect(resultOf(h.edit)?.description).toContain(`replies:thread_vote.${reason}`);
   });
 
   it('reports a failed ban write without claiming a pass', async () => {
     const h = harness();
-    h.setBlocked.mockResolvedValue(err(databaseErrorFrom(new Error('down'), { operation: 't' })));
+    h.blockUntil.mockResolvedValue(err(databaseErrorFrom(new Error('down'), { operation: 't' })));
     h.repo.seed(vote({ ballots: { [voter(1)]: 'yes', [voter(2)]: 'yes', [voter(3)]: 'yes' } }));
     await settleModerationVote(h.deps, GUILD, 'a'.repeat(24));
     expect(h.repo.votes.get('a'.repeat(24))?.status).toBe('cancelled');
@@ -244,7 +303,7 @@ describe('thread vote rules', () => {
     const fetch = (await h.deps.client.guilds.cache.get(GUILD))?.members.fetch;
     thread.guild.members.fetch = fetch as never;
     const refusal = (id: string) =>
-      threadVoteTargetRefusal(h.deps, h.threadRepo as never, thread as never, id);
+      threadVoteTargetRefusal(h.deps, h.threadRepo as never, thread as never, id, NOW);
     await expect(refusal(OWNER)).resolves.toBe('protected_user');
     await expect(refusal('admin')).resolves.toBe('protected_user');
     await expect(refusal('bot-1')).resolves.toBe('protected_user');
@@ -253,6 +312,7 @@ describe('thread vote rules', () => {
     await expect(refusal('banned')).resolves.toBe('voteban_target_blocked');
     await expect(refusal('gone')).resolves.toBe('voteban_target_left');
     await expect(refusal(TARGET)).resolves.toBeUndefined();
+    expect(h.threadRepo.isBlocked).toHaveBeenCalledWith('bot-1', THREAD, TARGET, NOW);
   });
 
   it('limits ballots to eligible humans other than the target', () => {
@@ -273,6 +333,9 @@ describe('thread vote card', () => {
     expect(json?.fields?.map((field) => field.value)).toContain(
       'replies:thread_vote.threshold_dynamic',
     );
+    expect(json?.fields?.map((field) => field.name)).toContain(
+      'replies:thread_vote.field_ban_duration',
+    );
     expect(rawTally(vote())).toEqual({ yes: 2, no: 1 });
     const buttons = buttonsOf(view);
     expect(buttons.map((button) => ('custom_id' in button ? button.custom_id : ''))).toEqual([
@@ -287,6 +350,14 @@ describe('thread vote card', () => {
     ]);
     expect(buttons.every((button) => !button.disabled)).toBe(true);
     expect(view.allowedMentions).toEqual({ parse: [] });
+  });
+
+  it('states the snapshotted ban length, or 24 hours for a vote stored before it', () => {
+    const translator = paramTranslator();
+    buildThreadVoteMessage(translator, vote({ banDurationHours: 168 }));
+    expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.ban_duration', { count: 168 });
+    buildThreadVoteMessage(translator, vote());
+    expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.ban_duration', { count: 24 });
   });
 
   it('disables the buttons and shows the valid counts once closed', () => {
@@ -355,7 +426,7 @@ describe('thread vote judgement edge paths', () => {
       GUILD,
       'a'.repeat(24),
     );
-    expect(h.setBlocked).not.toHaveBeenCalled();
+    expect(h.blockUntil).not.toHaveBeenCalled();
     expect(resultOf(h.edit)?.description).toContain('reason_disabled');
   });
 

@@ -88,21 +88,70 @@ export interface ThreadModerationRepo {
     approved: boolean,
     now: number,
   ): Promise<Result<boolean, DatabaseError>>;
-  listBlocked(botId: string, threadId: string): Promise<Result<readonly string[], DatabaseError>>;
+  /** Bans in force at `now`: permanent ones first, then unexpired timed ones. */
+  listBlocked(
+    botId: string,
+    threadId: string,
+    now: number,
+  ): Promise<Result<readonly ThreadBlock[], DatabaseError>>;
+  /** Whether a permanent or unexpired timed ban applies; managers are never blocked. */
   isBlocked(
     botId: string,
     threadId: string,
     userId: string,
+    now: number,
   ): Promise<Result<boolean, DatabaseError>>;
-  /** Atomically add or remove all users, preserving concurrent changes to other users. */
+  /**
+   * Atomically add or remove permanent bans for all users, preserving
+   * concurrent changes to other users. Both directions clear the users'
+   * timed bans, and expired timed bans of anyone are pruned.
+   */
   setBlocked(
     botId: string,
     threadId: string,
     userIds: readonly string[],
     blocked: boolean,
+    now: number,
     managerActorId?: string,
   ): Promise<Result<void, DatabaseError>>;
+  /**
+   * Ban `userId` until `until`, keeping a later existing end. A permanent ban
+   * stays permanent. Fails when the user is a manager. Returns the ban's
+   * effective end, or `'permanent'`.
+   */
+  blockUntil(
+    botId: string,
+    threadId: string,
+    userId: string,
+    until: number,
+    now: number,
+  ): Promise<Result<number | 'permanent', DatabaseError>>;
 }
+
+/** A ban in force; `until` is absent for a permanent ban. */
+export interface ThreadBlock {
+  readonly userId: string;
+  readonly until?: number;
+}
+
+/** User IDs become document paths in `blocked_until`; only snowflakes may. */
+const SNOWFLAKE = /^\d+$/;
+
+const timedPath = (userId: string): string => `blocked_until.${userId}`;
+
+/** `$unset` entries clearing the timed bans of `userIds` that can have one. */
+const clearTimed = (userIds: readonly string[]): Record<string, ''> =>
+  Object.fromEntries(
+    userIds.filter((id) => SNOWFLAKE.test(id)).map((id) => [timedPath(id), ''] as const),
+  );
+
+const timedEntries = (value: unknown): [string, number][] =>
+  value !== null && typeof value === 'object'
+    ? Object.entries(value).filter(
+        (entry): entry is [string, number] =>
+          SNOWFLAKE.test(entry[0]) && typeof entry[1] === 'number',
+      )
+    : [];
 
 export class MongoThreadModerationRepo implements ThreadModerationRepo {
   constructor(private readonly conn: GuildConnection) {}
@@ -110,16 +159,22 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
   public async listBlocked(
     botId: string,
     threadId: string,
-  ): Promise<Result<readonly string[], DatabaseError>> {
+    now: number,
+  ): Promise<Result<readonly ThreadBlock[], DatabaseError>> {
     try {
       const doc = await this.conn.models.ThreadModeration.findOne({
         bot_id: botId,
         thread_id: threadId,
       })
-        .select({ blocked_user_ids: 1, _id: 0 })
+        .select({ blocked_user_ids: 1, blocked_until: 1, _id: 0 })
         .lean()
         .exec();
-      return ok(doc?.blocked_user_ids ?? []);
+      const permanent = doc?.blocked_user_ids ?? [];
+      const timed = timedEntries(doc?.blocked_until)
+        .filter(([userId, until]) => until > now && !permanent.includes(userId))
+        .sort(([, a], [, b]) => a - b)
+        .map(([userId, until]) => ({ userId, until }));
+      return ok([...permanent.map((userId) => ({ userId })), ...timed]);
     } catch (raw: unknown) {
       return err(
         databaseErrorFrom(raw, {
@@ -134,13 +189,18 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     botId: string,
     threadId: string,
     userId: string,
+    now: number,
   ): Promise<Result<boolean, DatabaseError>> {
     try {
       const match = await this.conn.models.ThreadModeration.exists({
         bot_id: botId,
         thread_id: threadId,
-        blocked_user_ids: userId,
         manager_ids: { $ne: userId },
+        $or: [
+          { blocked_user_ids: userId },
+          // Only snowflakes can hold a timed ban; see `blockUntil`.
+          ...(SNOWFLAKE.test(userId) ? [{ [timedPath(userId)]: { $gt: now } }] : []),
+        ],
       }).exec();
       return ok(match !== null);
     } catch (raw: unknown) {
@@ -158,6 +218,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     threadId: string,
     userIds: readonly string[],
     blocked: boolean,
+    now: number,
     managerActorId?: string,
   ): Promise<Result<void, DatabaseError>> {
     if (userIds.length === 0) return ok(undefined);
@@ -175,9 +236,13 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
           ? { manager_ids: { $nin: [...userIds] } }
           : {}),
     };
-    const update = blocked
-      ? { $addToSet: { blocked_user_ids: { $each: [...userIds] } } }
-      : { $pull: { blocked_user_ids: { $in: [...userIds] } } };
+    const timed = clearTimed(userIds);
+    const update = {
+      ...(blocked
+        ? { $addToSet: { blocked_user_ids: { $each: [...userIds] } } }
+        : { $pull: { blocked_user_ids: { $in: [...userIds] } } }),
+      ...(Object.keys(timed).length > 0 ? { $unset: timed } : {}),
+    };
     const write = async (upsert: boolean): Promise<void> => {
       const result = await this.conn.models.ThreadModeration.updateOne(filter, update, {
         upsert,
@@ -192,6 +257,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
       }
     };
     try {
+      await this.pruneExpiredBlocks(botId, threadId, now);
       await write(blocked && managerActorId === undefined);
       return ok(undefined);
     } catch (raw: unknown) {
@@ -214,6 +280,82 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
         );
       }
     }
+  }
+
+  public async blockUntil(
+    botId: string,
+    threadId: string,
+    userId: string,
+    until: number,
+    now: number,
+  ): Promise<Result<number | 'permanent', DatabaseError>> {
+    // The user ID becomes a document path; anything but a snowflake is a programming error.
+    if (!SNOWFLAKE.test(userId)) throw new TypeError('Timed ban target must be a user ID');
+    if (!Number.isFinite(until) || until <= now)
+      throw new RangeError('Timed ban must end after now');
+    const key = { bot_id: botId, thread_id: threadId };
+    const write = async (upsert: boolean): Promise<number | undefined> => {
+      const doc = await this.conn.models.ThreadModeration.findOneAndUpdate(
+        { ...key, manager_ids: { $ne: userId }, blocked_user_ids: { $ne: userId } },
+        { $max: { [timedPath(userId)]: until } },
+        { upsert, new: true, runValidators: true, projection: { blocked_until: 1 } },
+      )
+        .lean()
+        .exec();
+      return timedEntries(doc?.blocked_until).find(([id]) => id === userId)?.[1];
+    };
+    try {
+      await this.pruneExpiredBlocks(botId, threadId, now);
+      let end: number | undefined;
+      try {
+        end = await write(true);
+      } catch (raw: unknown) {
+        // A permanent ban, a manager, or a concurrent first insert blocks the
+        // upsert; the existing document decides which.
+        if (
+          databaseErrorFrom(raw, { operation: 'MongoThreadModerationRepo.blockUntil' }).code !==
+          'DATABASE_DUPLICATE_KEY'
+        )
+          throw raw;
+        end = await write(false);
+      }
+      if (end !== undefined) return ok(end);
+      const permanent = await this.conn.models.ThreadModeration.exists({
+        ...key,
+        manager_ids: { $ne: userId },
+        blocked_user_ids: userId,
+      }).exec();
+      if (permanent === null) throw new Error('Thread ban target protection changed');
+      return ok('permanent');
+    } catch (raw: unknown) {
+      return err(
+        databaseErrorFrom(raw, {
+          operation: 'MongoThreadModerationRepo.blockUntil',
+          input: { botId, threadId },
+        }),
+      );
+    }
+  }
+
+  /**
+   * Remove timed bans that ended by `now`. The removal is skipped when any of
+   * them was extended concurrently; the next write prunes again.
+   */
+  private async pruneExpiredBlocks(botId: string, threadId: string, now: number): Promise<void> {
+    const key = { bot_id: botId, thread_id: threadId };
+    const doc = await this.conn.models.ThreadModeration.findOne(key)
+      .select({ blocked_until: 1, _id: 0 })
+      .lean()
+      .exec();
+    const expired = timedEntries(doc?.blocked_until)
+      .filter(([, until]) => until <= now)
+      .map(([userId]) => userId);
+    if (expired.length === 0) return;
+    await this.conn.models.ThreadModeration.updateOne(
+      { ...key, $and: expired.map((userId) => ({ [timedPath(userId)]: { $lte: now } })) },
+      { $unset: clearTimed(expired) },
+      { runValidators: true },
+    ).exec();
   }
 
   private async execute<T>(
@@ -315,7 +457,11 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
         { bot_id: botId, thread_id: threadId },
         {
           ...(granted
-            ? { $addToSet: { manager_ids: userId }, $pull: { blocked_user_ids: userId } }
+            ? {
+                $addToSet: { manager_ids: userId },
+                $pull: { blocked_user_ids: userId },
+                ...(SNOWFLAKE.test(userId) ? { $unset: clearTimed([userId]) } : {}),
+              }
             : {
                 $pull: { manager_ids: userId },
                 $set: {
@@ -564,6 +710,9 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
             ? {
                 $addToSet: { manager_ids: claim.applicant_id },
                 $pull: { blocked_user_ids: claim.applicant_id },
+                ...(SNOWFLAKE.test(claim.applicant_id)
+                  ? { $unset: clearTimed([claim.applicant_id]) }
+                  : {}),
               }
             : {}),
           $push: {

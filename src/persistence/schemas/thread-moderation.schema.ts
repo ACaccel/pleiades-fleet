@@ -39,7 +39,12 @@ const managementLogSchema = new Schema(
   { _id: false },
 );
 
-/** Guild isolation comes from the database; each bot owns its thread restrictions. */
+/**
+ * Guild isolation comes from the database; each bot owns its thread restrictions.
+ * `blocked_user_ids` holds permanent bans; `blocked_until` maps a user ID to the
+ * epoch milliseconds a vote ban ends. Expired entries are ignored on read and
+ * pruned on the next ban write.
+ */
 export const threadModerationSchema = new Schema({
   bot_id: { type: String, required: true },
   thread_id: { type: String, required: true },
@@ -47,6 +52,7 @@ export const threadModerationSchema = new Schema({
   claims: { type: [claimSchema], required: true, default: [] },
   management_log: { type: [managementLogSchema], required: true, default: [] },
   blocked_user_ids: { type: [String], required: true, default: [] },
+  blocked_until: { type: Map, of: Number },
 });
 
 threadModerationSchema.index({ bot_id: 1, thread_id: 1 }, { unique: true });

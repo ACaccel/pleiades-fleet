@@ -103,6 +103,7 @@ const settingsSchema = new Schema(
           threshold: { type: Number, required: true, min: 2, max: 50 },
           activeRatioPercent: { type: Number, required: true, min: 1, max: 100 },
           voteWindowMinutes: { type: Number, required: true, min: 1, max: 1440 },
+          banDurationHours: { type: Number, required: true, min: 1, max: 168 },
           voterRoleIds: { type: [String], required: true },
         },
         nestedOptions,

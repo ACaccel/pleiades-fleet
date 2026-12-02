@@ -33,7 +33,9 @@ const interaction = (overrides: Record<string, unknown> = {}) => {
   };
   return { data, value: data as unknown as Interaction };
 };
-const setup = (missingRepo = false) => {
+const NOW = 1_700_000_000_000;
+/** `now` is the gate's injected clock; `null` leaves the default system clock. */
+const setup = (missingRepo = false, now: (() => number) | null = () => NOW) => {
   const isBlocked = vi.fn<ThreadModerationRepo['isBlocked']>(async () => ok(true));
   const recordMessageSource = vi.fn<ThreadModerationRepo['recordMessageSource']>(async () =>
     ok(undefined),
@@ -56,6 +58,7 @@ const setup = (missingRepo = false) => {
     translator: echoTranslator(),
     isAdmin: (id) => id === 'admin',
     getRepo: () => (missingRepo ? undefined : repo),
+    ...(now ? { now } : {}),
   });
   return { gate, isBlocked, error, recordMessageSource, findMessageSource };
 };
@@ -78,8 +81,34 @@ describe('ThreadModeration messages', () => {
     const { gate, isBlocked } = setup();
     const target = message();
     expect(await gate.allowMessage(target.value, true)).toBe(false);
-    expect(isBlocked).toHaveBeenCalledWith('bot', 'thread', 'member');
+    expect(isBlocked).toHaveBeenCalledWith('bot', 'thread', 'member', NOW);
     expect(target.data.delete).toHaveBeenCalledOnce();
+  });
+
+  it('applies a timed ban only until it ends, using the injected clock', async () => {
+    let clock = NOW;
+    const { gate, isBlocked } = setup(false, () => clock);
+    const until = NOW + 60_000;
+    isBlocked.mockImplementation(async (_bot, _thread, _user, now) => ok(now < until));
+    const during = message();
+    expect(await gate.allowMessage(during.value, true)).toBe(false);
+    expect(during.data.delete).toHaveBeenCalledOnce();
+    clock = until;
+    const after = message();
+    expect(await gate.allowMessage(after.value, true)).toBe(true);
+    expect(after.data.delete).not.toHaveBeenCalled();
+    expect(isBlocked).toHaveBeenLastCalledWith('bot', 'thread', 'member', until);
+  });
+
+  it('reads the system clock when none is injected', async () => {
+    vi.useFakeTimers({ now: NOW + 5 });
+    try {
+      const { gate, isBlocked } = setup(false, null);
+      await gate.allowMessage(message().value, true);
+      expect(isBlocked).toHaveBeenCalledWith('bot', 'thread', 'member', NOW + 5);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('rejects updates without deleting old messages', async () => {
@@ -221,7 +250,7 @@ describe('ThreadModeration interactions', () => {
     });
     expect(await gate.allowInteraction(target.value)).toBe(false);
     expect(fetch).toHaveBeenCalledWith('thread');
-    expect(isBlocked).toHaveBeenCalledWith('bot', 'thread', 'member');
+    expect(isBlocked).toHaveBeenCalledWith('bot', 'thread', 'member', NOW);
     expect(target.data.reply).toHaveBeenCalledWith(
       expect.objectContaining({ content: 'replies:thread_moderation.blocked' }),
     );
@@ -302,7 +331,7 @@ describe('ThreadModeration bot response sources', () => {
       const { gate, isBlocked, recordMessageSource } = setup();
       const target = response();
       expect(await gate.allowMessage(target.value, created)).toBe(false);
-      expect(isBlocked).toHaveBeenCalledWith('bot', 'thread', 'member');
+      expect(isBlocked).toHaveBeenCalledWith('bot', 'thread', 'member', NOW);
       expect(recordMessageSource).toHaveBeenCalledWith('bot', 'thread', 'message', 'member');
       expect(target.data.delete).toHaveBeenCalledOnce();
     },
@@ -320,7 +349,7 @@ describe('ThreadModeration bot response sources', () => {
     isBlocked.mockResolvedValue(ok(false));
     const target = reply({ interactionMetadata: { user: { id: 'unblocked' } } });
     expect(await gate.allowMessage(target.value, true)).toBe(true);
-    expect(isBlocked).toHaveBeenCalledWith('bot', 'thread', 'unblocked');
+    expect(isBlocked).toHaveBeenCalledWith('bot', 'thread', 'unblocked', NOW);
     expect(findMessageSource).not.toHaveBeenCalled();
     expect(target.data.delete).not.toHaveBeenCalled();
   });

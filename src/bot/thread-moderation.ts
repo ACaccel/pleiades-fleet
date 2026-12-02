@@ -28,6 +28,8 @@ interface Dependencies {
     | Pick<ThreadModerationRepo, 'isBlocked' | 'recordMessageSource' | 'findMessageSource'>
     | undefined;
   readonly isAdmin: (userId: string) => boolean;
+  /** Clock for timed bans; defaults to `Date.now`. */
+  readonly now?: () => number;
 }
 
 /** Gate before event fan-out so no reply races with message deletion. */
@@ -43,7 +45,12 @@ export class ThreadModeration {
     if (channel.ownerId === userId || this.deps.isAdmin(userId)) return false;
     const repo = this.deps.getRepo(guildId);
     if (!repo) throw new Error('Thread moderation repository is unavailable');
-    const result = await repo.isBlocked(this.deps.botId, channel.id, userId);
+    const result = await repo.isBlocked(
+      this.deps.botId,
+      channel.id,
+      userId,
+      (this.deps.now ?? Date.now)(),
+    );
     if (!result.ok) throw result.error;
     return result.value;
   }

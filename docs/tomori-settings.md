@@ -41,7 +41,7 @@ them. Access changes require a separate save from preference changes.
 | General           | Public response language and IANA time zone; managers only                                                                 |
 | Entertainment     | Individual command switches and per-member cooldowns                                                                       |
 | Moderation votes  | Threshold mode and values, window and default timeout in one form, voter roles in another; managers only                   |
-| Thread votes      | `/thread voteban` threshold mode and values, window and voter roles; managers only                                         |
+| Thread votes      | `/thread voteban` threshold mode and values, window and ban length in one form, voter roles in another; managers only      |
 | Access            | Form for audience, editor roles and delegated categories; managers only                                                    |
 | Features          | Inline master switches; a scope form selects all/selected channels and exclusions                                          |
 | Channels          | One form for command-log, event-mirror and default giveaway destinations; managers only                                    |
@@ -190,6 +190,7 @@ existed. Only managers may configure:
 | Required votes | Integer 2-50; used in fixed mode                         | 5                                |
 | Active share   | Integer 1-100%; used in dynamic mode                     | 30%                              |
 | Voting window  | Integer 1-1440 minutes (24 hours)                        | 10                               |
+| Ban length     | Integer 1-168 hours (one week); how long a pass bans     | 24                               |
 | Voter roles    | Up to 25 current server roles; any listed role qualifies | Empty: all current human members |
 
 A vote keeps the settings it started with; later changes do not affect it.
@@ -221,8 +222,9 @@ The exceptions are schema upgrades, which keep each record's revision and
 history: version 3 adds the nhentai and wnacg providers once to every record
 saved under an earlier version (later removals stay), version 5 gives
 existing moderation-vote preferences the fixed threshold mode and a 30% active
-share, so current behavior is unchanged, and version 6 turns the `thread_vote`
-switch on with default thread vote preferences.
+share, so current behavior is unchanged, version 6 turns the `thread_vote`
+switch on with default thread vote preferences, and version 7 adds the 24-hour
+thread vote ban length to records that lack it.
 Operator capability changes still restrict effective behavior. A missing
 database/settings snapshot stops policy-dependent outputs rather than reverting
 to permissive defaults. Failed loads and pending writes retry using

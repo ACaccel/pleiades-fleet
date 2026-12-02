@@ -1,15 +1,16 @@
 import { z } from 'zod';
 
-export const GUILD_SETTINGS_SCHEMA_VERSION = 6;
+export const GUILD_SETTINGS_SCHEMA_VERSION = 7;
 
 /**
  * Older stored versions the repository upgrades on read. Version 2 added
  * defaulted sections; version 3 opens gallery previews; version 4 adds
  * opt-in earthquake destinations and removes targeted-user replies;
  * version 5 adds the moderation vote threshold mode; version 6 adds thread
- * votes, enabled for every stored server.
+ * votes, enabled for every stored server; version 7 adds the thread vote ban
+ * duration.
  */
-export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3, 4, 5];
+export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6];
 
 /** How a vote's pass threshold is chosen when the vote starts. */
 export const VOTE_THRESHOLD_MODES = ['fixed', 'dynamic'] as const;
@@ -17,6 +18,9 @@ export type VoteThresholdMode = (typeof VOTE_THRESHOLD_MODES)[number];
 
 /** Moderation vote fields version 5 adds; earlier records keep the fixed threshold. */
 const MODERATION_VOTE_V5_DEFAULTS = { thresholdMode: 'fixed', activeRatioPercent: 30 } as const;
+
+/** Thread vote fields version 7 adds; a passing thread vote bans for this many hours. */
+const THREAD_VOTE_V7_DEFAULTS = { banDurationHours: 24 } as const;
 
 /**
  * Preview providers version 3 adds to every stored server once, so the
@@ -156,6 +160,8 @@ export const guildSettingsDraftSchema = z
         threshold: z.number().int().min(2).max(50),
         activeRatioPercent: z.number().int().min(1).max(100),
         voteWindowMinutes: z.number().int().min(1).max(1440),
+        /** How long a passing vote bans the target; at most one week. */
+        banDurationHours: z.number().int().min(1).max(168),
         voterRoleIds: ids,
       })
       .strict()
@@ -164,6 +170,7 @@ export const guildSettingsDraftSchema = z
         threshold: 5,
         activeRatioPercent: 30,
         voteWindowMinutes: 10,
+        ...THREAD_VOTE_V7_DEFAULTS,
         voterRoleIds: [],
       }),
     features: z.object(featureShape).strict(),
@@ -243,10 +250,17 @@ const addVersion6Fields = (value: unknown): unknown => {
   };
 };
 
+/** Add the fields version 7 introduced without overwriting stored choices. */
+const addVersion7Fields = (value: unknown): unknown => {
+  if (!isRecord(value) || !isRecord(value.threadVote)) return value;
+  return { ...value, threadVote: { ...THREAD_VOTE_V7_DEFAULTS, ...value.threadVote } };
+};
+
 /** Bring settings stored under `fromVersion` to the current schema version. */
 export const upgradeGuildSettings = (fromVersion: number, value: unknown): GuildSettings => {
   const v5 = fromVersion < 5 ? addVersion5Fields(value) : value;
-  const settings = normalizeGuildSettings(fromVersion < 6 ? addVersion6Fields(v5) : v5);
+  const v6 = fromVersion < 6 ? addVersion6Fields(v5) : v5;
+  const settings = normalizeGuildSettings(fromVersion < 7 ? addVersion7Fields(v6) : v6);
   if (fromVersion >= 3) return settings;
   const providers = settings.socialPreview.providers;
   return normalizeGuildSettings({

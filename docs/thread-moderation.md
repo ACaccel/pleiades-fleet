@@ -18,22 +18,26 @@ members; allow also works after a member leaves. Owners, delegated managers, con
 bots cannot be banned. Discord's Administrator permission alone does not grant
 access to these commands. Responses are private and do not ping targets.
 
-`/thread list` shows the current bot's saved ban list for this thread, including
-members who have left the guild. It uses the same owner/admin/delegate authorization and
-does not require message-deletion permissions. Results include user mentions and
-IDs, ordered by ID, with 20 users per page. Use **Previous**, **Next** and
-**Refresh** on the private message; the slash command no longer takes `page`.
-Only the original requester can operate that message. Each click rechecks
-current authority and reads current state; shrinking lists clamp to a valid
-page, while revoked authority removes the controls.
+`/thread list` shows the current bot's bans in force for this thread, including
+members who have left the guild. It uses the same owner/admin/delegate
+authorization and does not require message-deletion permissions. Results include
+user mentions and IDs, ordered by ID, with 20 users per page; a [vote
+ban](#vote-bans) also shows when it ends, as an absolute and a relative Discord
+timestamp. Use **Previous**, **Next** and **Refresh** on the private message;
+the slash command no longer takes `page`. Only the original requester can
+operate that message. Each click rechecks current authority and reads current
+state; shrinking lists clamp to a valid page, while revoked authority removes
+the controls.
 
 A ban combines three restrictions: delete subsequent messages, reject commands
 and components, and suppress bot triggers such as automatic replies and link
-previews. Autocomplete returns no suggestions.
-The restriction list belongs to this bot and this thread. They persist across
-restarts until explicitly allowed. Existing messages are not purged; allowing a
-user does not restore deleted messages. Edits from blocked users do not trigger
-this bot's message-update subscribers, but do not delete older messages.
+previews. Autocomplete returns no suggestions. The restriction list belongs to
+this bot and this thread. Bans from `/thread ban` are permanent: they persist
+across restarts until explicitly allowed. Vote bans end on their own;
+`/thread allow` lifts either kind, and a permanent ban replaces a running vote ban.
+Existing messages are not purged; allowing a user does not restore deleted
+messages. Edits from blocked users do not trigger this bot's message-update
+subscribers, but do not delete older messages.
 
 ## Vote bans
 
@@ -55,20 +59,30 @@ Abuse limits, per bot and thread:
 - One undecided vote per target and one per initiator.
 - After a vote against a member fails, no new vote against them for 30 minutes.
 
-The bot posts a public card with the target, initiator, deadline, threshold and
-how it was derived, and the current yes/no counts, plus **Yes**, **No** and
-**Cancel vote** buttons. Each member has one vote and can switch; pressing the
-same button again withdraws it. The initiator gets no automatic vote. The
-target, bots, members banned in the thread and members without a configured
-voter role cannot vote. The thread owner, delegated managers, configured admins
-and the initiator can cancel. Mentions on the card never ping.
+The bot posts a public card with the target, initiator, deadline, ban length,
+threshold and how it was derived, and the current yes/no counts, plus **Yes**,
+**No** and **Cancel vote** buttons. Each member has one vote and can switch;
+pressing the same button again withdraws it. The initiator gets no automatic
+vote. The target, bots, members banned in the thread and members without a
+configured voter role cannot vote. The thread owner, delegated managers,
+configured admins and the initiator can cancel. Mentions on the card never ping.
 
 A vote **passes with at least n valid votes and more yes than no**; a tie fails.
 At the deadline each ballot is rechecked: voters who left the server, lost the
 voter role or were banned in the thread no longer count. Before banning, the bot
 rechecks that the target can still be banned, that the feature is still on and
-that it still has the permissions above. A pass adds the target to this thread's
-ban list exactly like `/thread ban`, so `/thread allow` lifts it.
+that it still has the permissions above. A pass bans the target in this thread
+for the ban length, 1 to 168 hours (one week) from the judgement, set in the
+[thread vote settings](tomori-settings.md#thread-vote-preferences); the result
+card shows when the ban ends. The ban has the same effect as `/thread ban` and
+`/thread allow` lifts it early. It ends silently: no message is posted, and the
+member's next message or interaction is simply accepted. A longer vote ban
+already in force is kept, and a permanent ban stays permanent.
+
+Vote bans applied before the ban length existed (server settings version 6) were
+stored as permanent bans and cannot be told apart from `/thread ban`; they stay
+until `/thread allow`. A vote that was already running when the ban length was
+introduced bans for 24 hours.
 
 The threshold n is fixed when the vote starts and shown on the card, for example
 "active here in the last 7 days: 12 × 30% → 4 votes". It follows the server's
@@ -228,15 +242,22 @@ also skip this bot's guild-event attachment cache and update mirrors. Other bot
 processes keep their own event handling and restrictions.
 
 The `ThreadModeration` model lives in each guild database and uses a unique
-`bot_id/thread_id` index with `blocked_user_ids`, `manager_ids`, embedded claims
-and management audit entries. Review decision and grant share one atomic
-conditional update, requiring no multi-document transaction. Recipient-bound
-message checks, status and expiry are part of the update predicate. Repository reads query current
-state without a process-local cache, so separate processes using the same bot ID
-observe successful changes on subsequent events. Multi-user updates use atomic
-set operations; allowing an unknown thread does not create an empty document.
-Already-running handlers are not cancelled by a later ban. Records are retained
-when threads are deleted. `ThreadMessageSource` has a unique bot/thread/message
-index and a seven-day TTL; lookups reject expired entries immediately, before
-MongoDB's asynchronous TTL sweep. Other moderation records are not automatically
-deleted.
+`bot_id/thread_id` index with `blocked_user_ids` (permanent bans),
+`blocked_until` (a map from user ID to the epoch milliseconds a vote ban ends),
+`manager_ids`, embedded claims and management audit entries. A user is banned
+while listed in `blocked_user_ids` or while their `blocked_until` entry is later
+than the current time; managers never are. Expiry is evaluated on read, with no
+scheduler. Each ban or allow write first prunes ended entries, skipping the
+prune when a concurrent vote extended one. A vote ban is one atomic `$max`
+write, so it keeps a later end; granting management or allowing a user clears
+both kinds. Only snowflake user IDs become `blocked_until` keys. Review decision
+and grant share one atomic conditional update, requiring no multi-document
+transaction. Recipient-bound message checks, status and expiry are part of the
+update predicate. Repository reads query current state without a process-local
+cache, so separate processes using the same bot ID observe successful changes on
+subsequent events. Multi-user updates use atomic set operations; allowing an
+unknown thread does not create an empty document. Already-running handlers are
+not cancelled by a later ban. Records are retained when threads are deleted.
+`ThreadMessageSource` has a unique bot/thread/message index and a seven-day TTL;
+lookups reject expired entries immediately, before MongoDB's asynchronous TTL
+sweep. Other moderation records are not automatically deleted.

@@ -70,7 +70,7 @@ const harness = (options: Options = {}) => {
     isBlocked: vi.fn(async (_b: string, _t: string, user: string) =>
       ok((options.blocked ?? []).includes(user)),
     ),
-    listBlocked: vi.fn(async () => ok(options.blocked ?? [])),
+    listBlocked: vi.fn(async () => ok((options.blocked ?? []).map((userId) => ({ userId })))),
     isManager: vi.fn(async (_b: string, _t: string, user: string) =>
       ok((options.managers ?? []).includes(user)),
     ),
@@ -178,7 +178,9 @@ describe('/thread voteban', () => {
   });
 
   it('posts a card, stores the frozen settings and schedules the deadline', async () => {
-    const h = harness({ settings: settingsWith({ threshold: 4, voteWindowMinutes: 15 }) });
+    const h = harness({
+      settings: settingsWith({ threshold: 4, voteWindowMinutes: 15, banDurationHours: 72 }),
+    });
     const sink = await h.run(TARGET);
     expect(sink.editReplies.at(-1)?.content).toBe('replies:thread_moderation.voteban_started');
     const [stored] = [...h.votes.votes.values()];
@@ -189,9 +191,16 @@ describe('/thread voteban', () => {
       targetId: TARGET,
       initiatorId: INITIATOR,
       threshold: { mode: 'fixed', required: 4 },
+      banDurationHours: 72,
       status: 'open',
     });
     expect(stored!.endsAt - stored!.createdAt).toBe(15 * 60_000);
+    expect(h.threadRepo.isBlocked).toHaveBeenCalledWith(
+      'bot-1',
+      THREAD,
+      INITIATOR,
+      stored!.createdAt,
+    );
     expect(scheduled).toHaveLength(1);
     expect(h.send).toHaveBeenCalledWith(
       expect.objectContaining({ allowedMentions: { parse: [] } }),
@@ -300,6 +309,12 @@ describe('thread vote buttons', () => {
     ).toBe('replies:thread_moderation.voteban_not_eligible');
     await h.press('yes', '100000000000000011', { roles: ['role-1'] });
     expect(h.votes.votes.get(VOTE_ID)?.ballots).toEqual({ '100000000000000011': 'yes' });
+    expect(h.threadRepo.isBlocked).toHaveBeenLastCalledWith(
+      'bot-1',
+      THREAD,
+      '100000000000000011',
+      expect.any(Number),
+    );
   });
 
   it('refuses ballots after the deadline and on unknown votes', async () => {
