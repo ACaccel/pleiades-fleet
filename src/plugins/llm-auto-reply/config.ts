@@ -16,6 +16,8 @@ import { z } from 'zod';
 const DEFAULT_ENDPOINT = 'https://localhost/chat';
 /** Discord's `messages.fetch` ceiling — also the sane upper bound for N. */
 const MAX_MESSAGE_COUNT = 100;
+/** Upper bound for `maxConcurrent`; far above any sane single-GPU endpoint. */
+const MAX_CONCURRENT_CEILING = 64;
 /** Hard cap so a typo cannot hold a request open for minutes. */
 const MAX_TIMEOUT_MS = 60_000;
 
@@ -36,6 +38,18 @@ const ConfigSchema = z
      * the gap.
      */
     cooldownSeconds: z.number().min(0).default(30),
+    /**
+     * Minimum seconds between two @-mention replies requested by the same
+     * user. An @-mention skips the channel cooldown, so without this a single
+     * member could keep the LLM endpoint busy. `0` disables the limit.
+     */
+    forcedCooldownSeconds: z.number().min(0).default(10),
+    /**
+     * Cap on reply attempts (automatic and @-mention) running at once across
+     * the whole plugin. A message that arrives while the cap is reached is
+     * dropped silently, which bounds the load on the self-hosted endpoint.
+     */
+    maxConcurrent: z.number().int().positive().max(MAX_CONCURRENT_CEILING).default(2),
     /** Self-hosted LLM chat endpoint URL. */
     endpoint: z.string().url().default(DEFAULT_ENDPOINT),
     /** Per-request HTTP timeout in milliseconds. */

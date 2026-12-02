@@ -23,6 +23,8 @@
     "messageCount": 5,
     "windowSeconds": 30,
     "cooldownSeconds": 30,
+    "forcedCooldownSeconds": 10,
+    "maxConcurrent": 2,
     "endpoint": "https://YOUR_LLM_HOST/chat",
     "timeoutMs": 10000
   },
