@@ -18,6 +18,7 @@ import type { GuildId } from '../core/ids';
 import type { Translator } from '../core/i18n';
 import { token, type ServiceToken } from '../core/ioc';
 import type { Logger } from '../core/logger';
+import type { CardRefresher } from '../core/scheduling';
 import type { GuildOnboardingPort, PermissionRankPolicy } from '../core/plugin';
 import type { Clock } from '../core/time';
 import type { ArchiveControlFactory } from '../application/archive/control';
@@ -73,6 +74,13 @@ interface Tokens {
    * holding a BaseBot reference.
    */
   readonly JobMap: ServiceToken<Map<string, Job>>;
+  /**
+   * Bot-scoped coalescer for live card edits (giveaway, activity, roll
+   * call and vote cards). Button handlers reach it through
+   * `BaseBot.cardRefresher`; the plugins that own those cards resolve it
+   * to build their service deps and drop pending refreshes on shutdown.
+   */
+  readonly CardRefresher: ServiceToken<CardRefresher>;
   /**
    * Guild-onboarding port. The composition root binds the concrete
    * `BaseBot`-backed implementation; the `guild-events` plugin resolves
@@ -142,6 +150,7 @@ export const TOKENS: Tokens = {
   DiscordClient: token<Client>('DiscordClient'),
   Env: token<Env>('Env'),
   JobMap: token<Map<string, Job>>('JobMap'),
+  CardRefresher: token<CardRefresher>('CardRefresher'),
   GuildOnboardingPort: token<GuildOnboardingPort>('GuildOnboardingPort'),
   PermissionRankPolicy: token<PermissionRankPolicy>('PermissionRankPolicy'),
   ModelCatalog: token<ModelCatalog>('ModelCatalog'),

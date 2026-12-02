@@ -56,6 +56,7 @@ import {
   type Plugin,
 } from '../core/plugin';
 import { systemClock, type Clock } from '../core/time';
+import { CardRefreshCoalescer, type CardRefresher } from '../core/scheduling';
 import { MongoConnectionManager, type ConnectionManager } from '../infra/mongo/connection-manager';
 import { buildRepos, type Repos } from '../persistence/repositories';
 import type { ArchiveOwner } from '../persistence/connection';
@@ -381,6 +382,15 @@ export abstract class BaseBot<TConfig extends Config = Config> {
    */
   readonly #jobs = new Map<string, Job>();
 
+  /** Backing store for {@link cardRefresher}; bound as `TOKENS.CardRefresher`. */
+  readonly #cards = new CardRefreshCoalescer({
+    onError: (error, key) =>
+      this.logger?.warn(
+        { err: error instanceof Error ? error : new Error(String(error)), card: key },
+        'card refresh failed',
+      ),
+  });
+
   /**
    * Bot-scoped LLM {@link ModelCatalog}. Resolved from the IoC
    * container on every access: `LlmChatPlugin.init` publishes
@@ -627,6 +637,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     this.container.registerSingleton(TOKENS.GuildRegistry, () => guildRegistry);
     this.container.registerSingleton(TOKENS.DiscordClient, () => this.client);
     this.container.registerSingleton(TOKENS.JobMap, () => this.#jobs);
+    this.container.registerSingleton(TOKENS.CardRefresher, () => this.#cards);
     this.container.registerSingleton(
       TOKENS.GuildOnboardingPort,
       () => new BaseBotGuildOnboardingPort(this),
@@ -683,6 +694,14 @@ export abstract class BaseBot<TConfig extends Config = Config> {
    */
   public get jobMap(): Map<string, Job> {
     return this.container.resolve<Map<string, Job>>(TOKENS.JobMap);
+  }
+
+  /**
+   * This bot's live-card edit coalescer — the same instance plugins resolve
+   * as `TOKENS.CardRefresher`.
+   */
+  public get cardRefresher(): CardRefresher {
+    return this.container.resolve<CardRefresher>(TOKENS.CardRefresher);
   }
 
   /**
