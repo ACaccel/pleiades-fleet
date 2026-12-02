@@ -64,9 +64,9 @@ Abuse limits, per bot and thread:
 - One undecided vote per target and one per initiator.
 - After a vote against a member fails, no new vote against them for 30 minutes.
 
-The bot posts a public card with the target, initiator, deadline, ban length,
-threshold and how it was derived, and the current yes/no counts, plus **Yes**,
-**No** and **Cancel vote** buttons. Each member has one vote and can switch;
+The bot posts a public Components V2 card with the target, initiator, deadline,
+ban length, threshold and how it was derived, and the current yes/no counts, with
+**Yes**, **No** and **Cancel vote** buttons inside it. Each member has one vote and can switch;
 pressing the same button again withdraws it. The initiator gets no automatic
 vote. The target, bots, members banned in the thread and members without a
 configured voter role cannot vote. The thread owner, delegated managers,
@@ -102,7 +102,9 @@ The threshold n is fixed when the vote starts and shown on the card, for example
 
 When a vote fails, is cancelled or is not enforced, the card shows the valid
 counts and the reason, and its buttons are disabled. If the card was deleted,
-the result is posted as a new message. Votes are stored with their ballots, so a
+the result is posted as a new card without buttons. A card posted as an embed
+before the Components V2 layout switches to it on its next update (a ballot, a
+cancellation or the result). Votes are stored with their ballots, so a
 vote whose deadline passed during a restart is judged immediately afterwards.
 The card has buttons, so the **Delete bot message** context menu lets only members
 who can manage messages and bot admins remove it; it is judged either way.

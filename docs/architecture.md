@@ -246,6 +246,10 @@ acknowledgement; after an `update`/`deferUpdate` of a V2 message it sends an
 ephemeral follow-up; otherwise it edits the reply and falls back to a follow-up
 when Discord reports that the reply is a V2 message. The
 [`/settings` panel](tomori-settings.md#panel-layout) is built from these helpers.
+The `/thread voteban` card is laid out by
+[`application/moderation-vote/vote-card.ts`](../src/application/moderation-vote/vote-card.ts)
+(heading and rule or result, facts, tally, buttons inside the container); the
+thread claim DM card uses the same blocks.
 
 ### Navigation surfaces
 

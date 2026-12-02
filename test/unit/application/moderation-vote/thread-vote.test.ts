@@ -1,21 +1,18 @@
-import { ButtonStyle, ChannelType, type APIButtonComponent } from 'discord.js';
+import { ButtonStyle, ChannelType, MessageFlags } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { ModerationVoteDeps } from '../../../../src/application/moderation-vote/deps';
 import { settleModerationVote } from '../../../../src/application/moderation-vote/service';
-import {
-  isEligibleVoter,
-  threadVoteTargetRefusal,
-} from '../../../../src/application/moderation-vote/thread-vote';
-import {
-  buildThreadVoteMessage,
-  rawTally,
-} from '../../../../src/application/moderation-vote/thread-vote-view';
+import { isEligibleVoter, rawTally } from '../../../../src/application/moderation-vote/ballots';
+import { threadVoteTargetRefusal } from '../../../../src/application/moderation-vote/thread-vote';
+import { buildThreadVoteCard } from '../../../../src/application/moderation-vote/thread-vote-view';
+import { v2Message } from '../../../../src/infra/discord/v2';
 import { err, ok, type Result } from '../../../../src/core/result';
 import type { DatabaseError } from '../../../../src/core/errors';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import type { ModerationVote } from '../../../../src/persistence/repositories/moderation-vote.repo';
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
+import { v2Buttons, v2Text } from '../../../fixtures/v2-card';
 
 const GUILD = '100000000000000001';
 const THREAD = '100000000000000002';
@@ -95,7 +92,7 @@ const harness = (options: HarnessOptions = {}) => {
     }),
   };
   const edit = vi.fn(async () => undefined);
-  const send = vi.fn(async () => undefined);
+  const send = vi.fn(async (_view: unknown) => undefined);
   const guild = {
     id: GUILD,
     members,
@@ -145,16 +142,18 @@ const harness = (options: HarnessOptions = {}) => {
   return { deps, repo, setBlocked, blockUntil, edit, send, threadRepo };
 };
 
-const buttonsOf = (view: ReturnType<typeof buildThreadVoteMessage>): APIButtonComponent[] => {
-  const row = view.components?.[0];
-  return row && 'toJSON' in row
-    ? (row.toJSON() as { components: APIButtonComponent[] }).components
-    : [];
-};
+const card = (...args: Parameters<typeof buildThreadVoteCard>) =>
+  v2Message([buildThreadVoteCard(...args)]);
 
-const resultOf = (edit: ReturnType<typeof vi.fn>) => {
-  const view = edit.mock.calls[0]?.[0] as ReturnType<typeof buildThreadVoteMessage>;
-  return view.embeds?.[0] && 'toJSON' in view.embeds[0] ? view.embeds[0].toJSON() : undefined;
+/** The text of the first edit, which must convert the card to Components V2. */
+const resultOf = (edit: ReturnType<typeof vi.fn>): string => {
+  const view = edit.mock.calls[0]?.[0] as Parameters<typeof v2Text>[0] & {
+    content?: string;
+    embeds?: unknown[];
+    flags?: number;
+  };
+  expect(view).toMatchObject({ content: '', embeds: [], flags: MessageFlags.IsComponentsV2 });
+  return v2Text(view);
 };
 
 describe('thread vote judgement', () => {
@@ -165,7 +164,7 @@ describe('thread vote judgement', () => {
     expect(h.blockUntil).toHaveBeenCalledWith('bot-1', THREAD, TARGET, NOW + 24 * HOUR, NOW);
     expect(h.setBlocked).not.toHaveBeenCalled();
     expect(h.repo.votes.get('a'.repeat(24))?.status).toBe('passed');
-    expect(resultOf(h.edit)?.description).toContain('replies:thread_vote.result_passed');
+    expect(resultOf(h.edit)).toContain('replies:thread_vote.result_passed');
   });
 
   it('bans for the snapshotted duration and shows when the ban ends', async () => {
@@ -205,9 +204,7 @@ describe('thread vote judgement', () => {
     );
     await settleModerationVote(permanent.deps, GUILD, 'a'.repeat(24));
     expect(permanent.repo.votes.get('a'.repeat(24))?.status).toBe('passed');
-    expect(resultOf(permanent.edit)?.description).toBe(
-      'replies:thread_vote.result_passed_permanent',
-    );
+    expect(resultOf(permanent.edit)).toContain('replies:thread_vote.result_passed_permanent');
   });
 
   it('fails on a tie or below the threshold, even with a yes majority of raw ballots', async () => {
@@ -256,7 +253,9 @@ describe('thread vote judgement', () => {
     );
     await settleModerationVote(h.deps, GUILD, 'a'.repeat(24));
     expect(h.repo.votes.get('a'.repeat(24))?.status).toBe('passed');
-    expect(resultOf(h.edit)?.fields?.at(-1)?.value).toBe('replies:thread_vote.votes');
+    expect(resultOf(h.edit)).toContain(
+      '**replies:thread_vote.field_valid_votes** replies:thread_vote.votes',
+    );
   });
 
   it.each([
@@ -270,7 +269,7 @@ describe('thread vote judgement', () => {
     await settleModerationVote(h.deps, GUILD, 'a'.repeat(24));
     expect(h.blockUntil).not.toHaveBeenCalled();
     expect(h.repo.votes.get('a'.repeat(24))?.status).toBe('cancelled');
-    expect(resultOf(h.edit)?.description).toContain(`replies:thread_vote.${reason}`);
+    expect(resultOf(h.edit)).toContain(`replies:thread_vote.${reason}`);
   });
 
   it('reports a failed ban write without claiming a pass', async () => {
@@ -279,14 +278,21 @@ describe('thread vote judgement', () => {
     h.repo.seed(vote({ ballots: { [voter(1)]: 'yes', [voter(2)]: 'yes', [voter(3)]: 'yes' } }));
     await settleModerationVote(h.deps, GUILD, 'a'.repeat(24));
     expect(h.repo.votes.get('a'.repeat(24))?.status).toBe('cancelled');
-    expect(resultOf(h.edit)?.description).toContain('reason_enforcement_failed');
+    expect(resultOf(h.edit)).toContain('reason_enforcement_failed');
   });
 
   it('posts the result as a new message when the card was deleted', async () => {
     const h = harness({ cardMissing: true });
     h.repo.seed(vote());
     await settleModerationVote(h.deps, GUILD, 'a'.repeat(24));
-    expect(h.send).toHaveBeenCalledWith(expect.objectContaining({ components: [] }));
+    const posted = h.send.mock.calls[0]?.[0] as Parameters<typeof v2Text>[0];
+    expect(posted).toMatchObject({
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    expect(posted).not.toHaveProperty('content');
+    expect(v2Text(posted)).toContain('replies:thread_vote.result_passed');
+    expect(v2Buttons(posted)).toEqual([]);
     expect(h.repo.votes.get('a'.repeat(24))?.status).toBe('passed');
   });
 });
@@ -327,55 +333,52 @@ describe('thread vote rules', () => {
 
 describe('thread vote card', () => {
   it('shows the threshold basis and live counts with enabled buttons and no pings', () => {
-    const view = buildThreadVoteMessage(echoTranslator(), vote());
-    const embed = view.embeds?.[0];
-    const json = embed && 'toJSON' in embed ? embed.toJSON() : undefined;
-    expect(json?.fields?.map((field) => field.value)).toContain(
-      'replies:thread_vote.threshold_dynamic',
+    const view = card(echoTranslator(), vote());
+    const text = v2Text(view);
+    expect(text).toContain(
+      '**replies:thread_vote.field_threshold** replies:thread_vote.threshold_dynamic',
     );
-    expect(json?.fields?.map((field) => field.name)).toContain(
-      'replies:thread_vote.field_ban_duration',
-    );
+    expect(text).toContain('**replies:thread_vote.field_ban_duration**');
+    expect(text).toContain(`**replies:thread_vote.field_target** <@${TARGET}>`);
     expect(rawTally(vote())).toEqual({ yes: 2, no: 1 });
-    const buttons = buttonsOf(view);
-    expect(buttons.map((button) => ('custom_id' in button ? button.custom_id : ''))).toEqual([
+    const buttons = v2Buttons(view);
+    expect(buttons.map((button) => button.custom_id)).toEqual([
       `thread_vote|yes|${'a'.repeat(24)}`,
       `thread_vote|no|${'a'.repeat(24)}`,
       `thread_vote|cancel|${'a'.repeat(24)}`,
     ]);
-    expect(buttons.map((button) => 'style' in button && button.style)).toEqual([
+    expect(buttons.map((button) => button.style)).toEqual([
       ButtonStyle.Success,
       ButtonStyle.Danger,
       ButtonStyle.Secondary,
     ]);
     expect(buttons.every((button) => !button.disabled)).toBe(true);
     expect(view.allowedMentions).toEqual({ parse: [] });
+    // The buttons sit inside the container, so the card is one top-level component.
+    expect(view.components).toHaveLength(1);
   });
 
   it('states the snapshotted ban length, or 24 hours for a vote stored before it', () => {
     const translator = paramTranslator();
-    buildThreadVoteMessage(translator, vote({ banDurationHours: 168 }));
+    buildThreadVoteCard(translator, vote({ banDurationHours: 168 }));
     expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.ban_duration', { count: 168 });
-    buildThreadVoteMessage(translator, vote());
+    buildThreadVoteCard(translator, vote());
     expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.ban_duration', { count: 24 });
   });
 
   it('disables the buttons and shows the valid counts once closed', () => {
-    const view = buildThreadVoteMessage(
-      echoTranslator(),
-      vote({ threshold: { mode: 'fixed', required: 5 } }),
-      { status: 'failed', yes: 1, no: 0 },
-    );
-    const buttons = buttonsOf(view);
+    const view = card(echoTranslator(), vote({ threshold: { mode: 'fixed', required: 5 } }), {
+      status: 'failed',
+      yes: 1,
+      no: 0,
+    });
+    const buttons = v2Buttons(view);
+    expect(buttons).toHaveLength(3);
     expect(buttons.every((button) => button.disabled)).toBe(true);
-    const embed = view.embeds?.[0];
-    const json = embed && 'toJSON' in embed ? embed.toJSON() : undefined;
-    expect(json?.fields?.map((field) => field.name)).toContain(
-      'replies:thread_vote.field_valid_votes',
-    );
-    expect(json?.fields?.map((field) => field.value)).toContain(
-      'replies:thread_vote.threshold_fixed',
-    );
+    const text = v2Text(view);
+    expect(text).toContain('replies:thread_vote.field_valid_votes');
+    expect(text).toContain('replies:thread_vote.threshold_fixed');
+    expect(text).toContain('replies:thread_vote.result_failed');
   });
 });
 
@@ -404,7 +407,7 @@ describe('thread vote judgement edge paths', () => {
     };
     await settleModerationVote(deps, GUILD, 'a'.repeat(24));
     expect(h.repo.votes.get('a'.repeat(24))?.status).toBe('cancelled');
-    expect(resultOf(h.edit)?.description).toContain('reason_judgement_failed');
+    expect(resultOf(h.edit)).toContain('reason_judgement_failed');
     expect(h.deps.logger.error).toHaveBeenCalled();
   });
 
@@ -427,7 +430,7 @@ describe('thread vote judgement edge paths', () => {
       'a'.repeat(24),
     );
     expect(h.blockUntil).not.toHaveBeenCalled();
-    expect(resultOf(h.edit)?.description).toContain('reason_disabled');
+    expect(resultOf(h.edit)).toContain('reason_disabled');
   });
 
   it('treats an already banned target as enforced', async () => {
@@ -438,14 +441,10 @@ describe('thread vote judgement edge paths', () => {
   });
 
   it('shows a capped activity count as a lower bound', () => {
-    const view = buildThreadVoteMessage(
+    const view = card(
       echoTranslator(),
       vote({ threshold: { mode: 'dynamic', required: 300, active: 1000, activeCapped: true } }),
     );
-    const embed = view.embeds?.[0];
-    const json = embed && 'toJSON' in embed ? embed.toJSON() : undefined;
-    expect(json?.fields?.map((field) => field.value)).toContain(
-      'replies:thread_vote.threshold_dynamic_capped',
-    );
+    expect(v2Text(view)).toContain('replies:thread_vote.threshold_dynamic_capped');
   });
 });

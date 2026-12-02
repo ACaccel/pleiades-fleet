@@ -5,7 +5,8 @@ import { unwrap } from '@core/result';
 import { Command } from '../command';
 import { getOptionalNumber, getRequiredString } from '../../../infra/discord/options';
 import { scheduleModerationVote } from '../../../application/moderation-vote/service';
-import { buildThreadVoteMessage } from '../../../application/moderation-vote/thread-vote-view';
+import { buildThreadVoteCard } from '../../../application/moderation-vote/thread-vote-view';
+import { v2Message } from '../../../infra/discord/v2';
 import { buildModerationVoteDepsFromBot } from '../../moderation-vote-deps';
 import {
   requireThreadRepo,
@@ -67,12 +68,14 @@ export default class thread_voteban extends Command {
       let message: Message;
       try {
         message = await thread.send(
-          buildThreadVoteMessage(bot.translator, {
-            ...vote,
-            messageId: null,
-            status: 'open',
-            ballots: {},
-          }),
+          v2Message([
+            buildThreadVoteCard(bot.translator, {
+              ...vote,
+              messageId: null,
+              status: 'open',
+              ballots: {},
+            }),
+          ]),
         );
       } catch (error: unknown) {
         const closed = await votes.close(bot.clientId, vote.id, 'open', 'cancelled', Date.now());

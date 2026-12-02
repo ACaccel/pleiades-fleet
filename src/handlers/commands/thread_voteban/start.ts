@@ -6,8 +6,8 @@ import { unwrap } from '@core/result';
 import { guildSettingsSchema, type GuildSettings } from '@core/guild-settings';
 import type { ModerationVoteDeps } from '../../../application/moderation-vote/deps';
 import { countActiveAuthors, requiredVotes } from '../../../application/moderation-vote/threshold';
+import { fetchCurrentMember } from '../../../application/moderation-vote/ballots';
 import {
-  fetchCurrentMember,
   THREAD_VOTE_BOT_PERMISSIONS,
   THREAD_VOTE_FAILURE_COOLDOWN_MS,
   threadVoteTargetRefusal,

@@ -2,12 +2,10 @@ import { GuildMember, MessageFlags, type ButtonInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { unwrap } from '@core/result';
 import { replyForError } from '../../../infra/discord/reply-for-error';
+import { v2Edit } from '../../../infra/discord/v2';
 import { cancelModerationVote } from '../../../application/moderation-vote/service';
-import { isEligibleVoter } from '../../../application/moderation-vote/thread-vote';
-import {
-  buildThreadVoteMessage,
-  rawTally,
-} from '../../../application/moderation-vote/thread-vote-view';
+import { isEligibleVoter, rawTally } from '../../../application/moderation-vote/ballots';
+import { buildThreadVoteCard } from '../../../application/moderation-vote/thread-vote-view';
 import { buildModerationVoteDepsFromBot } from '../../moderation-vote-deps';
 import { ButtonHandler } from '../button-handler';
 
@@ -60,7 +58,9 @@ export default class thread_vote extends ButtonHandler {
           return;
         }
         await interaction.update(
-          buildThreadVoteMessage(bot.translator, vote, { ...rawTally(vote), status: 'cancelled' }),
+          v2Edit([
+            buildThreadVoteCard(bot.translator, vote, { ...rawTally(vote), status: 'cancelled' }),
+          ]),
         );
         return;
       }
@@ -90,7 +90,7 @@ export default class thread_vote extends ButtonHandler {
         await respond('voteban_closed');
         return;
       }
-      await interaction.update(buildThreadVoteMessage(bot.translator, outcome.vote));
+      await interaction.update(v2Edit([buildThreadVoteCard(bot.translator, outcome.vote)]));
       await interaction.followUp({
         content:
           bot.translator?.t(
