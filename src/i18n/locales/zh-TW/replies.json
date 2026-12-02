@@ -1202,6 +1202,8 @@
     "voteban_cast_no": "你投了反對票，再按一次可以撤回。",
     "voteban_retracted": "已撤回你的票。",
     "claim_no_reviewers": "這個伺服器目前沒有可以審核討論串管理權申請的人。請伺服器管理者在 `/settings` 的「討論串管理」設定申請審核人。",
+    "claim_too_many_managers": "這個伺服器的管理者超過 {{max}} 人，無法逐一通知。請伺服器管理者先在 `/settings` 的「討論串管理」設定申請審核人或審核身分組。",
+    "claim_too_many_reviewers": "目前的申請審核人超過 {{max}} 人，無法逐一通知。請伺服器管理者在 `/settings` 的「討論串管理」縮小申請審核人或審核身分組的範圍。",
     "claim_reviewer_only": "只有這個伺服器目前的申請審核人可以審核這份申請。"
   },
   "thread_vote": {

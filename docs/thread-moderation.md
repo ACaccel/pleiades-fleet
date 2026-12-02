@@ -166,11 +166,13 @@ Claims are reviewed by the server's own staff, never by default by the bot's
 A claim's review card goes to the owner and then other managers by user ID, or
 to the listed members still in the server and then current members of the listed
 roles (by role order, then user ID). Bots and the applicant are skipped and each
-person gets one card, at most 25 in total; anyone past that cap gets none. Both
-the default and listed roles fetch the server's full member list once per claim.
-If nobody remains, `/thread claim` answers privately that the server has nobody
-to review claims and asks the member to have a server manager set claim
-reviewers in `/settings`; no request is recorded. A personality without server
+person gets one card, at most 25 in total. Both the default and listed roles
+fetch the server's full member list once per claim. `/thread claim` answers
+privately and records no request when nobody remains (asking the member to have a
+server manager set claim reviewers in `/settings`) or when more than 25 people
+would qualify, because some reviewers would never see the card: with the default
+the server must first set claim reviewers or reviewer roles, and with a list it
+must narrow it. A personality without server
 settings always uses the default.
 
 ### Review cards

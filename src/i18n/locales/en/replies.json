@@ -1202,6 +1202,8 @@
     "voteban_cast_no": "You voted no. Press it again to withdraw.",
     "voteban_retracted": "Your vote was withdrawn.",
     "claim_no_reviewers": "This server has nobody who can review management claims. Ask a server manager to set claim reviewers under Thread Management in `/settings`.",
+    "claim_too_many_managers": "This server has more than {{max}} managers, too many to notify. Ask a server manager to set claim reviewers or reviewer roles under Thread Management in `/settings` first.",
+    "claim_too_many_reviewers": "More than {{max}} people currently qualify as claim reviewers, too many to notify. Ask a server manager to narrow the claim reviewers or reviewer roles under Thread Management in `/settings`.",
     "claim_reviewer_only": "Only this server's current claim reviewers can review this request."
   },
   "thread_vote": {

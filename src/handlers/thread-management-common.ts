@@ -10,7 +10,10 @@ import { replyForError } from '../infra/discord/reply-for-error';
 import type { ThreadModerationRepo } from '../persistence/repositories/thread-moderation.repo';
 
 export class ThreadManagementError extends Error {
-  constructor(public readonly key: string) {
+  constructor(
+    public readonly key: string,
+    public readonly params?: Readonly<Record<string, string | number>>,
+  ) {
     super(key);
   }
 }
@@ -65,7 +68,7 @@ export const threadManagementFailure = async (
 ): Promise<void> => {
   if (error instanceof ThreadManagementError) {
     await interaction.editReply({
-      content: bot.translator?.t(`replies:thread_moderation.${error.key}`) ?? '',
+      content: bot.translator?.t(`replies:thread_moderation.${error.key}`, error.params) ?? '',
       allowedMentions: { parse: [] },
     });
     return;

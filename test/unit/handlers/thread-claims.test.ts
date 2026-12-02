@@ -761,32 +761,49 @@ describe('thread_claim with server claim reviewers', () => {
   });
 
   it.each([
-    ['listed reviewers', true],
-    ['server managers', false],
-  ])(`caps the review cards to %s at ${MAX_CLAIM_RECIPIENTS}`, async (_name, listed) => {
+    ['listed reviewers', true, 'claim_too_many_reviewers'],
+    ['server managers', false, 'claim_too_many_managers'],
+  ])(
+    `refuses without a record when more than ${MAX_CLAIM_RECIPIENTS} %s qualify`,
+    async (_name, listed, key) => {
+      const f = build();
+      const crowd = Array.from({ length: MAX_CLAIM_RECIPIENTS }, (_, index) =>
+        member(
+          `2000000000000000${String(index).padStart(2, '0')}`,
+          [REVIEWER_ROLE],
+          false,
+          PermissionFlagsBits.ManageGuild,
+        ),
+      );
+      withReviewers(
+        f,
+        listed
+          ? { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [REVIEWER_ROLE] }
+          : NO_REVIEWERS,
+        [member(APPLICANT), member(REVIEWER), member(GUILD_OWNER), ...crowd],
+      );
+      await f.execute();
+      expect(f.fetchUser).not.toHaveBeenCalled();
+      expect(f.repo.createClaim).not.toHaveBeenCalled();
+      expectReply(f.commandSink, key);
+    },
+  );
+
+  it(`notifies exactly ${MAX_CLAIM_RECIPIENTS} reviewers at the cap`, async () => {
     const f = build();
-    const crowd = Array.from({ length: 30 }, (_, index) =>
+    const crowd = Array.from({ length: MAX_CLAIM_RECIPIENTS - 1 }, (_, index) =>
       member(
         `2000000000000000${String(index).padStart(2, '0')}`,
-        [REVIEWER_ROLE],
+        [],
         false,
         PermissionFlagsBits.ManageGuild,
       ),
     );
-    withReviewers(
-      f,
-      listed
-        ? { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [REVIEWER_ROLE] }
-        : NO_REVIEWERS,
-      [member(APPLICANT), member(REVIEWER), member(GUILD_OWNER), ...crowd],
-    );
+    withReviewers(f, NO_REVIEWERS, [member(APPLICANT), member(GUILD_OWNER), ...crowd]);
     await f.execute();
     const recipients = f.fetchUser.mock.calls.map(([id]) => id);
     expect(recipients).toHaveLength(MAX_CLAIM_RECIPIENTS);
-    expect(recipients[0]).toBe(listed ? REVIEWER : GUILD_OWNER);
-    expect(recipients.slice(1)).toEqual(
-      crowd.slice(0, MAX_CLAIM_RECIPIENTS - 1).map((entry) => entry.id),
-    );
+    expect(recipients[0]).toBe(GUILD_OWNER);
   });
 
   it('refuses without a record when every listed reviewer is gone, without falling back', async () => {

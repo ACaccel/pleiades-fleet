@@ -59,9 +59,10 @@ const byId = (left: GuildMember, right: GuildMember): number =>
  * The users who receive a claim's review card, in order: listed users who
  * are still members, then members of the listed roles by role order and ID;
  * or, by default, the owner and then other managers by ID. Bots and the
- * applicant are skipped, duplicates appear once and at most
- * {@link MAX_CLAIM_RECIPIENTS} are returned. Throws when nobody remains, so
- * no claim is recorded.
+ * applicant are skipped and duplicates appear once. Throws when nobody
+ * remains, or when more than {@link MAX_CLAIM_RECIPIENTS} would qualify, so
+ * no claim is recorded: past the cap some reviewers would never see it, so the
+ * server must name a smaller set of reviewers instead.
  */
 export const resolveClaimRecipients = async (
   guild: Guild,
@@ -94,9 +95,13 @@ export const resolveClaimRecipients = async (
   for (const member of candidates) {
     if (!member || member.user.bot || member.id === applicantId) continue;
     recipients.add(member.id);
-    if (recipients.size === MAX_CLAIM_RECIPIENTS) break;
   }
   if (!recipients.size) throw new ThreadManagementError('claim_no_reviewers');
+  if (recipients.size > MAX_CLAIM_RECIPIENTS)
+    throw new ThreadManagementError(
+      reviewers.kind === 'managers' ? 'claim_too_many_managers' : 'claim_too_many_reviewers',
+      { max: MAX_CLAIM_RECIPIENTS },
+    );
   return [...recipients];
 };
 
