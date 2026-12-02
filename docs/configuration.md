@@ -168,10 +168,9 @@ Plugin settings are validated at startup; strict schemas reject unknown keys.
 | `bug_report.hub`                | nijika, tomori | Required for `/bug_report`: `guildId` and forum `channelId` receiving every ticket         |
 | `bug_report.tags`               | nijika, tomori | Optional forum tag names for `bug`, `suggestion`, `other`, `open`, `in_progress`, `closed` |
 | `auto_reply`                    | nijika, tomori | Random `[*]` reply probability; `globalLuckyProbability` defaults to `0.005`               |
-| `random_restaurant.apiUrl`      | nijika, tomori | Absolute HTTP(S) recommendation endpoint                                                   |
 | `notificationRoutes`            | konata         | Named [notification relay](#notification-relay-api) destinations; default none             |
 
-Invalid role or restaurant settings disable the affected command.
+An invalid `level_roles` block disables `/role sync`.
 
 `/bug_report` posts each ticket in the `bug_report.hub` forum, which may sit in a
 guild the bot does not otherwise serve. The bot must be a member there with View
@@ -192,6 +191,9 @@ expire as Discord's do.
 names from [`identity.json`](../src/handlers/commands/change_avatar/identity.json).
 `data/` is shared across releases and kept out of version control, so artwork is
 never published with the source; a missing file is reported and nothing changes.
+The command is limited to bot admins and members with Manage Server, and the
+account avatar changes at most once every ten minutes per bot, because Discord
+limits it and it applies to every server.
 
 ### Roles and posting
 
@@ -207,7 +209,9 @@ or other non-ID value makes the block invalid. `/role sync` reads all MEE6 leade
 assigns each member's highest qualifying role and removes other configured level
 roles; unmanageable roles are skipped. It reports granted, removed and failed
 changes, with a ten-minute cooldown per guild; an unavailable leaderboard resets
-the cooldown for a retry.
+the cooldown for a retry. Running it needs Manage Roles or a configured bot
+admin. Refusals and failures are private; only the summary is public. Bots
+without a valid `level_roles` block do not register `/role sync`.
 
 `/talk` signs messages by default, accepts an optional destination channel and
 requires the member to be able to post there. It attaches up to five files
@@ -230,6 +234,19 @@ its modal is submitted. If a saved choice is no longer allowed, chat uses the
 configured default without changing the saved settings; `/ai status` reports
 that fallback. Bot admins can choose any catalog model and bypass the model
 restriction and usage limits, but still require an AI whitelist entry.
+
+Each provider's default chat model is re-resolved weekly to the cheapest model
+the provider still lists that has a known price; Anthropic starts from
+`claude-haiku-5-5`. Prices are list-price estimates per million tokens for the
+usage footer; retired models are left unpriced so they are never chosen.
+
+The member's temperature is sent only to Claude models that still accept it
+(Opus 4.6, Opus 4.5, Sonnet 4.6 and Haiku 4.5); newer and unrecognised Claude
+models reject sampling parameters, so chat omits it. `/ai status` marks the
+temperature as unused for such a model, and the `/ai settings` form for
+Anthropic says newer Claude models ignore it. Anthropic web search uses
+`web_search_20260209` on Opus 4.6+, Sonnet 4.6+ and Fable models, and
+`web_search_20250305` on the rest.
 
 `/ai status` and the saved-settings confirmation are one private container with
 the provider and model, the parameters and the system prompt. A prompt over 1,000

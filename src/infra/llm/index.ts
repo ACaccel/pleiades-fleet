@@ -30,5 +30,6 @@ export { ModelCatalog } from './models-catalog';
 export { DefaultModelResolver } from './default-model-resolver';
 export type { LlmProviderApiKeys } from './registry';
 export { calculateCost, cheapestModel, formatUsageFooter } from './pricing';
+export { modelHonorsTemperature } from './model-capabilities';
 
 export { SelfHostedLlmClient } from './selfhosted-client';

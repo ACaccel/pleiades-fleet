@@ -171,14 +171,15 @@ without a source guild inherit deployment preferences.
 ## Entertainment preferences
 
 The entertainment master feature and scope must allow a command before its
-individual switch is considered. Separate controls cover `/gay`, `/give_score`,
-`/random_restaurant`, and the author-avatar, avatar, sticker and score context
-menu commands. Cooldowns are integer seconds from `0` to `86400`, per guild,
+individual switch is considered. Separate controls cover `/gay`, `/give_score`, and
+the author-avatar, avatar, sticker and score context menu commands. Cooldowns are integer seconds from `0` to `86400`, per guild,
 member and command; `0` disables the cooldown. Every command starts enabled with
 no cooldown. A reservation precedes dispatch and failed attempts consume it.
 State is bounded in memory, isolated per application and reset on restart.
 Changing the cooldown does not clear an existing reservation. Editors delegated
-the entertainment category may adjust these preferences.
+the entertainment category may adjust these preferences. Stored `random_restaurant`
+preferences from the retired command are ignored on read and dropped at the next
+save, with no schema version change.
 
 ## Moderation-vote preferences
 

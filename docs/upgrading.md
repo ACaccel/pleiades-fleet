@@ -1,5 +1,48 @@
 # Upgrade notes
 
+## `/random_restaurant` removal
+
+The command's upstream recommendation service returns HTTP 500 for every request,
+so `/random_restaurant` is removed, along with its `random_restaurant.apiUrl`
+setting and its entertainment switch and cooldown in `/settings`.
+
+1. Remove `random_restaurant` from each bot's `commands` and delete the
+   `random_restaurant` block from `config.json`. A bot that still lists it starts
+   normally and logs a warning that the command name is unknown, but
+   `npm run register` stops with `Unknown command in config.commands` until the
+   name is removed.
+2. Deploy, then run `npm run register` (one bot: `npm run register -t <bot>`) so
+   Discord drops the command.
+3. No database change is needed. Stored server settings that still contain a
+   `random_restaurant` preference keep loading; it is ignored and dropped at the
+   next save, and the schema version stays at 10, so rollback needs no restore.
+
+## `/role sync` permission and availability
+
+- **Who.** `/role sync` needs **Manage Roles** or a configured bot admin; other
+  members get a private refusal. Refusals and failures are private, and only the
+  sync summary is posted publicly.
+- **Availability.** Bots without a valid `level_roles` block (Tomori) no longer
+  register `/role sync`. Re-register each bot that enables `role` (`npm run
+register -t <bot>`) so Discord drops it; until then the subcommand answers
+  that level roles are not configured.
+
+## `/change_avatar` permissions and cooldown
+
+`/change_avatar` changes the bot account's avatar in every server, so it is no
+longer open to every member.
+
+- **Who.** Bot admins and members with **Manage Server**. Anyone else gets a
+  private refusal. The command registers with Manage Server as its default
+  permission, which server admins can override under Server Settings →
+  Integrations; the handler checks again on every run.
+- **Cooldown.** One change per bot account every ten minutes, across all
+  servers. Refusals, including Discord's own rate limit, are private; only a
+  successful change is announced in the channel.
+- **Commands.** Re-register each bot that enables `change_avatar` (`npm run
+register -t <bot>`) so Discord applies the new default permission. Until then
+  the runtime check already protects the command.
+
 ## E-Hentai gallery reader (server settings schema version 10)
 
 E-Hentai links (`e-hentai.org/g/<gid>/<token>/` and single-page `/s/` links)
@@ -298,7 +341,8 @@ longer answer; run `/archive` again.
 
 Behaviour changes in the remaining commands:
 
-- **`/change_avatar`** is open to every member and reads persona images from
+- **`/change_avatar`** (open to every member then; see
+  [permissions and cooldown](#change_avatar-permissions-and-cooldown)) reads persona images from
   `data/avatars/` instead of an external host; copy each `avatar_file` named in
   [`identity.json`](../src/handlers/commands/change_avatar/identity.json) there
   before deploying.

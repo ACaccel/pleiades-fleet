@@ -9,6 +9,12 @@ interface CommandRoute {
   readonly command: Command;
   /** Hide the path from non-admins in `/help`; the action still authorizes. */
   readonly adminOnly?: boolean;
+  /**
+   * Leave the path out of the registered command for bots whose
+   * `config.json` makes it useless. Registration only: the action still
+   * answers when a stale registration invokes it.
+   */
+  readonly isAvailable?: (botConfig: unknown) => boolean;
 }
 
 interface GroupedCommandConfig {
@@ -22,9 +28,21 @@ interface GroupedCommandConfig {
 export class GroupedCommand extends Command {
   private readonly routes: readonly CommandRoute[];
 
+  private readonly baseConfig: Omit<GroupedCommandConfig, 'routes'>;
+
   constructor({ routes, ...config }: GroupedCommandConfig) {
     super();
     this.routes = routes;
+    this.baseConfig = config;
+    this.setConfig(this.buildConfig(routes));
+    if (routes.some((route) => route.command.autocomplete !== undefined)) {
+      this.autocomplete = async (interaction, bot) =>
+        (await this.resolve(interaction)?.autocomplete?.(interaction, bot)) ?? [];
+    }
+  }
+
+  private buildConfig(routes: readonly CommandRoute[]): CommandConfig {
+    const config = this.baseConfig;
     const subcommands: NonNullable<CommandConfig['subcommands']> = [];
     const groups: NonNullable<CommandConfig['subcommandGroups']> = [];
     const seen = new Set<string>();
@@ -54,15 +72,21 @@ export class GroupedCommand extends Command {
         group.subcommands.push(subcommand);
       }
     }
-    this.setConfig({
+    return {
       ...config,
       ...(subcommands.length ? { subcommands } : {}),
       ...(groups.length ? { subcommandGroups: groups } : {}),
-    });
-    if (routes.some((route) => route.command.autocomplete !== undefined)) {
-      this.autocomplete = async (interaction, bot) =>
-        (await this.resolve(interaction)?.autocomplete?.(interaction, bot)) ?? [];
-    }
+    };
+  }
+
+  public override applyBotConfig(botConfig: unknown): void {
+    this.setConfig(
+      this.buildConfig(
+        this.routes.filter(
+          (route) => route.isAvailable === undefined || route.isAvailable(botConfig),
+        ),
+      ),
+    );
   }
 
   private resolve(

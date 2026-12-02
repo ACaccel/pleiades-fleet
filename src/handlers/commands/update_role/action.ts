@@ -1,4 +1,10 @@
-import { MessageFlags, time, TimestampStyles, type ChatInputCommandInteraction } from 'discord.js';
+import {
+  MessageFlags,
+  PermissionFlagsBits,
+  time,
+  TimestampStyles,
+  type ChatInputCommandInteraction,
+} from 'discord.js';
 import type { BaseBot } from '@bot';
 import { Command } from '../command';
 
@@ -12,7 +18,12 @@ import { resolveLevelRoles, syncLevelRoles } from './sync';
 const COOLDOWN_MS = 10 * 60_000;
 const lastRunByGuild = new Map<string, number>();
 
-/** `/role sync`: give every ranked member the level role MEE6 says they have earned. */
+/**
+ * `/role sync`: give every ranked member the level role MEE6 says they have earned.
+ *
+ * Every refusal is private; only the sync summary is public. Syncing edits
+ * roles across the guild, so it needs Manage Roles or a bot admin.
+ */
 export default class update_role extends Command {
   constructor() {
     super();
@@ -31,6 +42,13 @@ export default class update_role extends Command {
         content: bot.translator?.t('errors:command.guild_not_found') ?? '',
         flags: MessageFlags.Ephemeral,
       });
+      return;
+    }
+    if (
+      !bot.isAdmin(interaction.user.id) &&
+      interaction.memberPermissions?.has(PermissionFlagsBits.ManageRoles) !== true
+    ) {
+      await interaction.reply({ content: t('manager_only'), flags: MessageFlags.Ephemeral });
       return;
     }
     const config = parseUpdateRoleConfig(bot.config, (issue) =>
@@ -61,14 +79,17 @@ export default class update_role extends Command {
       });
       if (players === null) {
         lastRunByGuild.delete(guild.id);
-        await interaction.editReply({ content: t('unavailable') });
+        await interaction.deleteReply();
+        await interaction.followUp({ content: t('unavailable'), flags: MessageFlags.Ephemeral });
         return;
       }
       const levelRoles = resolveLevelRoles(guild, config.level_roles, bot.logger);
       const summary = await syncLevelRoles(guild, players, levelRoles, bot.logger);
       await interaction.editReply({ content: t('summary', { ...summary }) });
     } catch (error) {
-      await replyForError(interaction, bot, error, 'replies:update_role.failed', guild.id);
+      await replyForError(interaction, bot, error, 'replies:update_role.failed', guild.id, {
+        privateAfterPublicReply: true,
+      });
     }
   }
 }

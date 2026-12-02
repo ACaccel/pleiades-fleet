@@ -78,6 +78,17 @@ describe('/role', () => {
     );
   });
 
+  it('offers /role sync only where level roles are configured', () => {
+    const syncRoute = (config: unknown): boolean => {
+      const command = new Role();
+      command.applyBotConfig(config);
+      return command.config.subcommands?.some((entry) => entry.name === 'sync') === true;
+    };
+    expect(syncRoute({ level_roles: { level_5: '100000000000000001' } })).toBe(true);
+    expect(syncRoute({})).toBe(false);
+    expect(syncRoute({ level_roles: { level_5: 'Veteran' } })).toBe(false);
+  });
+
   it.each([
     { group: null, name: 'panel', action: RolePanelAction },
     { group: null, name: 'sync', action: LevelRoleSyncAction },

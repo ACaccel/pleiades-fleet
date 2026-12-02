@@ -75,7 +75,6 @@ export type GuildSettingsCategory = (typeof CATEGORIES)[number];
 export const ENTERTAINMENT_COMMANDS = [
   'gay',
   'give_score',
-  'random_restaurant',
   'menu_author_avatar',
   'menu_get_avatar',
   'menu_get_sticker',
@@ -240,24 +239,33 @@ export const guildSettingsSchema = guildSettingsDraftSchema.extend({
   access: guildSettingsAccessSchema,
 });
 export type GuildSettings = z.infer<typeof guildSettingsSchema>;
-export const normalizeGuildSettings = (value: unknown): GuildSettings => {
-  if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-    const stored = value as Record<string, unknown>;
-    if (
-      stored.autoReply !== null &&
-      typeof stored.autoReply === 'object' &&
-      !Array.isArray(stored.autoReply)
-    ) {
-      // Versions 1–3 stored this retired preference; retain strict validation for other keys.
-      const { lucky: _lucky, ...autoReply } = stored.autoReply as Record<string, unknown>;
-      return guildSettingsSchema.parse({ ...stored, autoReply });
-    }
-  }
-  return guildSettingsSchema.parse(value);
-};
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** Entertainment preferences of commands that no longer exist; stored records may still carry them. */
+const RETIRED_ENTERTAINMENT_COMMANDS: readonly string[] = ['random_restaurant'];
+
+export const normalizeGuildSettings = (value: unknown): GuildSettings => {
+  if (!isRecord(value)) return guildSettingsSchema.parse(value);
+  // Versions 1–3 stored the retired `autoReply.lucky` preference; retain strict
+  // validation for every other unknown key.
+  let stored = value;
+  if (isRecord(stored.autoReply)) {
+    const { lucky: _lucky, ...autoReply } = stored.autoReply;
+    stored = { ...stored, autoReply };
+  }
+  if (isRecord(stored.entertainment)) {
+    stored = {
+      ...stored,
+      entertainment: Object.fromEntries(
+        Object.entries(stored.entertainment).filter(
+          ([command]) => !RETIRED_ENTERTAINMENT_COMMANDS.includes(command),
+        ),
+      ),
+    };
+  }
+  return guildSettingsSchema.parse(stored);
+};
 
 /** Add the fields version 5 introduced without overwriting stored choices. */
 const addVersion5Fields = (value: unknown): unknown => {

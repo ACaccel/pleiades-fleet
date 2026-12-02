@@ -154,6 +154,42 @@ describe('/ai status', () => {
     });
   });
 
+  it('notes that a Claude model which rejects sampling parameters ignores temperature', async () => {
+    const { text } = await run(AiStatus, {
+      userId: 'member',
+      stored: { member: setting({ provider: 'anthropic', model: 'claude-opus-5-5' }) },
+    });
+
+    expect(text).toContain('**Temperature:** `0.7`\n-# replies:ai_status.temperature_ignored');
+  });
+
+  it('shows no temperature note for a Claude model that applies it', async () => {
+    const { text } = await run(AiStatus, {
+      userId: 'member',
+      stored: { member: setting({ provider: 'anthropic', model: 'claude-sonnet-4-6' }) },
+    });
+
+    expect(text).not.toContain('temperature_ignored');
+  });
+
+  it('judges the temperature note by the fallback model that actually answers', async () => {
+    const config = {
+      ai: {
+        models: {
+          default: { provider: 'anthropic', model: 'claude-haiku-5-5' },
+          allowed: { anthropic: ['claude-haiku-5-5'] },
+        },
+      },
+    };
+    const { text } = await run(AiStatus, {
+      userId: 'member',
+      config,
+      stored: { member: setting() },
+    });
+
+    expect(text).toContain('replies:ai_status.temperature_ignored');
+  });
+
   describe('with a model policy that no longer allows the stored model', () => {
     const config = {
       ai: {

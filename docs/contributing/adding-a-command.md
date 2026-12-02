@@ -35,7 +35,10 @@ for root subcommands with boolean and integer options.
 still validate guild scope and permissions at execution time.
 
 Grouped routes may set `adminOnly: true` to filter their paths in `/help`;
-retain the action's runtime authorization checks. Override `validateBotConfig`
+retain the action's runtime authorization checks. A route may also set
+`isAvailable(botConfig)` to stay out of the registered command (and `/help`) for
+bots whose `config.json` makes it useless; it still answers if a stale
+registration invokes it. Override `validateBotConfig`
 for command-specific settings that must fail startup. Executable-path metadata
 supplies help descriptions and option lists; keep it aligned with registration.
 
@@ -85,7 +88,7 @@ Use [typed options](../../src/infra/discord/options.ts) matching each declared
 [paged replies](../../src/infra/discord/send-paged-reply.ts), and
 [`requireCapture`](../../src/core/regex-capture.ts) for regex captures.
 Validate per-bot configuration with `Command.validateBotConfig`; see
-[`random_restaurant/config.ts`](../../src/handlers/commands/random_restaurant/config.ts).
+[`bug_report/index.ts`](../../src/handlers/commands/bug_report/index.ts).
 Code a command shares with plugins lives in `src/application/`; see
 [layers and boundaries](../architecture.md#layers-and-boundaries).
 A `channel` option accepts the text-capable channels and threads by default; set

@@ -193,7 +193,9 @@ their own highest role, and the button rechecks the role on every click.
 listing and early cancellation. Creation is serialized per guild within each
 process to enforce
 member caps and name uniqueness. Cancellation retains the stored record and
-expiry job if Discord refuses deletion. `/role sync` resolves configured level
+expiry job if Discord refuses deletion. `/role sync` requires Manage Roles or a
+bot admin and is registered only when `level_roles` is valid (a route-level
+`isAvailable` applied through `Command.applyBotConfig`); it resolves configured level
 roles by ID, bounds member batches and role-edit concurrency, and reports
 failures; it adds the target role before removing obsolete level roles.
 
@@ -442,6 +444,11 @@ connections and bounded retries. See [database recovery](contributing/operations
 and [persisted models](contributing/persisted-models.md).
 
 LLM, link-preview and social-feed strategies isolate provider behavior and errors.
+The Anthropic provider shapes each request from a per-model capability allowlist
+([`model-capabilities.ts`](../src/infra/llm/model-capabilities.ts)): `temperature`
+goes only to Claude models that still accept sampling parameters, and the
+web-search tool version follows the model. An unlisted model gets no
+`temperature` and the basic web-search tool.
 The application AI policy validates model allowlists/defaults and rolling usage
 limits; `/ai` settings and the LLM plugin share that policy. The plugin checks
 session ownership and nonempty input before admission, reserves concurrency, and

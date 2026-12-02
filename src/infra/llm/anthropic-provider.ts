@@ -1,14 +1,17 @@
 /**
  * Anthropic LLM provider adapter.
  *
- * Uses the official `@anthropic-ai/sdk`. Web-search is supported via
- * the `web_search_20250305` tool. Errors funnel through
+ * Uses the official `@anthropic-ai/sdk`. Web search uses the server-side
+ * web-search tool in the version the model accepts, and `temperature` is
+ * sent only to models that still accept it (see `model-capabilities.ts`).
+ * Errors funnel through
  * {@link translateProviderError} so 401 / 429 / 5xx / context-too-long
  * surface as typed {@link LlmProviderError} sub-codes.
  */
 import Anthropic from '@anthropic-ai/sdk';
 
 import { emptyResponseError, translateProviderError } from './error-translator';
+import { anthropicAcceptsTemperature, anthropicWebSearchToolType } from './model-capabilities';
 import type { LLMMessage, LLMProvider, LLMResult, LLMSettings } from './types';
 
 const OPERATION = 'AnthropicProvider.chat';
@@ -25,18 +28,15 @@ export class AnthropicProvider implements LLMProvider {
 
   public async chat(messages: readonly LLMMessage[], settings: LLMSettings): Promise<LLMResult> {
     try {
-      const tools = settings.webSearch
-        ? ([
-            {
-              type: 'web_search_20250305',
-              name: 'web_search',
-            } as unknown as Anthropic.Tool,
-          ] satisfies Anthropic.Tool[])
-        : ([] satisfies Anthropic.Tool[]);
+      const tools: Anthropic.ToolUnion[] = settings.webSearch
+        ? [{ type: anthropicWebSearchToolType(settings.model), name: 'web_search' }]
+        : [];
       const response = await this.client.messages.create({
         model: settings.model,
         max_tokens: MAX_TOKENS,
-        temperature: settings.temperature,
+        ...(anthropicAcceptsTemperature(settings.model)
+          ? { temperature: settings.temperature }
+          : {}),
         ...(settings.systemPrompt.length > 0 ? { system: settings.systemPrompt } : {}),
         messages: [...messages],
         ...(tools.length > 0 ? { tools } : {}),

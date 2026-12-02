@@ -31,6 +31,20 @@ describe('MongoReplyRepo (integration)', () => {
     });
   });
 
+  it('indexes input so per-message lookups do not scan the collection', async () => {
+    await withFreshConnection(async (connection) => {
+      const conn = await new StaticConnectionManager(connection).getConnection(guildId);
+      const repo = new MongoReplyRepo(conn);
+      unwrap(await repo.create('a', '1', 'u-creator'));
+
+      const indexes = await conn.models.Reply.collection.indexes();
+      expect(indexes).toContainEqual(expect.objectContaining({ key: { input: 1 } }));
+      const plan = await conn.models.Reply.find({ input: 'a' }).explain('queryPlanner');
+      expect(JSON.stringify(plan)).toContain('IXSCAN');
+      expect(JSON.stringify(plan)).not.toContain('COLLSCAN');
+    });
+  });
+
   it('listAll returns every pair in the guild', async () => {
     await withFreshConnection(async (connection) => {
       const repo = new MongoReplyRepo(

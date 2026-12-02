@@ -132,7 +132,7 @@ interface CommandChoice {
    * may omit it and let {@link localizeCommandConfig} fill it from
    * `commands:<cmd>.options.<opt>.choices.<value>`. Handlers whose
    * choice list is sourced from a colocated data file (e.g.
-   * `change_avatar`, `random_restaurant`) set it directly.
+   * `change_avatar`) set it directly.
    */
   name?: string;
   value: string;
@@ -235,6 +235,17 @@ export abstract class Command {
    * @throws when the required configuration is absent or invalid.
    */
   public validateBotConfig?(botConfig: unknown): void;
+
+  /**
+   * Optional narrowing of {@link Command.config} to what this bot's
+   * `config.json` supports, such as leaving out subcommands that would
+   * only answer "not configured". Called after `validateBotConfig` and
+   * before the command is localised and registered. Execution paths stay
+   * routable so a stale registration still gets its own refusal.
+   *
+   * @param botConfig - the personality's parsed `config.json`.
+   */
+  public applyBotConfig?(botConfig: unknown): void;
 
   /**
    * Suggestions for the option the member is currently typing into.

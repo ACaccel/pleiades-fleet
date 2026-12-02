@@ -43,6 +43,17 @@ describe('buildCommandsFromConfig', () => {
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
+  it('leaves /role sync out unless level roles are configured', () => {
+    const syncOffered = (config: unknown): boolean => {
+      const [role] = buildCommandsFromConfig(['role'], translator, config, { warn: vi.fn() }) as {
+        options: { name: string }[];
+      }[];
+      return role!.options.some((option) => option.name === 'sync');
+    };
+    expect(syncOffered({})).toBe(false);
+    expect(syncOffered({ level_roles: { level_5: '100000000000000001' } })).toBe(true);
+  });
+
   it('throws on a name that matches no handler', () => {
     expect(() =>
       buildCommandsFromConfig(['help', 'COMMAND_NAME'], translator, {}, { warn: vi.fn() }),
@@ -52,12 +63,12 @@ describe('buildCommandsFromConfig', () => {
   it('skips a command whose bot-config block is invalid', () => {
     const logger = { warn: vi.fn() };
 
-    // `random_restaurant` requires a `random_restaurant.apiUrl` block.
-    const body = buildCommandsFromConfig(['help', 'random_restaurant'], translator, {}, logger);
+    // `bug_report` requires a `bug_report.hub` block.
+    const body = buildCommandsFromConfig(['help', 'bug_report'], translator, {}, logger);
 
     expect(namesOf(body)).toEqual(['help']);
     expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ command: 'random_restaurant' }),
+      expect.objectContaining({ command: 'bug_report' }),
       expect.any(String),
     );
   });

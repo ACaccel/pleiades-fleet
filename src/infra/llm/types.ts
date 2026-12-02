@@ -52,15 +52,15 @@ export interface LLMProvider {
 
 /**
  * Default model per provider — seeded to the cheapest currently
- * available chat model of each provider (verified 2026-05). These are
- * only a static seed: `DefaultModelResolver` re-resolves the cheapest
- * still-listed model weekly so a model going legacy does not strand the
- * default on an unavailable id.
+ * available chat model of each provider (verified 2026-05; Anthropic
+ * 2026-11). These are only a static seed: `DefaultModelResolver`
+ * re-resolves the cheapest still-listed model weekly so a model going
+ * legacy does not strand the default on an unavailable id.
  */
 export const DEFAULT_MODELS: Readonly<Record<LLMProviderName, string>> = {
   xai: 'grok-4-1-fast-non-reasoning',
   openai: 'gpt-5-nano',
-  anthropic: 'claude-haiku-4-5',
+  anthropic: 'claude-haiku-5-5',
   gemini: 'gemini-2.5-flash-lite',
 };
 

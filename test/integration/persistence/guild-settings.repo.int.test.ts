@@ -382,6 +382,40 @@ describe('MongoGuildSettingsRepo', () => {
       expect(fenced?.audit.at(-1)?.paths).toEqual([]);
     });
   });
+  it('loads and saves a current record still carrying the retired random_restaurant preference', async () => {
+    await withFreshConnection(async (connection) => {
+      const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));
+      const repo = new MongoGuildSettingsRepo(guild);
+      unwrap(await repo.seed(seed()));
+      await guild.models.GuildSettings.collection.updateOne(
+        { botId, guildId },
+        {
+          $set: {
+            'settings.entertainment.random_restaurant': { enabled: false, cooldownSeconds: 30 },
+            'settings.entertainment.gay.cooldownSeconds': 12,
+          },
+        },
+      );
+
+      const loaded = unwrap(await repo.find(botId, guildId));
+      expect(loaded?.schemaVersion).toBe(GUILD_SETTINGS_SCHEMA_VERSION);
+      expect(loaded?.settings.entertainment).not.toHaveProperty('random_restaurant');
+      expect(loaded?.settings.entertainment.gay.cooldownSeconds).toBe(12);
+
+      const saved = unwrap(
+        await repo.compareAndSwap(botId, guildId, 0, loaded!.settings, {
+          operationId: 'after-retirement',
+          revision: 1,
+          userId: '500000000000000001',
+          at: 9,
+          paths: [],
+        }),
+      );
+      expect(saved?.revision).toBe(1);
+      const stored = await guild.models.GuildSettings.findOne({ botId, guildId }).lean().exec();
+      expect(stored?.settings.entertainment).not.toHaveProperty('random_restaurant');
+    });
+  });
   it('rejects malformed settings without changing the committed revision', async () => {
     await withFreshConnection(async (connection) => {
       const repo = new MongoGuildSettingsRepo(

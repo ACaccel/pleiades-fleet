@@ -1,35 +1,10 @@
 /**
- * Operator-config parsing for the handlers whose upstream endpoints and
- * location ids moved out of source.
- *
- * The block is mandatory whenever its command is enabled: there is no
- * safe default for "which recommendation service",
- * so `validateBotConfig` fails the command's registration instead of
- * letting it answer with confidently wrong data.
+ * Operator-config parsing for `/role sync`'s `level_roles` block, which an
+ * absent block leaves unused and a malformed one reports.
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { parseRandomRestaurantConfig } from '../../../src/handlers/commands/random_restaurant/config';
 import { parseUpdateRoleConfig } from '../../../src/handlers/commands/update_role/config';
-
-describe('parseRandomRestaurantConfig', () => {
-  it('reads the endpoint from the bot config', () => {
-    expect(
-      parseRandomRestaurantConfig({ random_restaurant: { apiUrl: 'https://example.test/x' } }),
-    ).toEqual({ apiUrl: 'https://example.test/x' });
-  });
-
-  it('rejects a missing block', () => {
-    expect(() => parseRandomRestaurantConfig({})).toThrow();
-  });
-
-  it('rejects a non-http URL', () => {
-    expect(() =>
-      parseRandomRestaurantConfig({ random_restaurant: { apiUrl: 'file:///etc/passwd' } }),
-    ).toThrow();
-    expect(() => parseRandomRestaurantConfig({ random_restaurant: { apiUrl: 'nope' } })).toThrow();
-  });
-});
 
 describe('parseUpdateRoleConfig', () => {
   it('accepts a well-formed level_roles map', () => {

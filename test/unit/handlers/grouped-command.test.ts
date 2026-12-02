@@ -92,6 +92,51 @@ describe('GroupedCommand routing boundaries', () => {
   });
 });
 
+describe('GroupedCommand route availability', () => {
+  const buildGated = () => {
+    const gated = new Action();
+    const command = new GroupedCommand({
+      name: 'example',
+      category: 'utility',
+      routes: [
+        { name: 'list', command: new Action() },
+        { name: 'sync', command: gated, isAvailable: (config) => config === 'on' },
+        { group: 'manager', name: 'add', command: new Action(), isAvailable: () => false },
+        { group: 'manager', name: 'remove', command: new Action() },
+      ],
+    });
+    return { command, gated };
+  };
+  const names = (command: GroupedCommand) => ({
+    root: command.config.subcommands?.map((entry) => entry.name),
+    manager: command.config.subcommandGroups?.[0]?.subcommands.map((entry) => entry.name),
+  });
+
+  it('offers every route until a bot configuration is applied', () => {
+    expect(names(buildGated().command)).toEqual({
+      root: ['list', 'sync'],
+      manager: ['add', 'remove'],
+    });
+  });
+
+  it('leaves out routes the bot configuration makes unavailable', () => {
+    const { command } = buildGated();
+    command.applyBotConfig('off');
+    expect(names(command)).toEqual({ root: ['list'], manager: ['remove'] });
+    command.applyBotConfig('on');
+    expect(names(command)).toEqual({ root: ['list', 'sync'], manager: ['remove'] });
+  });
+
+  it('keeps an unavailable route executable for stale registrations', async () => {
+    const { command, gated } = buildGated();
+    command.applyBotConfig('off');
+    const { interaction } = chatRequest('sync');
+    const { bot } = buildFakeBot();
+    await command.execute(interaction, bot);
+    expect(gated.execute).toHaveBeenCalledOnce();
+  });
+});
+
 describe('GroupedCommand startup validation', () => {
   it('validates a shared child once while also validating distinct children', () => {
     const shared = new Action();

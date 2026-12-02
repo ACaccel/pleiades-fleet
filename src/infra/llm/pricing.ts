@@ -18,8 +18,6 @@ const MODEL_PRICING_USD_PER_M: Record<string, [number, number]> = {
   'gpt-4': [30, 60],
   'gpt-3.5-turbo': [0.5, 1.5],
   o1: [15, 60],
-  'o1-mini': [3, 12],
-  'o1-preview': [15, 60],
   'o3-mini': [1.1, 4.4],
   o3: [10, 40],
   'gpt-5': [1.25, 10],
@@ -28,23 +26,24 @@ const MODEL_PRICING_USD_PER_M: Record<string, [number, number]> = {
   'gpt-5.4-nano': [0.2, 1.25],
   'gpt-4.1-nano': [0.1, 0.4],
 
-  // Anthropic (https://www.anthropic.com/pricing)
-  'claude-opus-4-7': [15, 75],
-  'claude-opus-4-6': [15, 75],
-  'claude-opus-4-5': [15, 75],
-  'claude-opus-4-1': [15, 75],
-  'claude-opus-4-0': [15, 75],
-  'claude-opus-4-20250514': [15, 75],
-  'claude-opus-4-1-20250805': [15, 75],
-  'claude-opus-4-5-20251101': [15, 75],
+  // Anthropic (https://www.anthropic.com/pricing). Claude Haiku 5.5 is
+  // priced for prompts up to 100K tokens; the higher long-prompt tier is not
+  // modelled. Retired ids are omitted so they can never be picked as a default.
+  'claude-fable-5-2': [8, 40],
+  'claude-fable-5-1': [10, 50],
+  'claude-opus-5-5': [4, 20],
+  'claude-opus-5': [5, 25],
+  'claude-opus-4-8': [5, 25],
+  'claude-opus-4-7': [5, 25],
+  'claude-opus-4-6': [5, 25],
+  'claude-opus-4-5': [5, 25],
+  'claude-opus-4-5-20251101': [5, 25],
+  'claude-sonnet-5-5': [2, 10],
+  'claude-sonnet-5': [2, 10],
   'claude-sonnet-4-6': [3, 15],
-  'claude-sonnet-4-5': [3, 15],
-  'claude-sonnet-4-0': [3, 15],
-  'claude-sonnet-4-20250514': [3, 15],
-  'claude-sonnet-4-5-20250929': [3, 15],
+  'claude-haiku-5-5': [0.1, 0.5],
   'claude-haiku-4-5': [1, 5],
   'claude-haiku-4-5-20251001': [1, 5],
-  'claude-3-haiku-20240307': [0.25, 1.25],
 
   // Google Gemini (https://ai.google.dev/pricing)
   'gemini-2.5-pro': [1.25, 10],
@@ -52,9 +51,6 @@ const MODEL_PRICING_USD_PER_M: Record<string, [number, number]> = {
   'gemini-2.5-flash-lite': [0.1, 0.4],
   'gemini-2.0-flash': [0.1, 0.4],
   'gemini-2.0-flash-lite': [0.075, 0.3],
-  'gemini-1.5-pro': [1.25, 5],
-  'gemini-1.5-flash': [0.075, 0.3],
-  'gemini-1.5-flash-8b': [0.0375, 0.15],
 
   // xAI (https://docs.x.ai/docs/models)
   'grok-4': [3, 15],
