@@ -45,7 +45,12 @@ Any member can ask the thread to decide on a ban:
 
 ```text
 /thread voteban user:@Alice
+/thread voteban user:@Alice hours:6
 ```
+
+`hours` (1–168) sets this vote's ban length; without it the vote uses the
+server's [thread vote ban length](tomori-settings.md#thread-vote-preferences)
+(24 hours unless changed).
 
 The command works only inside a thread and targets one member. The initiator
 must be a human member who can view the thread, is not banned there and is not
@@ -72,8 +77,7 @@ At the deadline each ballot is rechecked: voters who left the server, lost the
 voter role or were banned in the thread no longer count. Before banning, the bot
 rechecks that the target can still be banned, that the feature is still on and
 that it still has the permissions above. A pass bans the target in this thread
-for the ban length, 1 to 168 hours (one week) from the judgement, set in the
-[thread vote settings](tomori-settings.md#thread-vote-preferences); the result
+for the vote's ban length, 1 to 168 hours (one week) from the judgement; the result
 card shows when the ban ends. The ban has the same effect as `/thread ban` and
 `/thread allow` lifts it early. It ends silently: no message is posted, and the
 member's next message or interaction is simply accepted. A longer vote ban

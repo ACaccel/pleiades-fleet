@@ -3,7 +3,7 @@ import type { BaseBot } from '@bot';
 import { logError } from '@core/logger';
 import { unwrap } from '@core/result';
 import { Command } from '../command';
-import { getRequiredString } from '../../../infra/discord/options';
+import { getOptionalNumber, getRequiredString } from '../../../infra/discord/options';
 import { scheduleModerationVote } from '../../../application/moderation-vote/service';
 import { buildThreadVoteMessage } from '../../../application/moderation-vote/thread-vote-view';
 import { buildModerationVoteDepsFromBot } from '../../moderation-vote-deps';
@@ -14,6 +14,9 @@ import {
 } from '../../thread-management-common';
 import { prepareThreadVote, threadVotePreferences } from './start';
 
+/** The longest ban a vote may impose, matching the server setting's limit. */
+const MAX_BAN_HOURS = 168;
+
 export default class thread_voteban extends Command {
   constructor() {
     super();
@@ -21,7 +24,10 @@ export default class thread_voteban extends Command {
       name: 'thread_voteban',
       category: 'community',
       guildOnly: true,
-      options: { user: [{ name: 'user', required: true }] },
+      options: {
+        user: [{ name: 'user', required: true }],
+        integer: [{ name: 'hours', required: false, min: 1, max: MAX_BAN_HOURS }],
+      },
     });
   }
 
@@ -40,13 +46,18 @@ export default class thread_voteban extends Command {
       const thread = await interaction.channel.fetch();
       const deps = buildModerationVoteDepsFromBot(bot);
       const targetId = getRequiredString(interaction, 'user');
+      const preferences = threadVotePreferences(bot, interaction.guild.id);
+      const hours = getOptionalNumber(interaction, 'hours');
+      // Discord bounds the option; clamp again for direct API calls.
+      if (hours !== undefined)
+        preferences.banDurationHours = Math.min(MAX_BAN_HOURS, Math.max(1, Math.trunc(hours)));
       const vote = await prepareThreadVote({
         deps,
         repo,
         thread,
         initiatorId: interaction.user.id,
         targetId,
-        preferences: threadVotePreferences(bot, interaction.guild.id),
+        preferences,
         hasRecentFailure: async (since) =>
           unwrap(await votes.hasRecentFailure(bot.clientId, thread.id, targetId, since)),
         now: Date.now(),

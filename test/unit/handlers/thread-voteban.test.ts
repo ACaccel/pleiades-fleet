@@ -114,13 +114,13 @@ const harness = (options: Options = {}) => {
     guildSettings: { get: () => ({ settings }), isEnabled: () => true },
     client: { guilds: { cache: new Map() }, channels: { cache: new Map() } },
   });
-  const run = async (targetId: string, userId = INITIATOR) => {
+  const run = async (targetId: string, userId = INITIATOR, extra: Record<string, number> = {}) => {
     const sink = newInteractionSink();
     const interaction = buildChatInputInteraction({
       userId,
       guild,
       channel: thread as never,
-      options: { user: targetId },
+      options: { user: targetId, ...extra },
       sink,
     });
     await new VoteBanAction().execute(interaction, bot);
@@ -205,6 +205,17 @@ describe('/thread voteban', () => {
     expect(h.send).toHaveBeenCalledWith(
       expect.objectContaining({ allowedMentions: { parse: [] } }),
     );
+  });
+
+  it.each([
+    [6, 6],
+    [500, 168],
+    [0, 1],
+  ])('lets the initiator choose a %i-hour ban, bounded to one week', async (hours, stored) => {
+    const h = harness({ settings: settingsWith({ banDurationHours: 72 }) });
+    await h.run(TARGET, INITIATOR, { hours });
+    expect([...h.votes.votes.values()][0]).toMatchObject({ banDurationHours: stored });
+    expect(h.settings.threadVote.banDurationHours).toBe(72);
   });
 
   it('derives a dynamic threshold from seven days of thread activity', async () => {

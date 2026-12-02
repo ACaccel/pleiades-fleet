@@ -370,6 +370,9 @@
         "options": {
           "user": {
             "description": "投票對象"
+          },
+          "hours": {
+            "description": "禁止多久，1–168 小時（不填則用伺服器設定，預設 24 小時）"
           }
         }
       }

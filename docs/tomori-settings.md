@@ -190,7 +190,7 @@ existed. Only managers may configure:
 | Required votes | Integer 2-50; used in fixed mode                         | 5                                |
 | Active share   | Integer 1-100%; used in dynamic mode                     | 30%                              |
 | Voting window  | Integer 1-1440 minutes (24 hours)                        | 10                               |
-| Ban length     | Integer 1-168 hours (one week); how long a pass bans     | 24                               |
+| Ban length     | Integer 1-168 hours (one week); `hours` overrides it     | 24                               |
 | Voter roles    | Up to 25 current server roles; any listed role qualifies | Empty: all current human members |
 
 A vote keeps the settings it started with; later changes do not affect it.

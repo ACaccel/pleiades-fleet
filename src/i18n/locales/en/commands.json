@@ -370,6 +370,9 @@
         "options": {
           "user": {
             "description": "Member to vote on"
+          },
+          "hours": {
+            "description": "Ban length in hours, 1–168 (defaults to the server setting, 24 hours unless changed)"
           }
         }
       }
