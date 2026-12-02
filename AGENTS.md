@@ -1,7 +1,7 @@
 # Pleiades agent guide
 
 Multi-personality Discord bots: TypeScript (strict) on Node 24 (`.nvmrc`), discord.js 14,
-MongoDB via Mongoose, zod, i18next, pino, vitest. Design: [docs/architecture.md](docs/architecture.md).
+MongoDB via Mongoose 9, zod 4, i18next, pino, vitest; ESLint 10 with import-x; Dependabot updates dependencies. Design: [docs/architecture.md](docs/architecture.md).
 
 ## Commands
 

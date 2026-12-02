@@ -61,6 +61,13 @@ taken before the upgrade.
   user; a log reader running as another user needs the service group.
 - **Link previews** check resolved addresses on every fetch hop; a host resolving to a
   private address now fails.
+- **AI temperature.** Claude models no longer apply the member's temperature (the
+  Anthropic SDK's API version rejects it on every model); OpenAI applies it only to
+  the gpt-4, gpt-3.5 and chatgpt-4o families. `/ai status` shows when it is unused.
+  Each provider attempt times out after 60 seconds and is retried once.
+- **Dependencies.** Dependabot replaces Renovate; enable Dependabot alerts and
+  security updates in the repository settings. Bot `.env` files are read by Node's
+  built-in parser; variables already set in the process still win.
 
 ## Runtime
 
