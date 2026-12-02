@@ -42,8 +42,9 @@
     "failed": "Hmm... I couldn't grab that sticker/emoji. Give it another try later! (error code: {{traceId}})",
     "sticker_title": "Sticker: {{name}}",
     "emoji_title": "Emoji: {{name}}",
-    "lottie_note": "This is an animated (Lottie) sticker that cannot be shown as an image; open the title link for the source file.",
-    "more_omitted": "Showing the first {{count}} only."
+    "lottie_note": "This is an animated (Lottie) sticker that cannot be shown as an image; use \"Open original\" for the source file.",
+    "more_omitted": "Showing the first {{count}} only.",
+    "open": "Open original"
   },
   "menu_delete_msg": {
     "deleted": "Message deleted.",

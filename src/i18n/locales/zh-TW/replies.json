@@ -42,8 +42,9 @@
     "failed": "唔...這個貼圖/emoji 我拿不到耶,稍後再試一次看看吧!(錯誤代碼:{{traceId}})",
     "sticker_title": "貼圖:{{name}}",
     "emoji_title": "表情:{{name}}",
-    "lottie_note": "這是動畫(Lottie)貼圖,無法顯示為圖片,請點標題開啟原始檔。",
-    "more_omitted": "只顯示前 {{count}} 個。"
+    "lottie_note": "這是動畫(Lottie)貼圖,無法顯示為圖片,請點「開啟原檔」取得原始檔。",
+    "more_omitted": "只顯示前 {{count}} 個。",
+    "open": "開啟原檔"
   },
   "menu_delete_msg": {
     "deleted": "已刪除這則訊息。",

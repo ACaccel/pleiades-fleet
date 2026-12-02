@@ -1,11 +1,11 @@
-import { EMBED_COLORS } from '../../../infra/discord/presentation-colors';
 import type { MessageContextMenuCommandInteraction, ContextMenuCommandType } from 'discord.js';
-import { EmbedBuilder, ApplicationCommandType } from 'discord.js';
+import { ApplicationCommandType } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { Command } from '@cmd';
 
 import { replyForError } from '../../../infra/discord/reply-for-error';
-import { collectMedia, MAX_ITEMS } from './collect-media';
+import { collectMedia } from './collect-media';
+import { mediaReply } from './view';
 
 export default class menu_get_sticker extends Command {
   constructor() {
@@ -26,6 +26,8 @@ export default class menu_get_sticker extends Command {
     await interaction.deferReply();
     const t = (key: string, params?: Record<string, string | number>): string =>
       bot.translator?.t(`replies:menu_get_sticker.${key}`, params) ?? '';
+    // Once the V2 reply has been tried, an error must not edit `content` into it.
+    let replied = false;
     try {
       const message = interaction.targetMessage;
       // A forwarded message carries its media only in its snapshots.
@@ -35,19 +37,8 @@ export default class menu_get_sticker extends Command {
         return;
       }
 
-      const embeds = items.slice(0, MAX_ITEMS).map((item) => {
-        const embed = new EmbedBuilder()
-          .setTitle(t(`${item.kind}_title`, { name: item.name }))
-          .setURL(item.url)
-          .setColor(EMBED_COLORS.info);
-        if (item.previewable) embed.setImage(item.url);
-        else embed.setDescription(t('lottie_note'));
-        return embed;
-      });
-      await interaction.editReply({
-        content: items.length > MAX_ITEMS ? t('more_omitted', { count: MAX_ITEMS }) : undefined,
-        embeds,
-      });
+      replied = true;
+      await interaction.editReply(mediaReply(items, t));
     } catch (error) {
       await replyForError(
         interaction,
@@ -55,6 +46,7 @@ export default class menu_get_sticker extends Command {
         error,
         'replies:menu_get_sticker.failed',
         interaction.guildId,
+        { privateAfterPublicReply: replied },
       );
     }
   }

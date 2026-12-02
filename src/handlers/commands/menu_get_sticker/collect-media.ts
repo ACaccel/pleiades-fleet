@@ -9,7 +9,7 @@ export interface MediaItem {
   readonly previewable: boolean;
 }
 
-/** Discord allows ten embeds per message. */
+/** A media gallery holds at most ten items. */
 export const MAX_ITEMS = 10;
 
 const CUSTOM_EMOJI = /<(a?):(\w+):(\d+)>/g;
