@@ -7,7 +7,7 @@
  * `Tomori` personality with the handler barrels mocked, matching
  * `tomori-composition.test.ts`.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { describe, expect, it } from 'vitest';
 
 import { vi } from 'vitest';

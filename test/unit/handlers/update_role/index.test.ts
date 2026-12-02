@@ -4,7 +4,7 @@
  * once per guild every ten minutes. Only bot admins and Manage Roles
  * holders may run it, and only the summary is public.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageFlags, PermissionFlagsBits, type GuildMember, type Role } from 'discord.js';
 

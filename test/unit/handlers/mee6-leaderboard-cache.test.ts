@@ -1,5 +1,5 @@
 /** One MEE6 read per guild per five minutes, shared by concurrent callers. */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 
 const { getLeaderboardPage } = vi.hoisted(() => ({ getLeaderboardPage: vi.fn() }));

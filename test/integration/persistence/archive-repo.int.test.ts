@@ -1284,7 +1284,7 @@ describe('Mongo archive stored source work', () => {
     withFreshConnection(async (connection) => {
       const repo = await seed(connection);
       const aggregate = vi.spyOn(mongo.Collection.prototype, 'aggregate');
-      let calls: typeof aggregate.mock.calls = [];
+      let calls: typeof aggregate.mock.calls;
       try {
         for (const sources of [undefined, new Map([['10', at + 90_000]])])
           await repo.storedSourceWork({

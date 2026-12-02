@@ -1,11 +1,13 @@
 import js from '@eslint/js';
+import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
-import importPlugin from 'eslint-plugin-import';
+import importX from 'eslint-plugin-import-x';
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 
 /**
- * Flat config (ESLint v9). Lints the whole `src/`, `scripts/`, `test/`
+ * Flat config (ESLint v10). Lints the whole `src/`, `scripts/`, `test/`
  * and `tools/` trees (see the `lint` script). Stylistic rules are
  * `warn`; correctness and architecture rules — raw `process.env`
  * access, explicit `any`, import cycles, the IoC service-locator
@@ -69,7 +71,7 @@ const GUILD_MODELS_SELECTOR = {
   message: RAW_COLLECTION_MESSAGE,
 };
 
-export default tseslint.config(
+export default defineConfig(
   {
     ignores: [
       'node_modules/**',
@@ -85,7 +87,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     plugins: {
-      import: importPlugin,
+      'import-x': importX,
     },
     languageOptions: {
       ecmaVersion: 2022,
@@ -95,11 +97,7 @@ export default tseslint.config(
       },
     },
     settings: {
-      'import/resolver': {
-        typescript: {
-          project: './tsconfig.json',
-        },
-      },
+      'import-x/resolver-next': [createTypeScriptImportResolver({ project: './tsconfig.json' })],
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
@@ -108,12 +106,12 @@ export default tseslint.config(
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
       '@typescript-eslint/consistent-type-imports': 'warn',
-      'import/no-cycle': 'error',
-      'import/no-self-import': 'error',
+      'import-x/no-cycle': 'error',
+      'import-x/no-self-import': 'error',
       // All `import` statements must form a single contiguous block at
       // the top of the file — no module-level code wedged between import
       // groups.
-      'import/first': 'error',
+      'import-x/first': 'error',
       // `console.*` is banned outside the test / scripts override
       // below. `console.error` is permitted as a last-resort fallback
       // for a script's top-level catch and any future site where

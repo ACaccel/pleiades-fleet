@@ -15,7 +15,7 @@
  *     no plugin owning the event — this spec has no plugins).
  *   - The optional `run(callback)` parameter runs inside `ClientReady`.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { Events } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

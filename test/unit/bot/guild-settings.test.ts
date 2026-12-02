@@ -1,4 +1,4 @@
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import { Collection, ChannelType } from 'discord.js';
 import type { GuildSettingsServiceOptions } from '../../../src/application/guild-settings/service';

@@ -3,7 +3,7 @@
  * invoker may page, each press re-reads the cached board and clamps the
  * page, and a failed read leaves the shown page in place.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ComponentType, MessageFlags } from 'discord.js';
 

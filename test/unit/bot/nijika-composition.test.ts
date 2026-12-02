@@ -18,7 +18,7 @@
  * `BaseBot.feedPlatformRegistry` and which must therefore exist before
  * any plugin lifecycle hook has run.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import { ActivityType, Events } from 'discord.js';
 

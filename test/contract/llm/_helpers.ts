@@ -70,11 +70,11 @@ export const expectLlmError = async (
     await promise;
   } catch (err: unknown) {
     if (!(err instanceof LlmProviderError)) {
-      throw new Error(`Expected LlmProviderError, got ${String(err)}`);
+      throw new Error(`Expected LlmProviderError, got ${String(err)}`, { cause: err });
     }
     const e = err;
     if (e.code !== expectedCode) {
-      throw new Error(`Expected code ${expectedCode}, got ${e.code}`);
+      throw new Error(`Expected code ${expectedCode}, got ${e.code}`, { cause: err });
     }
     return e;
   }

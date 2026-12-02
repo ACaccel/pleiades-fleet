@@ -223,6 +223,7 @@ export const createFileRouterStream = (options: FileRouterOptions): Writable => 
       // to silently shuttling junk into a fallback file.
       throw new Error(
         `file-router-transport: failed to parse JSON record: ${(parseErr as Error).message}`,
+        { cause: parseErr },
       );
     }
     const botId = typeof obj['bot'] === 'string' ? (obj['bot'] as string) : undefined;

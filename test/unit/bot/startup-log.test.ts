@@ -5,7 +5,7 @@
  * fires right after the post-login `client.user` null-check, so it is
  * observable without driving the full `ClientReady` flow.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from 'discord.js';
 

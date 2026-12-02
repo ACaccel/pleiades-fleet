@@ -8,7 +8,7 @@
  * write contract from the consumer side without reaching into BaseBot
  * internals.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import type { Guild } from 'discord.js';
 import type { Job } from 'node-schedule';

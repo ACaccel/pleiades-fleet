@@ -1,4 +1,4 @@
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 /**
  * Deletion cards upload the bot's archived copies instead of linking CDN URLs
  * that Discord purges. Covers the pure planning (limits, names) and the

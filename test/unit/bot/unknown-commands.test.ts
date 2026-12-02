@@ -3,7 +3,7 @@
  * silently, leaving members with "command not found". Construction now
  * refuses it before the bot logs in.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';

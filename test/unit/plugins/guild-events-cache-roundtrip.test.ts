@@ -1,4 +1,4 @@
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 /**
  * The guild-events plugin driven against a REAL attachment cache.
  *

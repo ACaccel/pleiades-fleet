@@ -1,4 +1,4 @@
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import { buildInertClient } from '../../fixtures/discord/client-builder';
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';

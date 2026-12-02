@@ -1,4 +1,4 @@
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mock logGuildEvent so tests can assert the local audit line independently of

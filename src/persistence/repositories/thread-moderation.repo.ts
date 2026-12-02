@@ -783,7 +783,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
           .lean()
           .exec();
         if (stored?.user_id !== userId)
-          throw new Error('Message source attribution cannot be overwritten');
+          throw new Error('Message source attribution cannot be overwritten', { cause: raw });
       }
     });
   }

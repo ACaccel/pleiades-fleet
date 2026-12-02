@@ -5,7 +5,7 @@
  * Manage Server holders may run it, at most once per cooldown per bot, and
  * every refusal is private.
  */
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DiscordAPIError, MessageFlags, PermissionFlagsBits } from 'discord.js';
 

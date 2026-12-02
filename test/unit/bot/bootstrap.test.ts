@@ -1,4 +1,4 @@
-/* eslint-disable import/first */
+/* eslint-disable import-x/first */
 /**
  * Entry-point sequencing: the MongoDB wait precedes the personality's
  * construction and Discord login, and its failure exits for the supervisor.
