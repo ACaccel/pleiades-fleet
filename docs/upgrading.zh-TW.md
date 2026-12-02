@@ -13,6 +13,7 @@
 - **訂閱關鍵字**是布林運算式。已儲存的關鍵字若含有完整單字的 `and`/`or`/`not`、`&`、`|`、開頭的 `!` 或成對括號，現在會被解析為運算式；請用引號儲存以維持字面比對。
 - **E-Hentai 閱讀器。** `social_link_preview.providers` 清單必須包含 `ehentai`。
 - 部署後請**重新註冊**每個 bot（`npm run register`）：指令有新增、移除與變更（`/change_avatar` 現在預設為管理伺服器權限，沒有有效 `level_roles` 的 bot 會隱藏 `/role sync`）。
+- **防洪限制**（選用，皆有預設值）：Gopher 的 `llm_auto_reply` 新增 `forcedCooldownSeconds`（10）與 `maxConcurrent`（2）；Nijika 與 Tomori 的 `auto_reply` 新增 `/reply add` 用的 `maxRepliesPerMember`（50）與 `maxRepliesPerGuild`（1000）。已超過上限的既有項目會保留，只是不能再新增。
 
 ## 伺服器設定 schema
 
@@ -36,6 +37,8 @@ Tomori 與 Nijika 會在讀取時升級已儲存的設定，並保留修訂與�
 - **討論串認領**改交給各伺服器的管理員或所列的審核者，不再交給 bot 管理員；升級時待處理的請求仍留在 bot 管理員手上。
 - **抽獎**使用參加按鈕；進行中的抽獎也會計入 🎉 表情符號。
 - **`/change_avatar`** 限 bot 管理員與具管理伺服器權限者使用，每十分鐘一次。
+- **檔案僅限擁有者存取。** 資料與 log 檔以 `0700`/`0600` 建立。部署後請以服務帳號對 `PLEIADES_DATA_DIR` 與 `LOG_DIR` 執行一次 `chmod -R go-rwx`；以其他帳號讀取 log 的程式需加入服務帳號的群組。
+- **連結預覽**在每一次抓取跳轉都會檢查解析後的位址；解析到私有位址的主機現在會失敗。
 
 ## 執行環境
 
