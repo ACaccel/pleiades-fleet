@@ -86,8 +86,8 @@ the panel with a notice. Suggestions list only rows the member may change.
 
 Reply types and platforms allow an empty selection to disable all entries.
 The nhentai, wnacg and E-Hentai providers act only in age-restricted channels.
-nhentai and wnacg start selected on every server, including those saved before
-they existed; E-Hentai starts selected on new servers only. See
+All three start selected on every server, including those saved before they
+existed. See
 [gallery readers](configuration.md#gallery-readers).
 The preview-count field shows the actual deployment-constrained range: integer
 `1` through `min(5, social_link_preview.maxUrlsPerMessage)`. This counts successful
@@ -335,8 +335,9 @@ existing moderation-vote preferences the fixed threshold mode and a 30% active
 share, so current behavior is unchanged, version 6 turns the `thread_vote`
 switch on with default thread vote preferences, version 7 adds the 24-hour
 thread vote ban length to records that lack it, version 8 turns the
-`announcements` switch on with an empty publisher role list, and version 9 adds
-empty thread claim reviewer lists.
+`announcements` switch on with an empty publisher role list, version 9 adds
+empty thread claim reviewer lists, and version 10 adds the E-Hentai provider
+once (later removals stay).
 Operator capability changes still restrict effective behavior. A missing
 database/settings snapshot stops policy-dependent outputs rather than reverting
 to permissive defaults. Failed loads and pending writes retry using

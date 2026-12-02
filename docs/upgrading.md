@@ -1,6 +1,6 @@
 # Upgrade notes
 
-## E-Hentai gallery reader
+## E-Hentai gallery reader (server settings schema version 10)
 
 E-Hentai links (`e-hentai.org/g/<gid>/<token>/` and single-page `/s/` links)
 now open the [gallery reader](configuration.md#gallery-readers) in
@@ -8,12 +8,15 @@ age-restricted channels.
 
 - **Configuration.** A `social_link_preview.providers` list in `config.json`
   must include `ehentai`, or the deployment capability withholds it.
-- **Existing servers.** No settings migration runs: servers saved earlier do not
-  gain `ehentai`, and a manager selects it in `/settings`. New servers get it by
-  default.
+- **Existing servers.** Deploying upgrades stored server settings to version 10
+  on read, adding `ehentai` to the preview providers once while keeping other
+  choices, revisions and history. Managers can remove it in `/settings`
+  afterwards. New servers get it by default.
 - **Commands.** No command re-registration is needed.
-- **Rollback.** The previous release does not recognise E-Hentai reader buttons
-  and answers them as inactive.
+- **Rollback.** An earlier release refuses version-10 records, so rolling back
+  stops server settings from loading until this release is restored or the
+  database is restored from a backup taken before the upgrade. It also answers
+  E-Hentai reader buttons as inactive.
 
 ## `/ban_user` message bans
 

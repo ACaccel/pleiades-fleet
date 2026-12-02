@@ -412,9 +412,9 @@ channel, since Discord cannot hide a channel from them.
 
 All three sources are provider names (`nhentai`, `wnacg`, `ehentai`), so
 `providers` and the `/settings` provider subset control them. New servers get
-them by default. Settings schema version 3 added nhentai and wnacg once to
-servers saved earlier; `ehentai` is not added to existing servers, so a manager
-selects it in `/settings`. A manager who removes a source keeps it removed. The social-preview
+them by default. Settings schema versions 3 (nhentai, wnacg) and 10 (`ehentai`)
+added the sources once to servers saved earlier. A manager who removes a source
+keeps it removed. The social-preview
 feature switch still applies, and a `providers` list in `config.json` must name
 them explicitly.
 

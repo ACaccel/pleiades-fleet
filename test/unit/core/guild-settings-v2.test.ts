@@ -143,18 +143,44 @@ describe('guild settings v3 upgrade', () => {
       'x',
       'wnacg',
       'nhentai',
+      'ehentai',
     ]);
     expect(upgradeGuildSettings(1, legacySettings()).socialPreview.providers).toEqual([
       'x',
       'nhentai',
       'wnacg',
+      'ehentai',
     ]);
   });
 
   it('leaves current records as saved, including an opt-out', () => {
     const stored = defaultGuildSettings(capabilities);
     stored.socialPreview.providers = [];
-    expect(upgradeGuildSettings(3, stored).socialPreview.providers).toEqual([]);
+    expect(upgradeGuildSettings(10, stored).socialPreview.providers).toEqual([]);
+  });
+});
+
+describe('guild settings v10 upgrade', () => {
+  it.each([3, 4, 5, 6, 7, 8, 9])('adds the E-Hentai provider once for version %s', (version) => {
+    const stored = defaultGuildSettings(capabilities);
+    stored.socialPreview.providers = ['x', 'nhentai'];
+    expect(upgradeGuildSettings(version, stored).socialPreview.providers).toEqual([
+      'x',
+      'nhentai',
+      'ehentai',
+    ]);
+  });
+
+  it('does not duplicate a provider already selected', () => {
+    const stored = defaultGuildSettings(capabilities);
+    stored.socialPreview.providers = ['ehentai', 'x'];
+    expect(upgradeGuildSettings(9, stored).socialPreview.providers).toEqual(['ehentai', 'x']);
+  });
+
+  it('keeps a later removal on a version 10 record', () => {
+    const stored = defaultGuildSettings(capabilities);
+    stored.socialPreview.providers = ['nhentai'];
+    expect(upgradeGuildSettings(10, stored).socialPreview.providers).toEqual(['nhentai']);
   });
 });
 
@@ -345,8 +371,13 @@ describe('guild settings v9 upgrade', () => {
     stored.features.thread_management.enabled = false;
     stored.threadVote.banDurationHours = 72;
     const upgraded = upgradeGuildSettings(8, stored);
-    const { threadManagement: _added, ...rest } = upgraded;
-    expect(rest).toEqual(stored);
+    const { threadManagement: _added, socialPreview, ...rest } = upgraded;
+    const { socialPreview: storedPreview, ...storedRest } = stored;
+    expect(rest).toEqual(storedRest);
+    expect(socialPreview).toEqual({
+      ...storedPreview,
+      providers: [...storedPreview.providers, 'ehentai'],
+    });
   });
   it('fills a missing reviewer section when a record is read as current', () => {
     // The section is prefaulted, so a strict parse fills it rather than failing.

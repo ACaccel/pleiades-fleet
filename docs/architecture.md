@@ -375,8 +375,8 @@ CWA reports never mention anyone. Schema version 4 adds disabled earthquake defa
 and removes the retired targeted-reply flag while preserving revision/history;
 version 5 adds the moderation-vote threshold mode with fixed-threshold defaults;
 version 6 adds thread votes, version 7 their ban length, version 8 the
-`announcements` switch with its publisher roles and version 9 thread claim
-reviewers.
+`announcements` switch with its publisher roles, version 9 thread claim
+reviewers and version 10 the E-Hentai preview provider.
 Nijika's earthquake notifications and level-role sync retain deployment controls.
 
 Guild-governed `/ban_user` polls and

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const GUILD_SETTINGS_SCHEMA_VERSION = 9;
+export const GUILD_SETTINGS_SCHEMA_VERSION = 10;
 
 /**
  * Older stored versions the repository upgrades on read. Version 2 added
@@ -9,9 +9,10 @@ export const GUILD_SETTINGS_SCHEMA_VERSION = 9;
  * version 5 adds the moderation vote threshold mode; version 6 adds thread
  * votes, enabled for every stored server; version 7 adds the thread vote ban
  * duration; version 8 adds announcements, enabled for every stored server;
- * version 9 adds empty thread claim reviewer lists.
+ * version 9 adds empty thread claim reviewer lists; version 10 opens the
+ * E-Hentai gallery reader.
  */
-export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
+export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /** How a vote's pass threshold is chosen when the vote starts. */
 export const VOTE_THRESHOLD_MODES = ['fixed', 'dynamic'] as const;
@@ -38,6 +39,9 @@ const THREAD_MANAGEMENT_V9_DEFAULTS = {
  * them afterwards keeps them removed. Deployment capabilities still apply.
  */
 const PROVIDERS_OPENED_IN_V3 = ['nhentai', 'wnacg'] as const;
+
+/** The E-Hentai reader, opened once for every stored server like {@link PROVIDERS_OPENED_IN_V3}. */
+const PROVIDERS_OPENED_IN_V10 = ['ehentai'] as const;
 
 export const FEATURES = [
   'auto_reply',
@@ -315,16 +319,17 @@ export const upgradeGuildSettings = (fromVersion: number, value: unknown): Guild
   const v7 = fromVersion < 7 ? addVersion7Fields(v6) : v6;
   const v8 = fromVersion < 8 ? addVersion8Fields(v7) : v7;
   const settings = normalizeGuildSettings(fromVersion < 9 ? addVersion9Fields(v8) : v8);
-  if (fromVersion >= 3) return settings;
+  const opened: readonly string[] = [
+    ...(fromVersion < 3 ? PROVIDERS_OPENED_IN_V3 : []),
+    ...(fromVersion < 10 ? PROVIDERS_OPENED_IN_V10 : []),
+  ];
+  if (opened.length === 0) return settings;
   const providers = settings.socialPreview.providers;
   return normalizeGuildSettings({
     ...settings,
     socialPreview: {
       ...settings.socialPreview,
-      providers: [
-        ...providers,
-        ...PROVIDERS_OPENED_IN_V3.filter((provider) => !providers.includes(provider)),
-      ],
+      providers: [...providers, ...opened.filter((provider) => !providers.includes(provider))],
     },
   });
 };

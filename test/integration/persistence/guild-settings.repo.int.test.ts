@@ -265,7 +265,12 @@ describe('MongoGuildSettingsRepo', () => {
       const upgraded = unwrap(await repo.find(botId, guildId));
       expect(upgraded?.schemaVersion).toBe(GUILD_SETTINGS_SCHEMA_VERSION);
       expect(upgraded?.revision).toBe(3);
-      expect(upgraded?.settings.socialPreview.providers).toEqual(['x', 'nhentai', 'wnacg']);
+      expect(upgraded?.settings.socialPreview.providers).toEqual([
+        'x',
+        'nhentai',
+        'wnacg',
+        'ehentai',
+      ]);
 
       const optedOut = defaultGuildSettings(caps);
       optedOut.socialPreview.providers = ['x'];
