@@ -1,0 +1,114 @@
+[English](runbook.md) | 繁體中文
+
+# Runbook
+
+日常維運工作、復原，以及重建部署環境。release 的建置與執行見[部署](deploy.zh-TW.md)；
+主機搬遷見[遷移 runbook](../../tools/migration/README.zh-TW.md)。
+
+## 部署前 smoke 測試
+
+需要真實的 bot `.env` 與網路連線：
+
+```bash
+npm run smoke                     # nijika by default
+npm run smoke -- --bot konata
+SMOKE_TIMEOUT_MS=60000 npm run smoke -- --bot tomori
+```
+
+它會驗證環境、用設定好的憑證 ping MongoDB，並登入 Discord。每個步驟逾時為 30 秒；
+失敗時會指出是哪個步驟並以 1 結束。它不會測試指令、plugin 或 HTTP route。
+
+## 資料庫復原
+
+- MongoDB 的暫時性故障會每隔 `MONGO_RECOVERY_INTERVAL_MS` 重試；恢復後的 guild
+  會自動取回 repository 與排程工作，不需重新啟動。
+- 連線被拒：恢復 MongoDB 或其網路路由。驗證失敗或其他持續性故障：修正原因後重新啟動 bot。
+- 資料遺失或損毀：用 `lcm get backups pleiades` 列出 LCM 的備份組，並以
+  `lcm resource action pleiades restore --backup-id <id>` 還原其中一組。
+
+## 通知轉發
+
+1. 用 `openssl rand -hex 32` 產生金鑰。
+2. 在 konata 的環境變數中設定 `NOTIFY_API_PORT=<free port>` 與 `NOTIFY_API_KEY=<key>`；
+   把同一把金鑰透過呼叫端服務自己的 secret store 交給它。
+3. 在 konata 的 `config.json` 的 `notificationRoutes` 加入 route，並讓 konata
+   在該頻道檢視、發文與嵌入連結。
+4. 重新啟動 konata，確認出現 `notification relay API is listening on 127.0.0.1:<port>`。
+
+輪替金鑰時，兩端都要更換並重新啟動；停用時，移除 port 後重新啟動。
+
+## 地震警報
+
+以 Nijika 為例（Tomori 相同，但使用自己的 port、金鑰與路徑）：
+
+1. 用 `openssl rand -hex 32` 產生金鑰。
+2. 在 bot 的環境變數中設定 `EARTHQUAKE_ALERT_PORT=4000` 與 `EARTHQUAKE_ALERT_KEY=<key>`。
+   也可在 `config.json` 設定 `"earthquake_alert": { "ping_min_local_intensity": "5-" }`；
+   預設門檻為 4。
+3. 只把 port 發布到 tailnet，再用 `tailscale serve status` 檢查：
+
+   ```bash
+   sudo tailscale serve --bg --set-path /earthquake/ http://127.0.0.1:4000
+   ```
+
+4. 重新啟動 bot，確認出現 `earthquake alert API is listening on 127.0.0.1:4000`。
+5. 安裝 [Windows 呼叫端](../../tools/earthquake-alert/windows/README.zh-TW.md)，
+   使用 URL `https://<server>.<tailnet>.ts.net/earthquake/alerts` 與金鑰，然後按下 app 的測試按鈕：
+   出現 `result=test` 的 log 行，即表示路徑正常且不會發出訊息。
+6. 設定 `CWA_API_KEY` 以接收 CWA 報告。在 Tomori 上，管理者接著要在 `/settings`
+   啟用各個 feed 並選擇頻道；兩者預設皆為關閉。
+
+停用時，移除 port、重新啟動，並執行 `sudo tailscale serve --set-path /earthquake/ off`。
+
+## 唯讀 `/db`
+
+1. 以 MongoDB 管理員身分建立只有 `readAnyDatabase` 的使用者：
+
+   ```javascript
+   use admin
+   db.createUser({ user: 'inspector', pwd: passwordPrompt(), roles: [{ role: 'readAnyDatabase', db: 'admin' }] })
+   ```
+
+2. 在 nijika 的環境變數中設定
+   `MONGO_INSPECT_URI=mongodb://inspector:<password>@127.0.0.1:27017/?authSource=admin`。
+3. 把 `db` 加入 nijika 的 `commands`，重新啟動並註冊指令。
+
+只要帳號具備任何寫入權限，啟動時就會被拒絕。`/db` 會向 bot 管理員顯示每個
+guild 資料庫（包含訊息內容），並記錄每次讀取，但不記錄結果。
+
+## 相依套件 override
+
+- `undici`：每次升級 discord.js 時重新檢查這個安全性 override，待上游包含修正後移除。
+- `tinypool`（僅 Vitest）：待 Vitest release 帶有已修補的 pool 後，移除限定範圍的 override。
+
+新增 override 前先執行 `npm explain <package>`。
+
+## 從頭重建
+
+主機遺失時使用。步驟：
+
+1. 準備一台裝有 MongoDB（`mongodb-pleiades` 服務）與 LCM 的 Linux 主機，並加入 tailnet。
+2. 從最新的 LCM 備份組或[遷移工具](../../tools/migration/README.zh-TW.md)匯出檔還原
+   MongoDB 資料，包含 MongoDB 使用者。
+3. 重建下列設定與 secret。
+4. 授予 LCM `fonts` 輸入，套用 [LCM 文件](deploy.zh-TW.md#lcm-文件)並部署 `main`；
+   檢查每個執行個體的 journal。
+5. 在擁有相同 `config.json` 檔案的 checkout 執行 `npm run register`。
+6. 重新建立 `tailscale serve` 路徑，並讓 Windows 呼叫端指向新主機。
+
+各 secret 與設定的存放位置（值絕不放在 repository）：
+
+| 項目                                  | 位置                                                                             |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| 共用環境變數（`MONGO_URI`、logging）  | 主機上的 `/etc/pleiades/env`                                                     |
+| 各 bot 的 token、API key、port        | `/etc/pleiades/<bot>.env`；token 可在 Discord developer portal 重新產生          |
+| Bot `config.json`                     | `/etc/pleiades/<bot>/config.json`                                                |
+| LLM 與 CWA API key                    | 各供應商的 console 與 opendata.cwa.gov.tw                                        |
+| `EARTHQUAKE_ALERT_KEY`（呼叫端副本）  | Windows 呼叫端腳本旁的金鑰檔                                                     |
+| `NOTIFY_API_KEY`（呼叫端副本）        | 呼叫端服務自己的 secret store                                                    |
+| MongoDB 使用者與 `/db` inspector 密碼 | MongoDB 本身（以 `--restore-users` 還原）；MongoDB 設定在 `/etc/pleiades-mongo/` |
+| Bot 狀態（附件封存、頭像、log）       | `/var/lib/pleiades`；頭像圖片不在 Git 中，請自行保留副本                         |
+| 資料庫備份                            | LCM 備份組（`lcm get backups pleiades`）                                         |
+
+還原順序：先 MongoDB（bot 會等待它），再來是設定，最後部署。
+備份中沒有的資料（例如已刪除的附件）無法從 Discord 取回。

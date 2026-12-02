@@ -1,0 +1,93 @@
+[English](local-setup.md) | 繁體中文
+
+# 本機設定
+
+如何安裝開發用 runtime、執行 bot 並註冊其指令。
+已部署的執行個體改用 [LCM release](deploy.zh-TW.md)。
+
+## 前置需求
+
+- Linux x64 或 arm64。
+- 一個 bootstrap Node.js 18+（僅用於執行 setup）、Conda 或 Miniforge，以及支援 xz 的 `tar`。
+- 除 gopher 外，每個 bot 都需要一個開發用 MongoDB。整合測試會自行啟動記憶體內的 MongoDB。
+
+## 安裝
+
+```bash
+git clone git@github.com:ACaccel/pleiades-fleet.git
+cd pleiades-fleet
+CONDA_EXE="$HOME/miniforge3/bin/conda" bash scripts/setup-env.sh
+export PATH="$(dirname "$(node scripts/runtime.mjs path)"):$PATH"
+```
+
+Setup 會從 nodejs.org 下載 [`.nvmrc`](../../.nvmrc) 固定的 Node.js 版本並驗證
+SHA-256 checksum，在 `.runtime/` 下安裝 npm 10.9.2，執行 `npm ci`，並檢查中文與彩色 emoji
+能否正常顯示。npm 指令一律透過 [`scripts/runtime.mjs`](../../scripts/runtime.mjs)
+執行，由它選用該 runtime；`export` 則讓這個 shell 的預設 npm 也指向它。
+
+- `npm run install-lock` 重新安裝鎖定的相依套件；`npm run setup` 更新環境。
+- `PLEIADES_NODE_PREFIX` 可指定其他 Node prefix 供指令使用（setup 期間請取消設定）；
+  `PLEIADES_CONDA_PREFIX` 可指定其他僅含字型的 Conda prefix。
+
+## 字型
+
+Conda 只會把 [`environment.yml`](../../environment.yml) 列出的圖表字型安裝到
+`.conda-fonts/`；repository 不收錄任何字型檔。
+
+| 套件                  | 檔案                   | 用途                                     |
+| --------------------- | ---------------------- | ---------------------------------------- |
+| `font-ttf-noto-cjk`   | `NotoSansCJKtc-VF.ttf` | 圖表文字；必要                           |
+| `font-ttf-noto-emoji` | `NotoColorEmoji.ttf`   | 圖表中的彩色 emoji；選用，缺少時顯示文字 |
+
+升級時請保留 CBDT 版本的 `NotoColorEmoji.ttf`：node-canvas 的 cairo 無法繪製 COLRv1 彩色字型。
+
+## Git hooks
+
+每個 clone 安裝一次（installer 不會取代自訂 hook）：
+
+```bash
+bash scripts/install-hooks.sh
+```
+
+| Hook         | 執行內容                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| `pre-commit` | 檢查已 stage 變更的空白字元、對已 stage 檔案執行 Prettier，並顯示不阻擋的 owner-doc 警告 |
+| `commit-msg` | 拒絕不符合 `<type>(<scope>): <subject>` 的標題                                           |
+| `pre-push`   | push 到 `main` 前執行所有品質檢查（`npm run verify` 的清單）                             |
+
+pre-commit 的 Prettier 檢查讀取每個已 stage 檔案在工作目錄中的版本。
+當你只 stage 程式碼而沒有對應文件時，owner-doc 警告會列出
+[`scripts/doc-owners.json`](../../scripts/doc-owners.json) 中的文件。
+
+## 設定 bot
+
+```bash
+cp src/bot/nijika/config.example.json src/bot/nijika/config.json
+```
+
+建立 `src/bot/nijika/.env`，填入 `TOKEN`、`CLIENT_ID`、`MONGO_URI` 與功能所需的金鑰；
+參閱[設定](../configuration.zh-TW.md)。這兩個檔案都已被 Git 忽略。
+
+## 執行
+
+```bash
+npm run nijika   # or tomori, konata, gopher, msg-archive
+```
+
+## 註冊 slash command
+
+註冊與執行、部署是分開的。
+
+```bash
+npm run register                                  # every bot with config.json and .env
+npm run register -t nijika --dry-run              # preview names and descriptions
+npm run register -t nijika --dev-guild <guild_id> # one test guild, applies at once
+npm run register -t nijika                        # global
+```
+
+- **全域註冊會移除每個 guild 中屬於該 guild 的指令。** 加上 `--keep-guild-commands`
+  可保留它們，或用 `--cleanup-guild-commands` 只做移除。
+- 全域變更最多可能需要一小時才會出現。
+- 未加 `-t` 時，單一 bot 失敗不會中斷其他 bot，但指令會以非零狀態結束並列出失敗者。
+  `--dev-guild` 必須搭配 `-t`。
+- Tomori 與 Nijika 一律會註冊 `/settings`。

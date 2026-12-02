@@ -1,0 +1,23 @@
+[English](releasing.md) | 繁體中文
+
+# Branch 與發布
+
+## Branch
+
+| Branch      | 用途                                                            |
+| ----------- | --------------------------------------------------------------- |
+| `main`      | 唯一長期存在的 branch；一般工作直接 commit 到此；LCM 由此部署   |
+| `feature/*` | 大型或高風險工作的選用 branch；從 `main` 分出，以 PR merge 回去 |
+
+`main` 禁止刪除與 force-push。pre-push hook 會在 push 到 `main` 之前執行所有檢查，LCM 也只會在 CI 通過後才部署 `main` 的 commit。pull request 需要通過完整的 CI 檢查，並填寫範本。
+
+## 版本與標籤
+
+版本遵循[語意化版本](https://semver.org/lang/zh-TW/)。一次發布就是在 `main` 的某個 commit 上建立標籤 `vX.Y.Z`，並建立 GitHub Release；不使用 release branch。`CHANGELOG.md` 只在發布版本時撰寫。
+
+## 發布版本
+
+1. 檢視 `git log <last-tag>..HEAD`，在新版本與日期之下撰寫 changelog 條目，並在其上方放一個全新的空 `[Unreleased]` 區段；條目規則見 [release playbook](../playbooks/release.md)。
+2. 提升 `package.json` 的 `version`，commit、push，並等待 CI 通過。
+3. 在該 commit 上建立標籤 `vX.Y.Z`，push 標籤並發布 GitHub Release。
+4. 將[升級說明](../upgrading.zh-TW.md)精簡為自新標籤以來的變更。
