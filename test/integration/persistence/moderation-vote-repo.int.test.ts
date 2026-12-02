@@ -21,6 +21,7 @@ const vote = (overrides: Partial<NewModerationVote> = {}): NewModerationVote => 
   guildId,
   channelId: '100000000000000001',
   kind: 'timeout',
+  ballotMode: 'reaction',
   targetId: '200000000000000001',
   initiatorId: '200000000000000002',
   threshold: { mode: 'dynamic', required: 4, active: 12, activeCapped: false, ratioPercent: 30 },
@@ -86,7 +87,12 @@ describe('MongoModerationVoteRepo (integration)', () => {
     await withFreshConnection(async (connection) => {
       const repo = await buildRepo(new StaticConnectionManager(connection));
       const thread = (overrides: Partial<NewModerationVote>) =>
-        vote({ kind: 'thread_ban', durationMinutes: undefined, ...overrides });
+        vote({
+          kind: 'thread_ban',
+          ballotMode: 'button',
+          durationMinutes: undefined,
+          ...overrides,
+        });
       unwrap(await repo.create(thread({ id: '1'.repeat(24) })));
       unwrap(
         await repo.create(
@@ -147,7 +153,12 @@ describe('MongoModerationVoteRepo (integration)', () => {
     await withFreshConnection(async (connection) => {
       const repo = await buildRepo(new StaticConnectionManager(connection));
       const thread = (overrides: Partial<NewModerationVote>) =>
-        vote({ kind: 'thread_ban', durationMinutes: undefined, ...overrides });
+        vote({
+          kind: 'thread_ban',
+          ballotMode: 'button',
+          durationMinutes: undefined,
+          ...overrides,
+        });
       expect(unwrap(await repo.create(thread({ id: '1'.repeat(24) })))).toBe('created');
       expect(
         unwrap(
@@ -188,7 +199,11 @@ describe('MongoModerationVoteRepo (integration)', () => {
       const repo = await buildRepo(new StaticConnectionManager(connection));
       const id = '7'.repeat(24);
       const voter = '300000000000000009';
-      unwrap(await repo.create(vote({ id, kind: 'thread_ban', durationMinutes: undefined })));
+      unwrap(
+        await repo.create(
+          vote({ id, kind: 'thread_ban', ballotMode: 'button', durationMinutes: undefined }),
+        ),
+      );
       const cast = unwrap(await repo.castBallot(botId, id, voter, 'yes', 1_500_000));
       expect(cast).toMatchObject({ status: 'cast', vote: { ballots: { [voter]: 'yes' } } });
       const switched = unwrap(await repo.castBallot(botId, id, voter, 'no', 1_500_000));
@@ -202,6 +217,80 @@ describe('MongoModerationVoteRepo (integration)', () => {
       await expect(repo.castBallot(botId, id, 'x.$y', 'yes', 1_500_000)).rejects.toThrow(TypeError);
       const timeout = unwrap(await repo.find(botId, 'a'.repeat(24)));
       expect(timeout).toBeUndefined();
+    });
+  });
+
+  it('takes ballots on button /ban_user votes but never on reaction votes', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = await buildRepo(new StaticConnectionManager(connection));
+      const voter = '300000000000000009';
+      const button = '8'.repeat(24);
+      unwrap(await repo.create(vote({ id: button, ballotMode: 'button' })));
+      expect(unwrap(await repo.find(botId, button))).toMatchObject({
+        ballotMode: 'button',
+        ballots: {},
+      });
+      expect(unwrap(await repo.castBallot(botId, button, voter, 'no', 1_500_000))).toMatchObject({
+        status: 'cast',
+        vote: { kind: 'timeout', ballots: { [voter]: 'no' } },
+      });
+      unwrap(await repo.create(vote()));
+      expect(unwrap(await repo.castBallot(botId, 'a'.repeat(24), voter, 'yes', 1_500_000))).toEqual(
+        { status: 'closed' },
+      );
+      const reaction = unwrap(await repo.find(botId, 'a'.repeat(24)));
+      expect(reaction?.ballotMode).toBe('reaction');
+      expect(reaction).not.toHaveProperty('ballots');
+    });
+  });
+
+  it('reads votes stored before ballot_mode: timeout by reaction, thread by button', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = await buildRepo(new StaticConnectionManager(connection));
+      const base = {
+        bot_id: botId,
+        guild_id: guildId,
+        channel_id: '100000000000000001',
+        message_id: '400000000000000001',
+        initiator_id: '200000000000000002',
+        threshold: { mode: 'fixed', required: 2 },
+        voter_role_ids: [],
+        ends_at: 2_000_000,
+        status: 'open',
+        created_at: 1_000_000,
+        purge_at: new Date(2_000_000 + MODERATION_VOTE_RETENTION_MS),
+      };
+      await connection.collection('moderation_votes').insertMany([
+        {
+          ...base,
+          _id: 'c'.repeat(24) as never,
+          kind: 'timeout',
+          target_id: '200000000000000003',
+          duration_minutes: 2,
+        },
+        {
+          ...base,
+          _id: 'd'.repeat(24) as never,
+          kind: 'thread_ban',
+          target_id: '200000000000000004',
+          ballots: {},
+          open_lock: true,
+        },
+      ]);
+      const voter = '300000000000000009';
+      expect(unwrap(await repo.find(botId, 'c'.repeat(24)))?.ballotMode).toBe('reaction');
+      expect(unwrap(await repo.castBallot(botId, 'c'.repeat(24), voter, 'yes', 1_500_000))).toEqual(
+        { status: 'closed' },
+      );
+      expect(unwrap(await repo.find(botId, 'd'.repeat(24)))?.ballotMode).toBe('button');
+      expect(
+        unwrap(await repo.castBallot(botId, 'd'.repeat(24), voter, 'yes', 1_500_000)),
+      ).toMatchObject({ status: 'cast', vote: { ballots: { [voter]: 'yes' } } });
+      expect(
+        unwrap(await repo.listOpen(botId))
+          .map((open) => open.ballotMode)
+          .sort(),
+      ).toEqual(['button', 'reaction']);
     });
   });
 

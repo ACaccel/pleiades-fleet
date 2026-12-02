@@ -35,6 +35,7 @@ const vote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
   channelId: THREAD,
   messageId: 'card',
   kind: 'thread_ban',
+  ballotMode: 'button',
   targetId: TARGET,
   initiatorId: voter(0),
   threshold: { mode: 'dynamic', required: 3, active: 9, activeCapped: false, ratioPercent: 30 },

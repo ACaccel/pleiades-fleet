@@ -30,6 +30,7 @@ import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 const GUILD = 'g1';
 const NOW = 10_000_000;
 
+/** A `/ban_user` vote started before buttons existed, still counted from 👍 reactions. */
 const vote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
   id: 'vote-1',
   botId: 'bot-1',
@@ -37,6 +38,7 @@ const vote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
   channelId: 'c1',
   messageId: 'm1',
   kind: 'timeout',
+  ballotMode: 'reaction',
   targetId: 'target',
   initiatorId: 'initiator',
   threshold: { mode: 'fixed', required: 2 },

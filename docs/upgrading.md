@@ -1,5 +1,28 @@
 # Upgrade notes
 
+## `/ban_user` button votes
+
+Tomori and Nijika's `/ban_user` polls use **Yes** / **No** / **Cancel vote**
+buttons on a Components V2 card instead of 👍 reactions, and pass with at least n
+valid yes votes and more yes than no (see
+[moderation-vote preferences](tomori-settings.md#moderation-vote-preferences)).
+Thread vote cards and thread claim DM cards also become Components V2 containers.
+No settings migration and no command re-registration are needed.
+
+- **Polls open at deploy.** Their `moderation_votes` records have no
+  `ballot_mode`, so they are judged from their 👍 reactions under the previous
+  rule, with the result posted as a reply as before. They end within ten minutes.
+- **Thread votes and claim cards open at deploy.** Their embed cards switch to
+  Components V2 on the next ballot, cancellation, result or decision; their
+  buttons keep working.
+- **Rollback.** The previous release reads the new records, but it judges a
+  button poll from 👍 reactions it no longer has, so open button polls are
+  cancelled without a timeout, and their buttons stop answering. It cannot edit
+  a card already converted to Components V2: a ballot on such a thread vote card
+  fails with an error, the result is posted as a new message, and a claim
+  decision is saved but leaves the DM cards unchanged. Let open votes finish
+  before rolling back.
+
 ## Giveaway entry button
 
 New giveaways are entered with the card's button instead of a 🎉 reaction; a second

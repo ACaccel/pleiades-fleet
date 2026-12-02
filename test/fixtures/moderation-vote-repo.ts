@@ -39,7 +39,7 @@ export class FakeModerationVoteRepo implements ModerationVoteRepo {
       ...vote,
       messageId: null,
       status: 'open',
-      ...(vote.kind === 'thread_ban' ? { ballots: {} } : {}),
+      ...(vote.ballotMode === 'button' ? { ballots: {} } : {}),
     });
     return ok<CreateModerationVoteOutcome>('created');
   }
@@ -60,7 +60,7 @@ export class FakeModerationVoteRepo implements ModerationVoteRepo {
     if (
       !vote ||
       vote.botId !== botId ||
-      vote.kind !== 'thread_ban' ||
+      vote.ballotMode !== 'button' ||
       vote.status !== 'open' ||
       vote.endsAt <= now
     )

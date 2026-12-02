@@ -17,14 +17,18 @@ const thresholdSchema = new Schema(
 );
 
 const BALLOT_CHOICES = ['yes', 'no'] as const;
+const BALLOT_MODES = ['reaction', 'button'] as const;
 
 /**
  * One moderation vote, shared by `/ban_user` (`timeout`) and
  * `/thread voteban` (`thread_ban`). `purge_at` drives the TTL: it starts
  * 30 days after the deadline and is reset to 30 days after closure.
- * Thread votes keep their ballots here, keyed by voter ID, and hold
- * `open_lock` while undecided so the partial unique indexes allow one
- * open vote per target and per initiator in a thread.
+ * Votes cast by button (every thread vote, and `/ban_user` votes started
+ * since `ballot_mode` existed) keep their ballots here, keyed by voter ID.
+ * A `timeout` vote without `ballot_mode` predates it and is counted from
+ * its 👍 reactions. Thread votes hold `open_lock` while undecided so the
+ * partial unique indexes allow one open vote per target and per initiator
+ * in a thread.
  */
 export const moderationVoteSchema = new Schema(
   {
@@ -45,6 +49,7 @@ export const moderationVoteSchema = new Schema(
     created_at: { type: Number, required: true },
     closed_at: Number,
     purge_at: { type: Date, required: true },
+    ballot_mode: { type: String, enum: BALLOT_MODES },
     ballots: { type: Map, of: { type: String, enum: BALLOT_CHOICES } },
     open_lock: Boolean,
     judged_by: String,
@@ -93,6 +98,8 @@ export interface ModerationVoteDoc {
   readonly created_at: number;
   readonly closed_at?: number;
   readonly purge_at: Date;
+  /** Absent on votes stored before it existed: reactions for `timeout`, buttons for `thread_ban`. */
+  readonly ballot_mode?: (typeof BALLOT_MODES)[number];
   readonly ballots?: Readonly<Record<string, (typeof BALLOT_CHOICES)[number]>>;
   readonly open_lock?: boolean;
   /** Process that switched the vote to `judging`; see `reopenInterrupted`. */

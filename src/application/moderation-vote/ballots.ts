@@ -1,6 +1,7 @@
 /**
- * Ballot rules for button votes: who may hold a ballot, and how ballots
- * are recounted at judgement against current membership.
+ * Ballot rules shared by every button vote (`/thread voteban` and
+ * `/ban_user`): who may hold a ballot, and how ballots are recounted at
+ * judgement against current membership.
  */
 import type { Guild, GuildMember } from 'discord.js';
 

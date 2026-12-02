@@ -102,8 +102,10 @@ Text that members author and the bot re-posts carries explicit `allowedMentions`
 - `/talk` signs messages by default and checks the member's destination-channel
   permissions. It may ping members and roles, never `@everyone`/`@here`;
   `anonymous:true` is limited to bot admins and records the sender in logs.
-- A `/ban_user` vote pings only the guild's `roles.ban_user`, and nobody when it is
-  unset; bots cannot be voted on.
+- A `/ban_user` vote pings only its voter roles, through a plain-text line sent
+  before the Components V2 card, which allows no mentions; with no voter roles
+  it pings nobody. Personalities without server settings ping only the guild's
+  `roles.ban_user`, and nobody when it is unset. Bots cannot be voted on.
 - Giveaway results ping only the winners and the prize owner through a plain-text
   message; the prize text cannot, and the giveaway card pings nobody.
 - Guild-event cards (message edits and deletions, role changes) ping nobody.
@@ -246,7 +248,7 @@ acknowledgement; after an `update`/`deferUpdate` of a V2 message it sends an
 ephemeral follow-up; otherwise it edits the reply and falls back to a follow-up
 when Discord reports that the reply is a V2 message. The
 [`/settings` panel](tomori-settings.md#panel-layout) is built from these helpers.
-The `/thread voteban` card is laid out by
+The `/ban_user` and `/thread voteban` cards share one layout in
 [`application/moderation-vote/vote-card.ts`](../src/application/moderation-vote/vote-card.ts)
 (heading and rule or result, facts, tally, buttons inside the container); the
 thread claim DM card uses the same blocks.
@@ -342,10 +344,16 @@ Guild-governed `/ban_user` polls and
 and isolated by bot ID; `kind` distinguishes them (`timeout`, `thread_ban`). A
 record keeps the target, initiator, channel, vote message, frozen threshold
 (with its activity basis), voter roles, duration (the timeout for `/ban_user`,
-the ban length for thread votes) and deadline. Thread votes also keep each
-voter's ballot in the record, since they use buttons rather than reactions, and
-hold an `open_lock` flag while undecided: two partial unique indexes on it allow
-one undecided vote per target and per initiator in a thread. The
+the ban length for thread votes) and deadline. `ballot_mode` says how members
+vote: `button` votes keep each voter's ballot in the record (`castBallot`
+switches and withdraws it, and refuses `reaction` votes), while `reaction`
+marks a `/ban_user` poll started before buttons existed, judged from its 👍
+reactions. A record without the field predates it: `reaction` for `timeout`,
+`button` for `thread_ban`. Both kinds of button vote recount ballots at
+judgement against current membership and the frozen voter roles, and show the
+result on their card. Thread votes hold an `open_lock` flag while undecided: two
+partial unique indexes on it allow one undecided vote per target and per
+initiator in a thread. The
 `moderation-vote` plugin reschedules open records on ready and after guild
 database recovery. Judgement first switches `open` to `judging` with a
 conditional update, so a timer and a recovery racing for one poll judge it once;
@@ -353,8 +361,8 @@ the closing status (`passed`, `failed`, `cancelled`) is recorded and a
 `purge_at` TTL removes the record 30 days after it ends. The switch records the
 claiming process; recovery reopens `judging` polls claimed by an earlier
 process, so a poll a restart interrupted is judged again instead of keeping its
-lock. A failed thread-vote judgement closes as cancelled and says so on the
-card.
+lock. A failed judgement of a button vote closes as cancelled and says so on
+the card.
 
 Tomori and Nijika's [announcements](announcements.md) persist in each guild
 database's `announcements` collection through `AnnouncementRepo`, keyed by a random

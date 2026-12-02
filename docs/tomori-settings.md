@@ -202,22 +202,43 @@ An explicit `/ban_user duration` overrides the default within the existing
 empty eligibility pings nobody. Neither bot uses the legacy `roles.ban_user`
 ping mapping for these new controls.
 
-The poll displays its chosen threshold, window and duration, and for a dynamic
-threshold the active count and share it came from. Reaction users are
-fetched in pages and membership/roles are fetched afresh at judgement; bots,
-departed members and users without a required role do not count. Failed reads do
-not authorize punishment. Existing polls retain their starting parameters;
-disabling the feature or changing its voter-role policy cancels pending punishment. Targets must remain moderatable
-by the bot at creation and judgement. Discord refusal applies no alternative
-punishment in Tomori or Nijika; other personalities retain their prior fallback behavior.
-Tomori and Nijika persist each poll and its frozen parameters in the guild's
-[`moderation_votes`](architecture.md#persistence-and-external-services) collection;
-votes stay as 👍 reactions on Discord. After a restart, open polls are rescheduled.
-A poll whose deadline passed while the bot was offline is judged at once if it
-ended at most five minutes earlier; otherwise it is cancelled with a notice and
-no timeout, because a late one-to-five-minute timeout serves no purpose.
-Personalities without server settings keep their poll and deletion fallback in
-memory only.
+The poll is a Components V2 card showing the target, initiator, timeout,
+deadline, threshold (for a dynamic one, the active count and share it came
+from), the voter roles and the live yes/no count, with **Yes**, **No** and
+**Cancel vote** buttons inside it. When voter roles are set, a plain-text line
+mentioning them comes first: it is the only message that pings and the text a
+mobile push shows, and the card itself pings nobody. If the card cannot be
+posted, the line is deleted and no poll starts.
+
+- **Ballots.** Each eligible member has one vote and can switch; pressing the
+  same button again withdraws it. The target, bots and members without a voter
+  role cannot vote. The initiator gets no automatic vote.
+- **Pass rule.** A poll passes with **at least n valid yes votes and more yes
+  than no**; a tie fails. The yes count is compared with the threshold as the
+  👍 count was, and the no votes can only stop a timeout, never cause one.
+- **Judgement.** Each ballot is rechecked: voters who left or lost every voter
+  role no longer count, and voter roles stay those frozen at the start. Failed
+  reads do not authorize punishment. The result, the valid counts and the
+  reason a pass was not enforced replace the rule on the same card and the
+  buttons are disabled; a deleted card gets a new one without buttons.
+- **Cancel.** The initiator, configured bot admins and members with **Moderate
+  Members** can cancel an open poll; the card names who cancelled.
+
+Existing polls retain their starting parameters; disabling the feature or
+changing its voter-role policy cancels pending punishment. Targets must remain
+moderatable by the bot at creation and judgement. Discord refusal applies no
+alternative punishment in Tomori or Nijika; other personalities retain their
+prior fallback behavior.
+Tomori and Nijika persist each poll, its frozen parameters and its ballots in
+the guild's [`moderation_votes`](architecture.md#persistence-and-external-services)
+collection. After a restart, open polls are rescheduled. A poll whose deadline
+passed while the bot was offline is judged at once if it ended at most five
+minutes earlier; otherwise it is cancelled on its card with no timeout, because
+a late one-to-five-minute timeout serves no purpose. Polls started before the
+buttons existed are still judged from their 👍 reactions (see
+[upgrade notes](upgrading.md#ban_user-button-votes)).
+Personalities without server settings keep their 👍 poll, its plain-text call
+and the deletion fallback in memory only.
 
 ## Thread vote preferences
 

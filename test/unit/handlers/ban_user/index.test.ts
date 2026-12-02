@@ -8,7 +8,7 @@
  */
 /* eslint-disable import/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Collection, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
+import { Collection, MessageFlags, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import {
   defaultGuildSettings,
   FEATURES,
@@ -38,6 +38,8 @@ import { buildGuildMember } from '../../../fixtures/discord/member-builder';
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { err } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
+import type { BallotChoice } from '../../../../src/persistence/repositories/moderation-vote.repo';
+import { v2Buttons, v2Text } from '../../../fixtures/v2-card';
 
 const GUILD_ID = 'g1';
 const TARGET_ID = 'u-target';
@@ -70,6 +72,8 @@ const build = (fixture: Fixture) => {
       }),
     },
     reply,
+    edit: vi.fn(async (_view: unknown) => undefined),
+    delete: vi.fn(async () => undefined),
     react: vi.fn(async () => undefined),
     id: 'judge-1',
     guildId: GUILD_ID,
@@ -292,9 +296,24 @@ const guildSettings = (): GuildSettings => {
   };
   return settings;
 };
+type Built = ReturnType<typeof build>;
+
+/** Record ballots on the stored vote, as the card's buttons would. */
+const castBallots = (repo: Built['repo'], ballots: Record<string, BallotChoice>): void => {
+  const [stored] = [...repo.votes.values()];
+  repo.seed({ ...stored!, ballots: { ...stored!.ballots, ...ballots } });
+};
+
+/** The text of the card the judgement edited, which must be a V2 edit. */
+const judgedCard = (judgeMessage: Built['judgeMessage']): string => {
+  const view = judgeMessage.edit.mock.calls.at(-1)?.[0] as Parameters<typeof v2Text>[0];
+  expect(view).toMatchObject({ content: '', flags: MessageFlags.IsComponentsV2 });
+  return v2Text(view);
+};
+
 describe('guild-configured moderation votes', () => {
-  it('uses server parameters and only pings allowed voter roles', async () => {
-    const { bot, interaction, send, timeout, reply } = build({
+  it('pings the voter roles from a line, then posts the button card without pings', async () => {
+    const { bot, interaction, send, judgeMessage } = build({
       votes: 100,
       timeoutSucceeds: true,
       settings: guildSettings(),
@@ -302,19 +321,58 @@ describe('guild-configured moderation votes', () => {
     const translate = vi.fn((key: string) => key);
     bot.translator = { ...echoTranslator(), t: translate };
     await new BanUser().execute(interaction, bot);
-    expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({ allowedMentions: { roles: ['voter-role'] } }),
-    );
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[0]?.[0]).toEqual({
+      content: 'replies:ban_user.vote_line',
+      allowedMentions: { parse: [], roles: ['voter-role'] },
+    });
+    const card = send.mock.calls[1]?.[0] as Parameters<typeof v2Text>[0];
+    expect(card).toMatchObject({
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    expect(v2Buttons(card).map((button) => button.custom_id.split('|')[1])).toEqual([
+      'yes',
+      'no',
+      'cancel',
+    ]);
     expect(translate).toHaveBeenCalledWith(
-      'replies:ban_user.vote_call_seconds',
-      expect.objectContaining({ threshold: 2, judgeSeconds: 120, duration: 3 }),
+      'replies:ban_user.vote_line',
+      expect.objectContaining({ roles: '<@&voter-role>', seconds: 120 }),
     );
-    scheduledCallbacks[0]?.();
-    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith('replies:ban_user.vote_failed'));
-    expect(timeout).not.toHaveBeenCalled();
+    expect(translate).toHaveBeenCalledWith('replies:ban_user.rule', { threshold: 2 });
+    expect(translate).toHaveBeenCalledWith('replies:ban_user.duration_minutes', { count: 3 });
+    // Ballots are buttons now: no reaction is added, and 👍 is never counted.
+    expect(judgeMessage.react).not.toHaveBeenCalled();
   });
+
+  it('posts only the card when every member may vote', async () => {
+    const settings = guildSettings();
+    settings.moderationVote.voterRoleIds = [];
+    const { bot, interaction, send } = build({ votes: 0, timeoutSucceeds: true, settings });
+    await new BanUser().execute(interaction, bot);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]?.[0]).toMatchObject({ flags: MessageFlags.IsComponentsV2 });
+  });
+
+  it('ignores 👍 reactions and fails without ballots', async () => {
+    const { bot, interaction, send, timeout, reply, judgeMessage, repo } = build({
+      votes: 100,
+      timeoutSucceeds: true,
+      settings: guildSettings(),
+    });
+    await new BanUser().execute(interaction, bot);
+    scheduledCallbacks[0]?.();
+    await vi.waitFor(() => expect(judgeMessage.edit).toHaveBeenCalled());
+    expect(judgedCard(judgeMessage)).toContain('replies:ban_user.result_failed');
+    expect(timeout).not.toHaveBeenCalled();
+    expect(reply).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect([...repo.votes.values()][0]?.status).toBe('failed'));
+  });
+
   it('cancels outstanding votes when moderation is switched off', async () => {
-    const { bot, interaction, timeout, reply } = build({
+    const { bot, interaction, timeout, judgeMessage, repo } = build({
       votes: 100,
       timeoutSucceeds: true,
       settings: guildSettings(),
@@ -322,24 +380,30 @@ describe('guild-configured moderation votes', () => {
     const enabled = vi.fn(() => true);
     Object.assign(bot.guildSettings!, { isEnabled: enabled });
     await new BanUser().execute(interaction, bot);
+    castBallots(repo, { 'voter-a': 'yes', 'voter-b': 'yes' });
     enabled.mockReturnValue(false);
     scheduledCallbacks[0]?.();
-    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith('replies:ban_user.vote_cancelled'));
+    await vi.waitFor(() => expect(judgeMessage.edit).toHaveBeenCalled());
+    expect(judgedCard(judgeMessage)).toContain('replies:ban_user.reason_disabled');
     expect(timeout).not.toHaveBeenCalled();
   });
+
   it('cancels a poll when the saved voter-role policy changes', async () => {
     const settings = guildSettings();
-    const { bot, interaction, timeout, reply } = build({
+    const { bot, interaction, timeout, judgeMessage, repo } = build({
       votes: 100,
       timeoutSucceeds: true,
       settings,
     });
     await new BanUser().execute(interaction, bot);
+    castBallots(repo, { 'voter-a': 'yes', 'voter-b': 'yes' });
     settings.moderationVote.voterRoleIds = ['replacement-role'];
     scheduledCallbacks[0]?.();
-    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith('replies:ban_user.vote_cancelled'));
+    await vi.waitFor(() => expect(judgeMessage.edit).toHaveBeenCalled());
+    expect(judgedCard(judgeMessage)).toContain('replies:ban_user.reason_disabled');
     expect(timeout).not.toHaveBeenCalled();
   });
+
   it('does not start a poll against a protected or unmoderatable member', async () => {
     const { bot, interaction, send, sink } = build({
       votes: 100,
@@ -352,55 +416,46 @@ describe('guild-configured moderation votes', () => {
     expect(send).not.toHaveBeenCalled();
     expect(scheduledCallbacks).toHaveLength(0);
   });
+
   it('does not fall back to deletion when Discord refuses a configured timeout', async () => {
-    const { bot, interaction, reply, judgeMessage, clientListeners } = build({
+    const { bot, interaction, judgeMessage, clientListeners, repo } = build({
       votes: 100,
       timeoutSucceeds: false,
       settings: guildSettings(),
     });
-    judgeMessage.reactions.resolve = () => ({
-      count: 100,
-      users: {
-        fetch: vi.fn(
-          async () =>
-            new Collection([
-              ['voter-a', { id: 'voter-a', bot: false }],
-              ['voter-b', { id: 'voter-b', bot: false }],
-            ]),
-        ),
-      },
-    });
     await new BanUser().execute(interaction, bot);
+    castBallots(repo, { 'voter-a': 'yes', 'voter-b': 'yes' });
     scheduledCallbacks[0]?.();
-    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith('replies:ban_user.timeout_refused'));
+    await vi.waitFor(() => expect(judgeMessage.edit).toHaveBeenCalled());
+    expect(judgedCard(judgeMessage)).toContain('replies:ban_user.reason_timeout_refused');
     expect(clientListeners.size).toBe(0);
   });
-  it('applies the configured default duration after enough eligible votes', async () => {
-    const settings = guildSettings();
-    settings.moderationVote.threshold = 2;
-    const { bot, interaction, timeout, judgeMessage } = build({
+
+  it('applies the configured default duration after enough eligible yes ballots', async () => {
+    const { bot, interaction, timeout, repo } = build({
       votes: 0,
       timeoutSucceeds: true,
-      settings,
+      settings: guildSettings(),
     });
-    const reaction = {
-      count: 0,
-      users: {
-        fetch: vi.fn(
-          async () =>
-            new Collection([
-              ['voter-a', { id: 'voter-a', bot: false }],
-              ['voter-b', { id: 'voter-b', bot: false }],
-            ]),
-        ),
-      },
-    };
-    judgeMessage.reactions.resolve = () => reaction;
     await new BanUser().execute(interaction, bot);
+    castBallots(repo, { 'voter-a': 'yes', 'voter-b': 'yes', 'voter-c': 'no' });
     scheduledCallbacks[0]?.();
     await vi.waitFor(() =>
       expect(timeout).toHaveBeenCalledWith(180000, 'replies:ban_user.timeout_reason'),
     );
+  });
+
+  it('takes the ping line back when the card cannot be posted', async () => {
+    const { bot, interaction, repo, send, judgeMessage } = build({
+      votes: 0,
+      timeoutSucceeds: true,
+      settings: guildSettings(),
+    });
+    send.mockResolvedValueOnce(judgeMessage).mockRejectedValueOnce(new Error('Invalid Form Body'));
+    await new BanUser().execute(interaction, bot);
+    expect(judgeMessage.delete).toHaveBeenCalledTimes(1);
+    expect([...repo.votes.values()][0]?.status).toBe('cancelled');
+    expect(scheduledCallbacks).toHaveLength(0);
   });
 });
 
@@ -420,7 +475,7 @@ describe('persisted and dynamic /ban_user votes', () => {
     );
 
   it('persists the vote, binds its message and closes it after judgement', async () => {
-    const { bot, interaction, repo, reply } = build({
+    const { bot, interaction, repo, judgeMessage } = build({
       votes: 0,
       timeoutSucceeds: true,
       settings: guildSettings(),
@@ -429,6 +484,8 @@ describe('persisted and dynamic /ban_user votes', () => {
     const [stored] = [...repo.votes.values()];
     expect(stored).toMatchObject({
       kind: 'timeout',
+      ballotMode: 'button',
+      ballots: {},
       channelId: 'c1',
       messageId: 'judge-1',
       targetId: TARGET_ID,
@@ -439,7 +496,7 @@ describe('persisted and dynamic /ban_user votes', () => {
       status: 'open',
     });
     scheduledCallbacks[0]?.();
-    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith('replies:ban_user.vote_failed'));
+    await vi.waitFor(() => expect(judgeMessage.edit).toHaveBeenCalled());
     await vi.waitFor(() => expect(repo.votes.get(stored!.id)?.status).toBe('failed'));
   });
 
@@ -470,10 +527,8 @@ describe('persisted and dynamic /ban_user votes', () => {
       ratio: 50,
       threshold: 4,
     });
-    expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({
-        content: expect.stringContaining('replies:ban_user.threshold_dynamic'),
-      }),
+    expect(v2Text(send.mock.calls.at(-1)?.[0] as Parameters<typeof v2Text>[0])).toContain(
+      'replies:ban_user.threshold_dynamic',
     );
   });
 

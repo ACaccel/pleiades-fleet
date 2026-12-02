@@ -1,6 +1,7 @@
 /**
- * The Components V2 layout of a vote card: heading and rule (or result),
- * the vote's facts, the tally, and the ballot buttons inside the container.
+ * The Components V2 layout shared by `/thread voteban` and `/ban_user`
+ * cards: heading and rule (or result), the vote's facts, the tally, and
+ * the ballot buttons inside the container.
  */
 import {
   ContainerBuilder,

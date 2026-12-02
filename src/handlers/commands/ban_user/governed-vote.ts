@@ -11,10 +11,16 @@ import { unwrap } from '@core/result';
 import type { GuildSettings } from '@core/guild-settings';
 import { scheduleModerationVote } from '../../../application/moderation-vote/service';
 import { countActiveAuthors, requiredVotes } from '../../../application/moderation-vote/threshold';
-import type { ModerationVoteThreshold } from '../../../persistence/repositories/moderation-vote.repo';
+import {
+  buildTimeoutVoteCard,
+  buildTimeoutVoteLine,
+} from '../../../application/moderation-vote/timeout-vote-view';
+import { v2Message } from '../../../infra/discord/v2';
+import type {
+  ModerationVote,
+  ModerationVoteThreshold,
+} from '../../../persistence/repositories/moderation-vote.repo';
 import { buildModerationVoteDepsFromBot } from '../../moderation-vote-deps';
-import { msgReact } from '../discord-helpers';
-import { buildVoteMessage } from './vote-message';
 
 /** `/ban_user` counts authors active in the channel over this window. */
 const ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -22,7 +28,7 @@ const ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000;
 interface GovernedVoteInput {
   readonly preferences: GuildSettings['moderationVote'];
   readonly member: GuildMember;
-  readonly initiator: { readonly id: string; readonly displayName: string };
+  readonly initiator: { readonly id: string };
   readonly duration: number;
 }
 
@@ -36,7 +42,9 @@ const reply = async (
 
 /**
  * Start a guild-governed poll. It is persisted before the call is posted,
- * so a restart reschedules its judgement instead of dropping it.
+ * so a restart reschedules its judgement instead of dropping it. Members
+ * vote with the card's buttons; with voter roles, a ping line precedes
+ * the card and is taken back if the card cannot be sent.
  */
 export const startGovernedVote = async (
   interaction: ChatInputCommandInteraction,
@@ -93,6 +101,7 @@ export const startGovernedVote = async (
     guildId,
     channelId: channel.id,
     kind: 'timeout' as const,
+    ballotMode: 'button' as const,
     targetId: member.id,
     initiatorId: initiator.id,
     threshold,
@@ -104,27 +113,27 @@ export const startGovernedVote = async (
   // Only thread votes take the one-open-vote locks, so a timeout vote is always created.
   unwrap(await repo.create(vote));
   await interaction.deleteReply();
+  const open: ModerationVote = { ...vote, messageId: null, status: 'open', ballots: {} };
+  const line = buildTimeoutVoteLine(bot.translator, open);
   let message: Message;
   try {
-    message = await channel.send(
-      buildVoteMessage(bot.translator, {
-        initiator: initiator.displayName,
-        target: member.displayName,
-        duration,
-        judgeTime: preferences.voteWindowSeconds / 60,
-        judgeSeconds: preferences.voteWindowSeconds,
-        threshold: threshold.required,
-        basis: threshold,
-        voterRoleIds: preferences.voterRoleIds,
-        flavor: bot.voteFlavor,
-      }),
-    );
+    const sentLine = line ? await channel.send(line) : undefined;
+    try {
+      message = await channel.send(
+        v2Message([
+          buildTimeoutVoteCard(bot.translator, open, undefined, { flavor: bot.voteFlavor }),
+        ]),
+      );
+    } catch (error: unknown) {
+      if (sentLine)
+        await sentLine.delete().catch((cleanup: unknown) => logError(bot.logger, guildId, cleanup));
+      throw error;
+    }
   } catch (error: unknown) {
     const closed = await repo.close(bot.clientId, vote.id, 'open', 'cancelled', Date.now());
     if (!closed.ok) logError(bot.logger, guildId, closed.error);
     throw error;
   }
-  await msgReact(message, ['👍'], bot.logger, bot.clientId);
   const bound = await repo.bindMessage(bot.clientId, vote.id, message.id);
   if (!bound.ok) logError(bot.logger, guildId, bound.error);
   scheduleModerationVote(buildModerationVoteDepsFromBot(bot), vote);
