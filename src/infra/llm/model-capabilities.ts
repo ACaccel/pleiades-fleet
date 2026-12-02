@@ -9,8 +9,13 @@
  * is an allowlist, so an id this table has never seen (a model released
  * after this code) gets the basic web-search tool.
  *
- * Sources: Anthropic model documentation, verified 2026-11; API version
- * from the installed `@anthropic-ai/sdk` 1.x.
+ * OpenAI: the gpt-5 family and the o-series are reasoning models that
+ * reject a non-default `temperature` with HTTP 400. Only the older chat
+ * families accept it; the list is an allowlist, so an unknown model is
+ * sent no `temperature` and samples at its default.
+ *
+ * Sources: Anthropic and OpenAI model documentation, verified 2026-11;
+ * API version from the installed `@anthropic-ai/sdk` 1.x.
  */
 
 /**
@@ -43,11 +48,21 @@ export const anthropicWebSearchToolType = (model: string): AnthropicWebSearchToo
     ? 'web_search_20260209'
     : 'web_search_20250305';
 
+/** OpenAI model families that accept a non-default `temperature`. */
+const OPENAI_TEMPERATURE_PREFIXES: readonly string[] = ['gpt-4', 'gpt-3.5', 'chatgpt-4o'];
+
+/** Whether a request to this OpenAI model may carry `temperature`. */
+export const openaiAcceptsTemperature = (model: string): boolean =>
+  OPENAI_TEMPERATURE_PREFIXES.some((prefix) => model.startsWith(prefix));
+
 /**
  * Whether the provider applies the member's temperature setting to this
- * model. Anthropic never does; other providers always send it. `provider`
- * is a plain string because stored settings are not narrowed to
- * `LLMProviderName`.
+ * model. Anthropic never does, OpenAI only for the models above, and the
+ * other providers always send it. `provider` is a plain string because
+ * stored settings are not narrowed to `LLMProviderName`.
  */
-export const modelHonorsTemperature = (provider: string, _model: string): boolean =>
-  provider !== 'anthropic';
+export const modelHonorsTemperature = (provider: string, model: string): boolean => {
+  if (provider === 'anthropic') return false;
+  if (provider === 'openai') return openaiAcceptsTemperature(model);
+  return true;
+};

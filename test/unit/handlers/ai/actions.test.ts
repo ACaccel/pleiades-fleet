@@ -117,6 +117,7 @@ describe('/ai status', () => {
       '**Provider:** `openai`',
       '**Model:** `gpt-5-nano`',
       '**Temperature:** `0.7`',
+      '-# replies:ai_status.temperature_ignored',
       'replies:ai_status.web_search_status:{"value":"replies:ai_settings.toggle_on"}',
       '**System Prompt:**',
       '```',

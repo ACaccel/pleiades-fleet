@@ -115,4 +115,25 @@ describe('OpenAIProvider contract', () => {
     expect(err.context.operation).toBe('OpenAIProvider.chat');
     expect(err.context['input']).toMatchObject({ provider: 'openai', status: 503 });
   });
+
+  it.each([
+    ['gpt-4o', 0.4],
+    ['gpt-5-nano', undefined],
+    ['o4-mini', undefined],
+  ])('sends temperature to %s only when it accepts one', async (model, expected) => {
+    const bodies: Array<{ temperature?: number }> = [];
+    const capture = (body: { temperature?: number }): boolean => {
+      bodies.push(body);
+      return true;
+    };
+    nock(BASE)
+      .post(CHAT_PATH, capture)
+      .reply(200, { choices: [{ message: { content: 'ok' } }] });
+    nock(BASE).post('/v1/responses', capture).reply(200, { output: [], output_text: 'ok' });
+    const provider = buildProvider();
+    const base = settings({ provider: 'openai', model, temperature: 0.4 });
+    await provider.chat([{ role: 'user', content: 'hi' }], base);
+    await provider.chat([{ role: 'user', content: 'hi' }], { ...base, webSearch: true });
+    expect(bodies.map((body) => body.temperature)).toEqual([expected, expected]);
+  });
 });
