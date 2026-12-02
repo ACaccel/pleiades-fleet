@@ -11,7 +11,7 @@ import { pageOfRank } from './format';
 import { buildLeaderboardReply, buildMemberCard } from './view';
 
 /**
- * The MEE6 leaderboard as a paged embed, or one member's level card.
+ * The MEE6 leaderboard as a paged V2 message, or one member's level card.
  * `member` wins over `rank` when both are given, as `/help` documents.
  */
 export default class level_detail extends Command {
@@ -109,6 +109,6 @@ export default class level_detail extends Command {
       name: member?.displayName ?? user.displayName,
       avatarUrl: member?.displayAvatarURL() ?? user.displayAvatarURL(),
     });
-    await interaction.editReply({ embeds: [card], allowedMentions: { parse: [] } });
+    await interaction.editReply(card);
   }
 }

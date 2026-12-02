@@ -5,7 +5,7 @@
  */
 /* eslint-disable import/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MessageFlags, type APIButtonComponentWithCustomId, type APIEmbed } from 'discord.js';
+import { ComponentType, MessageFlags } from 'discord.js';
 
 const { fetchMee6Leaderboard } = vi.hoisted(() => ({ fetchMee6Leaderboard: vi.fn() }));
 vi.mock('../../../../src/handlers/commands/mee6-shared/leaderboard', () => ({
@@ -18,15 +18,9 @@ import {
   buildButtonInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
+import { expectV2Edit } from '../../../helpers/v2-edit';
+import { ofType, texts } from '../../../helpers/v2-message';
 import { board } from '../level_detail/fixtures';
-
-interface SentPage {
-  readonly content?: string;
-  readonly embeds?: ReadonlyArray<{ toJSON: () => APIEmbed }>;
-  readonly components?: ReadonlyArray<{
-    toJSON: () => { components: APIButtonComponentWithCustomId[] };
-  }>;
-}
 
 const press = async (customId: string, pressedBy = 'invoker') => {
   const sink = newInteractionSink();
@@ -37,14 +31,15 @@ const press = async (customId: string, pressedBy = 'invoker') => {
 };
 
 const pageOf = (sink: Awaited<ReturnType<typeof press>>) => {
-  const sent = sink.editReplies[0] as SentPage | undefined;
+  const view = expectV2Edit(sink.editReplies[0] ?? {});
+  const body = texts(view).join('\n');
   return {
-    title: sent?.embeds?.[0]?.toJSON().title,
-    description: sent?.embeds?.[0]?.toJSON().description ?? '',
-    buttons: (sent?.components?.[0]?.toJSON().components ?? []).map((b) => [
-      b.custom_id,
-      b.disabled,
-    ]),
+    title: /## (.*)/u.exec(body)?.[1],
+    description: body,
+    buttons: ofType(view, ComponentType.Button).map((b) => {
+      const button = b as unknown as { custom_id: string; disabled?: boolean };
+      return [button.custom_id, button.disabled ?? false];
+    }),
   };
 };
 
@@ -63,6 +58,7 @@ describe('level_page button', () => {
     expect(page.description).not.toContain('→');
     expect(page.buttons).toEqual([
       ['level_page|invoker|1', false],
+      ['level_page|invoker|0', true],
       ['level_page|invoker|3', false],
     ]);
   });
@@ -74,7 +70,8 @@ describe('level_page button', () => {
 
     expect(page.buttons).toEqual([
       ['level_page|invoker|3', false],
-      ['level_page|invoker|5', true],
+      ['level_page|invoker|0', true],
+      ['level_page|invoker|4', true],
     ]);
   });
 
@@ -87,14 +84,24 @@ describe('level_page button', () => {
     expect(page.description).toContain('#12 **user12**');
   });
 
-  it('clears the controls when the board emptied', async () => {
+  it('replaces the board with a notice when it emptied, never with content', async () => {
     fetchMee6Leaderboard.mockResolvedValue([]);
 
     const sink = await press('level_page|invoker|2');
 
-    expect(sink.editReplies).toEqual([
-      { content: 'replies:level_detail.empty', embeds: [], components: [] },
-    ]);
+    const view = expectV2Edit(sink.editReplies[0] ?? {});
+    expect(texts(view)).toEqual(['replies:level_detail.empty']);
+    expect(ofType(view, ComponentType.Button)).toEqual([]);
+  });
+
+  it('serves a leaderboard still posted as a legacy embed message', async () => {
+    fetchMee6Leaderboard.mockResolvedValue(board(35));
+
+    // The legacy ▶ carried the same `level_page|<invoker>|<page>` ID.
+    const sink = await press('level_page|invoker|3');
+
+    expect(sink.editReplies[0]).toMatchObject({ content: '', embeds: [] });
+    expect(pageOf(sink).title).toBe('replies:level_detail.page_title:{"page":3,"pages":4}');
   });
 
   it('refuses another member privately without touching the board', async () => {

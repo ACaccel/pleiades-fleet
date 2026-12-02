@@ -13,6 +13,7 @@ import { ButtonHandler } from '@button';
 import { bindTranslator } from '../../../core/i18n';
 import { logError } from '@core/logger';
 import { replyForError } from '../../../infra/discord/reply-for-error';
+import { noticeContainer, v2Edit } from '../../../infra/discord/v2';
 import { decodeLevelPageCustomId } from '../../commands/level_detail/custom-id';
 import { buildLeaderboardReply } from '../../commands/level_detail/view';
 import { fetchMee6Leaderboard, type Mee6Player } from '../../commands/mee6-shared/leaderboard';
@@ -55,11 +56,10 @@ export default class level_page extends ButtonHandler {
         return;
       }
       if (leaderboard.length === 0) {
-        await interaction.editReply({
-          content: t('replies:level_detail.empty'),
-          embeds: [],
-          components: [],
-        });
+        // The message is V2 (or converts to it), so the notice replaces the board in place.
+        await interaction.editReply(
+          v2Edit([noticeContainer('info', t('replies:level_detail.empty'))]),
+        );
         return;
       }
       await interaction.editReply(

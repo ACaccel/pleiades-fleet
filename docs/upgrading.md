@@ -217,7 +217,7 @@ Behaviour changes in the remaining commands:
   [`identity.json`](../src/handlers/commands/change_avatar/identity.json) there
   before deploying.
 - **`/level_detail`** drops `left` and `right`. Without options it shows a paged
-  leaderboard embed; `rank` opens the page holding that rank, and `member` shows
+  leaderboard; `rank` opens the page holding that rank, and `member` shows
   one member's level card.
 - **`/giveaway`** limits durations to 1 minute-30 days and draws overdue giveaways
   after a restart instead of discarding them. `/giveaway delete` cancels only your

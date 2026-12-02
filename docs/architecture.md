@@ -231,6 +231,11 @@ still on screen converts on its next press (`v2Edit`).
   panels posted earlier as button rows keep working. At most 25 roles; twelve fit
   one message (3 components per role), the rest follow in further messages.
   The panel never pings (`allowedMentions: { parse: [] }`).
+- `/level_detail` (public): the leaderboard is a container with one section per
+  rank (ten per page, avatar thumbnail beside the text) and ◀ / ▶ buttons; the
+  member card is a container with the avatar and progress. Paging edits the
+  message in place; an emptied board becomes a notice, never an edit with
+  `content`. Leaderboards posted as embeds convert on their next press.
 - `/help` (ephemeral): the overview lists every command by category; the
   category menu (`help_category`) and the `help_page` buttons switch between
   the overview, a category page (one section per command with a details

@@ -7,7 +7,10 @@ import { escapeMarkdown } from 'discord.js';
 import type { BoundTranslate } from '../../../core/i18n';
 import type { Mee6Player } from '../mee6-shared/leaderboard';
 
-/** Players per leaderboard page; ten two-line entries stay far below the embed limit. */
+/**
+ * Players per leaderboard page. Each is a section of three components (section,
+ * text, thumbnail), so ten fill 30 of the 40 a V2 message allows.
+ */
 const PAGE_SIZE = 10;
 
 const BAR_LENGTH = 10;
@@ -64,11 +67,17 @@ const formatEntry = (player: Mee6Player, t: BoundTranslate, highlighted: boolean
   return `${marker}${rankBadge(player.rank)} **${shownName}** · ${level}\n${stats.join(' · ')}`;
 };
 
+interface LeaderboardEntry {
+  readonly text: string;
+  /** MEE6's stored copy of the member's avatar. */
+  readonly avatarUrl: string;
+}
+
 interface LeaderboardPageText {
   /** The page actually shown, after clamping. */
   readonly page: number;
   readonly pages: number;
-  readonly description: string;
+  readonly entries: readonly LeaderboardEntry[];
 }
 
 /** One leaderboard page; `highlightRank` marks the entry a `rank:` jump asked for. */
@@ -80,11 +89,11 @@ export const formatLeaderboardPage = (
 ): LeaderboardPageText => {
   const pages = pageCount(players.length);
   const page = clampPage(requestedPage, pages);
-  const description = players
-    .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-    .map((player) => formatEntry(player, t, player.rank === highlightRank))
-    .join('\n');
-  return { page, pages, description };
+  const entries = players.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((player) => ({
+    text: formatEntry(player, t, player.rank === highlightRank),
+    avatarUrl: player.avatarUrl,
+  }));
+  return { page, pages, entries };
 };
 
 interface CardField {

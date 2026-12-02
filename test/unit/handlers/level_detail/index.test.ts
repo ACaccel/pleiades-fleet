@@ -5,7 +5,7 @@
  */
 /* eslint-disable import/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { APIEmbed, APIButtonComponentWithCustomId } from 'discord.js';
+import { ComponentType } from 'discord.js';
 
 const { fetchMee6Leaderboard } = vi.hoisted(() => ({ fetchMee6Leaderboard: vi.fn() }));
 vi.mock('../../../../src/handlers/commands/mee6-shared/leaderboard', () => ({
@@ -18,6 +18,8 @@ import {
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
+import { expectV2Edit } from '../../../helpers/v2-edit';
+import { ofType, texts } from '../../../helpers/v2-message';
 import { board } from './fixtures';
 
 interface MemberOption {
@@ -28,10 +30,9 @@ interface MemberOption {
 
 interface SentReply {
   readonly content?: string;
-  readonly embeds?: ReadonlyArray<{ toJSON: () => APIEmbed }>;
-  readonly components?: ReadonlyArray<{
-    toJSON: () => { components: APIButtonComponentWithCustomId[] };
-  }>;
+  readonly embeds?: readonly unknown[];
+  readonly components?: readonly unknown[];
+  readonly flags?: unknown;
   readonly allowedMentions?: unknown;
 }
 
@@ -61,29 +62,62 @@ const run = async (options: { rank?: number; member?: MemberOption } = {}) => {
   return sink.editReplies[0] as SentReply;
 };
 
-const embedOf = (reply: SentReply): APIEmbed => {
-  const embed = reply.embeds?.[0]?.toJSON();
-  if (embed === undefined) throw new Error(`no embed: ${String(reply.content)}`);
-  return embed;
-};
+/** The V2 message the command edited in, as its flattened components. */
+const viewOf = (reply: SentReply) => expectV2Edit(reply);
 
-const buttonsOf = (reply: SentReply) => reply.components?.[0]?.toJSON().components ?? [];
+const buttonsOf = (reply: SentReply) =>
+  ofType(viewOf(reply), ComponentType.Button).map(
+    (button) => button as unknown as { custom_id: string; disabled?: boolean },
+  );
 
 afterEach(() => fetchMee6Leaderboard.mockReset());
 
 describe('/level_detail leaderboard', () => {
+  it('shows one section per rank with the member avatar, within the component limit', async () => {
+    fetchMee6Leaderboard.mockResolvedValue(board(25));
+
+    const view = viewOf(await run());
+
+    const sections = ofType(view, ComponentType.Section);
+    expect(sections).toHaveLength(10);
+    expect(
+      sections.map(
+        (section) => (section.accessory as unknown as { media: { url: string } }).media.url,
+      ),
+    ).toEqual(
+      Array.from({ length: 10 }, (_, i) => `https://cdn.discordapp.com/avatars/id${i + 1}/hash`),
+    );
+  });
+
+  it('shows a rank without a usable avatar as plain text', async () => {
+    const players = board(3).map((p) => (p.rank === 2 ? { ...p, avatarUrl: '' } : p));
+    fetchMee6Leaderboard.mockResolvedValue(players);
+
+    const view = viewOf(await run());
+
+    expect(ofType(view, ComponentType.Section)).toHaveLength(2);
+    expect(texts(view).join('\n')).toContain('**user2**');
+  });
+
+  it('omits the buttons when everyone fits one page', async () => {
+    fetchMee6Leaderboard.mockResolvedValue(board(10));
+
+    expect(buttonsOf(await run())).toEqual([]);
+  });
+
   it('shows page one with ◀ disabled and the invoker bound to the buttons', async () => {
     fetchMee6Leaderboard.mockResolvedValue(board(25));
 
     const reply = await run();
 
-    const embed = embedOf(reply);
-    expect(embed.title).toBe('replies:level_detail.page_title:{"page":1,"pages":3}');
-    expect(embed.description).toContain('🥇 **user1**');
-    expect(embed.description).toContain('#10 **user10**');
-    expect(embed.description).not.toContain('user11');
-    expect(embed.footer?.text).toBe('replies:level_detail.footer:{"total":"25"}');
+    const body = texts(viewOf(reply)).join('\n');
+    expect(body).toContain('## replies:level_detail.page_title:{"page":1,"pages":3}');
+    expect(body).toContain('🥇 **user1**');
+    expect(body).toContain('#10 **user10**');
+    expect(body).not.toContain('user11');
+    expect(body).toContain('-# replies:level_detail.footer:{"total":"25"}');
     expect(buttonsOf(reply).map((b) => [b.custom_id, b.disabled])).toEqual([
+      ['level_page|invoker|1', true],
       ['level_page|invoker|0', true],
       ['level_page|invoker|2', false],
     ]);
@@ -95,10 +129,10 @@ describe('/level_detail leaderboard', () => {
 
     const reply = await run({ rank: 23 });
 
-    const embed = embedOf(reply);
-    expect(embed.title).toBe('replies:level_detail.page_title:{"page":3,"pages":3}');
-    expect(embed.description).toContain('→ #23 **__user23__**');
-    expect(buttonsOf(reply).map((b) => b.disabled)).toEqual([false, true]);
+    const body = texts(viewOf(reply)).join('\n');
+    expect(body).toContain('## replies:level_detail.page_title:{"page":3,"pages":3}');
+    expect(body).toContain('→ #23 **__user23__**');
+    expect(buttonsOf(reply).map((b) => b.disabled)).toEqual([false, true, true]);
   });
 
   it('answers out_of_range past the end of the leaderboard', async () => {
@@ -141,23 +175,29 @@ describe('/level_detail member', () => {
       },
     });
 
-    const embed = embedOf(reply);
-    expect(embed.title).toBe('replies:level_detail.card_title:{"name":"Seven"}');
-    expect(embed.thumbnail?.url).toBe('https://cdn.example/server.png');
-    expect(embed.fields?.find((f) => f.name === 'replies:level_detail.card_rank')?.value).toBe(
-      '#7',
+    const view = viewOf(reply);
+    const body = texts(view).join('\n');
+    expect(body).toContain('## replies:level_detail.card_title:{"name":"Seven"}');
+    expect(ofType(view, ComponentType.Thumbnail)[0]?.media?.url).toBe(
+      'https://cdn.example/server.png',
     );
-    expect(reply.components).toBeUndefined();
+    expect(body).toContain('**replies:level_detail.card_rank**: #7');
+    expect(body).toContain('**replies:level_detail.card_progress:{"level":6}**');
+    expect(buttonsOf(reply)).toEqual([]);
     expect(reply.allowedMentions).toEqual({ parse: [] });
   });
 
   it('falls back to the user profile for an uncached member', async () => {
     fetchMee6Leaderboard.mockResolvedValue(board(3));
 
-    const embed = embedOf(await run({ member: { id: 'id2' } }));
+    const view = viewOf(await run({ member: { id: 'id2' } }));
 
-    expect(embed.title).toBe('replies:level_detail.card_title:{"name":"global"}');
-    expect(embed.thumbnail?.url).toBe('https://cdn.example/user.png');
+    expect(texts(view).join('\n')).toContain(
+      '## replies:level_detail.card_title:{"name":"global"}',
+    );
+    expect(ofType(view, ComponentType.Thumbnail)[0]?.media?.url).toBe(
+      'https://cdn.example/user.png',
+    );
   });
 
   it('answers not_ranked without pinging the member', async () => {

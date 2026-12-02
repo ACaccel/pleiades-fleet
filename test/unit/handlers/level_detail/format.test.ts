@@ -68,7 +68,8 @@ describe('formatNumber and rankBadge', () => {
 
 describe('formatLeaderboardPage', () => {
   it('shows ten entries of the requested page', () => {
-    const { page, pages, description } = formatLeaderboardPage(board(25), 2, t);
+    const { page, pages, entries } = formatLeaderboardPage(board(25), 2, t);
+    const description = entries.map((entry) => entry.text).join('\n');
 
     expect({ page, pages }).toEqual({ page: 2, pages: 3 });
     expect(description).toContain('#11 **user11**');
@@ -78,7 +79,8 @@ describe('formatLeaderboardPage', () => {
   });
 
   it('clamps a page past the end of a shrunk board', () => {
-    const { page, pages, description } = formatLeaderboardPage(board(5), 4, t);
+    const { page, pages, entries } = formatLeaderboardPage(board(5), 4, t);
+    const description = entries.map((entry) => entry.text).join('\n');
 
     expect({ page, pages }).toEqual({ page: 1, pages: 1 });
     expect(description).toContain('🥇 **user1**');
@@ -88,7 +90,9 @@ describe('formatLeaderboardPage', () => {
     const players = [
       player(1, { messageCount: 1234, xp: { userXp: 1, levelXp: 4, totalXp: 4936 } }),
     ];
-    const { description } = formatLeaderboardPage(players, 1, t);
+    const description = formatLeaderboardPage(players, 1, t)
+      .entries.map((entry) => entry.text)
+      .join('\n');
 
     expect(description).toBe(
       '🥇 **user1** · replies:level_detail.entry_level:{"level":5}\n' +
@@ -98,21 +102,27 @@ describe('formatLeaderboardPage', () => {
   });
 
   it('omits the average for a player without messages', () => {
-    const { description } = formatLeaderboardPage([player(1, { messageCount: 0 })], 1, t);
+    const description = formatLeaderboardPage([player(1, { messageCount: 0 })], 1, t)
+      .entries.map((entry) => entry.text)
+      .join('\n');
 
     expect(description).not.toContain('entry_average');
     expect(description).not.toContain('Infinity');
   });
 
   it('marks only the highlighted rank', () => {
-    const { description } = formatLeaderboardPage(board(10), 1, t, 4);
+    const description = formatLeaderboardPage(board(10), 1, t, 4)
+      .entries.map((entry) => entry.text)
+      .join('\n');
 
     expect(description).toContain('→ #4 **__user4__**');
     expect(description.match(/→/gu)).toHaveLength(1);
   });
 
   it('escapes markdown in usernames', () => {
-    const { description } = formatLeaderboardPage([player(1, { username: '*bold*' })], 1, t);
+    const description = formatLeaderboardPage([player(1, { username: '*bold*' })], 1, t)
+      .entries.map((entry) => entry.text)
+      .join('\n');
 
     expect(description).toContain('**\\*bold\\***');
   });
