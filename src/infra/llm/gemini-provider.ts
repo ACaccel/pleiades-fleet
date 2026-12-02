@@ -8,6 +8,7 @@
 import { GoogleGenAI, type Content, type GenerateContentConfig } from '@google/genai';
 
 import { emptyResponseError, translateProviderError } from './error-translator';
+import { LLM_MAX_RETRIES, LLM_REQUEST_TIMEOUT_MS } from './request-limits';
 import type { LLMMessage, LLMProvider, LLMResult, LLMSettings } from './types';
 
 const OPERATION = 'GeminiProvider.chat';
@@ -18,9 +19,16 @@ export class GeminiProvider implements LLMProvider {
   private readonly client: GoogleGenAI;
 
   public constructor(apiKey?: string, client?: GoogleGenAI) {
-    // One attempt, as before: the SDK otherwise retries up to five times.
+    // The SDK applies the timeout to each attempt by aborting it.
     this.client =
-      client ?? new GoogleGenAI({ apiKey, httpOptions: { retryOptions: { attempts: 1 } } });
+      client ??
+      new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          timeout: LLM_REQUEST_TIMEOUT_MS,
+          retryOptions: { attempts: LLM_MAX_RETRIES + 1 },
+        },
+      });
   }
 
   public async chat(messages: readonly LLMMessage[], settings: LLMSettings): Promise<LLMResult> {

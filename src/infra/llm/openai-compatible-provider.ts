@@ -18,6 +18,7 @@
 import OpenAI from 'openai';
 
 import { emptyResponseError, translateProviderError } from './error-translator';
+import { LLM_MAX_RETRIES, LLM_REQUEST_TIMEOUT_MS } from './request-limits';
 import type { LLMMessage, LLMProvider, LLMProviderName, LLMResult, LLMSettings } from './types';
 
 export interface OpenAICompatibleSpec {
@@ -44,7 +45,14 @@ export abstract class OpenAICompatibleProvider implements LLMProvider {
     // arrives from the typed `Env` via the composition root; the
     // registry's missing-key gate at `resolve()` runs first so a
     // missing value never reaches this constructor in production.
-    this.client = client ?? new OpenAI({ apiKey, baseURL: spec.baseURL });
+    this.client =
+      client ??
+      new OpenAI({
+        apiKey,
+        baseURL: spec.baseURL,
+        timeout: LLM_REQUEST_TIMEOUT_MS,
+        maxRetries: LLM_MAX_RETRIES,
+      });
     this.spec = spec;
   }
 

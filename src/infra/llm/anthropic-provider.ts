@@ -13,6 +13,7 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import { emptyResponseError, translateProviderError } from './error-translator';
 import { anthropicWebSearchToolType } from './model-capabilities';
+import { LLM_MAX_RETRIES, LLM_REQUEST_TIMEOUT_MS } from './request-limits';
 import type { LLMMessage, LLMProvider, LLMResult, LLMSettings } from './types';
 
 const OPERATION = 'AnthropicProvider.chat';
@@ -24,7 +25,9 @@ export class AnthropicProvider implements LLMProvider {
   private readonly client: Anthropic;
 
   public constructor(apiKey?: string, client?: Anthropic) {
-    this.client = client ?? new Anthropic({ apiKey });
+    this.client =
+      client ??
+      new Anthropic({ apiKey, timeout: LLM_REQUEST_TIMEOUT_MS, maxRetries: LLM_MAX_RETRIES });
   }
 
   public async chat(messages: readonly LLMMessage[], settings: LLMSettings): Promise<LLMResult> {
