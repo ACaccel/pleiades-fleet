@@ -32,10 +32,12 @@
     "rate_limited": "You have reached your usage limit; try again {{at}}."
   },
   "menu_get_avatar": {
-    "avatar_url_field": "Profile avatar URL",
     "failed": "Hmm... I couldn't grab this user's avatar. Give it another try later! (error code: {{traceId}})",
     "title": "{{user}}'s avatar",
-    "server_avatar_field": "Server avatar URL"
+    "server_avatar": "Server avatar",
+    "global_avatar": "Profile avatar",
+    "open_server": "Open server avatar",
+    "open_global": "Open profile avatar"
   },
   "menu_get_sticker": {
     "not_found": "This message has no sticker or custom emoji.",

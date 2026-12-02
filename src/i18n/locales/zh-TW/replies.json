@@ -32,10 +32,12 @@
     "rate_limited": "你已達到使用上限,{{at}}可以再試"
   },
   "menu_get_avatar": {
-    "avatar_url_field": "個人頭像連結",
     "failed": "唔...抓不到這位的頭像耶,稍後再試一次看看吧!(錯誤代碼:{{traceId}})",
     "title": "{{user}} 的頭像",
-    "server_avatar_field": "伺服器頭像連結"
+    "server_avatar": "伺服器頭像",
+    "global_avatar": "個人頭像",
+    "open_server": "開啟伺服器頭像",
+    "open_global": "開啟個人頭像"
   },
   "menu_get_sticker": {
     "not_found": "這則訊息沒有貼圖或自訂表情",

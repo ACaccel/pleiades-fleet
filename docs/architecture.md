@@ -175,7 +175,8 @@ titles, text and buttons must also communicate the state.
 | `error`       | `#ED4245` | Failed operations                                          |
 | `celebration` | `#9B59B6` | Activity and giveaway announcements                        |
 
-The avatar context menu uses `info`, as does the sticker menu's Components V2 card. Archive renderers map their
+The avatar and sticker context menus' Components V2 cards use `info`; the avatar card opens
+each image at full size through link buttons. Archive renderers map their
 existing state rules through `ARCHIVE_COLORS`; a full backup's `partial` result is
 an error, while a periodic pass's `partial` result is a warning.
 Social cards retain source identity through `SOCIAL_COLORS` (X `#1D9BF0`, Facebook

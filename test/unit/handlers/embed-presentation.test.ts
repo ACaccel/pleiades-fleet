@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EmbedBuilder } from 'discord.js';
+import { ComponentType } from 'discord.js';
 
 import MenuGetAvatar from '../../../src/handlers/commands/menu_get_avatar';
 import { dashboardReply } from '../../../src/handlers/commands/traffic-shared/reply';
@@ -8,6 +8,7 @@ import {
   buildUserContextMenuInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
+import { ofType, topLevel } from '../../helpers/v2-message';
 
 describe('embed presentation', () => {
   it('uses the information accent for the avatar context menu', async () => {
@@ -21,12 +22,12 @@ describe('embed presentation', () => {
 
     await new MenuGetAvatar().execute(menu, bot);
 
-    const embed = sink.editReplies[0]?.embeds?.[0] as EmbedBuilder;
+    const components = topLevel(sink.editReplies[0] ?? {});
+    expect(components[0]?.accent_color).toBe(0x5865f2);
     // The builder appends the requested size, so the largest one is asked for.
-    expect(embed.toJSON()).toMatchObject({
-      color: 0x5865f2,
-      image: { url: `${avatarUrl}?size=4096` },
-    });
+    expect(ofType(components, ComponentType.MediaGallery)[0]?.items?.[0]?.media.url).toBe(
+      `${avatarUrl}?size=4096`,
+    );
   });
 
   it('uses the same information accent on both traffic dashboard pages', () => {
