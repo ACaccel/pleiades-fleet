@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChannelType, PermissionFlagsBits } from 'discord.js';
+import { ChannelType, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import ClaimCommand from '../../../src/handlers/commands/thread_claim/action';
 import ClaimButton from '../../../src/handlers/buttons/thread_claim';
 import { buildThreadClaimCard } from '../../../src/handlers/thread-claim-view';
+import { V2_MAX_TEXT_LENGTH, v2Message } from '../../../src/infra/discord/v2';
+import { v2Accent, v2Buttons, v2Text } from '../../fixtures/v2-card';
 import type { ThreadClaim } from '../../../src/persistence/repositories/thread-moderation.repo';
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
@@ -11,6 +13,14 @@ import {
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
+
+/** Failed delivery leaves each sent card showing the failure, with both buttons disabled. */
+const expectDeliveryFailedCard = (edit: ReturnType<typeof vi.fn>): void => {
+  const card = edit.mock.calls.at(-1)?.[0] as Parameters<typeof v2Text>[0];
+  expect(card).toMatchObject({ content: '', flags: MessageFlags.IsComponentsV2 });
+  expect(v2Text(card)).toContain('replies:thread_moderation.claim_status_delivery_failed');
+  expect(v2Buttons(card).every((button) => button.disabled)).toBe(true);
+};
 
 const BOT = '100000000000000001';
 const GUILD = '100000000000000002';
@@ -165,23 +175,22 @@ describe('thread claim card status', () => {
     'renders %s with expiry offset %i and enabled=%s',
     (status, expiryOffset, enabled, displayedStatus, color, disabled) => {
       const f = build();
-      const card = buildThreadClaimCard(
-        f.bot,
-        GUILD,
-        THREAD,
-        { ...f.claim, status, expires_at: NOW + expiryOffset },
-        enabled,
-      );
-      const embed = card.embeds[0]!.toJSON();
-      expect(embed.color).toBe(color);
-      expect(embed.fields).toContainEqual({
-        name: 'replies:thread_moderation.claim_status',
-        value: `replies:thread_moderation.claim_status_${displayedStatus}`,
-      });
-      expect(card.components[0]!.toJSON().components.map((button) => button.disabled)).toEqual([
-        disabled,
-        disabled,
+      const card = v2Message([
+        buildThreadClaimCard(
+          f.bot,
+          GUILD,
+          THREAD,
+          { ...f.claim, status, expires_at: NOW + expiryOffset },
+          enabled,
+        ),
       ]);
+      expect(v2Accent(card)).toBe(color);
+      expect(v2Text(card)).toContain(
+        `**replies:thread_moderation.claim_status** replies:thread_moderation.claim_status_${displayedStatus}`,
+      );
+      // Approve and Reject sit inside the one container.
+      expect(card.components).toHaveLength(1);
+      expect(v2Buttons(card).map((button) => button.disabled)).toEqual([disabled, disabled]);
     },
   );
 });
@@ -191,11 +200,14 @@ describe('thread_claim submission', () => {
     const f = build();
     const reason = '*'.repeat(1000);
     Object.assign(f.command.options, { getString: () => reason });
-    const card = buildThreadClaimCard(f.bot, GUILD, THREAD, { ...f.claim, reason }, false);
-    expect(() => card.embeds[0]!.toJSON()).not.toThrow();
-    expect(card.embeds[0]!.toJSON().description!.replaceAll('\\', '')).toContain(reason);
-    expect(card.embeds[0]!.toJSON().description!.length).toBeGreaterThan(1024);
-    expect(card.embeds[0]!.toJSON().description!.length).toBeLessThanOrEqual(4096);
+    const card = v2Message([
+      buildThreadClaimCard(f.bot, GUILD, THREAD, { ...f.claim, reason }, false),
+    ]);
+    expect(() => card.components[0]!.toJSON()).not.toThrow();
+    const text = v2Text(card);
+    expect(text.replaceAll('\\', '')).toContain(reason);
+    expect(text.length).toBeGreaterThan(1024);
+    expect(text.length).toBeLessThanOrEqual(V2_MAX_TEXT_LENGTH);
     await f.execute();
     expectReply(f.commandSink, 'claim_submitted');
   });
@@ -204,22 +216,20 @@ describe('thread_claim submission', () => {
     const f = build();
     Object.defineProperty(f.bot, 'adminIds', { value: [ADMIN, OTHER_ADMIN, ADMIN] });
     f.send.mockImplementation(async (card) => {
-      expect(
-        card.components[0]
-          .toJSON()
-          .components.every((button: { disabled: boolean }) => button.disabled),
-      ).toBe(true);
+      expect(card).toMatchObject({
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+      expect(card).not.toHaveProperty('content');
+      expect(v2Buttons(card).every((button) => button.disabled)).toBe(true);
       expect(f.repo.bindClaimNotices).not.toHaveBeenCalled();
       return f.message;
     });
     f.message.edit.mockImplementation(async (card) => {
       expect(f.repo.bindClaimNotices).toHaveBeenCalledOnce();
       expect(f.repo.completeClaimDelivery).not.toHaveBeenCalled();
-      expect(
-        card.components[0]
-          .toJSON()
-          .components.every((button: { disabled: boolean }) => !button.disabled),
-      ).toBe(true);
+      expect(card).toMatchObject({ content: '', flags: MessageFlags.IsComponentsV2 });
+      expect(v2Buttons(card).every((button) => !button.disabled)).toBe(true);
     });
     f.repo.completeClaimDelivery.mockImplementation(async () => {
       expect(f.message.edit).toHaveBeenCalledTimes(2);
@@ -265,7 +275,7 @@ describe('thread_claim submission', () => {
       await f.execute();
       expectReply(f.commandSink, 'claim_delivery_failed');
       expect(f.repo.failClaimDelivery).toHaveBeenCalledWith(BOT, THREAD, expect.any(String));
-      if (stage !== 'closed') expect(f.message.edit).toHaveBeenLastCalledWith({ components: [] });
+      if (stage !== 'closed') expectDeliveryFailedCard(f.message.edit);
     },
   );
 
@@ -291,7 +301,7 @@ describe('thread_claim submission', () => {
       await f.execute();
       expect(f.repo.completeClaimDelivery).toHaveBeenCalledOnce();
       expect(f.repo.failClaimDelivery).toHaveBeenCalledWith(BOT, THREAD, expect.any(String));
-      expect(f.message.edit).toHaveBeenLastCalledWith({ components: [] });
+      expectDeliveryFailedCard(f.message.edit);
       expect(f.commandSink.editReplies.at(-1)).toEqual(
         expect.objectContaining({
           content: `replies:thread_moderation.${scenario === 'expired' ? 'claim_delivery_failed' : 'claim_failed'}`,
@@ -398,23 +408,14 @@ describe('thread_claim DM review', () => {
     expect(f.repo.decideClaim).toHaveBeenCalledOnce();
     expectReply(f.buttonSink, 'claim_approved');
     const card = f.message.edit.mock.calls[0]![0];
-    expect(card.embeds[0].toJSON().fields).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          name: 'replies:thread_moderation.claim_status',
-          value: 'replies:thread_moderation.claim_status_approved',
-        }),
-        expect.objectContaining({
-          name: 'replies:thread_moderation.claim_reviewer',
-          value: `<@${ADMIN}>`,
-        }),
-      ]),
+    // The edit converts a card delivered as an embed before the V2 layout.
+    expect(card).toMatchObject({ content: '', embeds: [], flags: MessageFlags.IsComponentsV2 });
+    const text = v2Text(card);
+    expect(text).toContain(
+      '**replies:thread_moderation.claim_status** replies:thread_moderation.claim_status_approved',
     );
-    expect(
-      card.components[0]
-        .toJSON()
-        .components.every((button: { disabled: boolean }) => button.disabled),
-    ).toBe(true);
+    expect(text).toContain(`**replies:thread_moderation.claim_reviewer** <@${ADMIN}>`);
+    expect(v2Buttons(card).every((button) => button.disabled)).toBe(true);
   });
 
   it('loads durable state in a new handler and atomically approves the exact bound request', async () => {

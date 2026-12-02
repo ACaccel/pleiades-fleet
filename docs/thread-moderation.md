@@ -146,12 +146,15 @@ characters. Existing owners, admins and delegates do not need to apply. This is
 an administrator-reviewed grant, not proof that two accounts have the same owner,
 and does not change Discord's `ownerId` or grant access to other threads.
 
-Every distinct user in this bot's `config.admin` receives a DM review card with
-the thread link, original owner, applicant, reason and **Approve / Reject**
-buttons. No separate review channel is needed. Cards start disabled until their
+Every distinct user in this bot's `config.admin` receives a DM review card, a
+Components V2 container with the thread link, reason, status, applicant, original
+owner, expiry and request time, and **Approve / Reject** buttons inside it. No
+separate review channel is needed. Cards delivered as embeds before this layout
+switch to it when they are next edited. Cards start disabled until their
 recipient/channel/message bindings are saved. At least one usable card must be
 delivered before the bot reports successful submission. Total delivery failure
-closes the request and lets the applicant retry after one minute.
+closes the request, leaves every sent card showing the failed status with its
+buttons disabled, and lets the applicant retry after one minute.
 Review cards follow the shared [presentation color rules](architecture.md#discord-presentation-colors):
 pending is yellow, approved is green, rejected or expired is gray, and delivery
 failure is red. The card's text and buttons also identify its state.

@@ -1131,6 +1131,7 @@
     "claim_status": "Status",
     "claim_expires": "Expires",
     "claim_reviewer": "Reviewed by",
+    "claim_requested": "Requested {{time}}",
     "claim_status_pending": "Awaiting review",
     "claim_status_approved": "Approved",
     "claim_status_rejected": "Rejected or cancelled",

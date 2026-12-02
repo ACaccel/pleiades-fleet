@@ -4,6 +4,7 @@ import type { BaseBot } from '@bot';
 import { unwrap } from '@core/result';
 import { logError } from '@core/logger';
 import { ancestorChannelIdsOf } from '../../../infra/discord';
+import { v2Edit } from '../../../infra/discord/v2';
 import type { ThreadClaim } from '../../../persistence/repositories/thread-moderation.repo';
 import { ButtonHandler } from '../button-handler';
 import { buildThreadClaimCard, notifyClaimApplicant } from '../../thread-claim-view';
@@ -114,7 +115,9 @@ export default class thread_claim extends ButtonHandler {
             if (channel.id !== notice.channel_id)
               throw new Error('Thread claim DM binding changed');
             const message = await channel.messages.fetch(notice.message_id);
-            await message.edit(buildThreadClaimCard(bot, guildId, threadId, updated, false));
+            await message.edit(
+              v2Edit([buildThreadClaimCard(bot, guildId, threadId, updated, false)]),
+            );
           }),
         );
         for (const result of changes)

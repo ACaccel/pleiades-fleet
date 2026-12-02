@@ -1131,6 +1131,7 @@
     "claim_status": "狀態",
     "claim_expires": "有效期限",
     "claim_reviewer": "審核管理員",
+    "claim_requested": "申請時間：{{time}}",
     "claim_status_pending": "待審核",
     "claim_status_approved": "已核准",
     "claim_status_rejected": "已拒絕或取消",

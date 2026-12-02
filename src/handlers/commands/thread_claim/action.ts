@@ -8,6 +8,7 @@ import { Command } from '../command';
 import type { ThreadClaim } from '../../../persistence/repositories/thread-moderation.repo';
 import { canManageThread } from '../../thread-moderation-access';
 import { buildThreadClaimCard } from '../../thread-claim-view';
+import { v2Edit, v2Message } from '../../../infra/discord/v2';
 import {
   assertThreadApplicant,
   requireThreadRepo,
@@ -68,7 +69,7 @@ export default class thread_claim extends Command {
           admins.map(async (adminId) => {
             const admin = await bot.client.users.fetch(adminId);
             const message = await admin.send(
-              buildThreadClaimCard(bot, thread.guildId, thread.id, claim, false),
+              v2Message([buildThreadClaimCard(bot, thread.guildId, thread.id, claim, false)]),
             );
             return { adminId, message };
           }),
@@ -89,7 +90,9 @@ export default class thread_claim extends Command {
         const enabled = await Promise.allSettled(
           messages.map(({ message }) =>
             message.edit(
-              buildThreadClaimCard(bot, thread.guildId, thread.id, { ...claim, notices }, true),
+              v2Edit([
+                buildThreadClaimCard(bot, thread.guildId, thread.id, { ...claim, notices }, true),
+              ]),
             ),
           ),
         );
@@ -108,8 +111,16 @@ export default class thread_claim extends Command {
         } catch (failure) {
           logError(bot.logger, thread.guildId, failure);
         }
-        // Disabled initial cards cannot authorize an unbound or failed delivery.
-        await Promise.allSettled(messages.map(({ message }) => message.edit({ components: [] })));
+        // Disabled cards cannot authorize an unbound or failed delivery; a V2
+        // message cannot be emptied, so each shows the failure instead.
+        const failed: ThreadClaim = { ...claim, status: 'delivery_failed' };
+        await Promise.allSettled(
+          messages.map(({ message }) =>
+            message.edit(
+              v2Edit([buildThreadClaimCard(bot, thread.guildId, thread.id, failed, false)]),
+            ),
+          ),
+        );
         throw error;
       }
       await interaction.editReply({

@@ -1,15 +1,10 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  EmbedBuilder,
-  escapeMarkdown,
-} from 'discord.js';
+import { ButtonBuilder, ButtonStyle, ContainerBuilder, escapeMarkdown } from 'discord.js';
 import type { ThreadChannel } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { logError } from '@core/logger';
 import type { ThreadClaim } from '../persistence/repositories/thread-moderation.repo';
 import { EMBED_COLORS } from '../infra/discord/presentation-colors';
+import { buttonRow, divider, textBlock } from '../infra/discord/v2';
 
 const CLAIM_COLORS: Readonly<Record<ThreadClaim['status'] | 'expired', number>> = {
   pending: EMBED_COLORS.warning,
@@ -19,51 +14,61 @@ const CLAIM_COLORS: Readonly<Record<ThreadClaim['status'] | 'expired', number>> 
   expired: EMBED_COLORS.neutral,
 };
 
-interface ThreadClaimCard {
-  embeds: EmbedBuilder[];
-  components: ActionRowBuilder<ButtonBuilder>[];
-  allowedMentions: { parse: never[] };
-}
+const discordTime = (at: number, style: 'f' | 'R'): string =>
+  `<t:${Math.floor(at / 1000)}:${style}>`;
 
+/**
+ * The DM review card for a thread management request, as a Components V2
+ * container with Approve / Reject inside it. Send it with `v2Message` and
+ * edit it with `v2Edit`, which also converts a card delivered as an embed
+ * before the V2 layout; its mentions never ping.
+ */
 export const buildThreadClaimCard = (
   bot: BaseBot,
   guildId: string,
   threadId: string,
   claim: ThreadClaim,
   enabled: boolean,
-): ThreadClaimCard => {
+): ContainerBuilder => {
   const t = (key: string) => bot.translator?.t(`replies:thread_moderation.${key}`) ?? '';
   const expired = claim.expires_at <= Date.now();
   const pending = claim.status === 'pending' && !expired;
   const status = expired && claim.status === 'pending' ? 'expired' : claim.status;
-  const embed = new EmbedBuilder()
-    .setColor(CLAIM_COLORS[status])
-    .setTitle(t('claim_title'))
-    .setDescription(
-      `https://discord.com/channels/${guildId}/${threadId}\n\n${t('claim_reason')}\n${escapeMarkdown(claim.reason)}`,
+  const facts = [
+    `**${t('claim_status')}** ${t(`claim_status_${status}`)}`,
+    `**${t('claim_applicant')}** <@${claim.applicant_id}> (\`${claim.applicant_id}\`)`,
+    `**${t('claim_owner')}** <@${claim.owner_id}> (\`${claim.owner_id}\`)`,
+    `**${t('claim_expires')}** ${discordTime(claim.expires_at, 'f')} (${discordTime(claim.expires_at, 'R')})`,
+    ...(claim.reviewed_by ? [`**${t('claim_reviewer')}** <@${claim.reviewed_by}>`] : []),
+  ];
+  return new ContainerBuilder()
+    .setAccentColor(CLAIM_COLORS[status])
+    .addTextDisplayComponents(
+      textBlock(`### ${t('claim_title')}`, `https://discord.com/channels/${guildId}/${threadId}`),
     )
-    .addFields(
-      { name: t('claim_applicant'), value: `<@${claim.applicant_id}> (\`${claim.applicant_id}\`)` },
-      { name: t('claim_owner'), value: `<@${claim.owner_id}> (\`${claim.owner_id}\`)` },
-      { name: t('claim_status'), value: t(`claim_status_${status}`) },
-      { name: t('claim_expires'), value: `<t:${Math.floor(claim.expires_at / 1000)}:f>` },
+    .addSeparatorComponents(divider())
+    .addTextDisplayComponents(textBlock(`**${t('claim_reason')}**`, escapeMarkdown(claim.reason)))
+    .addSeparatorComponents(divider())
+    .addTextDisplayComponents(textBlock(...facts))
+    .addActionRowComponents(
+      buttonRow(
+        new ButtonBuilder()
+          .setCustomId(`thread_claim|approve|${guildId}|${threadId}|${claim.id}`)
+          .setLabel(t('claim_approve'))
+          .setStyle(ButtonStyle.Success)
+          .setDisabled(!enabled || !pending),
+        new ButtonBuilder()
+          .setCustomId(`thread_claim|reject|${guildId}|${threadId}|${claim.id}`)
+          .setLabel(t('claim_reject'))
+          .setStyle(ButtonStyle.Danger)
+          .setDisabled(!enabled || !pending),
+      ),
     )
-    .setTimestamp(claim.requested_at);
-  if (claim.reviewed_by)
-    embed.addFields({ name: t('claim_reviewer'), value: `<@${claim.reviewed_by}>` });
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`thread_claim|approve|${guildId}|${threadId}|${claim.id}`)
-      .setLabel(t('claim_approve'))
-      .setStyle(ButtonStyle.Success)
-      .setDisabled(!enabled || !pending),
-    new ButtonBuilder()
-      .setCustomId(`thread_claim|reject|${guildId}|${threadId}|${claim.id}`)
-      .setLabel(t('claim_reject'))
-      .setStyle(ButtonStyle.Danger)
-      .setDisabled(!enabled || !pending),
-  );
-  return { embeds: [embed], components: [row], allowedMentions: { parse: [] } };
+    .addTextDisplayComponents(
+      textBlock(
+        `-# ${bot.translator?.t('replies:thread_moderation.claim_requested', { time: discordTime(claim.requested_at, 'f') }) ?? ''}`,
+      ),
+    );
 };
 
 /** Best-effort: a committed decision stands even if the applicant cannot be reached. */
