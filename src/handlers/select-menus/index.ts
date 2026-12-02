@@ -1,7 +1,7 @@
 import { ComponentType, MessageFlags } from 'discord.js';
 import type { BaseBot } from '@bot';
 
-import { createCustomIdDispatcher, createHandlerRegistrar, type HandlerBarrelSpec } from 'handlers';
+import { createCustomIdDispatcher, createHandlerRegistrar, type HandlerBarrelSpec } from '..';
 // `./ssm-handler` is imported BEFORE `./registry.generated` so the
 // abstract class is on `module.exports` by the time the generated
 // registry pulls in handler subclasses. See `ssm-handler.ts`.

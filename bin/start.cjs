@@ -62,9 +62,11 @@ const tsconfig = require('tsconfig-paths').loadConfig(root);
 if (tsconfig.resultType !== 'success') {
   fail(`cannot read tsconfig paths: ${tsconfig.message}`);
 }
+// Only the declared aliases resolve; bare specifiers stay package imports.
 require('tsconfig-paths').register({
   baseUrl: tsconfig.absoluteBaseUrl,
   paths: tsconfig.paths,
+  addMatchAll: false,
 });
 
 if (check) {

@@ -1,7 +1,7 @@
 import type { ModalSubmitInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 
-import { createCustomIdDispatcher, createHandlerRegistrar, type HandlerBarrelSpec } from 'handlers';
+import { createCustomIdDispatcher, createHandlerRegistrar, type HandlerBarrelSpec } from '..';
 // `./modal-handler` is imported BEFORE `./registry.generated` so the
 // abstract class is on `module.exports` by the time the generated
 // registry pulls in handler subclasses. See `modal-handler.ts`.

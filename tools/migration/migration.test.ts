@@ -320,6 +320,10 @@ describe('simplified CLI failures', () => {
       process.execPath,
       [
         path.join(project, 'node_modules/typescript/bin/tsc'),
+        // Check only the listed files, at the non-strict level they are written to.
+        '--ignoreConfig',
+        '--strict',
+        'false',
         '--noEmit',
         '--allowJs',
         '--checkJs',
