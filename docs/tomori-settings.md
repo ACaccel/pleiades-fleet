@@ -221,8 +221,8 @@ posted, the line is deleted and no poll starts.
   reads do not authorize punishment. The result, the valid counts and the
   reason a pass was not enforced replace the rule on the same card and the
   buttons are disabled; a deleted card gets a new one without buttons.
-- **Cancel.** The initiator, configured bot admins and members with **Moderate
-  Members** can cancel an open poll; the card names who cancelled.
+- **Cancel.** The initiator and configured bot admins can cancel an open poll;
+  the card names who cancelled.
 
 Existing polls retain their starting parameters; disabling the feature or
 changing its voter-role policy cancels pending punishment. Targets must remain

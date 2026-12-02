@@ -185,7 +185,7 @@
     "ballot_stale": "This vote no longer exists.",
     "ballot_closed": "This vote has ended.",
     "ballot_not_eligible": "You are not eligible to vote in this vote.",
-    "cancel_forbidden": "Only the member who started the vote, a bot admin or a member who can time out members can cancel it.",
+    "cancel_forbidden": "Only the member who started the vote or a bot admin can cancel it.",
     "ballot_cast_yes": "You voted yes. Press it again to withdraw.",
     "ballot_cast_no": "You voted no. Press it again to withdraw.",
     "ballot_retracted": "Your vote was withdrawn.",

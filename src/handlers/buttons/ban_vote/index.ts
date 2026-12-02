@@ -1,4 +1,4 @@
-import { GuildMember, MessageFlags, PermissionFlagsBits, type ButtonInteraction } from 'discord.js';
+import { GuildMember, MessageFlags, type ButtonInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { unwrap } from '@core/result';
 import { replyForError } from '../../../infra/discord/reply-for-error';
@@ -48,11 +48,7 @@ export default class ban_vote extends ButtonHandler {
       }
       const userId = interaction.user.id;
       if (action === 'cancel') {
-        const allowed =
-          userId === vote.initiatorId ||
-          bot.isAdmin(userId) ||
-          interaction.memberPermissions?.has(PermissionFlagsBits.ModerateMembers) === true;
-        if (!allowed) {
+        if (userId !== vote.initiatorId && !bot.isAdmin(userId)) {
           await respond('cancel_forbidden');
           return;
         }

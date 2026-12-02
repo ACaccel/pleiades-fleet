@@ -162,7 +162,6 @@ describe('/ban_user ballot buttons', () => {
   it.each([
     ['the initiator', INITIATOR, undefined],
     ['a bot admin', 'admin', undefined],
-    ['a member who can time members out', VOTER, [PermissionFlagsBits.ModerateMembers]],
   ] as const)('lets %s cancel and names them on the card', async (_who, userId, permissions) => {
     const h = harness();
     h.votes.seed(openVote({ ballots: { [VOTER]: 'yes' } }));
@@ -182,6 +181,11 @@ describe('/ban_user ballot buttons', () => {
     expect((await h.press('cancel', VOTER)).replies.at(-1)?.content).toBe(
       'replies:ban_user.cancel_forbidden',
     );
+    expect(
+      (
+        await h.press('cancel', VOTER, { permissions: [PermissionFlagsBits.ModerateMembers] })
+      ).replies.at(-1)?.content,
+    ).toBe('replies:ban_user.cancel_forbidden');
     h.votes.seed(openVote({ status: 'passed' }));
     expect((await h.press('cancel', INITIATOR)).replies.at(-1)?.content).toBe(
       'replies:ban_user.ballot_closed',

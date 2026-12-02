@@ -185,7 +185,7 @@
     "ballot_stale": "這場投票已不存在。",
     "ballot_closed": "這場投票已經結束。",
     "ballot_not_eligible": "你不符合這場投票的投票資格。",
-    "cancel_forbidden": "只有發起人、bot 管理員或有「禁言成員」權限的成員可以取消投票。",
+    "cancel_forbidden": "只有發起人或 bot 管理員可以取消投票。",
     "ballot_cast_yes": "你投了同意票，再按一次可以撤回。",
     "ballot_cast_no": "你投了反對票，再按一次可以撤回。",
     "ballot_retracted": "已撤回你的票。",
