@@ -1,0 +1,85 @@
+{
+  "owners": [
+    {
+      "paths": ["src/handlers/**"],
+      "docs": ["src/handlers/AGENTS.md", "README.md"]
+    },
+    {
+      "paths": ["src/infra/discord/**"],
+      "docs": ["src/infra/discord/AGENTS.md"]
+    },
+    {
+      "paths": ["src/infra/link-preview/**", "src/infra/social-feed/**"],
+      "docs": ["src/infra/link-preview/AGENTS.md", "docs/configuration.md"]
+    },
+    {
+      "paths": [
+        "src/plugins/message-backup/**",
+        "src/application/archive/**",
+        "src/infra/archive/**",
+        "src/core/archive/**"
+      ],
+      "docs": ["src/plugins/message-backup/AGENTS.md", "docs/guides/message-archive.md"]
+    },
+    {
+      "paths": ["src/plugins/**"],
+      "docs": ["src/plugins/AGENTS.md"]
+    },
+    {
+      "paths": ["src/persistence/**"],
+      "docs": ["src/persistence/AGENTS.md"]
+    },
+    {
+      "paths": ["src/application/guild-settings/**", "src/bot/guild-settings.ts"],
+      "docs": ["docs/guides/settings.md", "src/application/guild-settings/AGENTS.md"]
+    },
+    {
+      "paths": ["src/application/announcement/**", "src/plugins/announcement/**"],
+      "docs": ["docs/guides/announcements.md"]
+    },
+    {
+      "paths": [
+        "src/application/moderation-vote/**",
+        "src/bot/thread-moderation.ts",
+        "src/bot/thread-message-source.ts",
+        "src/handlers/commands/thread*/**",
+        "src/handlers/commands/thread-moderation.ts",
+        "src/persistence/**/thread-*"
+      ],
+      "docs": ["docs/guides/thread-moderation.md", "docs/guides/settings.md"]
+    },
+    {
+      "paths": ["src/handlers/commands/gay/**", "src/persistence/**/gay-*"],
+      "docs": ["docs/guides/fun-readings.md"]
+    },
+    {
+      "paths": [
+        "src/core/config/env.ts",
+        "src/**/config.ts",
+        "src/bot/*/config.example.json",
+        "src/bot/index.ts"
+      ],
+      "docs": ["docs/configuration.md"]
+    },
+    {
+      "paths": ["src/core/**", "src/bot/**"],
+      "docs": ["docs/architecture.md"]
+    },
+    {
+      "paths": ["package.json", "scripts/**", "bin/**", ".githooks/**", ".github/workflows/**"],
+      "docs": ["docs/ops/local-setup.md", "docs/ops/deploy.md", "AGENTS.md"]
+    },
+    {
+      "paths": ["tools/migration/**"],
+      "docs": ["tools/migration/README.md"]
+    },
+    {
+      "paths": ["tools/archive-benchmark/**"],
+      "docs": ["tools/archive-benchmark/README.md"]
+    },
+    {
+      "paths": ["tools/earthquake-alert/**"],
+      "docs": ["tools/earthquake-alert/windows/README.md"]
+    }
+  ]
+}

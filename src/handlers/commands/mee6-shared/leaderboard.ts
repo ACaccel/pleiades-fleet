@@ -2,11 +2,13 @@
  * Cached MEE6 leaderboard reads shared by `/level_detail` and the level
  * role sync.
  *
- * MEE6 has no public API: `mee6-levels-api` calls the undocumented
- * endpoint behind its web leaderboard, which works only while the
- * guild's leaderboard is public and temporarily bans clients that poll
- * too often. Each read fetches the top 1000 players, so one cached
- * result serves every command in the window.
+ * MEE6 has no documented API: this depends on the undocumented public
+ * leaderboard endpoint behind its web page, reached through
+ * `mee6-levels-api`. It works only while the guild's leaderboard is
+ * public, MEE6 temporarily bans clients that poll too often, and it may
+ * break without notice. Each read fetches the top 1000 players and is
+ * cached per guild for five minutes, so one result serves every command
+ * (`/level_detail` paging and `/role sync`) in the window.
  */
 import Mee6LevelsApi from 'mee6-levels-api';
 

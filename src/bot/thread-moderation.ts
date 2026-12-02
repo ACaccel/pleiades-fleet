@@ -32,7 +32,19 @@ interface Dependencies {
   readonly now?: () => number;
 }
 
-/** Gate before event fan-out so no reply races with message deletion. */
+/**
+ * Gate before event fan-out so no reply races with message deletion.
+ *
+ * `ClientEventBridge` awaits it before dispatching a message to plugins and
+ * before routing an interaction; a moderation plugin in the parallel event
+ * dispatcher would race with replies and is insufficient. A rejected message
+ * therefore also skips this bot's guild-event attachment cache and update
+ * mirrors. Only this bot process is gated: other bot processes keep their own
+ * event handling and restrictions, and handlers already running when a ban is
+ * written are not cancelled. Reads go to the repository on every event, with
+ * no process-local cache, so processes sharing a bot ID see a ban on the next
+ * event.
+ */
 export class ThreadModeration {
   public constructor(private readonly deps: Dependencies) {}
 

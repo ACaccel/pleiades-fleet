@@ -1,4 +1,18 @@
 #!/bin/sh
 set -eu
 
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
 git diff --cached --check
+
+# Format check covers the working-tree content of the staged files.
+staged_list=$(mktemp)
+trap 'rm -f "$staged_list"' EXIT
+git diff --cached --name-only --diff-filter=ACMR -z >"$staged_list"
+if [ -s "$staged_list" ]; then
+  xargs -0 node scripts/runtime.mjs exec prettier --check --ignore-unknown <"$staged_list"
+fi
+
+# Advisory only: a code change without its owner doc never blocks the commit.
+node scripts/check-docs.mjs --owners-staged || echo 'warning: owner-doc check failed to run.' >&2

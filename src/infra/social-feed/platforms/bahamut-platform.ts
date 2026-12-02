@@ -29,6 +29,27 @@ interface BahamutPlatformOptions {
   readonly maxPages: number;
 }
 
+/**
+ * Bahamut forum source, read from public HTML without login. A subscription
+ * follows either a board (newly created topics, not replies that bump old
+ * ones) or a thread (newly published floors by any author; inline comments
+ * and edits to existing floors never notify).
+ *
+ * Post IDs and cursors are `<unix seconds>:<topic or floor ID>`. A board is
+ * requested in creation order (`ckForumListOrder=post`) and the page's sort
+ * selector is verified, so a bumped thread never masquerades as a new topic.
+ * A topic's text and creation time come from its opening floor, not from the
+ * board's last-reply timestamp. A verified deleted opening floor becomes a
+ * non-deliverable checkpoint anchored to the preceding source time, so it
+ * cannot block later topics and a later reply's timestamp cannot reorder
+ * them; an unrecognised missing opening floor is an error.
+ *
+ * With a cursor the read returns the oldest unprocessed batch (at most 20).
+ * If `maxPages` cannot reach the cursor the read fails instead of skipping
+ * unseen records. A read without a cursor only seeds: it returns the current
+ * head. Desktop and mobile B/C URLs canonicalise to one key, and a `Co.php`
+ * floor link resolves to its parent thread through a public metadata read.
+ */
 export class BahamutPlatform implements FeedPlatform {
   public readonly id = 'bahamut';
   public readonly displayName = FEED_PLATFORM_DISPLAY_NAMES.bahamut;

@@ -2,7 +2,7 @@ import type { ArchiveGapReason, ArchiveProgressSnapshot } from './progress';
 
 /**
  * Storage contracts contain only approved display data, never Discord SDK objects.
- * Field names follow discord.js; the full field reference is `docs/message-archive.md`.
+ * Field names follow discord.js; `persistence/schemas/message.schema.ts` is the field reference.
  */
 /** Compile-time type equality, used to pin contracts that must stay in sync. */
 export type Equal<A, B> =

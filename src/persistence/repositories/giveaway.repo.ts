@@ -32,7 +32,11 @@ export interface GiveawayRepo {
   create(input: GiveawayInput): Promise<Result<GiveawayDoc, DatabaseError>>;
   /** Delete by announcement message id; `ok(true)` when a doc was removed. */
   deleteByMessageId(message_id: string): Promise<Result<boolean, DatabaseError>>;
-  /** Enter `userId`; `ok(false)` when already entered or the giveaway is gone. */
+  /**
+   * Enter `userId`; `ok(false)` when already entered or the giveaway is gone.
+   * Entering and withdrawing are single conditional updates, so concurrent
+   * button presses cannot count a member twice or lose a change.
+   */
   addParticipant(message_id: string, userId: string): Promise<Result<boolean, DatabaseError>>;
   /** Withdraw `userId`; `ok(false)` when not entered or the giveaway is gone. */
   removeParticipant(message_id: string, userId: string): Promise<Result<boolean, DatabaseError>>;

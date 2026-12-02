@@ -286,7 +286,12 @@ export const recordAttendance = async (
   await settleAnnouncement(deps, guildId, activityId);
 };
 
-/** Rebuild every guild's activity jobs, closing any whose deadline passed while down. */
+/**
+ * Rebuild every guild's activity jobs after startup or a guild database
+ * recovery. An open activity whose sign-up deadline passed while the bot
+ * was down closes immediately; a start reminder more than an hour late is
+ * skipped rather than sent stale, and one that is merely late is sent now.
+ */
 export const rebootActivityJobs = async (
   deps: ActivityDeps,
   recoveredGuildId?: string,

@@ -314,8 +314,9 @@ const creationQueues = new Map<string, Promise<unknown>>();
  * unrestricted creation a privilege-escalation path, so such a change
  * must revisit the open-access decision first.
  *
- * Creations per guild run one at a time, so two concurrent requests
- * cannot both pass the per-member cap or claim the same name.
+ * Creations per guild run one at a time within this process, so two
+ * concurrent requests cannot both pass the per-member cap or claim the
+ * same name; separate processes sharing a guild are not coordinated.
  */
 export const createTempRole = async (
   deps: TempRoleDeps,

@@ -1,6 +1,11 @@
 import { Schema, type InferSchemaType } from 'mongoose';
 
-/** Source attribution survives message deletion without retaining message content. */
+/**
+ * Source attribution survives message deletion without retaining message content.
+ * Entries expire seven days after creation through the TTL index; lookups also
+ * filter on `expires_at`, because MongoDB's TTL sweep runs asynchronously and an
+ * expired entry must stop resolving at once.
+ */
 export const threadMessageSourceSchema = new Schema({
   bot_id: { type: String, required: true },
   thread_id: { type: String, required: true },

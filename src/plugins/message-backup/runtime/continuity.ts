@@ -6,6 +6,43 @@ import type { ArchiveGuildState, ArchiveWorkerContextFor } from './worker-contex
 /**
  * A guild's Gateway continuity: gaps, session and channel breaks, the lossless
  * capture window and its confirmation, kept in memory and persisted per guild.
+ *
+ * Every Gateway event observed since `continuousSince` has been captured;
+ * restarts, replaced sessions and gaps move that start forward. The worker
+ * confirms continuity every 30 seconds (see {@link confirmContinuity}).
+ *
+ * - A restart or replaced session is a guild-wide break starting at the last
+ *   confirmation. The next new run stays incremental but rescans every source
+ *   from the earliest unsettled break start minus a two-minute safety margin
+ *   (`ARCHIVE_RESCAN_SAFETY_MS`) and the overlap window, recorded as
+ *   `rescanFrom`; the margin and overlap absorb clock skew and the delay
+ *   between a dropped connection and its last acknowledged heartbeat, so
+ *   `overlap_minutes` must stay well above the heartbeat interval. A resumed
+ *   session replays missed events and is not a break. If a shard's session
+ *   could not be learned at startup, its next READY may or may not replace a
+ *   session: no rescan is planned, but the lossless window restarts then.
+ * - A gap (capture queue overflow including events dropped before the guild was
+ *   opened, a failed inbox write, a recorded gap event written when a shard
+ *   closes for good, or a dead letter without a source channel) means events
+ *   may be lost, so the next new run is a full reconciliation. The requirement
+ *   is persisted before the capture call returns and clears only when a
+ *   periodic full run or full backup that began after the latest gap completes.
+ *   A gap counted but not recorded before a crash is detected at the next boot.
+ * - A channel break (the bot lost View Channel or Read Message History on a
+ *   source it could read, or found a source readable again that was stored as
+ *   denied, unknown or deleted) makes that source's next scan full. Visibility
+ *   changed only through the bot's roles emits no channel event, so a source
+ *   that turns unreadable and readable again between two passes is not
+ *   rescanned fully.
+ * - A completed run settles every break recorded before it was created; breaks
+ *   during the run stay pending. A guild without a valid continuity record
+ *   (first start, first start after an upgrade, or a rebuild) begins with a
+ *   full reconciliation.
+ *
+ * Heavy live traffic alone is not a gap: recently changed messages sit in a
+ * bounded table of 10 x `max_pending_events` entries, and evicting the oldest
+ * only invalidates REST evidence read before that change, so its source is
+ * retried.
  */
 export class GatewayContinuity {
   /** Gateway events admitted but not yet durable, per guild; they bound continuity confirmation. */

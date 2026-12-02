@@ -9,6 +9,7 @@ const checks = [
   'typecheck:emit',
   'lint',
   'format:check',
+  'docs:check',
   'handlers:gen:check',
   'test:coverage',
   'knip',
@@ -16,6 +17,19 @@ const checks = [
 ];
 
 describe('pre-push hook', () => {
+  it('keeps the verify script in step with the pre-push gate list', () => {
+    const hook = readFileSync(resolve('.githooks/pre-push'), 'utf8');
+    const hookChecks = /for check in ([^;\n]+);\s*do$/m.exec(hook)?.[1]?.trim().split(/\s+/);
+    const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    const verified = (pkg.scripts.verify ?? '')
+      .split('&&')
+      .map((step) => /^\s*npm run (\S+)\s*$/.exec(step)?.[1]);
+    expect(hookChecks).toEqual(checks);
+    expect(verified).toEqual(checks);
+  });
+
   it('isolates gate subprocesses from the pushed repository Git environment', () => {
     const root = mkdtempSync(join(tmpdir(), 'pleiades-pre-push-'));
     try {

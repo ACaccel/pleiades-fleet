@@ -6,6 +6,23 @@
  * values, or an arrival time well in the past (a replay), are acknowledged as
  * a test without posting, which turns the test button into an end-to-end
  * check. Request headers are never logged and responses never echo the token.
+ *
+ * Contract: `POST /alerts`, a JSON body of at most 4 KB, unknown fields
+ * rejected. An arrival time more than {@link ARRIVAL_WINDOW_SECONDS} ahead of
+ * the server clock is refused as out of range.
+ *
+ * | Status | Body                                                         |
+ * | ------ | ------------------------------------------------------------ |
+ * | 200    | `{"result": "created" or "updated", "pinged", "guilds"}`     |
+ * | 200    | `{"result": "test"}` (test button or replay; nothing posted) |
+ * | 400    | invalid body (up to five `fields` paths) or arrival range    |
+ * | 401    | missing or wrong token, with `WWW-Authenticate: Bearer`      |
+ * | 404    | any other path                                               |
+ * | 413    | body too large                                               |
+ * | 503    | Discord client not ready                                     |
+ * | 500    | unexpected failure                                           |
+ *
+ * `guilds` counts the guilds whose message was posted or edited.
  */
 import express, {
   type Express,

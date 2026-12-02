@@ -45,6 +45,30 @@ export interface GuildSettingsServiceOptions {
   ) => Promise<void>;
   readonly now?: () => number;
 }
+/**
+ * Guild settings runtime: committed snapshots in memory, panel sessions and the
+ * save protocol.
+ *
+ * Reads (`get`, `committed`, `isEnabled`, navigation) never touch the database,
+ * so interaction paths stay within Discord's three-second window; `get` returns
+ * the effective snapshot, the saved one constrained by operator capabilities.
+ * A guild with an unconfirmed write has no readable snapshot until recovery.
+ *
+ * A save is a revision compare-and-swap with a random operation ID and an audit
+ * entry. When the database acknowledgement is uncertain (an error or timeout
+ * after the write may have landed), the save stays pending and is reconciled by
+ * re-reading the stored settings for that operation ID: a landed write is
+ * accepted, a changed revision is a conflict. An unapplied retry rechecks the
+ * original editor's current membership, grants and resource access against the
+ * latest settings; when authority is revoked or the values no longer validate,
+ * the retry is cancelled with a revision-only compare-and-swap (no paths) that
+ * fences the old operation, so it can never land afterwards. A save never
+ * implies success before one of these outcomes.
+ *
+ * `commitChange` merges one form's fields onto the latest committed settings: a
+ * save by someone else in between conflicts only when it touched the same paths,
+ * and saves always validate against the current committed state.
+ */
 export class GuildSettingsService implements GuildSettingsRuntime {
   public readonly capabilities: OperatorCapabilities;
   private readonly snapshots = new Map<string, GuildSettingsSnapshot>();

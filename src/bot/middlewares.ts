@@ -156,7 +156,8 @@ interface ChannelLoggingMiddlewareConfig {
 /**
  * One command in the debug channel: a compact container with the command path,
  * the user, the channel and a Discord timestamp. Mentions render as names but
- * never ping.
+ * never ping. Labels follow the bot's language, the timestamp renders in each
+ * reader's local time, and argument values are deliberately omitted.
  */
 const commandLogMessage = (
   t: (key: string) => string,

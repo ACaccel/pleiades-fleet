@@ -38,7 +38,14 @@ export const ANNOUNCEMENT_FAILURES = [
 /** Upper bounds shared by the modal, validation and the stored document. */
 export const ANNOUNCEMENT_TITLE_MAX = 100;
 export const ANNOUNCEMENT_BODY_MAX = 3000;
-/** Largest image stored for a scheduled post; below Discord's smallest bot upload limit. */
+/**
+ * Largest image stored for a scheduled post; below Discord's smallest bot
+ * upload limit. The bytes live in the post's document because the alternatives
+ * fail: Discord attachment URLs carry expiring signatures, so storing only the
+ * URL would break scheduled posts; re-hosting in a staging channel would need
+ * another configured channel and its permissions; and 8 MiB stays well within
+ * MongoDB's 16 MiB document limit, so GridFS is unnecessary.
+ */
 export const ANNOUNCEMENT_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 
 const imageSchema = new Schema(
@@ -54,8 +61,14 @@ const imageSchema = new Schema(
 /**
  * One announcement written through `/announce`, keyed by a random ID and
  * isolated by bot ID. An image's bytes stay in `image.data` only until the
- * post is published or cancelled, because Discord attachment URLs expire.
- * `purge_at` drives the TTL index.
+ * post is published or cancelled, because Discord attachment URLs expire;
+ * failed and missed posts keep them so staff can still publish.
+ *
+ * `purge_at` drives the TTL index: published, cancelled and deleted posts are
+ * purged 90 days after they end, failed and missed ones 30 days after they
+ * fail, and a scheduled post at the latest 90 days after its publish time.
+ * `claimed_by` marks the process publishing the post; `revision` is compared
+ * by content edits so concurrent edits cannot overwrite each other.
  */
 export const announcementSchema = new Schema(
   {

@@ -60,7 +60,11 @@ export const isFeedMediaFilter = (value: unknown): value is FeedMediaFilter =>
 const feedSubscriptionFilterSchema = new Schema(
   {
     media: { type: String, enum: FEED_MEDIA_FILTERS, default: DEFAULT_FEED_MEDIA_FILTER },
-    /** Case-insensitive substring the post text must contain. */
+    /**
+     * Boolean keyword expression over the post text, at most 100 characters; see
+     * `keyword-expression.ts`. A value stored before that grammar existed, or
+     * otherwise unparseable, keeps matching as one case-insensitive substring.
+     */
     keyword: { type: String, required: false, maxlength: 100 },
   },
   { _id: false },
@@ -77,7 +81,12 @@ export const feedSubscriptionSchema = new Schema({
   filter: { type: feedSubscriptionFilterSchema, required: true, default: () => ({}) },
   /** Newest processed record; cursor sources also include deliberately excluded records. */
   last_seen_id: { type: String, required: false },
-  /** Undefined means unseeded; an empty array is an initialized snapshot ledger. */
+  /**
+   * Snapshot sources (YouTube) only: native IDs already delivered or filtered
+   * out, capped at {@link MAX_FEED_SEEN_IDS}. Undefined means unseeded; an
+   * empty array is an initialized snapshot ledger, so a subscription seeded
+   * from an empty source delivers its first entry.
+   */
   seen_ids: {
     type: [{ type: String, required: true, maxlength: MAX_FEED_SEEN_ID_LENGTH }],
     default: undefined,

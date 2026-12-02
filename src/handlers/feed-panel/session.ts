@@ -59,7 +59,13 @@ export class FeedPanelError extends Error {
   }
 }
 
-/** Ephemeral drafts never write subscriptions before explicit save. */
+/**
+ * Ephemeral drafts never write subscriptions before explicit save. They live in
+ * memory per bot process for ten minutes, bound to the user, application, guild
+ * and panel message; cancel, expiry and a restart discard them. An editor opened
+ * for an existing subscription updates that `_id` with upsert disabled, so a
+ * stale panel cannot recreate a removed subscription or overwrite its successor.
+ */
 export class FeedPanelSessions {
   private readonly entries = new Map<string, FeedPanelSession>();
 

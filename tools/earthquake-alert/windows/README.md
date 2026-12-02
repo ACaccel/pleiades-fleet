@@ -1,49 +1,53 @@
-# 地牛Wake Up! 強震警報轉發（Windows）
+English | [繁體中文](README.zh-TW.md)
 
-地牛Wake Up! 收到符合門檻的強震即時警報時，會執行 `earthquake-alert.cmd`。腳本把警報透過
-Tailscale 以 HTTPS 送到 nijika，nijika 再發到各伺服器的 `earthquake` 頻道。
+# 地牛Wake Up! earthquake alert relay (Windows)
+
+When 地牛Wake Up! receives a strong-earthquake early warning that meets its
+threshold, it runs `earthquake-alert.cmd`. The script sends the alert over
+Tailscale HTTPS to nijika, which posts it to each server's `earthquake` channel.
 
 ```text
 地牛Wake Up! → earthquake-alert.cmd → earthquake-alert.ps1
-  → https://<server>.<tailnet>.ts.net/earthquake/alerts（只限 tailnet）
-  → tailscale serve → nijika POST /alerts（127.0.0.1）
+  → https://<server>.<tailnet>.ts.net/earthquake/alerts (tailnet only)
+  → tailscale serve → nijika POST /alerts (127.0.0.1)
 ```
 
-伺服器端規則（詳見[設定文件](../../../docs/configuration.md#earthquake-alerts-and-reports)）：
+Server-side rules (setup steps are in the [runbook](../../../docs/ops/runbook.md#earthquake-alerts)):
 
-- 每則即時警報都會發文；本地震度達到伺服器設定的門檻（預設 4 級）才標記伺服器的 `earthquake` 身分組。
-- 同一個地震的更新警報會編輯原本的訊息；更新後第一次達到門檻時，另外回覆一則標記身分組的訊息。
-- App「測試」按鈕的固定範例值（下方「測試」一節）視為測試，只回報連線成功，不會發到 Discord；抵達時間早於 10 分鐘前的請求也一樣，用來擋下重送的舊請求。
+- Every live alert is posted; the server's `earthquake` role is pinged only when the local intensity reaches the server's threshold (default 4).
+- Updates for the same earthquake edit the original messages; the first update that reaches the threshold also sends a reply that pings the role.
+- The app's test button sends fixed example values (see [Test](#test)), which count as a test: the request only reports success and posts nothing to Discord. Requests whose arrival time is more than 10 minutes old are treated the same way, which blocks replays.
 
-## 需求
+## Requirements
 
-- Windows 10 或 11，內建的 Windows PowerShell 5.1。
-- 這台電腦的 Tailscale 已登入同一個 tailnet 並保持連線。
-- 伺服器管理者提供的兩項資訊：
-  - 警報網址，格式為 `https://<server>.<tailnet>.ts.net/earthquake/alerts`。管理者在伺服器執行
-    `tailscale serve status`，就能看到 `/earthquake/` 對應的完整網址。
-  - 金鑰（伺服器上的 `EARTHQUAKE_ALERT_KEY`）。
+- Windows 10 or 11 with the built-in Windows PowerShell 5.1.
+- Tailscale on this computer, signed in to the same tailnet and connected.
+- Two values from the server operator:
+  - The alert URL, `https://<server>.<tailnet>.ts.net/earthquake/alerts`. The
+    operator sees the full `/earthquake/` URL with `tailscale serve status`.
+  - The key (`EARTHQUAKE_ALERT_KEY` on the server).
 
-## 安裝
+## Install
 
-1. 把 `earthquake-alert.cmd` 和 `earthquake-alert.ps1` 放進同一個固定的資料夾，例如
-   `%LOCALAPPDATA%\Pleiades\earthquake-alert\`。路徑有中文沒關係。不要另存或轉換
-   `.ps1` 的編碼，它必須維持 UTF-8 with BOM。
-2. 如果檔案是從網路下載的，在 PowerShell 解除封鎖：
+1. Put `earthquake-alert.cmd` and `earthquake-alert.ps1` in one fixed folder, such
+   as `%LOCALAPPDATA%\Pleiades\earthquake-alert\`. Non-ASCII paths are fine. Do not
+   re-save or convert `.ps1`; it must stay UTF-8 with BOM.
+2. If the files were downloaded, unblock them in PowerShell:
 
    ```powershell
    Get-ChildItem "$env:LOCALAPPDATA\Pleiades\earthquake-alert" | Unblock-File
    ```
 
-3. 在腳本旁邊建立 `earthquake-alert.config.json`（必要），填入管理者提供的警報網址。網址必須是
-   `https://`；沒有這個檔案時，腳本會以結束代碼 1 結束（`setup-error`）。
+3. Create `earthquake-alert.config.json` beside the scripts (required) with the
+   alert URL. The URL must be `https://`; without this file the script exits with
+   code 1 (`setup-error`).
 
    ```json
    { "url": "https://<server>.<tailnet>.ts.net/earthquake/alerts" }
    ```
 
-4. 建立金鑰檔，並設定成只有目前的使用者能存取。在一般（非系統管理員）PowerShell 執行，
-   出現提示時貼上金鑰：
+4. Create the key file and restrict it to the current user. Run this in a normal
+   (non-administrator) PowerShell and paste the key when prompted:
 
    ```powershell
    $dir = Join-Path $env:LOCALAPPDATA 'Pleiades'
@@ -58,58 +62,65 @@ Tailscale 以 HTTPS 送到 nijika，nijika 再發到各伺服器的 `earthquake`
    icacls $keyFile
    ```
 
-   最後一行的輸出應該只列出你自己的帳號。以 SID 授權，可以避開中文使用者名稱的編碼問題。
+   The last command should list only your own account. Granting by SID avoids
+   encoding problems with non-ASCII user names.
 
-## 地牛Wake Up! 設定
+## 地牛Wake Up! settings
 
-1. 勾選「收到警報且符合預警震度後執行程式」。
-2. 程式選擇 `earthquake-alert.cmd`（不是 `.ps1`）。
-3. 建議取消勾選「僅執行一次」。中央氣象署會針對同一個地震發布更新警報，每次更新都會執行
-   腳本，Discord 上的訊息才會跟著更新。
-4. 用 App 的預警震度門檻決定哪些警報要送出。伺服器不會再過濾，收到的每則都會發文，但只有
-   本地震度達到伺服器的標記門檻才會標記身分組。這個門檻由伺服器管理者在 nijika 的
-   `config.json` 設定（`earthquake_alert.ping_min_local_intensity`，預設 4 級）。例如 App 門檻設
-   3 級、伺服器維持預設時，3 級警報會發文但不標記。
+1. Check "run a program when an alert meets the warning intensity".
+2. Choose `earthquake-alert.cmd` as the program (not `.ps1`).
+3. Prefer unchecking "run only once". The Central Weather Administration issues
+   updates for the same earthquake, and each update runs the script so the Discord
+   messages follow.
+4. Use the app's warning threshold to decide which alerts are sent. The server does
+   not filter again and posts every alert it receives, but pings the role only from
+   the server's threshold (`earthquake_alert.ping_min_local_intensity` in nijika's
+   `config.json`, default 4). With the app at 3 and the server default, a level-3
+   alert is posted without a ping.
 
-## 測試
+## Test
 
-在 App 按「測試」。App 會用下面這組固定的範例值執行程式，抵達時間則是按下當下再加 20 秒（下例的時間戳記只是示意）：
+Press "Test" in the app. It runs the program with these fixed example values and an
+arrival time 20 seconds after the press (the timestamp below is only an example):
 
 ```text
 --epicenter-lat=23.85 --epicenter-lon=120.82 --depth=10 --magnitude=7.3 --max-intensity=7 --local-intensity=5+ --arrival-time=1717142400 --remaining-time=20
 ```
 
-伺服器把它當成測試，不會發文。成功時會跳出「連線測試成功」，失敗時會跳出錯誤說明。只有測試
-會跳出視窗；真正的警報不會，以免擋住後續的警報。
+The server treats it as a test and posts nothing. Success shows a "connection test
+succeeded" box; failure shows an explanation. Only tests show a window; real alerts
+do not, so they never block later alerts.
 
-也可以在 PowerShell 手動執行同一組參數，再查看結束代碼：
+You can also run the same arguments in PowerShell and read the exit code:
 
 ```powershell
 & "$env:LOCALAPPDATA\Pleiades\earthquake-alert\earthquake-alert.cmd" --epicenter-lat=23.85 --epicenter-lon=120.82 --depth=10 --magnitude=7.3 --max-intensity=7 --local-intensity=5+ --arrival-time=1717142400 --remaining-time=20
 $LASTEXITCODE
 ```
 
-## 紀錄與結束代碼
+## Log and exit codes
 
-每次執行會在 `%LOCALAPPDATA%\Pleiades\earthquake-alert.log` 追加一行，例如
-`result=created pinged=True guilds=2 status=200 attempts=1 local=5+ ...`。紀錄不會包含金鑰。
+Each run appends a line to `%LOCALAPPDATA%\Pleiades\earthquake-alert.log`, such as
+`result=created pinged=True guilds=2 status=200 attempts=1 local=5+ ...`. The log
+never contains the key.
 
-| 結束代碼 | 意義                                                         |
-| -------- | ------------------------------------------------------------ |
-| `0`      | 已發文（`created`）、已更新（`updated`）或測試成功（`test`） |
-| `1`      | 參數錯誤，或設定檔、金鑰檔有問題（`setup-error`）            |
-| `2`      | 請求失敗（`failed`），紀錄中有 HTTP 狀態碼與原因             |
+| Exit code | Meaning                                                         |
+| --------- | --------------------------------------------------------------- |
+| `0`       | Posted (`created`), updated (`updated`) or test passed (`test`) |
+| `1`       | Bad arguments, or a config or key file problem (`setup-error`)  |
+| `2`       | Request failed (`failed`); the log has the HTTP status and why  |
 
-連線失敗或伺服器回應 5xx 時，腳本會立刻重試一次；每次請求最多等 5 秒。
+On a connection failure or a 5xx response the script retries once at once; each
+request waits at most 5 seconds.
 
-## 疑難排解
+## Troubleshooting
 
-| 症狀                               | 處理方式                                                                                                                                                                                                                             |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `status=401`、「金鑰不符」         | 金鑰檔內容和伺服器不同。向管理者確認金鑰後，重做安裝步驟 4。                                                                                                                                                                         |
-| `status=0`、逾時、「連不到伺服器」 | 確認 Tailscale 已連線（`tailscale status`）。用瀏覽器開設定檔裡的網址，看到 `{"error":"unauthorized"}` 代表網路通、nijika 正常。                                                                                                     |
-| `status=404` 或其他非預期的狀態碼  | 確認設定檔的網址結尾是 `/earthquake/alerts`；若正確，伺服器的 `tailscale serve` 路徑或 nijika 的警報設定可能沒開，請聯絡管理者。                                                                                                     |
-| `status=503`                       | nijika 剛啟動，Discord 尚未就緒，稍後再測試。                                                                                                                                                                                        |
-| `setup-error`                      | 紀錄會寫出原因：`config file ...` 表示腳本旁的 `earthquake-alert.config.json` 不存在、格式錯誤或網址不是 `https://`（安裝步驟 3）；`key file ...` 表示 `%LOCALAPPDATA%\Pleiades\earthquake-alert.key` 不存在或是空的（安裝步驟 4）。 |
-| 手動執行時出現「已停用指令碼執行」 | `.cmd` 已用 `-ExecutionPolicy Bypass` 執行；若仍被擋，可能是群組原則強制。用 `Get-ExecutionPolicy -List` 查看，並確認已做安裝步驟 2。                                                                                                |
-| 完全沒有紀錄                       | App 沒有執行程式。確認 App 的勾選與程式路徑，並用上面的手動指令測試。                                                                                                                                                                |
+| Symptom                                         | Action                                                                                                                                                                                     |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `status=401`, "key mismatch"                    | The key file differs from the server. Confirm the key with the operator and redo install step 4.                                                                                           |
+| `status=0`, timeout, "cannot reach server"      | Check Tailscale is connected (`tailscale status`). Opening the URL in a browser and seeing `{"error":"unauthorized"}` means the network and nijika work.                                   |
+| `status=404` or another unexpected status       | Check the URL ends with `/earthquake/alerts`; if it does, the server's `tailscale serve` path or nijika's alert settings may be off. Ask the operator.                                     |
+| `status=503`                                    | nijika just started and Discord is not ready yet; test again shortly.                                                                                                                      |
+| `setup-error`                                   | The log says why: `config file ...` means `earthquake-alert.config.json` is missing, malformed or not `https://` (step 3); `key file ...` means the key file is missing or empty (step 4). |
+| "running scripts is disabled" when run manually | The `.cmd` already uses `-ExecutionPolicy Bypass`; if it is still blocked, a group policy may enforce it. Check `Get-ExecutionPolicy -List` and install step 2.                            |
+| No log at all                                   | The app did not run the program. Check the app's checkbox and program path, and test with the manual command above.                                                                        |

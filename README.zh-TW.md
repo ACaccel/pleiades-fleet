@@ -1,0 +1,88 @@
+[English](README.md) | 繁體中文
+
+# Pleiades
+
+以 TypeScript、discord.js 和 MongoDB 打造的多人格 Discord bot 框架。
+每個 bot 以獨立的 process 執行，並由共用的 plugin 系統組合出各自的功能，所有回覆都支援英文與繁體中文。
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-24.22.1-brightgreen)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](tsconfig.strict.json)
+
+## Bot 一覽
+
+| Bot           | 執行                  | 必要環境變數                      | 角色                                                                              |
+| ------------- | --------------------- | --------------------------------- | --------------------------------------------------------------------------------- |
+| `nijika`      | `npm run nijika`      | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | 社群 bot：伺服器設定、連結預覽、訂閱、活動、地震警報、`/db`                       |
+| `tomori`      | `npm run tomori`      | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | 與 nijika 相同的社群 bot；地震通知需由各伺服器自行啟用                            |
+| `konata`      | `npm run konata`      | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | 供白名單使用者使用的 LLM 聊天，以及本機通知轉發                                   |
+| `gopher`      | `npm run gopher`      | `TOKEN`, `CLIENT_ID`              | 自架的 LLM 自動回覆，以及每日頭像與暱稱同步；不使用資料庫                         |
+| `msg-archive` | `npm run msg-archive` | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | 唯一寫入[訊息封存](docs/guides/message-archive.zh-TW.md)的 bot；只提供 `/archive` |
+
+每個 bot 只會提供其 `config.json` 中列出的指令。`/help` 會顯示成員可執行的指令，並隱藏僅限管理員的項目。
+
+## 功能
+
+- **伺服器設定。** Tomori 與 Nijika 的私人 [`/settings`](docs/guides/settings.zh-TW.md) 面板，讓各伺服器自行管理功能、頻道、語言與時區。
+- **管理。** `/ban_user` 按鈕投票，可處以禁言或封鎖訊息；另有[討論串管理](docs/guides/thread-moderation.zh-TW.md)，包含投票封鎖與經私訊審核的代理人。
+- **公告。** [`/announce`](docs/guides/announcements.zh-TW.md) 可預覽、發布或排程 Components V2 公告，並可附上圖片與身分組提及。
+- **社群工具。** 抽獎、活動與點名、臨時與自助身分組、MEE6 等級身分組與排行榜，以及[每日趣味運勢](docs/guides/fun-readings.zh-TW.md)。
+- **自動回覆。** 以 `/reply` 管理關鍵字、隨機、骰子與特殊表情符號回覆。
+- **社群媒體。** 預覽 X、Facebook、Threads、Instagram、Reddit、Bilibili 與 Pixiv 連結，在年齡限制頻道提供圖庫閱讀器，並以 `/feed` 訂閱 X、巴哈姆特與 YouTube，支援關鍵字過濾。
+- **LLM 聊天。** 透過 `/ai` 使用 OpenAI、Anthropic、Gemini 與 xAI 聊天，可設定各模型的允許清單與用量限制。
+- **訊息封存。** 即時擷取、可續傳的完整備份，以及選用的定期排程，皆由 `/archive` 控制。
+- **活動報表。** 由封存資料產生、並依頻道可見度過濾的 [`/traffic`](docs/guides/message-archive.zh-TW.md#活動報表) 儀表板。
+- **事件鏡像。** 將訊息編輯、刪除與身分組異動發布到事件頻道，並保留被刪除的附件。
+- **地震警報。** Nijika 與 Tomori 提供本機呼叫端傳來的預警，以及 CWA 地震報告。
+- **維運工具。** 唯讀的 `/db` 檢視、konata 的通知轉發 API、指令記錄與 `/bug_report` 工單。
+
+## 快速開始
+
+需求：Linux x64 或 arm64、用於啟動的 Node.js 18+、Conda 或 Miniforge、支援 xz 的 `tar`、MongoDB（gopher 以外的每個 bot 都需要），以及每個 bot 各一個 Discord application。
+
+```bash
+git clone https://github.com/ACaccel/pleiades-fleet.git
+cd pleiades-fleet
+CONDA_EXE="$HOME/miniforge3/bin/conda" bash scripts/setup-env.sh
+export PATH="$(dirname "$(node scripts/runtime.mjs path)"):$PATH"
+cp src/bot/nijika/config.example.json src/bot/nijika/config.json
+```
+
+在 `config.json` 填入你的 Discord ID 與指令，並建立 `src/bot/nijika/.env`，寫入 `TOKEN`、`CLIENT_ID` 與 `MONGO_URI`。這兩個檔案都不要放進版本控制。
+
+```bash
+npm run register -t nijika --dry-run   # preview the commands
+npm run register -t nijika             # register one bot
+npm run nijika
+```
+
+全域註冊會移除伺服器範圍的指令，詳見[本機設定](docs/ops/local-setup.zh-TW.md#註冊-slash-command)。
+
+## 文件
+
+| 需求                      | 文件                                                             |
+| ------------------------- | ---------------------------------------------------------------- |
+| 設定 bot                  | [設定](docs/configuration.zh-TW.md)                              |
+| 以 `/settings` 管理伺服器 | [伺服器設定](docs/guides/settings.zh-TW.md)                      |
+| 管理討論串                | [討論串管理](docs/guides/thread-moderation.zh-TW.md)             |
+| 發布公告                  | [公告](docs/guides/announcements.zh-TW.md)                       |
+| 操作封存與 `/traffic`     | [訊息封存](docs/guides/message-archive.zh-TW.md)                 |
+| 了解 `/gay` 運勢          | [每日趣味運勢](docs/guides/fun-readings.zh-TW.md)                |
+| 在本機安裝與執行          | [本機設定](docs/ops/local-setup.zh-TW.md)                        |
+| 建置與部署                | [部署](docs/ops/deploy.zh-TW.md)                                 |
+| 維運、復原或重建部署環境  | [維運手冊](docs/ops/runbook.zh-TW.md)                            |
+| 升級既有安裝              | [升級說明](docs/upgrading.zh-TW.md)                              |
+| 發布版本                  | [發布](docs/ops/releasing.zh-TW.md)                              |
+| 遷移到另一台主機          | [遷移手冊](tools/migration/README.zh-TW.md)                      |
+| 量測封存效能              | [封存效能測試](tools/archive-benchmark/README.zh-TW.md)          |
+| 從 Windows 發送地震警報   | [Windows 呼叫端](tools/earthquake-alert/windows/README.zh-TW.md) |
+| 了解設計                  | [架構](docs/architecture.md)                                     |
+| 檢視各版本異動            | [Changelog](CHANGELOG.md)                                        |
+
+## 貢獻與安全
+
+請參閱 [CONTRIBUTING.zh-TW.md](CONTRIBUTING.zh-TW.md)。如需回報安全漏洞，請依 [SECURITY.zh-TW.md](SECURITY.zh-TW.md) 的說明私下回報。
+
+## 授權
+
+[MIT](LICENSE)。

@@ -1,3 +1,33 @@
+/**
+ * Routes a failed live-event reconciliation to a terminal gap, a retry or a
+ * dead letter.
+ *
+ * | Cause                                                              | Result                                                              |
+ * | ------------------------------------------------------------------ | ------------------------------------------------------------------- |
+ * | Unknown Message (10008)                                            | Tombstoned by the reducer; the event is done (never reaches here)   |
+ * | Unknown Channel (10003)                                            | Source recorded as deleted; the event is done                       |
+ * | Missing Access (50001), Missing Permissions (50013) or other 403   | Source recorded as a denied coverage gap; the event is done         |
+ * | A newer event for the message was captured or is still queued      | The newer event reconciles it; this one is done, uncounted          |
+ * | Storage headroom or in-process queue pressure                      | Retried after five minutes, uncounted                               |
+ * | Discord 5xx or 429, timeout, dropped connection, database outage   | Retried uncounted, waiting about as long as it has failed (1 min to 1 h) |
+ * | Anything else, including a 403 without a Discord error code        | Counted; retried after 1, 2, 4 ... minutes, at most one hour apart  |
+ *
+ * An event becomes a dead letter when its counted attempts exceed
+ * {@link ARCHIVE_INBOX_MAX_ATTEMPTS} (about five hours of backoff), when
+ * transient failures last {@link ARCHIVE_INBOX_TRANSIENT_WINDOW_MS} after the
+ * first one, when it is claimed {@link ARCHIVE_INBOX_MAX_CLAIMS} times in a
+ * row with no recorded outcome (a crash, an expired lease or a programming
+ * error while applying it), or when it is too large to load or breaks its
+ * contract. If a coverage gap cannot be recorded, the event is retried as a
+ * counted failure.
+ *
+ * Dead letters keep their last error, are never retried and stop counting as
+ * pending, so they neither keep a pass partial nor appear in the live backlog.
+ * The change they carried may be missing, so the next new periodic run rescans
+ * their channels fully and reports each as the known gap
+ * `<channelId>: live-event-dead-lettered`. A TTL index deletes dead letters 30
+ * days after `deadAt`; until then they count toward `max_inbox_bytes`.
+ */
 import { ArchiveBackpressureError, ArchiveCapacityError } from '../../../core/archive/errors';
 import { DatabaseError } from '../../../core/errors/external-service-error';
 import { databaseErrorFrom, isTransient } from '../../../persistence/error-translator';

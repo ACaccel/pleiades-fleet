@@ -1,0 +1,29 @@
+English | [繁體中文](releasing.zh-TW.md)
+
+# Branches and releases
+
+## Branches
+
+| Branch      | Purpose                                                                        |
+| ----------- | ------------------------------------------------------------------------------ |
+| `main`      | The only long-lived branch; routine work is committed directly; LCM deploys it |
+| `feature/*` | Optional for large or risky work; branch from `main` and merge back by PR      |
+
+`main` blocks deletion and force-pushes. The pre-push hook runs every gate before a
+push to `main`, and LCM deploys a `main` commit only after its CI run passes. A pull
+request needs the full CI gate set and a filled-in template.
+
+## Versions and tags
+
+Versions follow [Semantic Versioning](https://semver.org/). A release is a tag
+`vX.Y.Z` on a `main` commit plus a GitHub Release; there are no release branches.
+`CHANGELOG.md` is written only when a release is cut.
+
+## Cutting a release
+
+1. Review `git log <last-tag>..HEAD` and write the changelog entries under the new
+   version and date, with a fresh empty `[Unreleased]` section above them; the
+   [release playbook](../playbooks/release.md) has the entry rules.
+2. Bump `version` in `package.json`, commit, push and wait for green CI.
+3. Tag `vX.Y.Z` on that commit, push the tag and publish the GitHub Release.
+4. Trim [upgrade notes](../upgrading.md) to the changes since the new tag.

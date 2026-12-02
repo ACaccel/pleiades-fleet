@@ -17,7 +17,11 @@ export const releaseChatRequest = (inFlight: Map<string, number>, userId: string
   else inFlight.delete(userId);
 };
 
-/** Serialize read-and-record admission without holding the lock during an LLM call. */
+/**
+ * Serialize read-and-record admission per member within this process, without
+ * holding the lock during an LLM call. Other processes sharing the guild
+ * database are not coordinated (see `admitAiRequest`).
+ */
 const admitSerially = async (repo: AiUsageRepo, userId: string, now: number, limits: RateLimit) => {
   let pending = admissions.get(repo);
   if (pending === undefined) {

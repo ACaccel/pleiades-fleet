@@ -5,7 +5,17 @@
  * Every read goes through a {@link DbInspectRepo} on the read-only inspection
  * account. Authorization is the caller's job (bot admins only); this service
  * validates targets, filters and sorts, keeps paging state, and writes one
- * audit line per read without the results.
+ * audit line per read (`ops:db_inspect.read`: user, database, collection and
+ * filter, never the results).
+ *
+ * Limits: a query stops after 5 seconds (autocomplete 1.5 seconds), a filtered
+ * count stops at 10,000 and renders as "at least", and paging reaches only the
+ * first 10,000 matches. Sorting is limited to `_id` and leading index keys,
+ * and a filter on an unindexed field is flagged as slow. A filter is a catalog
+ * field, an operator valid for its type and a value converted to that type;
+ * values never become query operators, `contains` matches literally, and there
+ * are no raw queries or aggregations. Result panels are in-memory sessions
+ * bound to the invoker (see `QuerySessionStore`).
  */
 import { DbInspectError } from '../../core/errors';
 import { logSystem, ops, type Logger } from '../../core/logger';

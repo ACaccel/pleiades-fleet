@@ -28,6 +28,19 @@ export interface ThreadManagerAssignment {
   readonly userId: string;
 }
 
+/**
+ * Restriction, delegated-management and claim state of threads, one document
+ * per bot and thread (unique `bot_id/thread_id`).
+ *
+ * Writes are single atomic updates, so no multi-document transaction is
+ * needed: a claim decision and its manager grant share one conditional update
+ * whose predicate includes the recipient-bound message, status and expiry;
+ * multi-user changes use atomic set operations; a vote ban is one `$max` write
+ * and so keeps a later end; granting management or allowing a user clears both
+ * permanent and timed bans. Allowing a user in an unknown thread does not
+ * create an empty document. Each ban or allow write first prunes ended timed
+ * bans, skipping the prune when a concurrent vote extended one.
+ */
 export interface ThreadModerationRepo {
   recordMessageSource(
     botId: string,

@@ -33,7 +33,11 @@ export interface ActivityRepo {
   listAll(): Promise<Result<readonly ActivityDoc[], DatabaseError>>;
   findByActivityId(activity_id: string): Promise<Result<ActivityDoc | undefined, DatabaseError>>;
   create(input: ActivityInput): Promise<Result<ActivityDoc, DatabaseError>>;
-  /** Add `userId` while the activity is open and has room; `ok(false)` when not added. */
+  /**
+   * Add `userId` while the activity is open and has room; `ok(false)` when not added.
+   * One conditional update, so concurrent clicks cannot exceed the capacity or
+   * count a member twice.
+   */
   join(activity_id: string, userId: string): Promise<Result<boolean, DatabaseError>>;
   /** Remove `userId` while the activity is open; `ok(false)` when not removed. */
   leave(activity_id: string, userId: string): Promise<Result<boolean, DatabaseError>>;

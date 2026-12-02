@@ -1,0 +1,42 @@
+[English](upgrading.md) | 繁體中文
+
+# 升級說明
+
+自 v1.2.0 以來，需要維運人員動手處理或影響 rollback 的變更。v1.2.0 及更早版本的說明請見此檔案的 Git 歷史。
+
+## 設定與指令
+
+- **已移除 `/random_restaurant`。** 請從 `commands` 移除 `random_restaurant` 並刪除其區塊；`npm run register` 會拒絕未知的指令名稱。
+- **`/announce`。** 將 `announce` 加入 Tomori 與 Nijika 的 `commands`。
+- **`/thread voteban`。** 適用於啟用 `thread_moderation` 且列出 `thread` 的 bot。
+- **訂閱。** 在 `social_feed.platforms` 中啟用各平台（`bahamut`、`youtube`）；省略的區塊維持關閉。`/feed` 的選項現在是 `platform`、`target` 與 `channel`；過濾條件移到私人編輯器。已儲存的訂閱與 cursor 不需遷移。
+- **訂閱關鍵字**是布林運算式。已儲存的關鍵字若含有完整單字的 `and`/`or`/`not`、`&`、`|`、開頭的 `!` 或成對括號，現在會被解析為運算式；請用引號儲存以維持字面比對。
+- **E-Hentai 閱讀器。** `social_link_preview.providers` 清單必須包含 `ehentai`。
+- 部署後請**重新註冊**每個 bot（`npm run register`）：指令有新增、移除與變更（`/change_avatar` 現在預設為管理伺服器權限，沒有有效 `level_roles` 的 bot 會隱藏 `/role sync`）。
+
+## 伺服器設定 schema
+
+Tomori 與 Nijika 會在讀取時升級已儲存的設定，並保留修訂與歷史。
+
+| 版本 | 新增                                                     |
+| ---- | -------------------------------------------------------- |
+| 5    | 管理投票的門檻模式，設為固定以維持目前的門檻             |
+| 6    | `thread_vote` 開關，預設開啟，並帶有預設的討論串投票偏好 |
+| 7    | 討論串投票封鎖時長，預設 24 小時                         |
+| 8    | `announcements` 開關，預設開啟，發布者身分組清單為空     |
+| 9    | 空的討論串認領審核者清單，改由伺服器管理員審核認領       |
+| 10   | `ehentai` 預覽供應商，僅新增一次；管理員可將其移除       |
+
+**Rollback：** 較早的 release 會拒絕較新的設定記錄，因此伺服器設定將無法載入，直到換回本版本，或從升級前的備份還原資料庫。
+
+## 行為變更
+
+- **`/ban_user`** 改用是／否按鈕；當禁言無法套用到目標時，會改為封鎖其訊息，封鎖訊息需要管理訊息權限。投票與處罰都會儲存，重新啟動後仍保留。rollback 之前請讓進行中的投票結束：較早的 release 無法判定按鈕投票。
+- **討論串投票封鎖**現在會到期；先前投票通過的封鎖會持續到 `/thread allow`。
+- **討論串認領**改交給各伺服器的管理員或所列的審核者，不再交給 bot 管理員；升級時待處理的請求仍留在 bot 管理員手上。
+- **抽獎**使用參加按鈕；進行中的抽獎也會計入 🎉 表情符號。
+- **`/change_avatar`** 限 bot 管理員與具管理伺服器權限者使用，每十分鐘一次。
+
+## 執行環境
+
+`.nvmrc` 在 `.runtime/` 下固定使用官方 Node.js 24.22.1 與 npm 10.9.2；Conda 現在只在 `.conda-fonts/` 提供字型。請執行一次 `bash scripts/setup-env.sh`。部署改用 [LCM release](ops/deploy.zh-TW.md)，不再使用 checkout。

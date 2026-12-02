@@ -14,7 +14,11 @@ import { fetchMee6Leaderboard } from '../mee6-shared/leaderboard';
 import { parseUpdateRoleConfig } from './config';
 import { resolveLevelRoles, syncLevelRoles } from './sync';
 
-/** One sync per guild per ten minutes; each run edits roles across the guild. */
+/**
+ * One sync per guild per ten minutes; each run edits roles across the guild.
+ * The cooldown is process-local and is released again when the MEE6
+ * leaderboard is unavailable, so the invoker can retry at once.
+ */
 const COOLDOWN_MS = 10 * 60_000;
 const lastRunByGuild = new Map<string, number>();
 

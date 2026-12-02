@@ -1,112 +1,70 @@
-# Project: Pleiades (TypeScript, discord.js, MongoDB)
+# Pleiades agent guide
 
-Multi-personality Discord bot framework with a layered plugin
-architecture, a typed manual IoC container, Repository-pattern
-persistence, an LLM-provider Strategy layer, structured errors plus
-`Result` types, full i18n routing, and a CJK-literal scanner enforced
-in strict mode.
+Multi-personality Discord bots: TypeScript (strict) on Node 24 (`.nvmrc`), discord.js 14,
+MongoDB via Mongoose, zod, i18next, pino, vitest. Design: [docs/architecture.md](docs/architecture.md).
 
-## Key documents
-
-- [`docs/architecture.md`](docs/architecture.md) — layers, key abstractions,
-  request flow, plugin lifecycle, design trade-offs
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — contribution index: quality-gate
-  reference, architectural rules, security reporting; links the
-  step-by-step guides under [`docs/contributing/`](docs/contributing/)
-  (local setup, command / plugin / model recipes, operations, branching)
-- [`README.md`](README.md) — feature overview, quick start, and documentation index
-- [`docs/configuration.md`](docs/configuration.md) — `.env` / `config.json` reference
-- [`docs/upgrading.md`](docs/upgrading.md) — retired features and configuration migrations
-- [`CHANGELOG.md`](CHANGELOG.md) — Keep a Changelog; one entry per notable
-  change, each linking its commit, written when a release is cut
-
-## Tech stack and versions
-
-- Runtime: official Node.js `24.22.1` (authoritative pin: `.nvmrc`) · npm `10.9.2`
-  under `.runtime/`; Conda manages fonts only in `.conda-fonts/`.
-- Language: TypeScript `^5.6` (strict; `tsconfig.strict.json`)
-- Discord: discord.js `^14.21`
-- Persistence: Mongoose `^8.24` / MongoDB
-- Validation: zod `^4.6` · i18n: i18next `^23.15` · Logging: pino `^10` ·
-  HTTP: express `^4.21` · Charts: `canvas` `^3`
-- LLM SDKs: `@anthropic-ai/sdk` `^0.94`, `openai` `^6`,
-  `@google/generative-ai` `^0.24` (xAI via the OpenAI-compatible client)
-- Test: vitest `^3.2` · Lint: eslint `^9` + typescript-eslint `^8` ·
-  Format: prettier `^3`
-
-## Command cheat sheet
+## Commands
 
 ```
-Setup:      bash scripts/setup-env.sh (requires bootstrap Node, Conda, and tar/xz)
-Install:    npm run install-lock       (uses project official Node runtime)
-Dev:        npm run tomori | npm run nijika | npm run konata | npm run gopher | npm run msg-archive
-            (register slash commands: npm run register = every configured bot;
-             npm run register -t <bot> = one bot)
-Test:       npm run test               (subsets: test:unit | test:int | test:contract | test:i18n | test:tools)
-Lint:       npm run lint               (format check: npm run format:check)
-Type-check: npm run typecheck          (tsc -p tsconfig.strict.json)
-Build:      npm run typecheck:emit     (declaration build; runtime is ts-node, no bundling step)
-Codegen:    npm run handlers:gen       (after adding or deleting a handler)
-Release:    npm run build:release      (LCM release in .release/; Node 24 + npm only)
+Setup:      bash scripts/setup-env.sh            Install: npm run install-lock
+Run:        npm run <nijika|tomori|konata|gopher|msg-archive>
+Register:   npm run register [-t <bot>] [--dry-run] [--dev-guild <id>]
+Test:       npm run test   (test:unit | test:int | test:contract | test:i18n | test:tools)
+Codegen:    npm run handlers:gen                 (after adding or removing a handler)
+Format:     npm run format
+Docs:       npm run docs:check                   (links, paths, budgets, twins, AGENTS index)
+All gates:  npm run verify                       (same list as the pre-push hook and CI)
+Release:    npm run build:release
 ```
 
-Runtime setup and paths: [`docs/contributing/local-setup.md`](docs/contributing/local-setup.md).
-Deployment (LCM release build, launcher, instance settings, operation):
-[`docs/contributing/lcm-release.md`](docs/contributing/lcm-release.md).
+## Rules
 
-## Path aliases (`tsconfig.json`)
+1. No CJK literals in `src/handlers/`, `src/plugins/`, `src/application/`, `src/bot/`, `src/infra/`; use translator keys (`// i18n-ignore: <reason>` only for non-user-facing text).
+2. No `process.env.X` outside [`src/core/config/env.ts`](src/core/config/env.ts).
+3. No new handler, plugin, public function or repository method without happy-path and error-path tests.
+4. Update the owner doc named in [`scripts/doc-owners.json`](scripts/doc-owners.json) in the same commit, including both language versions of a human doc; regenerate generated docs, never hand-edit them. `CHANGELOG.md` is written only at release.
 
-| Alias          | Resolves to                       |
-| -------------- | --------------------------------- |
-| `@bot`         | `src/bot/index`                   |
-| `@cmd`         | `src/handlers/commands/index`     |
-| `@button`      | `src/handlers/buttons/index`      |
-| `@modal`       | `src/handlers/modals/index`       |
-| `@select-menu` | `src/handlers/select-menus/index` |
-| `@core/*`      | `src/core/*`                      |
-| `@plugins`     | `src/plugins/index`               |
+ESLint enforces the layer boundaries in [architecture](docs/architecture.md#layers-and-boundaries).
 
-## Architectural rules
+## Definition of done
 
-Four load-bearing rules; a CI gate or a reviewer will catch violations.
-The full text of each is in `CONTRIBUTING.md`; the recipes under
-`docs/contributing/` walk them through.
+- `npm run verify` passes locally; never use `--no-verify`, skip tests or loosen assertions.
+- Behaviour changes and bug fixes have tests; user-facing text exists in `en` and `zh-TW`.
+- Owner docs, `config.example.json` files and upgrade notes are updated (see playbooks).
+- Commit to `main` as `<type>(<scope>): <subject>` (`feat|fix|refactor|chore|docs|test`) with a why-body; use a PR only for large or risky work.
+- After pushing, `gh run list --branch main` shows the CI run green; fix red at once.
+- gitleaks and CodeQL run only on GitHub; a verified gitleaks false positive goes in `.gitleaksignore` by fingerprint with a reason.
 
-1. **No CJK literals in `src/handlers/`, `src/plugins/`, `src/application/`, `src/bot/` or `src/infra/`.** Use translator keys; add `// i18n-ignore: <reason>` only when the literal is not user-facing.
-2. **No `process.env.X` outside `src/core/config/env.ts`.**
-3. **No new handler / plugin without a test.**
-4. **No code change without its documentation.** A change to user-visible behaviour, a config field, a public contract, or a command must update every documentation surface it touches — `docs/architecture.md`, `README.md`, `CONTRIBUTING.md` and the guides under `docs/contributing/`, and the matching `config.example.json` — in the same commit. A missing doc update is a defect, like a missing test. `CHANGELOG.md` is the exception: it is not touched by routine commits and is written in one pass when a release is cut, one entry per notable commit since the last tag (see [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+## Before editing X, read Y
 
-## Quality gates (non-negotiable)
+| Editing                                                  | Read first                                                                                  |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `src/handlers/**`                                        | [src/handlers/AGENTS.md](src/handlers/AGENTS.md)                                            |
+| `src/infra/discord/**`, any message or card layout       | [src/infra/discord/AGENTS.md](src/infra/discord/AGENTS.md)                                  |
+| `src/plugins/**`                                         | [src/plugins/AGENTS.md](src/plugins/AGENTS.md)                                              |
+| `src/persistence/**`, any model or index                 | [src/persistence/AGENTS.md](src/persistence/AGENTS.md)                                      |
+| `/settings`, feature switches, `src/core/guild-settings` | [src/application/guild-settings/AGENTS.md](src/application/guild-settings/AGENTS.md)        |
+| Message archive, `/archive`, `src/core/archive`          | [src/plugins/message-backup/AGENTS.md](src/plugins/message-backup/AGENTS.md)                |
+| Link previews, gallery readers, social feeds             | [src/infra/link-preview/AGENTS.md](src/infra/link-preview/AGENTS.md)                        |
+| A config field, env var or command list                  | [docs/playbooks/config-field.md](docs/playbooks/config-field.md)                            |
+| Removing a command, field or legacy path                 | [docs/playbooks/retire-legacy.md](docs/playbooks/retire-legacy.md)                          |
+| A release or `CHANGELOG.md`                              | [docs/playbooks/release.md](docs/playbooks/release.md)                                      |
+| Deployed instance config or command registration         | [docs/playbooks/deploy-config.md](docs/playbooks/deploy-config.md)                          |
+| Anything else                                            | [docs/architecture.md](docs/architecture.md) and the owner doc in `scripts/doc-owners.json` |
 
-This set mirrors the checks in GitHub CI (`.github/workflows/ci.yml`) and is a
-**hard commit gate: every check must pass locally before you commit** — never
-commit on a red or unrun gate.
+Nested `AGENTS.md` files load automatically only in some tools; open them explicitly.
 
-```bash
-npm run typecheck
-npm run typecheck:emit
-npm run lint
-npm run format:check
-npm run handlers:gen:check
-npm run test:coverage
-npm run knip
-npm run security
-```
+## Documentation policy
 
-The project hooks run fast staged checks before a commit and these local gates
-before a push to `main`; see `docs/contributing/local-setup.md`. Two CI checks
-cannot run locally — **`gitleaks`** (secret scan) and CodeQL — and run only on
-GitHub. A separate workflow runs the isolated MongoDB migration drill, which
-`test:coverage` skips without database binaries, when its inputs change and
-weekly (see `tools/migration/README.md#tests`). A `main` commit triggers the full CI on push, so after
-committing you MUST confirm that CI run is green (`gh run list --branch main`)
-and fix any red immediately — CI is a gate, not a passive signal.
-
-No `--no-verify`, no skipped tests, no loosened assertions. If a gate fails,
-root-cause it; do not bypass.
-
-## Commit protocol
-
-- Commits are small and focused: `<type>(<scope>): <subject>` where `<type>` is `feat`, `fix`, `refactor`, `chore`, `docs`, or `test`. The body explains the why.
-- Routine work is committed **directly to `main`** — no per-change branch or PR. LCM deploys `main` after its CI run passes. PRs are optional for large / risky `feature/*` work; releases are tags. The full branching model is in `docs/contributing/branching-and-releases.md`.
+- One authoritative place per fact; link instead of copying. Human docs (README,
+  CONTRIBUTING, SECURITY, `docs/guides`, `docs/ops`, `docs/configuration.md`,
+  `docs/upgrading.md`, `tools/*/README.md`) have an English `x.md` and a Taiwan
+  Traditional Chinese `x.zh-TW.md` with the same headings; agent docs are English only.
+- Human guides describe behaviour, not mechanics. Mechanics go in JSDoc on the owning
+  module; invariants future changes must keep go in the nested `AGENTS.md`. Feature
+  edge cases never go in AGENTS files.
+- Line budgets are in [`docs/budgets.json`](docs/budgets.json). Raise a budget only in
+  a dedicated `docs(budget): ...` commit that states the reason.
+- A new rule must be enforceable by a check, or replace an existing line.
+- `npm run docs:drift` (weekly in CI) reports owner docs older than their code and
+  stale upgrade notes.

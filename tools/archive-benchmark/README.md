@@ -1,3 +1,5 @@
+English | [繁體中文](README.zh-TW.md)
+
 # Archive performance benchmarks
 
 Developer probes for the archive worker end to end, the history pipeline, REST
@@ -8,10 +10,10 @@ operator configuration or production input.
 
 The repair-service benchmark (`run.ts`) and the durable enrichment batching
 comparison (`enrichment.ts`) measured the one-shot repair workflow, which is
-retired; their recorded results remain in the
-[performance report](../../docs/contributing/archive-performance-results.md) as
-history. Operator-facing workflows are documented in
-[`docs/message-archive.md`](../../docs/message-archive.md).
+retired; their recorded results remain in the Git history of the
+[performance decision record](../../docs/decisions/archive-performance.md).
+Operator-facing workflows are documented in the
+[message archive guide](../../docs/guides/message-archive.md).
 
 ## Pipeline, CPU and publication probes
 
@@ -46,8 +48,8 @@ isolated majority/journaled progress writes and mock payload encoding; remote
 Discord latency is outside its claim. In-flight publication,
 retry, coalescing and terminal drain behavior are tested independently.
 
-Results and adoption decisions are recorded in the
-[performance report](../../docs/contributing/archive-performance-results.md).
+Adoption decisions are recorded in the
+[performance decision record](../../docs/decisions/archive-performance.md).
 
 ## Worker, re-observation and storage probes
 

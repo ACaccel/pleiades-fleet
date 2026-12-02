@@ -35,6 +35,7 @@ jobs:
       - uses: ./.github/actions/seed-bot-config
       - run: npm run lint
       - run: npm run format:check
+      - run: npm run docs:check
       - run: npm run handlers:gen:check
       - run: npm run typecheck
       - run: npm run typecheck:emit

@@ -96,7 +96,9 @@ export const sourceWorkHint = (
  * Orders a full backup's sources largest first. The stored estimate is read once
  * per scan pass with the resume cursors of its first sweep and reused by the
  * verification sweep, which may then overstate a source that advanced meanwhile;
- * that only affects order. Any failure keeps discovery order, never fails the scan.
+ * that only affects order. Any failure keeps discovery order, never fails the scan:
+ * the estimate costs the backup only its own duration before the first source
+ * starts. Periodic passes do not use it and keep discovery order.
  */
 export class FullBackupSourceOrder {
   private stored: Promise<ReadonlyMap<string, StoredWork>> | undefined;

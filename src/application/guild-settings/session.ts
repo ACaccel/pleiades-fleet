@@ -47,6 +47,16 @@ export interface GuildSettingsSession {
   retry?: { readonly form: string; readonly values: SettingsFormValues };
   undo?: SettingsUndo;
 }
+/**
+ * In-memory panel sessions of the `/settings` editor, per bot process.
+ *
+ * A session is bound to its bot, guild, user and panel message, so another
+ * member or a copied panel cannot use it. It expires after ten idle minutes
+ * (each use extends it) and on restart; an expired panel must be reopened. A
+ * user holds one session per guild, so opening a panel retires the previous
+ * one. A modal opens with a one-use nonce tied to its form (`modalNonce`), so
+ * a replayed or stale submission is refused.
+ */
 export class GuildSettingsSessions {
   private readonly sessions = new Map<string, GuildSettingsSession>();
   constructor(
