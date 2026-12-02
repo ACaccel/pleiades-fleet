@@ -8,7 +8,7 @@
  */
 /* eslint-disable import/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Collection } from 'discord.js';
+import { Collection, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import {
   defaultGuildSettings,
   FEATURES,
@@ -52,6 +52,8 @@ interface Fixture {
   readonly voterRoleId?: string | null;
   readonly settings?: GuildSettings;
   readonly moderatable?: boolean;
+  /** The bot's permissions in the invoking channel; defaults to read access. */
+  readonly appPermissions?: readonly bigint[];
 }
 
 const build = (fixture: Fixture) => {
@@ -127,6 +129,14 @@ const build = (fixture: Fixture) => {
     channel,
     options: { user: TARGET_ID },
     sink,
+  });
+  Object.assign(interaction, {
+    appPermissions: new PermissionsBitField(
+      fixture.appPermissions ?? [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.ReadMessageHistory,
+      ],
+    ),
   });
   if (fixture.settings) {
     interaction.guild!.members.fetch = vi
@@ -480,6 +490,25 @@ describe('persisted and dynamic /ban_user votes', () => {
     }) as never;
     await new BanUser().execute(interaction, bot);
     expect(sink.editReplies).toEqual([{ content: 'replies:ban_user.activity_unavailable' }]);
+    expect(send).not.toHaveBeenCalled();
+    expect(repo.votes.size).toBe(0);
+  });
+
+  it('refuses a dynamic threshold when the bot cannot read message history', async () => {
+    const settings = guildSettings();
+    settings.moderationVote.thresholdMode = 'dynamic';
+    const { bot, interaction, repo, channel, send, sink } = build({
+      votes: 0,
+      timeoutSucceeds: true,
+      settings,
+      appPermissions: [PermissionFlagsBits.ViewChannel],
+    });
+    // Discord answers an empty page here, which must not become a 2-vote floor.
+    const fetch = vi.fn(async () => recentMessages([]));
+    channel.messages.fetch = fetch as never;
+    await new BanUser().execute(interaction, bot);
+    expect(sink.editReplies).toEqual([{ content: 'replies:ban_user.activity_unavailable' }]);
+    expect(fetch).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
     expect(repo.votes.size).toBe(0);
   });

@@ -21,7 +21,7 @@ import {
   settleModerationVote,
 } from '../../../../src/application/moderation-vote/service';
 import { TIMEOUT_VOTE_GRACE_MS } from '../../../../src/application/moderation-vote/timeout-vote';
-import { err } from '../../../../src/core/result';
+import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import type { ModerationVote } from '../../../../src/persistence/repositories/moderation-vote.repo';
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
@@ -226,6 +226,40 @@ describe('scheduleModerationVote and rebootModerationVotes', () => {
     expect(h.repo.votes.get('other')?.status).toBe('open');
   });
 
+  it('re-judges a vote a restart interrupted but not one this process is judging', async () => {
+    const h = harness();
+    h.repo.seed(vote({ id: 'interrupted', status: 'judging' }));
+    h.repo.judgedBy.set('interrupted', 'previous-process');
+    await rebootModerationVotes(h.deps);
+    await vi.waitFor(() => expect(h.repo.votes.get('interrupted')?.status).toBe('passed'));
+
+    let release!: () => void;
+    h.timeout.mockImplementationOnce(
+      () => new Promise<undefined>((resolve) => (release = () => resolve(undefined))),
+    );
+    h.repo.seed(vote({ id: 'running' }));
+    const settling = settleModerationVote(h.deps, GUILD, 'running');
+    await vi.waitFor(() => expect(h.repo.votes.get('running')?.status).toBe('judging'));
+    await rebootModerationVotes(h.deps, GUILD);
+    expect(h.repo.votes.get('running')?.status).toBe('judging');
+    release();
+    await settling;
+    expect(h.repo.votes.get('running')?.status).toBe('passed');
+  });
+
+  it('retries closing a judged vote so it does not stay locked', async () => {
+    const h = harness();
+    h.repo.seed(vote());
+    const close = h.repo.close.bind(h.repo);
+    let failures = 1;
+    h.repo.close = (async (...args: Parameters<typeof close>) => {
+      if (failures-- > 0) return err(databaseErrorFrom(new Error('blip'), { operation: 't' }));
+      return close(...args);
+    }) as typeof h.repo.close;
+    await settleModerationVote(h.deps, GUILD, 'vote-1');
+    expect(h.repo.votes.get('vote-1')?.status).toBe('passed');
+  });
+
   it('limits recovery to the guild whose database came back and logs list failures', async () => {
     const h = harness();
     const listOpen = vi.fn(async () =>
@@ -236,7 +270,10 @@ describe('scheduleModerationVote and rebootModerationVotes', () => {
       registry: {
         ...h.deps.registry,
         getRepos: () => ({
-          moderationVote: { ...h.repo, listOpen } as never,
+          moderationVote: {
+            reopenInterrupted: async () => ok(0),
+            listOpen,
+          } as never,
           threadModeration: {} as never,
         }),
       },

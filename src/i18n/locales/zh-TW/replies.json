@@ -1125,7 +1125,8 @@
     "reason_target_left": "投票對象已離開伺服器，沒有執行禁止。",
     "reason_protected": "投票對象目前受保護（串主、代理管理者、bot 管理員或 bot），沒有執行禁止。",
     "reason_permissions": "機器人缺少管理此討論串的權限，沒有執行禁止。",
-    "reason_enforcement_failed": "無法寫入禁止名單，沒有執行禁止。"
+    "reason_enforcement_failed": "無法寫入禁止名單，沒有執行禁止。",
+    "reason_judgement_failed": "結算時發生錯誤，投票已取消，沒有執行禁止。"
   },
   "persona": {
     "persona_name": "機器人",

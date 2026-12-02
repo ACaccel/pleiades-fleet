@@ -1,5 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import type { ChatInputCommandInteraction, GuildMember, Message } from 'discord.js';
+import {
+  PermissionFlagsBits,
+  type ChatInputCommandInteraction,
+  type GuildMember,
+  type Message,
+} from 'discord.js';
 import type { BaseBot } from '@bot';
 import { logError } from '@core/logger';
 import { unwrap } from '@core/result';
@@ -45,12 +50,26 @@ export const startGovernedVote = async (
     await reply(interaction, bot, 'replies:ban_user.unavailable');
     return;
   }
-  const now = Date.now();
   let threshold: ModerationVoteThreshold = { mode: 'fixed', required: preferences.threshold };
   if (preferences.thresholdMode === 'dynamic') {
+    // Without Read Message History Discord returns an empty page instead of an
+    // error, which would silently drop the threshold to its floor.
+    if (
+      !interaction.appPermissions.has([
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.ReadMessageHistory,
+      ])
+    ) {
+      await reply(interaction, bot, 'replies:ban_user.activity_unavailable');
+      return;
+    }
     let active;
     try {
-      active = await countActiveAuthors(channel, now - ACTIVITY_WINDOW_MS, new Set([member.id]));
+      active = await countActiveAuthors(
+        channel,
+        Date.now() - ACTIVITY_WINDOW_MS,
+        new Set([member.id]),
+      );
     } catch (error: unknown) {
       // The threshold is never guessed: without the activity count, no poll starts.
       logError(bot.logger, guildId, error);
@@ -66,6 +85,8 @@ export const startGovernedVote = async (
       ratioPercent,
     };
   }
+  // Taken after the activity scan so its latency does not shorten the poll.
+  const now = Date.now();
   const vote = {
     id: randomBytes(12).toString('hex'),
     botId: bot.clientId,

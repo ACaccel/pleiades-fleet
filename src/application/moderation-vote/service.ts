@@ -3,6 +3,7 @@
  * recovery plugin: schedule a persisted vote's judgement, settle it at most
  * once, and reschedule every open vote after a restart.
  */
+import { randomBytes } from 'node:crypto';
 import { withGuildContext } from '../../core/i18n';
 import { logError } from '../../core/logger';
 import { unwrap } from '../../core/result';
@@ -16,6 +17,12 @@ import { settleThreadVote } from './thread-vote';
 import { settleTimeoutVote } from './timeout-vote';
 
 export const moderationVoteJobKey = (voteId: string): string => `moderation-vote:${voteId}`;
+
+/**
+ * Marks the votes this process claims for judgement, so recovery can tell a
+ * judgement in progress from one a restart interrupted.
+ */
+const PROCESS_ID = randomBytes(12).toString('hex');
 
 const judge = (
   deps: ModerationVoteDeps,
@@ -40,14 +47,16 @@ export const settleModerationVote = async (
   deps.jobMap.delete(moderationVoteJobKey(voteId));
   const repo = deps.registry.getRepos(guildId)?.moderationVote;
   if (!repo) throw new Error('Moderation vote repository unavailable');
-  const vote = unwrap(await repo.beginJudging(deps.botId, voteId));
+  const vote = unwrap(await repo.beginJudging(deps.botId, voteId, PROCESS_ID));
   if (!vote) return;
   let status: ClosedModerationVoteStatus = 'cancelled';
   try {
     status = await judge(deps, vote, nowOf(deps));
   } finally {
-    const closed = await repo.close(deps.botId, voteId, 'judging', status, nowOf(deps));
-    if (!closed.ok) logError(deps.logger, guildId, closed.error);
+    // A vote left in `judging` keeps its lock, so closing is retried before giving up.
+    await retryWithBackoff(async () =>
+      unwrap(await repo.close(deps.botId, voteId, 'judging', status, nowOf(deps))),
+    ).catch((error: unknown) => logError(deps.logger, guildId, error));
   }
 };
 
@@ -67,7 +76,11 @@ export const scheduleModerationVote = (
   jobs.schedule(key, new Date(vote.endsAt), run);
 };
 
-/** Reschedule every open vote, for all guilds or the one whose database recovered. */
+/**
+ * Reschedule every open vote, for all guilds or the one whose database
+ * recovered. Votes a restart interrupted mid-judgement are reopened first, so
+ * they are judged again instead of holding their lock until purged.
+ */
 export const rebootModerationVotes = async (
   deps: ModerationVoteDeps,
   recoveredGuildId?: string,
@@ -80,6 +93,9 @@ export const rebootModerationVotes = async (
         try {
           const repo = deps.registry.getRepos(guildId)?.moderationVote;
           if (!repo) return;
+          await retryWithBackoff(async () =>
+            unwrap(await repo.reopenInterrupted(deps.botId, PROCESS_ID)),
+          );
           const votes = await retryWithBackoff(async () => unwrap(await repo.listOpen(deps.botId)));
           for (const vote of votes) scheduleModerationVote(deps, vote);
         } catch (error: unknown) {

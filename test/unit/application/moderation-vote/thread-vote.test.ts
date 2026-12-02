@@ -321,9 +321,9 @@ describe('thread vote judgement edge paths', () => {
     expect(h.edit).not.toHaveBeenCalled();
   });
 
-  it('throws while thread moderation data is unavailable, closing the vote', async () => {
+  it('announces a judgement failure on the card and closes the vote as cancelled', async () => {
     const h = harness();
-    h.repo.seed(vote());
+    h.repo.seed(vote({ ballots: { [voter(1)]: 'yes' } }));
     const deps = {
       ...h.deps,
       registry: {
@@ -331,8 +331,10 @@ describe('thread vote judgement edge paths', () => {
         getRepos: () => ({ moderationVote: h.repo, threadModeration: undefined as never }),
       },
     };
-    await expect(settleModerationVote(deps, GUILD, 'a'.repeat(24))).rejects.toThrow('unavailable');
+    await settleModerationVote(deps, GUILD, 'a'.repeat(24));
     expect(h.repo.votes.get('a'.repeat(24))?.status).toBe('cancelled');
+    expect(resultOf(h.edit)?.description).toContain('reason_judgement_failed');
+    expect(h.deps.logger.error).toHaveBeenCalled();
   });
 
   it('posts a new result when the card was never bound and logs a failed post', async () => {

@@ -13,7 +13,7 @@ import type {
 } from '../../persistence/repositories/moderation-vote.repo';
 import type { ThreadModerationRepo } from '../../persistence/repositories/thread-moderation.repo';
 import type { ModerationVoteDeps } from './deps';
-import { buildThreadVoteMessage, type ThreadVoteResult } from './thread-vote-view';
+import { buildThreadVoteMessage, rawTally, type ThreadVoteResult } from './thread-vote-view';
 
 /** Permissions the bot needs in the thread to enforce a thread vote. */
 export const THREAD_VOTE_BOT_PERMISSIONS = [
@@ -139,6 +139,28 @@ const publishResult = async (
   }
 };
 
+/** Count the ballots and, on a pass, apply the ban; throws on unexpected failures. */
+const judgeThreadVote = async (
+  deps: ModerationVoteDeps,
+  guild: Guild,
+  channel: ThreadChannel,
+  vote: ModerationVote,
+): Promise<ThreadVoteResult> => {
+  const repo = deps.registry.getRepos(guild.id)?.threadModeration;
+  if (!repo) throw new Error('Thread moderation repository unavailable');
+  const blocked = new Set(unwrap(await repo.listBlocked(deps.botId, channel.id)));
+  const tally = await countValidBallots(guild, vote, blocked);
+  if (tally.yes + tally.no < vote.threshold.required || tally.yes <= tally.no) {
+    return { ...tally, status: 'failed' };
+  }
+  const reason = await enforcementRefusal(deps, repo, guild, channel, vote);
+  if (reason) return { ...tally, status: 'cancelled', reason };
+  const banned = await repo.setBlocked(deps.botId, channel.id, [vote.targetId], true);
+  if (banned.ok) return { ...tally, status: 'passed' };
+  logError(deps.logger, guild.id, banned.error);
+  return { ...tally, status: 'cancelled', reason: 'enforcement_failed' };
+};
+
 /**
  * Judge a thread vote at its deadline. Ballots are rechecked against current
  * membership, voter roles and bans; a pass bans the target exactly like
@@ -153,24 +175,13 @@ export const settleThreadVote = async (
     (await deps.client.guilds.fetch(vote.guildId).catch(() => null));
   const channel = await guild?.channels.fetch(vote.channelId, { force: true }).catch(() => null);
   if (!guild || !channel?.isThread()) return 'cancelled';
-  const repo = deps.registry.getRepos(guild.id)?.threadModeration;
-  if (!repo) throw new Error('Thread moderation repository unavailable');
-  const blocked = new Set(unwrap(await repo.listBlocked(deps.botId, channel.id)));
-  const tally = await countValidBallots(guild, vote, blocked);
   let result: ThreadVoteResult;
-  if (tally.yes + tally.no < vote.threshold.required || tally.yes <= tally.no) {
-    result = { ...tally, status: 'failed' };
-  } else {
-    const reason = await enforcementRefusal(deps, repo, guild, channel, vote);
-    if (reason) result = { ...tally, status: 'cancelled', reason };
-    else {
-      const banned = await repo.setBlocked(deps.botId, channel.id, [vote.targetId], true);
-      if (banned.ok) result = { ...tally, status: 'passed' };
-      else {
-        logError(deps.logger, guild.id, banned.error);
-        result = { ...tally, status: 'cancelled', reason: 'enforcement_failed' };
-      }
-    }
+  try {
+    result = await judgeThreadVote(deps, guild, channel, vote);
+  } catch (error: unknown) {
+    // Participants still learn the vote ended; the card must not stay open.
+    logError(deps.logger, guild.id, error);
+    result = { ...rawTally(vote), status: 'cancelled', reason: 'judgement_failed' };
   }
   await publishResult(deps, channel, vote, result);
   return result.status;

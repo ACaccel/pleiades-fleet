@@ -237,8 +237,10 @@ initiator in a thread. The `moderation-vote` plugin reschedules open records on 
 after guild database recovery. Judgement first switches `open` to `judging` with
 a conditional update, so a timer and a recovery racing for one poll judge it
 once; the closing status (`passed`, `failed`, `cancelled`) is recorded and a
-`purge_at` TTL removes the record 30 days after it ends. A poll stranded in
-`judging` by a crash is not retried and expires the same way.
+`purge_at` TTL removes the record 30 days after it ends. The switch records the
+claiming process; recovery reopens `judging` polls claimed by an earlier process,
+so a poll a restart interrupted is judged again instead of keeping its lock. A
+failed thread-vote judgement closes as cancelled and says so on the card.
 
 [Repositories](../src/persistence/repositories/) form a per-guild bundle and can be
 replaced with test fakes. Operational failures return `Result<T, DatabaseError>`;

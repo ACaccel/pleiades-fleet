@@ -59,8 +59,8 @@ describe('MongoModerationVoteRepo (integration)', () => {
       const repo = await buildRepo(new StaticConnectionManager(connection));
       unwrap(await repo.create(vote({ threshold: { mode: 'fixed', required: 5 } })));
       const [first, second] = await Promise.all([
-        repo.beginJudging(botId, 'a'.repeat(24)),
-        repo.beginJudging(botId, 'a'.repeat(24)),
+        repo.beginJudging(botId, 'a'.repeat(24), 'p1'),
+        repo.beginJudging(botId, 'a'.repeat(24), 'p1'),
       ]);
       const winners = [unwrap(first), unwrap(second)].filter((entry) => entry !== undefined);
       expect(winners).toHaveLength(1);
@@ -79,6 +79,37 @@ describe('MongoModerationVoteRepo (integration)', () => {
       expect(stored?.status).toBe('failed');
       expect(stored?.closed_at).toBe(3_000_000);
       expect((stored?.purge_at as Date).getTime()).toBe(3_000_000 + MODERATION_VOTE_RETENTION_MS);
+    });
+  });
+
+  it('reopens votes another process left in judging and keeps their lock', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = await buildRepo(new StaticConnectionManager(connection));
+      const thread = (overrides: Partial<NewModerationVote>) =>
+        vote({ kind: 'thread_ban', durationMinutes: undefined, ...overrides });
+      unwrap(await repo.create(thread({ id: '1'.repeat(24) })));
+      unwrap(
+        await repo.create(
+          thread({
+            id: '2'.repeat(24),
+            targetId: '200000000000000008',
+            initiatorId: '200000000000000009',
+          }),
+        ),
+      );
+      expect(unwrap(await repo.beginJudging(botId, '1'.repeat(24), 'crashed'))).toBeDefined();
+      expect(unwrap(await repo.beginJudging(botId, '2'.repeat(24), 'current'))).toBeDefined();
+      expect(unwrap(await repo.reopenInterrupted('other-bot', 'current'))).toBe(0);
+      expect(unwrap(await repo.reopenInterrupted(botId, 'current'))).toBe(1);
+      const open = unwrap(await repo.listOpen(botId));
+      expect(open.map((entry) => entry.id)).toEqual(['1'.repeat(24)]);
+      expect(
+        unwrap(
+          await repo.create(thread({ id: '3'.repeat(24), initiatorId: '200000000000000007' })),
+        ),
+      ).toBe('target_busy');
+      expect(unwrap(await repo.beginJudging(botId, '1'.repeat(24), 'current'))).toBeDefined();
+      expect(unwrap(await repo.reopenInterrupted(botId, 'current'))).toBe(0);
     });
   });
 
@@ -103,12 +134,12 @@ describe('MongoModerationVoteRepo (integration)', () => {
     await withFreshConnection(async (connection) => {
       const repo = await buildRepo(new StaticConnectionManager(connection));
       unwrap(await repo.create(vote()));
-      expect(unwrap(await repo.beginJudging('other-bot', 'a'.repeat(24)))).toBeUndefined();
+      expect(unwrap(await repo.beginJudging('other-bot', 'a'.repeat(24), 'p1'))).toBeUndefined();
       expect(unwrap(await repo.close('other-bot', 'a'.repeat(24), 'open', 'cancelled', 5))).toBe(
         false,
       );
       expect(unwrap(await repo.close(botId, 'a'.repeat(24), 'open', 'cancelled', 5))).toBe(true);
-      expect(unwrap(await repo.beginJudging(botId, 'a'.repeat(24)))).toBeUndefined();
+      expect(unwrap(await repo.beginJudging(botId, 'a'.repeat(24), 'p1'))).toBeUndefined();
     });
   });
 

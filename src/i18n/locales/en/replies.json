@@ -1125,7 +1125,8 @@
     "reason_target_left": "The member left the server, so no ban was applied.",
     "reason_protected": "The member is now protected (owner, delegated manager, bot admin or bot), so no ban was applied.",
     "reason_permissions": "This bot lacks the permissions to moderate this thread, so no ban was applied.",
-    "reason_enforcement_failed": "The ban could not be saved, so no ban was applied."
+    "reason_enforcement_failed": "The ban could not be saved, so no ban was applied.",
+    "reason_judgement_failed": "The vote could not be judged, so it was cancelled and no ban was applied."
   },
   "persona": {
     "persona_name": "the bot",

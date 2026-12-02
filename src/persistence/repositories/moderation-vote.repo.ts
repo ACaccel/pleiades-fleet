@@ -75,10 +75,20 @@ export interface ModerationVoteRepo {
   ): Promise<Result<boolean, DatabaseError>>;
   /** Open votes of this bot, for restart recovery. */
   listOpen(botId: string): Promise<Result<readonly ModerationVote[], DatabaseError>>;
-  /** Atomically move an open vote to `judging`; `undefined` when another caller won. */
+  /**
+   * Return this bot's `judging` votes claimed by any other process to `open`.
+   * One process judges a bot's votes, so such a vote was interrupted by a
+   * restart and would otherwise hold its one-open-vote lock until purged.
+   */
+  reopenInterrupted(botId: string, processId: string): Promise<Result<number, DatabaseError>>;
+  /**
+   * Atomically move an open vote to `judging` for `processId`; `undefined`
+   * when another caller won.
+   */
   beginJudging(
     botId: string,
     id: string,
+    processId: string,
   ): Promise<Result<ModerationVote | undefined, DatabaseError>>;
   /** Close a vote still in `from`; `false` when its state already changed. */
   close(
@@ -237,14 +247,29 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
     });
   }
 
+  public async reopenInterrupted(
+    botId: string,
+    processId: string,
+  ): Promise<Result<number, DatabaseError>> {
+    return this.execute('reopenInterrupted', async () => {
+      const result = await this.conn.models.ModerationVote.updateMany(
+        { bot_id: botId, status: 'judging', judged_by: { $ne: processId } },
+        { $set: { status: 'open' }, $unset: { judged_by: '' } },
+        { runValidators: true },
+      ).exec();
+      return result.modifiedCount;
+    });
+  }
+
   public async beginJudging(
     botId: string,
     id: string,
+    processId: string,
   ): Promise<Result<ModerationVote | undefined, DatabaseError>> {
     return this.execute('beginJudging', async () => {
       const doc = await this.conn.models.ModerationVote.findOneAndUpdate(
         { _id: id, bot_id: botId, status: 'open' },
-        { $set: { status: 'judging' } },
+        { $set: { status: 'judging', judged_by: processId } },
         { new: true, runValidators: true },
       )
         .lean<ModerationVoteDoc>()

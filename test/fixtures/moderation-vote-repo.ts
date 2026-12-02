@@ -105,11 +105,27 @@ export class FakeModerationVoteRepo implements ModerationVoteRepo {
     );
   }
 
-  public async beginJudging(botId: string, id: string) {
+  /** Which process holds each `judging` vote; mirrors the stored `judged_by`. */
+  public readonly judgedBy = new Map<string, string>();
+
+  public async reopenInterrupted(botId: string, processId: string) {
+    let reopened = 0;
+    for (const [id, vote] of this.votes) {
+      if (vote.botId !== botId || vote.status !== 'judging') continue;
+      if (this.judgedBy.get(id) === processId) continue;
+      this.votes.set(id, { ...vote, status: 'open' });
+      this.judgedBy.delete(id);
+      reopened += 1;
+    }
+    return ok(reopened);
+  }
+
+  public async beginJudging(botId: string, id: string, processId: string) {
     const vote = this.votes.get(id);
     if (!vote || vote.botId !== botId || vote.status !== 'open') return ok(undefined);
     const judging: ModerationVote = { ...vote, status: 'judging' };
     this.votes.set(id, judging);
+    this.judgedBy.set(id, processId);
     return ok(judging);
   }
 

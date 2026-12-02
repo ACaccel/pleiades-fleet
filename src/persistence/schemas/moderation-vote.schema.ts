@@ -46,6 +46,7 @@ export const moderationVoteSchema = new Schema(
     purge_at: { type: Date, required: true },
     ballots: { type: Map, of: { type: String, enum: BALLOT_CHOICES } },
     open_lock: Boolean,
+    judged_by: String,
   },
   { collection: 'moderation_votes', strict: 'throw', versionKey: false },
 );
@@ -91,4 +92,6 @@ export interface ModerationVoteDoc {
   readonly purge_at: Date;
   readonly ballots?: Readonly<Record<string, (typeof BALLOT_CHOICES)[number]>>;
   readonly open_lock?: boolean;
+  /** Process that switched the vote to `judging`; see `reopenInterrupted`. */
+  readonly judged_by?: string;
 }
