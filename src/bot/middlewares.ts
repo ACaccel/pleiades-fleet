@@ -19,7 +19,8 @@ import {
   EntertainmentGate,
   entertainmentCommandFor,
 } from '../application/guild-settings/entertainment';
-import { EmbedBuilder, MessageFlags, channelMention, userMention } from 'discord.js';
+import { ContainerBuilder, MessageFlags, channelMention, time, userMention } from 'discord.js';
+import { textBlock, v2Message } from '../infra/discord/v2';
 import type { BaseBot } from './index';
 import { executeAutocomplete, executeCommand } from '@cmd';
 import { executeButton } from '@button';
@@ -153,11 +154,42 @@ interface ChannelLoggingMiddlewareConfig {
 }
 
 /**
- * Emits the per-command channel embed + guild log line. Only fires
+ * One command in the debug channel: a compact container with the command path,
+ * the user, the channel and a Discord timestamp. Mentions render as names but
+ * never ping.
+ */
+const commandLogMessage = (
+  t: (key: string) => string,
+  entry: {
+    readonly command: string;
+    readonly userId: string;
+    readonly channelId: string;
+    readonly at: number;
+  },
+): ReturnType<typeof v2Message> =>
+  v2Message([
+    new ContainerBuilder()
+      .setAccentColor(EMBED_COLORS.info)
+      .addTextDisplayComponents(
+        textBlock(
+          `**${entry.command}**`,
+          `${t('replies:base_bot.command_log.user')} ${userMention(entry.userId)} · ${t(
+            'replies:base_bot.command_log.channel',
+          )} ${channelMention(entry.channelId)}`,
+          `-# ${t('replies:base_bot.command_log.executed_at')} ${time(
+            Math.floor(entry.at / 1000),
+            'f',
+          )}`,
+        ),
+      ),
+  ]);
+
+/**
+ * Emits the per-command channel log message + guild log line. Only fires
  * for slash-command / context-menu interactions — other interaction
  * types are not logged. The {@link PermissionRankPolicy} (matching the
  * channel or its parent thread against the `channel_logging` ceiling)
- * suppresses the debug-channel embed but never the guild log — the latter
+ * suppresses the debug-channel message but never the guild log — the latter
  * is a permanent audit trail.
  */
 export const createChannelLoggingMiddleware = (
@@ -200,27 +232,15 @@ export const createChannelLoggingMiddleware = (
                   .filter(Boolean)
                   .join(' ')
               : interaction.commandName;
-            const embed = new EmbedBuilder()
-              .setColor(EMBED_COLORS.info)
-              .setTitle(commandName)
-              .addFields(
-                {
-                  name: t('replies:base_bot.command_log.user'),
-                  value: userMention(interaction.user.id),
-                  inline: true,
-                },
-                {
-                  name: t('replies:base_bot.command_log.channel'),
-                  value: channelMention(interaction.channelId),
-                  inline: true,
-                },
-              )
-              .setFooter({ text: t('replies:base_bot.command_log.executed_at') })
-              .setTimestamp(interaction.createdTimestamp);
             void sendChannelLog(
               bot.logger,
               bot.getGuildInfo(interaction.guildId)?.channels?.debug,
-              embed,
+              commandLogMessage(t, {
+                command: commandName,
+                userId: interaction.user.id,
+                channelId: interaction.channelId,
+                at: interaction.createdTimestamp,
+              }),
             );
           }
         }

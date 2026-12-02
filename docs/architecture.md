@@ -88,8 +88,9 @@ Components route by the leading custom-ID segment. `npm run handlers:gen` mainta
 The router translates domain failures into ephemeral replies; failed autocomplete
 returns no suggestions. Shared Discord utilities live in `infra/discord`.
 
-The channel-logging middleware mirrors commands as localized embeds to the
-configured debug channel after dispatch, including when dispatch throws.
+The channel-logging middleware mirrors commands as compact localized V2 containers
+that never ping to the configured debug channel after dispatch, including when
+dispatch throws.
 It applies the `channel_logging` permission-rank ceiling without suppressing the
 durable guild audit trail. See [command log presentation](configuration.md#common-bot-settings).
 

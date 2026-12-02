@@ -17,18 +17,16 @@ const fakeLogger = (): Logger =>
 describe('sendChannelLog', () => {
   it('returns immediately when channel is undefined or not sendable', async () => {
     const logger = fakeLogger();
-    await sendChannelLog(logger, undefined, undefined, 'hi');
-    await sendChannelLog(logger, { isSendable: () => false } as never, undefined, 'hi');
+    await sendChannelLog(logger, undefined, 'hi');
+    await sendChannelLog(logger, { isSendable: () => false } as never, 'hi');
     expect((logger.error as ReturnType<typeof vi.fn>).mock.calls.length).toBe(0);
   });
 
-  it('sends log and embed when both provided', async () => {
+  it('sends the message once', async () => {
     const send = vi.fn(async () => undefined);
     const channel = { isSendable: () => true, send } as never;
-    await sendChannelLog(undefined, channel, { x: 1 } as never, 'hi');
-    expect(send).toHaveBeenCalledTimes(2);
-    expect(send).toHaveBeenNthCalledWith(1, 'hi');
-    expect(send).toHaveBeenNthCalledWith(2, { embeds: [{ x: 1 }] });
+    await sendChannelLog(undefined, channel, { components: [] });
+    expect(send).toHaveBeenCalledExactlyOnceWith({ components: [] });
   });
 
   it('logs structured error on send failure', async () => {
@@ -39,7 +37,7 @@ describe('sendChannelLog', () => {
         throw new Error('Missing Permissions');
       }),
     } as never;
-    await sendChannelLog(logger, channel, undefined, 'hi');
+    await sendChannelLog(logger, channel, 'hi');
     expect((logger.error as ReturnType<typeof vi.fn>).mock.calls.length).toBe(1);
   });
 });

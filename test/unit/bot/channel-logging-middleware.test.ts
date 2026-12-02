@@ -42,6 +42,7 @@ import { createPermissionRankPolicy } from '../../../src/core/plugin';
 import { createDefaultTranslator, type Translator } from '../../../src/core/i18n';
 import type { InteractionContext } from '../../../src/core/plugin';
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
+import { expectV2Payload, texts, topLevel } from '../../helpers/v2-message';
 
 const createdTimestamp = Date.UTC(2026, 9, 13, 6, 0, 0);
 let translator: Translator;
@@ -82,6 +83,12 @@ const run = async (channelId: string): Promise<unknown> => {
   return logger;
 };
 
+/** Text of the first debug-channel log message. */
+const logText = (): string =>
+  texts(
+    topLevel(vi.mocked(sendChannelLog).mock.calls[0]![2] as Parameters<typeof topLevel>[0]),
+  ).join('\n');
+
 describe('channel-logging middleware', () => {
   beforeAll(async () => {
     translator = await createDefaultTranslator({
@@ -96,20 +103,23 @@ describe('channel-logging middleware', () => {
   it('logs a command in a rank-0 channel to the debug feed AND the guild audit log', async () => {
     const botLogger = await run('public');
     expect(sendChannelLog).toHaveBeenCalledTimes(1);
-    const [logger, channel, embed, content] = vi.mocked(sendChannelLog).mock.calls[0]!;
+    const [logger, channel, message] = vi.mocked(sendChannelLog).mock.calls[0]!;
     expect(logger).toBe(botLogger);
     expect(channel).toEqual({ id: 'debug-channel' });
-    expect(content).toBeUndefined();
-    expect(embed?.toJSON()).toEqual({
-      color: Colors.Blurple,
-      title: '/ping',
-      fields: [
-        { name: '使用者', value: '<@u1>', inline: true },
-        { name: '頻道', value: '<#public>', inline: true },
-      ],
-      footer: { text: '執行時間' },
-      timestamp: new Date(createdTimestamp).toISOString(),
-    });
+    // One compact V2 container that names the user and channel without pinging.
+    const payload = message as Parameters<typeof expectV2Payload>[0] & {
+      allowedMentions?: unknown;
+    };
+    expect(payload.allowedMentions).toEqual({ parse: [] });
+    const [container] = expectV2Payload(payload);
+    expect(container?.accent_color).toBe(Colors.Blurple);
+    expect(texts([container!])).toEqual([
+      [
+        '**/ping**',
+        '使用者 <@u1> · 頻道 <#public>',
+        `-# 執行時間 <t:${Math.floor(createdTimestamp / 1000)}:f>`,
+      ].join('\n'),
+    ]);
     expect(logGuildEvent).toHaveBeenCalledTimes(1);
     expect(logGuildEvent).toHaveBeenCalledWith(
       botLogger,
@@ -135,9 +145,9 @@ describe('channel-logging middleware', () => {
       },
     });
     await createChannelLoggingMiddleware(fakeBot().bot, { policy }).run(ctx, async () => undefined);
-    const embed = vi.mocked(sendChannelLog).mock.calls[0]![2]?.toJSON();
-    expect(embed?.title).toBe(title);
-    expect(JSON.stringify(embed)).not.toContain('must-not-be-logged');
+    const text = logText();
+    expect(text.split('\n')[0]).toBe(`**${title}**`);
+    expect(text).not.toContain('must-not-be-logged');
   });
 
   it.each([
@@ -153,9 +163,9 @@ describe('channel-logging middleware', () => {
       interactionCtx('public'),
       async () => undefined,
     );
-    const embed = vi.mocked(sendChannelLog).mock.calls[0]![2]?.toJSON();
-    expect(embed?.fields?.map((field) => field.name)).toEqual([user, channel]);
-    expect(embed?.footer?.text).toBe(time);
+    const [, people, when] = logText().split('\n');
+    expect(people).toBe(`${user} <@u1> · ${channel} <#public>`);
+    expect(when?.startsWith(`-# ${time} <t:`)).toBe(true);
   });
 
   it('logs context-menu commands without slash syntax or slash-command option access', async () => {
@@ -168,7 +178,7 @@ describe('channel-logging middleware', () => {
       options: undefined,
     });
     await createChannelLoggingMiddleware(fakeBot().bot, { policy }).run(ctx, async () => undefined);
-    expect(vi.mocked(sendChannelLog).mock.calls[0]![2]?.toJSON().title).toBe('Get avatar');
+    expect(logText().split('\n')[0]).toBe('**Get avatar**');
     expect(logGuildEvent).toHaveBeenCalledTimes(1);
   });
 
@@ -238,6 +248,6 @@ describe('channel-logging middleware', () => {
     // The audit line must land even though dispatch crashed — it is in `finally`.
     expect(logGuildEvent).toHaveBeenCalledTimes(1);
     expect(sendChannelLog).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(sendChannelLog).mock.calls[0]![2]?.toJSON().title).toBe('/ping');
+    expect(logText().split('\n')[0]).toBe('**/ping**');
   });
 });

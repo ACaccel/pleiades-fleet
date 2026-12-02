@@ -109,8 +109,8 @@ Every bot shares the framework capabilities:
 - **Notification relay.** Konata's optional loopback
   [HTTP API](docs/configuration.md#notification-relay-api) lets a local service,
   such as a deployment controller, post a progress card and keep editing it.
-- **Command logs.** Compact debug-channel embeds show the full command name,
-  user and channel mentions, and execution time. See
+- **Command logs.** Compact debug-channel cards show the full command name,
+  user and channel mentions (which never ping), and execution time. See
   [configuration](docs/configuration.md#common-bot-settings).
 
 ## Requirements
