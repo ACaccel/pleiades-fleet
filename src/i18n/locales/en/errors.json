@@ -37,6 +37,7 @@
     "context_too_long": "The conversation exceeds the context length limit of the `{{provider}}` model. Please shorten your input or start a new conversation.",
     "upstream_failure": "The AI service `{{provider}}` is temporarily unavailable (status {{status}}). Please try again later.",
     "timeout": "The AI service `{{provider}}` timed out. Please try again later.",
+    "empty_response": "The AI service `{{provider}}` returned no reply text. Please try again, or choose another model with /ai settings.",
     "unknown": "An unexpected error occurred in the AI service. Please try again later."
   },
   "link_preview": {

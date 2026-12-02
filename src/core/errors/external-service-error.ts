@@ -58,6 +58,7 @@ export type LlmProviderErrorCode =
   | 'LLM_CONTEXT_TOO_LONG'
   | 'LLM_UPSTREAM_5XX'
   | 'LLM_TIMEOUT'
+  | 'LLM_EMPTY_RESPONSE'
   | 'LLM_UNKNOWN';
 
 export class LlmProviderError<

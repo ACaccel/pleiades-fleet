@@ -18,6 +18,7 @@
 import OpenAI from 'openai';
 
 import { emptyResponseError, translateProviderError } from './error-translator';
+import { LLM_MAX_RETRIES, LLM_REQUEST_TIMEOUT_MS } from './request-limits';
 import type { LLMMessage, LLMProvider, LLMProviderName, LLMResult, LLMSettings } from './types';
 
 export interface OpenAICompatibleSpec {
@@ -29,6 +30,8 @@ export interface OpenAICompatibleSpec {
   readonly baseURL?: string;
   /** Web-search tool entry the Responses API call sends. */
   readonly webSearchTool: OpenAI.Responses.Tool;
+  /** Whether a model accepts `temperature`; omitted means every model does. */
+  readonly acceptsTemperature?: (model: string) => boolean;
 }
 
 export abstract class OpenAICompatibleProvider implements LLMProvider {
@@ -44,7 +47,14 @@ export abstract class OpenAICompatibleProvider implements LLMProvider {
     // arrives from the typed `Env` via the composition root; the
     // registry's missing-key gate at `resolve()` runs first so a
     // missing value never reaches this constructor in production.
-    this.client = client ?? new OpenAI({ apiKey, baseURL: spec.baseURL });
+    this.client =
+      client ??
+      new OpenAI({
+        apiKey,
+        baseURL: spec.baseURL,
+        timeout: LLM_REQUEST_TIMEOUT_MS,
+        maxRetries: LLM_MAX_RETRIES,
+      });
     this.spec = spec;
   }
 
@@ -59,13 +69,18 @@ export abstract class OpenAICompatibleProvider implements LLMProvider {
     }
   }
 
+  private temperature(settings: LLMSettings): { temperature?: number } {
+    const accepts = this.spec.acceptsTemperature?.(settings.model) ?? true;
+    return accepts ? { temperature: settings.temperature } : {};
+  }
+
   private async chatStandard(
     messages: readonly LLMMessage[],
     settings: LLMSettings,
   ): Promise<LLMResult> {
     const response = await this.client.chat.completions.create({
       model: settings.model,
-      temperature: settings.temperature,
+      ...this.temperature(settings),
       messages: [
         ...(settings.systemPrompt.length > 0
           ? [{ role: 'system' as const, content: settings.systemPrompt }]
@@ -100,7 +115,7 @@ export abstract class OpenAICompatibleProvider implements LLMProvider {
     ];
     const response = await this.client.responses.create({
       model: settings.model,
-      temperature: settings.temperature,
+      ...this.temperature(settings),
       tools: [this.spec.webSearchTool],
       input: inputMessages,
     });

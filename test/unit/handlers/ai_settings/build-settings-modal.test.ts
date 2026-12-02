@@ -54,14 +54,21 @@ describe('buildSettingsModal', () => {
     ]);
   });
 
-  it('warns on the temperature label that newer Claude models ignore it', () => {
+  it('warns on the temperature label that Claude models ignore it', () => {
     const modal = buildSettingsModal('anthropic', doc, ['claude-opus-5-5'], stubTranslator);
     const temperature = modal.toJSON().components[1];
     expect(temperature).toMatchObject({ description: 'temperature_anthropic_hint' });
   });
 
+  it('warns on the temperature label that OpenAI reasoning models ignore it', () => {
+    const modal = buildSettingsModal('openai', doc, ['gpt-5-nano'], stubTranslator);
+    expect(modal.toJSON().components[1]).toMatchObject({
+      description: 'temperature_openai_hint',
+    });
+  });
+
   it('adds no temperature hint for providers that always apply it', () => {
-    const modal = buildSettingsModal('openai', doc, ['gpt-4'], stubTranslator);
+    const modal = buildSettingsModal('xai', doc, ['grok-4'], stubTranslator);
     expect(modal.toJSON().components[1]).not.toHaveProperty('description');
   });
 });

@@ -37,6 +37,7 @@
     "context_too_long": "對話內容超過 `{{provider}}` 模型的上下文長度限制,請縮短輸入或重新開始對話。",
     "upstream_failure": "AI 服務 `{{provider}}` 暫時無法存取(狀態 {{status}}),請稍後再試。",
     "timeout": "AI 服務 `{{provider}}` 回應逾時,請稍後再試。",
+    "empty_response": "AI 服務 `{{provider}}` 沒有回傳任何文字,請再試一次,或用 /ai settings 改選其他模型。",
     "unknown": "AI 服務發生未預期的錯誤,請稍後再試。"
   },
   "link_preview": {
