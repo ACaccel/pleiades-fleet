@@ -1,5 +1,20 @@
 # Upgrade notes
 
+## E-Hentai gallery reader
+
+E-Hentai links (`e-hentai.org/g/<gid>/<token>/` and single-page `/s/` links)
+now open the [gallery reader](configuration.md#gallery-readers) in
+age-restricted channels.
+
+- **Configuration.** A `social_link_preview.providers` list in `config.json`
+  must include `ehentai`, or the deployment capability withholds it.
+- **Existing servers.** No settings migration runs: servers saved earlier do not
+  gain `ehentai`, and a manager selects it in `/settings`. New servers get it by
+  default.
+- **Commands.** No command re-registration is needed.
+- **Rollback.** The previous release does not recognise E-Hentai reader buttons
+  and answers them as inactive.
+
 ## `/ban_user` message bans
 
 A passed `/ban_user` vote against a member Discord timeouts cannot reach (server

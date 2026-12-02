@@ -41,6 +41,7 @@ export { createBilibiliProvider } from './providers/bilibili';
 
 export {
   createDefaultGallerySources,
+  createEhentaiSource,
   createGalleryHttp,
   createGalleryPreviewProvider,
   createNhentaiSource,

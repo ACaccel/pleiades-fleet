@@ -37,9 +37,9 @@ const loaded = (page: number): GalleryPageOutcome => ({
 
 const fakeReader = (
   outcome: GalleryPageOutcome,
-  opts: { staged?: GalleryPageOutcome; busy?: boolean } = {},
+  opts: { staged?: GalleryPageOutcome; busy?: boolean; source?: string } = {},
 ) => ({
-  supports: (source: string) => source === 'nhentai',
+  supports: (source: string): boolean => source === (opts.source ?? 'nhentai'),
   isBusy: vi.fn(() => opts.busy ?? false),
   stagedPage: vi.fn(() => opts.staged),
   loadPage: vi.fn(async () => outcome),
@@ -88,6 +88,12 @@ describe('gallery_page button handler', () => {
     const { sink } = await press('gallery_page|nhentai|1|2|n', { reader, nsfw: false });
     expect(sink.replies[0]?.content).toBe('replies:gallery_preview.age_restricted');
     expect(reader.loadPage).not.toHaveBeenCalled();
+  });
+
+  it('passes an E-Hentai gid-token id through to the reader', async () => {
+    const reader = fakeReader(loaded(2), { source: 'ehentai' });
+    await press('gallery_page|ehentai|618395-0439fa3666|2|n', { reader });
+    expect(reader.loadPage).toHaveBeenCalledWith('ehentai', '618395-0439fa3666', 2);
   });
 
   it('opens the jump form from the position button', async () => {

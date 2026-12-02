@@ -1,5 +1,5 @@
 /**
- * The paging buttons under an nhentai / wnacg reader message: first,
+ * The paging buttons under a gallery reader message: first,
  * previous, the position button that opens the jump form, next and last.
  */
 import type { ButtonInteraction } from 'discord.js';

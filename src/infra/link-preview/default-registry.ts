@@ -63,7 +63,7 @@ interface LinkPreviewRegistryDeps {
   /** Bilibili embed-proxy hosts, probed in list order. */
   readonly bilibiliProxyHosts: readonly string[];
   /**
-   * Gallery sources (nhentai, wnacg); defaults to the production set. The
+   * Gallery sources (nhentai, wnacg, E-Hentai); defaults to the production set. The
    * consumer passes the instances its paged reader also uses, so both share
    * one HTTP client and its connection pool.
    */

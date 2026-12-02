@@ -11,7 +11,7 @@
  * debug level, and suppression failures are swallowed inside
  * {@link applyOriginalMessageStrategy}.
  *
- * Gallery links (nhentai, wnacg) are skipped outside age-restricted
+ * Gallery links (nhentai, wnacg, E-Hentai) are skipped outside age-restricted
  * channels before any request is made, and otherwise become a paged reader
  * message posted through the shared {@link GalleryReaderService}.
  *

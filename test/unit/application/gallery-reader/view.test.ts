@@ -10,7 +10,9 @@ import { describe, expect, it } from 'vitest';
 import {
   decodeGalleryButtonId,
   decodeGalleryModalId,
+  encodeGalleryJumpButtonId,
   encodeGalleryJumpModalId,
+  encodeGalleryPageButtonId,
 } from '../../../../src/application/gallery-reader/custom-id';
 import {
   buildGalleryEdit,
@@ -154,9 +156,23 @@ describe('buildGalleryMessage', () => {
 });
 
 describe('gallery customId decoding', () => {
+  it('round-trips the longest E-Hentai ids within the 100-character limit', () => {
+    const target = { source: 'ehentai', id: '123456789-0123456789' } as const;
+    const page = encodeGalleryPageButtonId(target, 9999, 'l');
+    const jump = encodeGalleryJumpButtonId(target, 9999);
+    const modal = encodeGalleryJumpModalId(target);
+    expect(Math.max(page.length, jump.length, modal.length)).toBeLessThanOrEqual(100);
+    expect(decodeGalleryButtonId(page)).toEqual({ ...target, action: 'page', page: 9999 });
+    expect(decodeGalleryButtonId(jump)).toEqual({ ...target, action: 'jump', total: 9999 });
+    expect(decodeGalleryModalId(modal)).toEqual(target);
+  });
+
   it.each([
     'gallery_page|pixiv|1|2|n',
     'gallery_page|nhentai|abc|2|n',
+    'gallery_page|ehentai|1-ABCDEF0123|2|n',
+    'gallery_page|ehentai|1-0123|2|n',
+    'gallery_page|ehentai|s0123456789-1-2|2|n',
     'gallery_page|nhentai|1|2|x',
     'gallery_page|nhentai|1|jump',
     'level_page|u|1',

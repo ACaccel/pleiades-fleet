@@ -42,7 +42,7 @@ const proxyHostList = (key: string): z.ZodArray<z.ZodString> =>
     .nonempty(`${key} must list at least one embed-proxy host`);
 
 /**
- * The nhentai / wnacg paged reader. Images are downloaded and re-uploaded,
+ * The gallery (nhentai, wnacg, E-Hentai) paged reader. Images are downloaded and re-uploaded,
  * so these bound the host's memory and bandwidth: `prefetchPages` pages
  * after the one shown are fetched ahead into a byte-bounded cache, and
  * uploaded ahead to `stagingChannelId` when one is set.

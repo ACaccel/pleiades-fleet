@@ -183,7 +183,7 @@ describe('createSocialLinkPreviewPlugin shape', () => {
     await plugin.init?.(ctx(emptyPolicy, registerInstance));
 
     const sources = spy.mock.calls[0]?.[0].gallerySources ?? [];
-    expect(sources.map((source) => source.name)).toEqual(['nhentai', 'wnacg']);
+    expect(sources.map((source) => source.name)).toEqual(['nhentai', 'wnacg', 'ehentai']);
     expect(registerInstance).toHaveBeenCalledWith(TOKENS.GalleryReader, expect.anything());
   });
 

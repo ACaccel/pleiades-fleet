@@ -17,6 +17,9 @@ tools/**/config.json
 tools/msg_backup/tmp/
 .vitest-*.json
 
+# Upstream HTML captured verbatim; reformatting would change what the parsers are tested against.
+test/fixtures/ehentai/*.html
+
 # Project runtime and operator-owned deployment state.
 /.conda/
 /.deploy/

@@ -12,8 +12,8 @@
  *     card with an uploaded video below the metadata (Facebook and Threads).
  *   - `post`: a structured post from a JSON API (X). A post whose only media
  *     is one video uses a proxy link instead when a proxy plays it.
- *   - `gallery`: a multi-page work (nhentai, wnacg) the consumer turns into
- *     a paged reader; see `./gallery/`.
+ *   - `gallery`: a multi-page work (nhentai, wnacg, E-Hentai) the consumer
+ *     turns into a paged reader; see `./gallery/`.
  *
  * Adding a provider: implement {@link LinkPreviewProvider} (or reuse
  * `createRewriteProvider`) under `providers/`, append its name to
@@ -46,6 +46,7 @@ export const LINK_PREVIEW_PROVIDER_NAMES = [
   'bilibili',
   'nhentai',
   'wnacg',
+  'ehentai',
 ] as const;
 
 export type LinkPreviewProviderName = (typeof LINK_PREVIEW_PROVIDER_NAMES)[number];
@@ -148,6 +149,14 @@ export interface SocialPost {
 export interface GalleryPage {
   /** Absolute HTTPS image URLs; later entries are mirrors tried after a failure. */
   readonly urls: readonly string[];
+  /**
+   * Set by a source that needs one upstream request per page to learn its
+   * image URL (E-Hentai), so a gallery read never resolves every page:
+   * `urls` is then empty and the consumer calls this right before it
+   * downloads the page. It yields candidates like `urls`, or an empty list
+   * when the page cannot be resolved, and never rejects.
+   */
+  readonly resolve?: (timeoutMs: number) => Promise<readonly string[]>;
 }
 
 /** One tag group of a gallery (`artist`, `parody`, `tag`, ...), names in source order. */
@@ -163,7 +172,10 @@ export interface GalleryTagGroup {
  */
 export interface Gallery {
   readonly source: GallerySourceName;
-  /** Source-local identifier, digits only. */
+  /**
+   * Source-local identifier: digits on nhentai and wnacg, `<gid>-<token>`
+   * (the token is 10 hex characters) on E-Hentai.
+   */
   readonly id: string;
   /** Canonical gallery link. */
   readonly url: string;
@@ -181,6 +193,7 @@ export interface Gallery {
 export const GALLERY_SOURCE_NAMES = [
   'nhentai',
   'wnacg',
+  'ehentai',
 ] as const satisfies readonly LinkPreviewProviderName[];
 
 export type GallerySourceName = (typeof GALLERY_SOURCE_NAMES)[number];

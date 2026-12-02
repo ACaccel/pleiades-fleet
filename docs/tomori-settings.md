@@ -85,9 +85,10 @@ opens its form at once, a page row opens the page, and an unavailable name opens
 the panel with a notice. Suggestions list only rows the member may change.
 
 Reply types and platforms allow an empty selection to disable all entries.
-The nhentai and wnacg providers act only in age-restricted channels and start
-selected on every server, including those saved before they existed; see
-[nhentai and wnacg readers](configuration.md#nhentai-and-wnacg-readers).
+The nhentai, wnacg and E-Hentai providers act only in age-restricted channels.
+nhentai and wnacg start selected on every server, including those saved before
+they existed; E-Hentai starts selected on new servers only. See
+[gallery readers](configuration.md#gallery-readers).
 The preview-count field shows the actual deployment-constrained range: integer
 `1` through `min(5, social_link_preview.maxUrlsPerMessage)`. This counts successful
 URL previews from one message, rather than restricting posted links. Optional

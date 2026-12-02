@@ -139,7 +139,7 @@ interface Tokens {
    */
   readonly DbInspectService: ServiceToken<DbInspectService>;
   /**
-   * Paged nhentai / wnacg reader, published by the social-link-preview
+   * Paged gallery reader (nhentai, wnacg, E-Hentai), published by the social-link-preview
    * plugin when gallery previews are enabled; the page buttons read it
    * through `BaseBot.galleryReader`.
    */

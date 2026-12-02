@@ -215,6 +215,36 @@ describe('GalleryReaderService', () => {
     expect(await failing.loadPage('nhentai', '1', 1)).toEqual({ status: 'unavailable' });
   });
 
+  it('resolves lazy pages only for the page shown and its prefetch window', async () => {
+    const resolved: number[] = [];
+    const lazy: Gallery = {
+      ...gallery(200),
+      pages: Array.from({ length: 200 }, (_, index) => ({
+        urls: [],
+        resolve: async () => {
+          resolved.push(index + 1);
+          return [`https://node.example.hath.network:2333/${index + 1}.webp`];
+        },
+      })),
+    };
+    const getImage = vi.fn(okImage);
+    const service = reader(sourceReturning(lazy), getImage);
+    const outcome = await service.loadPage('nhentai', '1', 100);
+    expect(outcome.status === 'ok' && outcome.page).toBe(100);
+    await flush();
+    expect(resolved).toEqual([100, 101, 102, 99]);
+    expect(getImage.mock.calls[0]?.[0]).toBe('https://node.example.hath.network:2333/100.webp');
+  });
+
+  it('reports a lazy page that resolves to nothing as unavailable', async () => {
+    const lazy: Gallery = { ...gallery(1), pages: [{ urls: [], resolve: async () => [] }] };
+    const getImage = vi.fn(okImage);
+    expect(await reader(sourceReturning(lazy), getImage, 0).loadPage('nhentai', '1', 1)).toEqual({
+      status: 'unavailable',
+    });
+    expect(getImage).not.toHaveBeenCalled();
+  });
+
   it('maps missing galleries, failed reads and unknown sources', async () => {
     expect(await reader(sourceReturning(null), okImage).loadPage('nhentai', '1', 1)).toEqual({
       status: 'not_found',

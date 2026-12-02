@@ -30,6 +30,7 @@ const fakeHttp = (routes: Record<string, unknown>): GalleryHttp & { calls: strin
   return {
     calls,
     getJson: vi.fn(answer),
+    postJson: vi.fn(answer),
     getText: vi.fn(answer),
     getImage: vi.fn(async () => ({ ok: false as const, reason: 'failed' as const })),
   };
@@ -220,6 +221,13 @@ describe('isSafeGalleryUrl', () => {
     ['http://i1.nhentai.net/a.webp', false],
     ['https://user:pw@img.example.net/a.jpg', false],
     ['https://img.example.net:8443/a.jpg', false],
+    ['https://node.abc.hath.network:20050/h/a/b.webp', true],
+    ['https://node.abc.hath.network:443/h/a/b.webp', true],
+    ['https://node.abc.hath.network:80/h/a/b.webp', false],
+    ['http://node.abc.hath.network:20050/h/a/b.webp', false],
+    ['https://hath.network.example:20050/h/a/b.webp', false],
+    ['https://evilhath.network:20050/h/a/b.webp', false],
+    ['https://1.2.3.4:20050/h/a/b.webp', false],
     ['https://127.0.0.1/a.jpg', false],
     ['https://localhost/a.jpg', false],
     ['not a url', false],

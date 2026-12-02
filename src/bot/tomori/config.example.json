@@ -97,7 +97,8 @@
       "bahamut",
       "bilibili",
       "nhentai",
-      "wnacg"
+      "wnacg",
+      "ehentai"
     ],
     "timeoutMs": 4000,
     "maxVideoBytes": 8388608,

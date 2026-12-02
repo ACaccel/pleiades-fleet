@@ -27,7 +27,10 @@ type GalleryButtonTarget =
   | (GalleryTarget & { readonly action: 'page'; readonly page: number })
   | (GalleryTarget & { readonly action: 'jump'; readonly total: number });
 
-/** `gallery_page|<source>|<id>|<page>|<slot>`, far inside the 100-character limit. */
+/**
+ * `gallery_page|<source>|<id>|<page>|<slot>`. With an E-Hentai id (20
+ * characters) every id here stays within 51, far inside the 100-character limit.
+ */
 export const encodeGalleryPageButtonId = (
   target: GalleryTarget,
   page: number,
@@ -46,8 +49,13 @@ export const encodeGalleryJumpButtonId = (target: GalleryTarget, total: number):
 export const encodeGalleryJumpModalId = (target: GalleryTarget): string =>
   `${GALLERY_PAGE_ID}|${target.source}|${target.id}`;
 
-const BUTTON_RE = /^gallery_page\|([a-z]+)\|(\d{1,9})\|(?:(\d{1,4})\|[fpnl]|jump\|(\d{1,4}))$/u;
-const MODAL_RE = /^gallery_page\|([a-z]+)\|(\d{1,9})$/u;
+/** A gallery id: digits, or E-Hentai's `<gid>-<token>`; see `Gallery.id`. */
+const ID = String.raw`(\d{1,9}(?:-[0-9a-f]{10})?)`;
+const BUTTON_RE = new RegExp(
+  String.raw`^gallery_page\|([a-z]+)\|${ID}\|(?:(\d{1,4})\|[fpnl]|jump\|(\d{1,4}))$`,
+  'u',
+);
+const MODAL_RE = new RegExp(String.raw`^gallery_page\|([a-z]+)\|${ID}$`, 'u');
 
 /** Read a button target back, or `undefined` when this build never writes the id. */
 export const decodeGalleryButtonId = (customId: string): GalleryButtonTarget | undefined => {

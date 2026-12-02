@@ -4,11 +4,11 @@
  * names.
  *
  * Image hosts come from upstream HTML or JSON, so they are untrusted: every
- * request is HTTPS on the default port without credentials, every redirect
- * hop is rechecked, and the socket resolves names through a lookup that
- * refuses private, loopback and link-local addresses, which also closes the
- * DNS-rebinding gap a hostname check alone leaves. Each request has an
- * overall deadline and a body cap.
+ * request is HTTPS without credentials, on the default port except for the
+ * named hosts below, every redirect hop is rechecked, and the socket
+ * resolves names through a lookup that refuses private, loopback and
+ * link-local addresses, which also closes the DNS-rebinding gap a hostname
+ * check alone leaves. Each request has an overall deadline and a body cap.
  */
 import { promises as dnsPromises } from 'node:dns';
 import https from 'node:https';
@@ -34,6 +34,15 @@ const IMAGE_EXTENSIONS: Readonly<Record<string, string>> = {
   'image/webp': 'webp',
   'image/gif': 'gif',
 };
+
+/**
+ * Domains whose image servers listen on arbitrary unprivileged ports:
+ * E-Hentai's volunteer-run Hentai@Home nodes (`<node>.hath.network:<port>`).
+ * Only named hosts under them qualify, never an IP literal, and the
+ * resolver still refuses private addresses.
+ */
+const ANY_PORT_DOMAINS: readonly string[] = ['hath.network'];
+const MIN_UNPRIVILEGED_PORT = 1024;
 
 /** HTTP statuses meaning the URL itself is stale (expired signature, removed page). */
 const GONE_STATUSES: ReadonlySet<number> = new Set([403, 404, 410]);
@@ -65,10 +74,27 @@ export interface GalleryHttp {
     provider: string,
     timeoutMs: number,
   ): Promise<Result<unknown, LinkPreviewFailure>>;
+  /** POST `body` as JSON and read a JSON answer, for APIs that only take POST (E-Hentai). */
+  postJson(
+    url: string,
+    body: unknown,
+    provider: string,
+    timeoutMs: number,
+  ): Promise<Result<unknown, LinkPreviewFailure>>;
   getImage(url: string, maxBytes: number, timeoutMs: number): Promise<GalleryImageOutcome>;
 }
 
-/** Refuse anything but credential-free HTTPS on the default port to a public host. */
+/** `url`'s port is the HTTPS default, or an unprivileged one on an {@link ANY_PORT_DOMAINS} host. */
+const isAllowedPort = (url: URL): boolean => {
+  if (url.port === '' || url.port === '443') return true;
+  const host = url.hostname;
+  return (
+    Number(url.port) >= MIN_UNPRIVILEGED_PORT &&
+    ANY_PORT_DOMAINS.some((domain) => host.endsWith(`.${domain}`))
+  );
+};
+
+/** Refuse anything but credential-free HTTPS on an allowed port to a public host. */
 export const isSafeGalleryUrl = (input: string): boolean => {
   let url: URL;
   try {
@@ -80,7 +106,7 @@ export const isSafeGalleryUrl = (input: string): boolean => {
     url.protocol === 'https:' &&
     url.username === '' &&
     url.password === '' &&
-    (url.port === '' || url.port === '443') &&
+    isAllowedPort(url) &&
     !isUnsafeRedirectHost(url.hostname)
   );
 };
@@ -100,17 +126,19 @@ export const createGalleryHttp = (): GalleryHttp => {
     lookup: createVideoLookup(new dnsPromises.Resolver({ timeout: 1000, tries: 2 })),
   });
 
+  /** A GET, or a POST of `body` when one is given. */
   const request = async <T>(
     url: string,
     timeoutMs: number,
     config: AxiosRequestConfig,
+    body?: unknown,
   ): Promise<{ data: T; contentType: string }> => {
     assertSafeUrl(url);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     timer.unref();
     try {
-      const response = await axios.get<T>(url, {
+      const options: AxiosRequestConfig = {
         ...config,
         timeout: timeoutMs,
         signal: controller.signal,
@@ -125,7 +153,11 @@ export const createGalleryHttp = (): GalleryHttp => {
           );
         },
         headers: { 'User-Agent': USER_AGENT, ...config.headers },
-      });
+      };
+      const response =
+        body === undefined
+          ? await axios.get<T>(url, options)
+          : await axios.post<T>(url, body, options);
       const contentType = String(response.headers['content-type'] ?? '')
         .split(';')[0]
         ?.trim()
@@ -133,6 +165,33 @@ export const createGalleryHttp = (): GalleryHttp => {
       return { data: response.data, contentType: contentType ?? '' };
     } finally {
       clearTimeout(timer);
+    }
+  };
+
+  const readJson = async (
+    url: string,
+    provider: string,
+    timeoutMs: number,
+    body?: unknown,
+  ): Promise<Result<unknown, LinkPreviewFailure>> => {
+    try {
+      const { data } = await request<unknown>(
+        url,
+        timeoutMs,
+        {
+          responseType: 'json',
+          maxContentLength: MAX_TEXT_BYTES,
+          headers: {
+            Accept: 'application/json',
+            ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          },
+        },
+        body,
+      );
+      return ok(data);
+    } catch (error: unknown) {
+      if (statusOf(error) === 404) return ok(null);
+      return err(translateLinkPreviewError(provider, error));
     }
   };
 
@@ -150,19 +209,8 @@ export const createGalleryHttp = (): GalleryHttp => {
         return err(translateLinkPreviewError(provider, error));
       }
     },
-    getJson: async (url, provider, timeoutMs) => {
-      try {
-        const { data } = await request<unknown>(url, timeoutMs, {
-          responseType: 'json',
-          maxContentLength: MAX_TEXT_BYTES,
-          headers: { Accept: 'application/json' },
-        });
-        return ok(data);
-      } catch (error: unknown) {
-        if (statusOf(error) === 404) return ok(null);
-        return err(translateLinkPreviewError(provider, error));
-      }
-    },
+    getJson: (url, provider, timeoutMs) => readJson(url, provider, timeoutMs),
+    postJson: (url, body, provider, timeoutMs) => readJson(url, provider, timeoutMs, body),
     getImage: async (url, maxBytes, timeoutMs) => {
       try {
         const { data, contentType } = await request<ArrayBuffer>(url, timeoutMs, {

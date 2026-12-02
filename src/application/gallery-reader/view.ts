@@ -41,6 +41,7 @@ import { galleryPageFileName, type GalleryPageMedia } from './service';
 const SITE_LABELS: Readonly<Record<GallerySourceName, string>> = {
   nhentai: 'nhentai',
   wnacg: 'wnacg',
+  ehentai: 'E-Hentai',
 };
 const MAX_TITLE = 256;
 const MAX_DESCRIPTION = 512;

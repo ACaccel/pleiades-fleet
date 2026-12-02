@@ -41,6 +41,35 @@ describe('createGalleryHttp', () => {
     expect((await http.getText('https://www.wnacg.com/a.html', 'wnacg', 1000)).ok).toBe(false);
   });
 
+  it('posts a JSON body to APIs that only take POST', async () => {
+    const http = createGalleryHttp();
+    const post = vi.fn(async () => ({ data: { gmetadata: [] }, headers: {} }));
+    (axios.post as unknown as ReturnType<typeof vi.fn>) = post;
+    const body = { method: 'gdata', gidlist: [[1, 'aaaaaaaaaa']] };
+    expect(await http.postJson('https://api.e-hentai.org/api.php', body, 'ehentai', 1000)).toEqual({
+      ok: true,
+      value: { gmetadata: [] },
+    });
+    expect(post).toHaveBeenCalledWith(
+      'https://api.e-hentai.org/api.php',
+      body,
+      expect.objectContaining({
+        headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
+      }),
+    );
+  });
+
+  it('downloads from a Hentai@Home node on its own port, but no other odd port', async () => {
+    const http = createGalleryHttp();
+    const get = setGet(async () => ({
+      data: new Uint8Array([1]).buffer,
+      headers: { 'content-type': 'image/jpeg' },
+    }));
+    expect((await http.getImage('https://a.b.hath.network:20050/h/x.jpg', 10, 1000)).ok).toBe(true);
+    expect((await http.getImage('https://img.example.net:20050/x.jpg', 10, 1000)).ok).toBe(false);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
   it('downloads a supported image and names its extension', async () => {
     const http = createGalleryHttp();
     setGet(async () => ({

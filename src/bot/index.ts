@@ -464,7 +464,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   }
 
   /**
-   * Paged gallery reader behind the nhentai / wnacg previews, published by
+   * Paged gallery reader behind the nhentai, wnacg and E-Hentai previews, published by
    * the social-link-preview plugin; `undefined` when gallery previews are
    * off or the bot does not run the plugin.
    */

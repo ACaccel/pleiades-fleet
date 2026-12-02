@@ -355,12 +355,13 @@ link with automatic embedding suppressed. Static cards retain their preview
 image. No Facebook or Threads login or additional scraper service is required; previews
 depend on publicly available metadata and media URLs.
 
-#### nhentai and wnacg readers
+#### Gallery readers
 
-nhentai gallery links (`nhentai.net/g/<id>/`, optionally `/<page>/`) and wnacg
+nhentai gallery links (`nhentai.net/g/<id>/`, optionally `/<page>/`), wnacg
 album links (`photos-index`, `-slist`, `-gallery` or `-slide` pages on any
-`wnacg.com` or `wnacg.org` host) become a paged reader, but only in
-age-restricted channels; a thread follows its parent. Elsewhere the link is
+`wnacg.com` or `wnacg.org` host) and E-Hentai links (`e-hentai.org/g/<gid>/<token>/`,
+or a single page `/s/<pagekey>/<gid>-<n>`, which opens at that page) become a
+paged reader, but only in age-restricted channels; a thread follows its parent. Elsewhere the link is
 ignored without contacting the site. The reader is one public message, a single
 container with the page image, the title, the footer and the buttons: the
 first page lists tags, page count and favourites, and any member can turn
@@ -373,6 +374,22 @@ contacts the source. After every page shown it downloads the next
 is cached for 30 minutes, pages for 30 minutes within `cacheMaxBytes`; both are
 lost on restart. Image hosts named by the sites pass the same HTTPS, DNS and
 redirect screening as video downloads, and at most four downloads run at once.
+
+E-Hentai specifics:
+
+- **Metadata** comes from the official API; tags are grouped by namespace.
+  Expunged or removed galleries are ignored.
+- **Pages** are resolved one at a time when shown or prefetched, never for the
+  whole gallery, with at most two site requests in flight per bot, because
+  E-Hentai temporarily bans addresses that request too fast. Keep
+  `prefetchPages` modest.
+- **Image hosts** are Hentai@Home nodes on `*.hath.network`, the only hosts
+  allowed a non-default (unprivileged) port.
+- **exhentai.org** links are read through e-hentai.org without logging in; a
+  gallery published only on exhentai.org is ignored. No cookie is sent, so
+  galleries behind E-Hentai's content warning are ignored too.
+- **Image quota:** anonymous viewing has a per-address image quota. A page
+  served as the quota placeholder is reported as unavailable rather than shown.
 
 With `stagingChannelId` set, prefetched pages (up to twice `prefetchPages`
 ahead) are also uploaded to that channel, the next page alone and later pages
@@ -393,10 +410,11 @@ left idle for a day can lose its image when its page is deleted or its signed
 URL expires; any button restores it. Server administrators can see the
 channel, since Discord cannot hide a channel from them.
 
-Both sources are provider names, so `providers` and the `/settings` provider
-subset control them. They start enabled on every server: new servers get them
-by default, and settings schema version 3 adds them once to servers saved
-earlier. A manager who removes them keeps them removed. The social-preview
+All three sources are provider names (`nhentai`, `wnacg`, `ehentai`), so
+`providers` and the `/settings` provider subset control them. New servers get
+them by default. Settings schema version 3 added nhentai and wnacg once to
+servers saved earlier; `ehentai` is not added to existing servers, so a manager
+selects it in `/settings`. A manager who removes a source keeps it removed. The social-preview
 feature switch still applies, and a `providers` list in `config.json` must name
 them explicitly.
 

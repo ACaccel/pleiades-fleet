@@ -23,5 +23,5 @@ export interface GallerySource {
   fetch(id: string, timeoutMs: number): Promise<Result<Gallery | null, LinkPreviewFailure>>;
 }
 
-/** Gallery identifiers are short digit strings on both supported sources. */
+/** nhentai and wnacg gallery identifiers are short digit strings; E-Hentai has its own form. */
 export const GALLERY_ID_PATTERN = /^\d{1,9}$/;

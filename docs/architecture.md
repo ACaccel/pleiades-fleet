@@ -532,7 +532,7 @@ retain seen IDs. Native IDs stay strings. Discord sends and database persistence
 are not transactional, so a crash or database failure after sending may duplicate
 a notification.
 
-nhentai and wnacg links are gallery providers in the same registry, so they share
+nhentai, wnacg and E-Hentai links are gallery providers in the same registry, so they share
 URL extraction, the provider kill-switch and per-guild provider preferences, but
 their `gallery` result never reaches the static renderer. The plugin skips them
 outside age-restricted channels before any request and otherwise posts a reader
@@ -552,6 +552,15 @@ swapping the gallery image URL in the interaction's single response (deferring f
 only when another turn holds the message lock); unstaged pages are attached to
 the edit. The adapter validates the channel
 at use time and deletes its own messages after a day.
+
+E-Hentai names a page's image only on that page's own view, so its source
+returns pages with a `GalleryPage.resolve` callback instead of URLs: the reader
+calls it inside the page download, so only pages shown or prefetched cost a
+request, and the source reads each thumbnail-grid page once per gallery read
+and keeps every site read behind a two-request concurrency limit to stay
+under E-Hentai's rate bans. Its Hentai@Home image nodes listen on arbitrary
+ports, so `isSafeGalleryUrl` accepts an unprivileged port on `*.hath.network`
+hosts only; the private-address resolver still applies.
 
 ## Errors, logs and localization
 

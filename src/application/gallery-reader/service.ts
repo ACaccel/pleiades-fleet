@@ -20,9 +20,11 @@
  * caller can answer the turn in a single response. A page with no usable
  * upload is returned as bytes for the caller to attach directly.
  *
- * Page URLs can carry expiring signatures. When every candidate URL of a
- * page answers "gone", the gallery is refetched once and the page retried
- * with its fresh URLs.
+ * A page whose source resolves it lazily (`GalleryPage.resolve`) learns its
+ * URLs inside the download, so only pages shown or prefetched cost an
+ * upstream request. Page URLs can carry expiring signatures. When every
+ * candidate URL of a page answers "gone", the gallery is refetched once and
+ * the page retried with its fresh URLs.
  *
  * Page turns on one message are serialized through {@link serialize}, so
  * two members pressing buttons at once cannot interleave their edits.
@@ -285,7 +287,11 @@ export class GalleryReaderService {
     gallery: Gallery,
     index: number,
   ): Promise<GalleryImage | 'gone' | undefined> {
-    const urls = gallery.pages[index]?.urls ?? [];
+    const page = gallery.pages[index];
+    const urls =
+      page?.resolve === undefined
+        ? (page?.urls ?? [])
+        : await page.resolve(this.options.metadataTimeoutMs);
     let allGone = urls.length > 0;
     for (const url of urls) {
       const outcome = await this.options.http.getImage(
