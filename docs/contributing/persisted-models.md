@@ -59,6 +59,11 @@ clicks cannot exceed a capacity or count twice. Both expire seven days after
 closing through a TTL index on `purge_at`; earlier activity rows without the new
 fields read as open activities with no creator.
 
+`Giveaway` stores a running giveaway keyed by its card's message ID, with its
+description and the members who entered by button in `participants` (entering and
+withdrawing are conditional updates). It is deleted once drawn or cancelled; rows
+from before the button have no description and an empty `participants`.
+
 `Announcement` stores each [`/announce`](../announcements.md) post's content,
 destination, status and revision in the guild's database, keyed by a random ID and
 scoped by bot ID. A published post records its card's message ID and, when it has a role, the

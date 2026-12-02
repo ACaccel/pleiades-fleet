@@ -3,7 +3,8 @@
  *
  * Documents are keyed by the announcement Discord `message_id`. The
  * scheduler reads pending giveaways on boot, the announcement creates
- * one, and the schedule callback (or a manual cancel) deletes it.
+ * one, the entry button adds and removes participants with conditional
+ * updates, and the schedule callback (or a manual cancel) deletes it.
  */
 import type { DatabaseError } from '../../core/errors/external-service-error';
 import { err, ok, type Result } from '../../core/result';
@@ -15,6 +16,7 @@ import type { GiveawayDoc } from '../schemas/giveaway.schema';
 export interface GiveawayInput {
   readonly winner_num: number;
   readonly prize: string;
+  readonly description?: string;
   readonly end_time: number;
   readonly channel_id: string;
   readonly prize_owner_id: string;
@@ -30,6 +32,10 @@ export interface GiveawayRepo {
   create(input: GiveawayInput): Promise<Result<GiveawayDoc, DatabaseError>>;
   /** Delete by announcement message id; `ok(true)` when a doc was removed. */
   deleteByMessageId(message_id: string): Promise<Result<boolean, DatabaseError>>;
+  /** Enter `userId`; `ok(false)` when already entered or the giveaway is gone. */
+  addParticipant(message_id: string, userId: string): Promise<Result<boolean, DatabaseError>>;
+  /** Withdraw `userId`; `ok(false)` when not entered or the giveaway is gone. */
+  removeParticipant(message_id: string, userId: string): Promise<Result<boolean, DatabaseError>>;
 }
 
 export class MongoGiveawayRepo implements GiveawayRepo {
@@ -83,6 +89,46 @@ export class MongoGiveawayRepo implements GiveawayRepo {
       return err(
         databaseErrorFrom(rawErr, {
           operation: 'MongoGiveawayRepo.deleteByMessageId',
+          input: { message_id },
+        }),
+      );
+    }
+  }
+
+  public async addParticipant(
+    message_id: string,
+    userId: string,
+  ): Promise<Result<boolean, DatabaseError>> {
+    try {
+      const res = await this.conn.models.Giveaway.updateOne(
+        { message_id, participants: { $ne: userId } },
+        { $addToSet: { participants: userId } },
+      ).exec();
+      return ok(res.modifiedCount > 0);
+    } catch (rawErr: unknown) {
+      return err(
+        databaseErrorFrom(rawErr, {
+          operation: 'MongoGiveawayRepo.addParticipant',
+          input: { message_id },
+        }),
+      );
+    }
+  }
+
+  public async removeParticipant(
+    message_id: string,
+    userId: string,
+  ): Promise<Result<boolean, DatabaseError>> {
+    try {
+      const res = await this.conn.models.Giveaway.updateOne(
+        { message_id, participants: userId },
+        { $pull: { participants: userId } },
+      ).exec();
+      return ok(res.modifiedCount > 0);
+    } catch (rawErr: unknown) {
+      return err(
+        databaseErrorFrom(rawErr, {
+          operation: 'MongoGiveawayRepo.removeParticipant',
           input: { message_id },
         }),
       );

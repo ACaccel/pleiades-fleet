@@ -60,6 +60,9 @@ describe('guild feature creation gates', () => {
     expect(
       featureForInteraction(buildButtonInteraction({ customId: 'activity|join' })),
     ).toBeUndefined();
+    expect(
+      featureForInteraction(buildButtonInteraction({ customId: 'giveaway|enter' })),
+    ).toBeUndefined();
     expect(featureForInteraction(buildButtonInteraction({ customId: 'activity|rollcall' }))).toBe(
       'roll_call',
     );

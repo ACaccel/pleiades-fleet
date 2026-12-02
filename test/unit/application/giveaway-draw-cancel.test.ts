@@ -1,8 +1,10 @@
 /**
- * Giveaway draws pick distinct winners from every entrant, not just the
- * first 100 reactors in the member cache, and cancelling checks who asks
- * and marks the announcement so members stop entering.
+ * Giveaway draws pick distinct winners from every entrant (button entries
+ * and, for giveaways posted before the button, every 🎉 reactor), the
+ * card then shows the winners, cancelling checks who asks and marks the
+ * card, and the entry button toggles a member's entry.
  */
+import { MessageFlags } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ok } from '../../../src/core/result';
@@ -10,32 +12,56 @@ import {
   deleteGiveaway,
   drawWinners,
   scheduleGiveaway,
+  toggleGiveawayEntry,
   type GiveawayDeps,
 } from '../../../src/application/giveaway/giveaway';
 import { echoTranslator } from '../../fixtures/runtime';
+import { cardButtonIds, cardText } from '../../fixtures/discord/v2-card';
 
 const GUILD_ID = 'guild-1';
 const MESSAGE_ID = 'msg-1';
 
-const record = { channel_id: 'chan-1', winner_num: 2, prize: 'Prize', prize_owner_id: 'owner' };
+const record = {
+  channel_id: 'chan-1',
+  message_id: MESSAGE_ID,
+  winner_num: 2,
+  prize: 'Prize',
+  prize_owner_id: 'owner',
+  end_time: Date.now() + 60_000,
+  participants: [] as string[],
+};
+
+/** A giveaway posted as an embed: owner, winners, end time, notes. */
+const legacyEmbed = {
+  title: 'Prize',
+  data: {},
+  fields: [{ value: '<@owner>' }, { value: '2' }, { value: 'soon' }, { value: 'legacy notes' }],
+};
 
 const usersPage = (ids: readonly string[]) => {
   const page = new Map(ids.map((id) => [id, { id, bot: id.startsWith('bot') }]));
   return Object.assign(page, { lastKey: () => ids[ids.length - 1] });
 };
 
-const build = (entrantIds: readonly string[], cachedIds: readonly string[]) => {
+const build = (
+  entrantIds: readonly string[],
+  cachedIds: readonly string[],
+  stored: typeof record = record,
+) => {
   const members = new Map(cachedIds.map((id) => [id, { id }]));
   const membersFetch = vi.fn(async ({ user }: { user: string[] }) => {
     for (const id of user) members.set(id, { id });
   });
   const pages = [entrantIds.slice(0, 100), entrantIds.slice(100)];
   const usersFetch = vi.fn(async () => usersPage(pages.shift() ?? []));
-  const edit = vi.fn(async () => undefined);
+  const edit = vi.fn(async (_options: unknown) => undefined);
   const removeAll = vi.fn(async () => undefined);
   const message = {
-    reactions: { cache: { get: () => ({ users: { fetch: usersFetch } }) }, removeAll },
-    embeds: [{ title: 'Prize', data: {} }],
+    reactions: {
+      cache: { get: () => (entrantIds.length > 0 ? { users: { fetch: usersFetch } } : undefined) },
+      removeAll,
+    },
+    embeds: [legacyEmbed],
     edit,
   };
   const channel = {
@@ -45,8 +71,10 @@ const build = (entrantIds: readonly string[], cachedIds: readonly string[]) => {
   };
   const repos = {
     giveaway: {
-      findByMessageId: vi.fn(async () => ok(record)),
+      findByMessageId: vi.fn(async () => ok(stored)),
       deleteByMessageId: vi.fn(async () => ok(true)),
+      addParticipant: vi.fn(async () => ok(true)),
+      removeParticipant: vi.fn(async () => ok(true)),
     },
   };
   const guild = {
@@ -61,7 +89,7 @@ const build = (entrantIds: readonly string[], cachedIds: readonly string[]) => {
     logger: { warn: vi.fn(), error: vi.fn() },
     translator: echoTranslator(),
   } as unknown as GiveawayDeps;
-  return { deps, channel, repos, usersFetch, membersFetch, edit };
+  return { deps, channel, repos, usersFetch, membersFetch, edit, removeAll };
 };
 
 describe('drawWinners', () => {
@@ -92,6 +120,47 @@ describe('scheduleGiveaway entrants', () => {
     const sent = channel.send.mock.calls[0]?.[0] as { allowedMentions: { users: string[] } };
     expect(sent.allowedMentions.users).toHaveLength(3);
     expect(sent.allowedMentions.users).toContain('owner');
+  });
+
+  it('draws from button entries and 🎉 reactions together, once per member', async () => {
+    const { deps, channel } = build(['r1', 'both'], [], {
+      ...record,
+      winner_num: 10,
+      participants: ['b1', 'both'],
+    });
+
+    await scheduleGiveaway(deps, GUILD_ID, MESSAGE_ID);
+
+    const sent = channel.send.mock.calls[0]?.[0] as { allowedMentions: { users: string[] } };
+    expect(new Set(sent.allowedMentions.users)).toEqual(new Set(['r1', 'both', 'b1', 'owner']));
+  });
+
+  it('shows the winners on the card, converting a legacy embed without pinging', async () => {
+    const { deps, edit, channel } = build([], [], { ...record, participants: ['b1'] });
+
+    await scheduleGiveaway(deps, GUILD_ID, MESSAGE_ID);
+
+    expect(channel.send.mock.calls[0]?.[0]).not.toHaveProperty('flags');
+    const payload = edit.mock.calls[0]?.[0] as { components: unknown[] };
+    expect(payload).toMatchObject({
+      content: '',
+      embeds: [],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    const text = cardText(payload.components);
+    expect(text).toContain('replies:giveaway.title_ended');
+    expect(text).toContain('replies:giveaway.line_winners');
+    expect(text).toContain('legacy notes');
+    expect(cardButtonIds(payload.components)).toEqual([]);
+  });
+
+  it('still completes the draw when the card cannot be edited', async () => {
+    const { deps, edit, repos } = build([], []);
+    edit.mockRejectedValueOnce(new Error('missing access'));
+
+    expect(await scheduleGiveaway(deps, GUILD_ID, MESSAGE_ID)).toEqual({ status: 'completed' });
+    expect(repos.giveaway.deleteByMessageId).toHaveBeenCalledWith(MESSAGE_ID);
   });
 
   it('pings an owner who also won only once', async () => {
@@ -125,12 +194,65 @@ describe('deleteGiveaway', () => {
   });
 
   it('removes the record and marks the announcement cancelled', async () => {
-    const { deps, repos, edit } = build([], []);
+    const { deps, repos, edit, removeAll } = build([], []);
 
     const outcome = await deleteGiveaway(deps, GUILD_ID, MESSAGE_ID, (owner) => owner === 'owner');
 
     expect(outcome).toEqual({ status: 'deleted' });
     expect(repos.giveaway.deleteByMessageId).toHaveBeenCalledWith(MESSAGE_ID);
     expect(edit).toHaveBeenCalledOnce();
+    const payload = edit.mock.calls[0]?.[0] as { components: unknown[] };
+    expect(payload).toMatchObject({ content: '', embeds: [], flags: MessageFlags.IsComponentsV2 });
+    expect(cardText(payload.components)).toContain('replies:giveaway.cancelled_footer');
+    expect(cardButtonIds(payload.components)).toEqual([]);
+    // Legacy giveaways carry 🎉 reactions; they go with the cancellation.
+    expect(removeAll).toHaveBeenCalled();
+  });
+
+  it('prefers the stored description over the legacy embed', async () => {
+    const { deps, edit } = build([], [], { ...record, description: 'stored notes' } as never);
+
+    await deleteGiveaway(deps, GUILD_ID, MESSAGE_ID);
+
+    const text = cardText((edit.mock.calls[0]?.[0] as { components: unknown[] }).components);
+    expect(text).toContain('stored notes');
+    expect(text).not.toContain('legacy notes');
+  });
+});
+
+describe('toggleGiveawayEntry', () => {
+  it('enters a member and shows the new count on the card', async () => {
+    const { deps, edit, repos } = build([], []);
+
+    expect(await toggleGiveawayEntry(deps, GUILD_ID, MESSAGE_ID, 'u1')).toBe('entered');
+
+    expect(repos.giveaway.addParticipant).toHaveBeenCalledWith(MESSAGE_ID, 'u1');
+    expect(repos.giveaway.removeParticipant).not.toHaveBeenCalled();
+    const payload = edit.mock.calls[0]?.[0] as { components: unknown[] };
+    expect(payload).toMatchObject({
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    expect(cardButtonIds(payload.components)).toEqual(['giveaway|enter']);
+  });
+
+  it('withdraws a member who had already entered', async () => {
+    const { deps, repos } = build([], []);
+    repos.giveaway.addParticipant.mockResolvedValueOnce(ok(false));
+
+    expect(await toggleGiveawayEntry(deps, GUILD_ID, MESSAGE_ID, 'u1')).toBe('withdrawn');
+    expect(repos.giveaway.removeParticipant).toHaveBeenCalledWith(MESSAGE_ID, 'u1');
+  });
+
+  it('refuses once the end time has passed or the giveaway is gone', async () => {
+    const past = build([], [], { ...record, end_time: Date.now() - 1 });
+    expect(await toggleGiveawayEntry(past.deps, GUILD_ID, MESSAGE_ID, 'u1')).toBe('ended');
+    expect(past.repos.giveaway.addParticipant).not.toHaveBeenCalled();
+
+    const gone = build([], []);
+    gone.repos.giveaway.addParticipant.mockResolvedValueOnce(ok(false));
+    gone.repos.giveaway.removeParticipant.mockResolvedValueOnce(ok(false));
+    expect(await toggleGiveawayEntry(gone.deps, GUILD_ID, MESSAGE_ID, 'u1')).toBe('ended');
+    expect(gone.edit).not.toHaveBeenCalled();
   });
 });

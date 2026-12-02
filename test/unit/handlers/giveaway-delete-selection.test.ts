@@ -1,14 +1,15 @@
 /**
  * Handler-level tests for `handleGiveawayDeleteSelection`: the selected
  * giveaway (carried as the select value) is deleted — its scheduled
- * draw job is cancelled and the document removed — and the invoker gets
- * an ephemeral confirmation.
+ * draw job is cancelled and the document removed — and the listing is
+ * re-rendered in place with the outcome on top.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { MessageFlags, MessageFlagsBitField, PermissionFlagsBits } from 'discord.js';
 
 import { giveawayJobKey } from '../../../src/application/giveaway/giveaway';
-import { ok } from '../../../src/core/result';
+import { err, ok } from '../../../src/core/result';
+import { databaseErrorFrom } from '../../../src/persistence/error-translator';
 import { handleGiveawayDeleteSelection } from '../../../src/handlers/commands/giveaway-shared/delete';
 import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
@@ -16,6 +17,8 @@ import {
   buildStringSelectInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
+import { buildMessage } from '../../fixtures/discord/message-builder';
+import { cardText } from '../../fixtures/discord/v2-card';
 
 const GUILD_ID = 'guild-1';
 const MESSAGE_ID = 'm1';
@@ -23,13 +26,23 @@ const MESSAGE_ID = 'm1';
 /** In-memory giveaway repo so a test can read back what was deleted. */
 const makeRepos = (ownerId = 'owner-1') => {
   const stored = new Map([
-    [MESSAGE_ID, { message_id: MESSAGE_ID, prize_owner_id: ownerId, channel_id: 'chan-1' }],
+    [
+      MESSAGE_ID,
+      {
+        message_id: MESSAGE_ID,
+        prize_owner_id: ownerId,
+        channel_id: 'chan-1',
+        prize: 'Prize',
+        end_time: 4_102_444_800_000,
+      },
+    ],
   ]);
   return {
     stored,
     giveaway: {
-      findByMessageId: async (id: string) => ok(stored.get(id) ?? null),
+      findByMessageId: vi.fn(async (id: string) => ok(stored.get(id) ?? null)),
       deleteByMessageId: async (id: string) => ok(stored.delete(id)),
+      listAll: async () => ok([...stored.values()]),
     },
   };
 };
@@ -58,6 +71,8 @@ const makeBot = (repos: ReturnType<typeof makeRepos>, options: BotOptions = {}) 
       listGuildIds: () => [],
     },
     jobMap: options.jobMap ?? new Map(),
+    config: {},
+    timeZone: 'UTC',
     ...options.extra,
   }).bot;
 };
@@ -70,9 +85,23 @@ const makeInteraction = (values: string[], manager = false) => {
     userId: 'owner-1',
     guild: buildGuild({ id: GUILD_ID }),
     memberPermissions: manager ? [PermissionFlagsBits.ManageMessages] : [],
+    message: buildMessage({
+      id: 'listing',
+      flags: new MessageFlagsBitField(MessageFlags.IsComponentsV2),
+    }),
     sink,
   });
   return { interaction, sink };
+};
+
+/** The listing re-rendered in place: V2, outcome first. */
+const inPlace = (sink: ReturnType<typeof newInteractionSink>): string => {
+  expect(sink.deferUpdates).toHaveLength(1);
+  expect(sink.defers).toEqual([]);
+  expect(sink.editReplies).toHaveLength(1);
+  const reply = sink.editReplies[0];
+  expect(reply).toMatchObject({ content: '', embeds: [], flags: MessageFlags.IsComponentsV2 });
+  return cardText(reply?.components ?? []);
 };
 
 afterEach(() => vi.clearAllMocks());
@@ -86,12 +115,11 @@ describe('handleGiveawayDeleteSelection', () => {
 
     await handleGiveawayDeleteSelection(interaction, makeBot(repos, { jobMap }));
 
-    expect(sink.defers).toEqual([{ flags: MessageFlags.Ephemeral }]);
     expect(repos.stored.has(MESSAGE_ID)).toBe(false);
     // The scheduled draw would otherwise fire for a deleted giveaway.
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(jobMap.has(giveawayJobKey(MESSAGE_ID))).toBe(false);
-    expect(sink.editReplies).toEqual([{ content: 'replies:giveaway.delete_success' }]);
+    expect(inPlace(sink)).toBe('replies:giveaway.delete_success');
   });
 
   it("refuses someone else's giveaway without moderation rights", async () => {
@@ -101,7 +129,7 @@ describe('handleGiveawayDeleteSelection', () => {
     await handleGiveawayDeleteSelection(interaction, makeBot(repos));
 
     expect(repos.stored.has(MESSAGE_ID)).toBe(true);
-    expect(sink.editReplies).toEqual([{ content: 'replies:giveaway.delete_forbidden' }]);
+    expect(inPlace(sink)).toBe('replies:giveaway.delete_forbidden');
   });
 
   it("lets a moderator delete someone else's giveaway", async () => {
@@ -111,7 +139,7 @@ describe('handleGiveawayDeleteSelection', () => {
     await handleGiveawayDeleteSelection(interaction, makeBot(repos));
 
     expect(repos.stored.has(MESSAGE_ID)).toBe(false);
-    expect(sink.editReplies).toEqual([{ content: 'replies:giveaway.delete_success' }]);
+    expect(inPlace(sink)).toBe('replies:giveaway.delete_success');
   });
 
   it('rejects when no giveaway was selected', async () => {
@@ -121,7 +149,7 @@ describe('handleGiveawayDeleteSelection', () => {
     await handleGiveawayDeleteSelection(interaction, makeBot(repos));
 
     expect(repos.stored.has(MESSAGE_ID)).toBe(true);
-    expect(sink.editReplies).toEqual([{ content: 'replies:giveaway.missing_message_id' }]);
+    expect(inPlace(sink).split('\n')[0]).toBe('replies:giveaway.missing_message_id');
   });
 
   it('answers a missing per-guild database with a catalog key, not a raw English reason', async () => {
@@ -135,7 +163,7 @@ describe('handleGiveawayDeleteSelection', () => {
 
     // Previously the reply interpolated the literal 'Database not found'
     // into the localised template, so a zh-TW user saw English.
-    expect(sink.editReplies).toEqual([{ content: 'errors:db.not_found' }]);
+    expect(inPlace(sink)).toBe('errors:db.not_found');
     expect(repos.stored.has(MESSAGE_ID)).toBe(true);
   });
 
@@ -145,7 +173,7 @@ describe('handleGiveawayDeleteSelection', () => {
 
     await handleGiveawayDeleteSelection(interaction, makeBot(repos, { knownGuild: false }));
 
-    expect(sink.editReplies).toEqual([{ content: 'errors:command.guild_not_found' }]);
+    expect(inPlace(sink).split('\n')[0]).toBe('errors:command.guild_not_found');
     expect(repos.stored.has(MESSAGE_ID)).toBe(true);
   });
 });
@@ -162,7 +190,40 @@ it('reports disabled database state with its trace ID', async () => {
 
   await handleGiveawayDeleteSelection(interaction, bot);
 
-  expect(sink.editReplies).toEqual([
-    { content: 'errors:db.guild_disabled:{"traceId":"trace-db"}' },
-  ]);
+  expect(inPlace(sink)).toBe('errors:db.guild_disabled:{"traceId":"trace-db"}');
+});
+
+it('keeps the rest of the listing below the outcome', async () => {
+  const repos = makeRepos();
+  repos.stored.set('m2', {
+    message_id: 'm2',
+    prize_owner_id: 'owner-1',
+    channel_id: 'chan-1',
+    prize: 'Other',
+    end_time: 4_102_444_800_000,
+  });
+  const { interaction, sink } = makeInteraction([MESSAGE_ID]);
+
+  await handleGiveawayDeleteSelection(interaction, makeBot(repos));
+
+  const text = inPlace(sink);
+  expect(text.startsWith('replies:giveaway.delete_success')).toBe(true);
+  expect(text).toContain('replies:giveaway.delete_list_title');
+});
+
+it('reports a failure privately without editing the V2 listing', async () => {
+  const repos = makeRepos();
+  repos.giveaway.findByMessageId.mockResolvedValueOnce(
+    err(databaseErrorFrom(new Error('down'), { operation: 't' })) as never,
+  );
+  const { interaction, sink } = makeInteraction([MESSAGE_ID]);
+
+  await handleGiveawayDeleteSelection(
+    interaction,
+    makeBot(repos, { extra: { translator: echoTranslatorWithParams() } }),
+  );
+
+  expect(sink.editReplies).toEqual([]);
+  expect(sink.followUps[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+  expect(sink.followUps[0]?.content).toMatch(/^replies:giveaway\.failed:/);
 });

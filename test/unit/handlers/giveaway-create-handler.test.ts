@@ -7,7 +7,7 @@
  *   - `winner_num` is parsed/validated server-side (modals have no
  *     numeric input type), and
  *   - the interaction's own reply is removed on success (the
- *     announcement embed is the only visible output).
+ *     giveaway card is the only visible output).
  *
  * The handler imports `BaseBot` type-only, so this test needs no handler
  * registry mocks — it constructs minimal fakes for the interaction, bot,
@@ -25,6 +25,7 @@ import {
   buildModalSubmitInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
+import { cardAccent, cardButtonIds, cardText } from '../../fixtures/discord/v2-card';
 
 const GUILD_ID = 'guild-1';
 const INVOKED_CHANNEL_ID = 'invoked-channel-1';
@@ -142,26 +143,35 @@ describe('handleGiveawayCreate (modal redesign)', () => {
 
     // Acknowledged ephemerally.
     expect(sink.defers).toEqual([{ flags: MessageFlags.Ephemeral }]);
-    // Announcement embed went to the channel the command was invoked in,
-    // carrying the modal's prize and winner count.
+    // The giveaway card went to the channel the command was invoked in,
+    // carrying the modal's prize and winner count, and pings nobody.
     expect(channel.send).toHaveBeenCalledTimes(1);
-    const embed = channel.send.mock.calls[0]?.[0].embeds[0].toJSON();
-    expect(embed.color).toBe(0x9b59b6);
-    expect(embed.title).toBe('replies:giveaway.announce_title:{"prize":"A Prize"}');
-    expect(embed.fields.map((f: { value: string }) => f.value)).toContain('1');
-    expect(embed.fields.map((f: { value: string }) => f.value)).toContain('<@user-1>');
-    // The announcement is reacted to so participants can enter.
-    expect(channel.react).toHaveBeenCalledWith('🎉');
+    const payload = channel.send.mock.calls[0]?.[0];
+    expect(payload).toMatchObject({
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    expect(payload).not.toHaveProperty('content');
+    expect(cardAccent(payload.components)).toBe(0x9b59b6);
+    const text = cardText(payload.components);
+    expect(text).toContain('replies:giveaway.announce_title:{"prize":"A Prize"}');
+    expect(text).toContain('replies:giveaway.line_winner_count:{"count":1}');
+    expect(text).toContain('<@user-1>');
+    // Members enter with the card's button rather than a 🎉 reaction.
+    expect(cardButtonIds(payload.components)).toEqual(['giveaway|enter']);
+    expect(channel.react).not.toHaveBeenCalled();
     // The invoking channel id is persisted so reboot re-resolves it.
     expect(repos.giveaway.create).toHaveBeenCalledWith(
       expect.objectContaining({
         channel_id: INVOKED_CHANNEL_ID,
         message_id: MESSAGE_ID,
         prize: 'A Prize',
+        description: 'desc',
         winner_num: 1,
         prize_owner_id: 'user-1',
       }),
     );
+    expect(text).toContain('desc');
     // The draw is scheduled under the announcement's key.
     expect(scheduledJobs.size).toBe(1);
     // The interaction's own reply is removed; no success message remains.

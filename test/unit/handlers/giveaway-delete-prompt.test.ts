@@ -1,11 +1,11 @@
 /**
  * Handler-level tests for `handleGiveawayDeletePrompt`: instead of
  * asking for a message id, the command lists the guild's active
- * giveaways as a select menu. An empty list short-circuits to an
- * informational reply.
+ * giveaways in a V2 container with a select menu. An empty list
+ * short-circuits to an informational reply.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { ComponentType, MessageFlags, PermissionFlagsBits } from 'discord.js';
 
 import { ok } from '../../../src/core/result';
 import { handleGiveawayDeletePrompt } from '../../../src/handlers/commands/giveaway-shared/delete';
@@ -15,6 +15,13 @@ import {
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
+import { cardText } from '../../fixtures/discord/v2-card';
+import {
+  V2_MAX_COMPONENTS,
+  V2_MAX_TEXT_LENGTH,
+  countV2Components,
+  v2TextLength,
+} from '../../../src/infra/discord/v2';
 
 const GUILD_ID = 'guild-1';
 
@@ -24,6 +31,7 @@ const makeRepos = (
     prize: string;
     end_time: number;
     prize_owner_id?: string;
+    channel_id?: string;
   }>,
 ) => ({
   giveaway: {
@@ -64,15 +72,24 @@ const makeInteraction = (manager = true) => {
   return { interaction, sink };
 };
 
-interface SelectRow {
-  components: { options: { data: { value: string } }[] }[];
+interface FlatComponent {
+  type: number;
+  components?: FlatComponent[];
+  options?: { value: string }[];
 }
 
-/** The option values of the select menu the prompt rendered into its first row. */
-const offeredValues = (components: readonly unknown[] | undefined): string[] =>
-  (components as SelectRow[] | undefined)?.[0]?.components[0]?.options.map(
-    (option) => option.data.value,
-  ) ?? [];
+/** The option values of every select menu inside the prompt's container. */
+const offeredValues = (components: readonly unknown[] | undefined): string[] => {
+  const values: string[] = [];
+  const visit = (component: FlatComponent): void => {
+    if (component.type === ComponentType.StringSelect)
+      values.push(...(component.options ?? []).map((option) => option.value));
+    component.components?.forEach(visit);
+  };
+  for (const component of components ?? [])
+    visit((component as { toJSON: () => FlatComponent }).toJSON());
+  return values;
+};
 
 afterEach(() => vi.clearAllMocks());
 
@@ -88,10 +105,31 @@ describe('handleGiveawayDeletePrompt', () => {
 
     expect(sink.defers).toEqual([{ flags: MessageFlags.Ephemeral }]);
     const reply = sink.editReplies[0];
-    expect(reply?.content).toBe('replies:giveaway.delete_select_placeholder');
-    // Two giveaways fit in a single 25-option select → exactly one row.
+    expect(reply).toMatchObject({ content: '', embeds: [], flags: MessageFlags.IsComponentsV2 });
+    // One container holding the listing and a single 25-option select.
     expect(reply?.components).toHaveLength(1);
+    expect(cardText(reply?.components ?? [])).toContain('replies:giveaway.delete_list_title');
     expect(offeredValues(reply?.components)).toEqual(['m1', 'm2']);
+  });
+
+  it('degrades a very long listing to an "N more" line within the V2 limits', async () => {
+    const repos = makeRepos(
+      Array.from({ length: 140 }, (_, i) => ({
+        message_id: `m${String(i)}`,
+        prize: 'x'.repeat(200),
+        end_time: 4_102_444_800_000,
+        channel_id: 'c1',
+      })),
+    );
+    const { interaction, sink } = makeInteraction();
+
+    await handleGiveawayDeletePrompt(interaction, makeBot(repos));
+
+    const components = sink.editReplies[0]?.components ?? [];
+    expect(cardText(components)).toContain('replies:giveaway.delete_list_more');
+    expect(offeredValues(components)).toHaveLength(125);
+    expect(v2TextLength(components as never)).toBeLessThanOrEqual(V2_MAX_TEXT_LENGTH);
+    expect(countV2Components(components as never)).toBeLessThanOrEqual(V2_MAX_COMPONENTS);
   });
 
   it('replies that there are no active giveaways when the list is empty', async () => {

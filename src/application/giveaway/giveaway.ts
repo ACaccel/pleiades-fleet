@@ -10,42 +10,18 @@
  */
 import { randomInt } from 'node:crypto';
 
-import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
-import type { Client, Guild, GuildMember, Channel, MessageReaction } from 'discord.js';
-import { EmbedBuilder, time, TimestampStyles } from 'discord.js';
+import type { Client, Guild, GuildMember, Channel, Message, MessageReaction } from 'discord.js';
 import type { Job } from 'node-schedule';
 
 import type { GuildLookup } from '../guild-lookup';
 import { bindTranslator, withGuildContext } from '../../core/i18n';
 import type { Translator } from '../../core/i18n';
 import { logError, type Logger } from '../../core/logger';
-import type { Message } from 'discord.js';
+import { v2Edit, v2Message } from '../../infra/discord/v2';
+import type { GiveawayDoc } from '../../persistence/schemas/giveaway.schema';
+import { renderGiveaway, type GiveawayCardState } from './giveaway-view';
 
 import { JobManager, retryWithBackoff } from '@core/scheduling';
-
-const msgReact = async (
-  logger: Logger,
-  msg: Message,
-  reactions: readonly string[],
-): Promise<void> => {
-  if (!msg || reactions.length === 0) return;
-  for (const reaction of reactions) {
-    try {
-      await msg.react(reaction);
-    } catch (error) {
-      // Route through the structured logger so reaction failures are
-      // observable.
-      logger.error(
-        {
-          err: error instanceof Error ? error : new Error(String(error)),
-          messageId: msg.id,
-          reaction,
-        },
-        'failed to add reaction to giveaway announcement message',
-      );
-    }
-  }
-};
 
 export interface GiveawayDeps {
   readonly client: Client;
@@ -82,6 +58,10 @@ type DeleteGiveawayOutcome =
   | { readonly status: 'giveaway_not_found' }
   | { readonly status: 'forbidden' };
 
+/**
+ * Post the giveaway card and return its message ID, or `null` when the
+ * channel cannot take messages. Members enter with the card's button.
+ */
 export const giveawayAnnouncement = async (
   channel: Channel,
   prize: string,
@@ -92,33 +72,58 @@ export const giveawayAnnouncement = async (
   deps: GiveawayDeps,
 ): Promise<string | null> => {
   if (!channel.isSendable()) return null;
+  const message = await channel.send(
+    v2Message(
+      renderGiveaway(
+        {
+          prize,
+          prize_owner_id,
+          winner_num,
+          end_time: end_time_date.getTime(),
+          description,
+          participants: [],
+        },
+        { kind: 'open' },
+        bindTranslator(deps.translator),
+      ),
+    ),
+  );
+  return message.id;
+};
 
+/**
+ * The description a card shows. Giveaways posted as embeds before the
+ * card did not store it, so it is read back from the embed's last field
+ * (owner, winners, end time, notes), where `emptyValue` meant none.
+ */
+const descriptionOf = (
+  record: Pick<GiveawayDoc, 'description'>,
+  message: Pick<Message, 'embeds'>,
+  emptyValue: string,
+): string | undefined => {
+  if (typeof record.description === 'string') return record.description;
+  const notes = message.embeds[0]?.fields[3]?.value;
+  return notes === undefined || notes === emptyValue ? undefined : notes;
+};
+
+/** Re-render the card from `record` in `state`; a legacy embed converts on this edit. */
+const editCard = async (
+  deps: GiveawayDeps,
+  message: Message,
+  record: GiveawayDoc,
+  state: GiveawayCardState,
+): Promise<void> => {
   const t = bindTranslator(deps.translator);
-
-  const embed = new EmbedBuilder()
-    .setTitle(t('replies:giveaway.announce_title', { prize }))
-    .addFields(
-      { name: t('replies:giveaway.announce_field_owner'), value: `<@${prize_owner_id}>` },
-      { name: t('replies:giveaway.announce_field_winners'), value: winner_num.toString() },
-      {
-        name: t('replies:giveaway.announce_field_endtime'),
-        // Discord renders timestamps in each reader's own time zone.
-        value: `${time(end_time_date, TimestampStyles.LongDateTime)} (${time(end_time_date, TimestampStyles.RelativeTime)})`,
-      },
-      {
-        name: t('replies:giveaway.announce_field_description'),
-        value: description || t('replies:common.empty_value'),
-      },
-    )
-    .setColor(EMBED_COLORS.celebration)
-    .setFooter({ text: t('replies:giveaway.announce_footer') });
-
-  const message = await channel.send({ embeds: [embed] });
-  if (!message) return null;
-  else {
-    void msgReact(deps.logger, message, ['🎉']);
-    return message.id;
-  }
+  const description = descriptionOf(record, message, t('replies:common.empty_value'));
+  await message.edit(
+    v2Edit(
+      renderGiveaway(
+        { ...record, ...(description === undefined ? {} : { description }) },
+        state,
+        t,
+      ),
+    ),
+  );
 };
 
 export const findGiveaway = async (
@@ -165,9 +170,14 @@ export const scheduleGiveaway = async (
   const message = await giveawayChannel.messages.fetch(message_id).catch(() => null);
   if (!message) return { status: 'message_not_found' };
 
+  // Giveaways posted before the entry button collect 🎉 reactions; read both.
   const reaction = message.reactions.cache.get('🎉');
-  const participants =
-    reaction === undefined ? [] : await fetchParticipants(guild, reaction, deps.logger);
+  const reacted = reaction === undefined ? [] : await fetchReactionUserIds(reaction);
+  const participants = await eligibleMembers(
+    guild,
+    [...new Set([...reacted, ...(giveaway.participants ?? [])])],
+    deps.logger,
+  );
   const winners = drawWinners(participants, giveaway.winner_num);
 
   const t = bindTranslator(deps.translator);
@@ -190,6 +200,16 @@ export const scheduleGiveaway = async (
           : [],
     },
   });
+
+  await editCard(deps, message, giveaway, {
+    kind: 'ended',
+    winners: winners.map((w) => w.id),
+  }).catch((error: unknown) =>
+    deps.logger.warn(
+      { err: error, guildId: guild_id, messageId: message_id },
+      'could not mark giveaway ended',
+    ),
+  );
 
   const deleteResult = await repos.giveaway.deleteByMessageId(message_id);
   if (!deleteResult.ok) throw deleteResult.error;
@@ -223,7 +243,7 @@ export const deleteGiveaway = async (
   new JobManager(deps.jobMap).cancel(giveawayJobKey(message_id));
   const deleteResult = await repos.giveaway.deleteByMessageId(message_id);
   if (!deleteResult.ok) throw deleteResult.error;
-  await markAnnouncementCancelled(deps, guild, giveaway.channel_id, message_id);
+  await markAnnouncementCancelled(deps, guild, giveaway);
   return { status: 'deleted' };
 };
 
@@ -231,42 +251,84 @@ export const deleteGiveaway = async (
 const markAnnouncementCancelled = async (
   deps: GiveawayDeps,
   guild: Guild,
-  channelId: string,
-  messageId: string,
+  giveaway: GiveawayDoc,
 ): Promise<void> => {
   try {
-    const channel =
-      guild.channels.cache.get(channelId) ?? (await deps.client.channels.fetch(channelId));
-    if (!channel?.isSendable()) return;
-    const message = await channel.messages.fetch(messageId);
-    const announced = message.embeds[0];
-    if (announced === undefined) return;
-    const t = bindTranslator(deps.translator);
-    await message.edit({
-      embeds: [
-        EmbedBuilder.from(announced)
-          .setColor(EMBED_COLORS.neutral)
-          .setFooter({ text: t('replies:giveaway.cancelled_footer') }),
-      ],
-    });
+    const message = await fetchCard(deps, guild, giveaway);
+    if (message === null) return;
+    await editCard(deps, message, giveaway, { kind: 'cancelled' });
+    // Giveaways posted before the entry button carry 🎉 reactions.
     await message.reactions.removeAll().catch(() => undefined);
   } catch (error) {
     deps.logger.warn(
-      { err: error, guildId: guild.id, messageId },
+      { err: error, guildId: guild.id, messageId: giveaway.message_id },
       'could not mark giveaway cancelled',
     );
   }
 };
 
+const fetchCard = async (
+  deps: GiveawayDeps,
+  guild: Guild,
+  giveaway: Pick<GiveawayDoc, 'channel_id' | 'message_id'>,
+): Promise<Message | null> => {
+  const channel =
+    guild.channels.cache.get(giveaway.channel_id) ??
+    (await deps.client.channels.fetch(giveaway.channel_id));
+  if (!channel?.isSendable()) return null;
+  return channel.messages.fetch(giveaway.message_id);
+};
+
+type GiveawayEntryOutcome = 'entered' | 'withdrawn' | 'ended';
+
+/**
+ * The entry button: enter `userId`, or withdraw them if they had entered,
+ * and show the new count on the card. A giveaway past its end time or no
+ * longer stored has ended.
+ */
+export const toggleGiveawayEntry = async (
+  deps: GiveawayDeps,
+  guildId: string,
+  messageId: string,
+  userId: string,
+  now: number = Date.now(),
+): Promise<GiveawayEntryOutcome> => {
+  const repos = deps.registry.getRepos(guildId);
+  const guild = deps.client.guilds.cache.get(guildId);
+  if (!repos || !guild) return 'ended';
+  const found = await repos.giveaway.findByMessageId(messageId);
+  if (!found.ok) throw found.error;
+  if (!found.value || found.value.end_time <= now) return 'ended';
+
+  const added = await repos.giveaway.addParticipant(messageId, userId);
+  if (!added.ok) throw added.error;
+  let outcome: GiveawayEntryOutcome = 'entered';
+  if (!added.value) {
+    const removed = await repos.giveaway.removeParticipant(messageId, userId);
+    if (!removed.ok) throw removed.error;
+    if (!removed.value) return 'ended';
+    outcome = 'withdrawn';
+  }
+
+  const latest = await repos.giveaway.findByMessageId(messageId);
+  if (!latest.ok) throw latest.error;
+  if (latest.value) {
+    const record = latest.value;
+    try {
+      const message = await fetchCard(deps, guild, record);
+      if (message !== null) await editCard(deps, message, record, { kind: 'open' });
+    } catch (error) {
+      logError(deps.logger, guildId, error);
+    }
+  }
+  return outcome;
+};
+
 /** Discord pages reaction users 100 at a time. */
 const REACTION_PAGE_SIZE = 100;
 
-/** Every non-bot member who entered, fetching members the cache lacks. */
-const fetchParticipants = async (
-  guild: Guild,
-  reaction: MessageReaction,
-  logger: Logger,
-): Promise<GuildMember[]> => {
+/** Every non-bot user who reacted, page by page. */
+const fetchReactionUserIds = async (reaction: MessageReaction): Promise<string[]> => {
   const userIds: string[] = [];
   let after: string | undefined;
   for (;;) {
@@ -275,6 +337,15 @@ const fetchParticipants = async (
     if (page.size < REACTION_PAGE_SIZE) break;
     after = page.lastKey();
   }
+  return userIds;
+};
+
+/** The entrants still in the guild, fetching members the cache lacks. */
+const eligibleMembers = async (
+  guild: Guild,
+  userIds: readonly string[],
+  logger: Logger,
+): Promise<GuildMember[]> => {
   const missing = userIds.filter((id) => !guild.members.cache.has(id));
   for (let i = 0; i < missing.length; i += REACTION_PAGE_SIZE) {
     await guild.members

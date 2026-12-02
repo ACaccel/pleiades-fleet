@@ -1,5 +1,12 @@
 # Upgrade notes
 
+## Giveaway entry button
+
+New giveaways are entered with the card's button instead of a 🎉 reaction; a second
+press withdraws. Giveaways already running keep their 🎉 reactions and are drawn from
+the reactions and button entries together, so no action is needed. Each existing
+announcement turns into the new card when it is drawn or cancelled.
+
 ## Node.js 24
 
 `.nvmrc` pins Node.js 24.22.1 (npm stays 10.9.2 for the project runtime). Run

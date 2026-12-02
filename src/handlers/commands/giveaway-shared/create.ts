@@ -23,7 +23,7 @@ export const handleGiveawayCreate = async (
 ): Promise<void> => {
   // Reply ephemerally so the acknowledgement (and any validation
   // error) is visible only to the invoker. On the success path the
-  // deferred reply is deleted, leaving the announcement embed as the
+  // deferred reply is deleted, leaving the giveaway card as the
   // only visible output.
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const t = bindTranslator(bot.translator);
@@ -103,7 +103,7 @@ export const handleGiveawayCreate = async (
       interaction.user.id,
       winner_num,
       end_time_date,
-      description || t('replies:common.empty_value'),
+      description,
       deps,
     );
     if (!message_id) {
@@ -119,6 +119,7 @@ export const handleGiveawayCreate = async (
     const createResult = await repos.giveaway.create({
       winner_num,
       prize,
+      description,
       end_time,
       channel_id: channel.id,
       prize_owner_id: interaction.user.id,
@@ -139,7 +140,7 @@ export const handleGiveawayCreate = async (
       );
     }
 
-    // No success reply — the announcement embed is the only
+    // No success reply — the giveaway card is the only
     // intended output, so remove the ephemeral acknowledgement.
     await interaction.deleteReply();
   } catch (error) {

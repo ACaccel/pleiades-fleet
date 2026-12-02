@@ -19,8 +19,8 @@ export const buildGiveawayModal = (
   const t = (key: string, params?: Record<string, string | number>): string =>
     translator?.t(key, params) ?? '';
 
-  // Lengths keep the announcement within Discord's embed limits
-  // (256-character title, 1024-character field).
+  // Lengths keep the card's title and notes well inside its
+  // 4000-character text budget.
   const durationInput = new TextInputBuilder()
     .setCustomId('duration')
     .setStyle(TextInputStyle.Short)

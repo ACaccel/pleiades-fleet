@@ -41,7 +41,11 @@ const makeRepos = () => ({
 const makeChannel = () => ({
   isSendable: () => true,
   messages: {
-    fetch: vi.fn().mockResolvedValue({ reactions: { cache: { get: () => undefined } } }),
+    fetch: vi.fn().mockResolvedValue({
+      reactions: { cache: { get: () => undefined } },
+      embeds: [],
+      edit: vi.fn().mockResolvedValue(undefined),
+    }),
   },
   send: vi.fn().mockResolvedValue(undefined),
 });
@@ -71,7 +75,7 @@ const makeDeps = (
       listGuildIds: () => [],
     },
     jobMap: new Map(),
-    logger: { error: vi.fn() },
+    logger: { error: vi.fn(), warn: vi.fn() },
     translator: echoTranslator(),
   }) as unknown as GiveawayDeps;
 

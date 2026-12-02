@@ -50,7 +50,11 @@ const buildDeps = (hasRepos: boolean, warn: ReturnType<typeof vi.fn>) =>
 const sendableChannel = () => ({
   isSendable: () => true,
   messages: {
-    fetch: vi.fn().mockResolvedValue({ reactions: { cache: { get: () => undefined } } }),
+    fetch: vi.fn().mockResolvedValue({
+      reactions: { cache: { get: () => undefined } },
+      embeds: [],
+      edit: vi.fn().mockResolvedValue(undefined),
+    }),
   },
   send: vi.fn().mockResolvedValue(undefined),
 });

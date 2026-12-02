@@ -49,6 +49,20 @@ describe('MongoGiveawayRepo (integration)', () => {
     });
   });
 
+  it('enters and withdraws a member once each, and keeps the description', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = await buildRepo(new StaticConnectionManager(connection));
+      unwrap(await repo.create(input({ message_id: 'm1', description: 'notes' })));
+      expect(unwrap(await repo.addParticipant('m1', 'u2'))).toBe(true);
+      expect(unwrap(await repo.addParticipant('m1', 'u2'))).toBe(false);
+      expect(unwrap(await repo.findByMessageId('m1'))?.participants).toEqual(['u2']);
+      expect(unwrap(await repo.findByMessageId('m1'))?.description).toBe('notes');
+      expect(unwrap(await repo.removeParticipant('m1', 'u2'))).toBe(true);
+      expect(unwrap(await repo.removeParticipant('m1', 'u2'))).toBe(false);
+      expect(unwrap(await repo.addParticipant('missing', 'u2'))).toBe(false);
+    });
+  });
+
   it('deleteByMessageId removes and returns true / false correctly', async () => {
     await withFreshConnection(async (connection) => {
       const repo = await buildRepo(new StaticConnectionManager(connection));

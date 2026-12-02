@@ -103,7 +103,8 @@ Text that members author and the bot re-posts carries explicit `allowedMentions`
   `anonymous:true` is limited to bot admins and records the sender in logs.
 - A `/ban_user` vote pings only the guild's `roles.ban_user`, and nobody when it is
   unset; bots cannot be voted on.
-- Giveaway results ping only the winners and the prize owner; the prize text cannot.
+- Giveaway results ping only the winners and the prize owner through a plain-text
+  message; the prize text cannot, and the giveaway card pings nobody.
 - Guild-event cards (message edits and deletions, role changes) ping nobody.
 - An activity card pings nobody; its sign-up close and start reminder are plain-text
   messages that ping only the participants. A roll call pings only the members it
@@ -162,6 +163,17 @@ place and loses its buttons when the roll call closes. If the card cannot be sen
 the line is deleted; if the record cannot be stored, both are. A roll call posted
 before the pair existed, as one message with its pings in the content, converts to
 the card on its next update without pinging again.
+
+A giveaway is a Components V2 card whose entry button sits beside the entrant
+count: the first press enters, the next withdraws, through conditional updates
+of the stored `participants`. Giveaways posted before the button keep their 🎉
+reactions until drawn; the draw reads both sources, counts a member once and
+keeps only members still in the guild. Drawing edits the card to show it ended
+with its winners (an "N more" line past the text budget), while the winner ping
+stays a separate plain-text message; cancelling marks the card cancelled and
+removes 🎉 reactions. Either edit converts a legacy embed. `/giveaway delete`
+lists cancellable giveaways in one container and re-renders it in place, with
+the outcome on top, after each selection.
 
 Self-service role buttons grant only roles that pass
 [`isSelfAssignableRole`](../src/infra/discord/self-assignable-role.ts): below the
