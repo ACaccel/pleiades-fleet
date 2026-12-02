@@ -12,7 +12,10 @@ import {
   formatOutcomePages,
   formatOutcomesForLog,
 } from '../../../src/handlers/feed-panel/format-outcomes';
-import { formatSubscriptionPages } from '../../../src/handlers/commands/feed_list/format-subscriptions';
+import {
+  formatSubscriptionLine,
+  toFeedPanelTarget,
+} from '../../../src/handlers/feed-panel/subscription-line';
 import { buildAccountSuggestions } from '../../../src/handlers/commands/feed_unsubscribe/account-suggestions';
 import {
   formatRemovedForLog,
@@ -41,7 +44,9 @@ describe.each(['en', 'zh-TW'] as const)('feed target integration in %s', (locale
     const translator = await I18NextTranslator.create(resources, locale);
     const t = bindTranslator(translator);
     const docs = [doc('board:36476'), doc('board:36476:3'), doc('36476/3047')];
-    const pages = formatSubscriptionPages(docs, t).join('\n');
+    const pages = docs
+      .map((entry) => formatSubscriptionLine(toFeedPanelTarget(entry), t))
+      .join('\n');
     const removed = formatRemovedForReply(docs, t);
     const outcomes = docs.map(({ account }) => ({ account, status: 'created' as const }));
     const subscribed = formatOutcomePages(
@@ -87,7 +92,10 @@ describe.each(['en', 'zh-TW'] as const)('feed target integration in %s', (locale
   it('describes an untouched Bahamut cursor as not checked yet', async () => {
     const translator = await I18NextTranslator.create(resources, locale);
     const { last_seen_timestamp: _timestamp, ...unchecked } = doc('36476/3047');
-    const rendered = formatSubscriptionPages([unchecked], bindTranslator(translator)).join('\n');
+    const rendered = formatSubscriptionLine(
+      toFeedPanelTarget(unchecked),
+      bindTranslator(translator),
+    );
     expect(rendered).toContain(translator.tStrict('replies:feed.never_checked'));
   });
 

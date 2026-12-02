@@ -9,6 +9,7 @@ import type { BaseBot } from '@bot';
 import { bindTranslator, type TranslationParams } from '../../core/i18n';
 import { logSystem, ops } from '../../core/logger';
 import { replyForError } from '../../infra/discord/reply-for-error';
+import { sendFailureText, type FailureTarget } from '../../infra/discord/v2';
 import { gateFeedChannel } from '../feed-channel-gate';
 import { PERMISSION_LABEL_KEYS, missingFeedPermissions } from './permission-requirements';
 import { FeedPanelError, type FeedPanelActor } from './session';
@@ -85,7 +86,8 @@ export const reportFeedPanelError = async (
       : t(`replies:feed.panel.${error.reason}`);
   // Component errors leave the draft intact, including when another actor clicks it.
   if (interaction.isChatInputCommand()) {
-    await interaction.editReply({ content, components: [], allowedMentions: { parse: [] } });
+    // The reply may already be a V2 panel, which rejects `content`; the helper falls back to a follow-up.
+    await sendFailureText(interaction as unknown as FailureTarget, content);
   } else if (interaction.deferred || interaction.replied) {
     await interaction.followUp({
       content,

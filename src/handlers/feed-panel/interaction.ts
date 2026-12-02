@@ -10,10 +10,13 @@ import {
 import { feedPanelSessions, FeedPanelError, parseFeedPanelId } from './session';
 import { saveFeedPanel } from './save';
 import { updateFeedDraft } from './draft';
-import { buildFeedKeywordModal, renderFeedPanel } from './view';
+import { buildFeedKeywordModal, renderFeedPanel, renderFeedPanelNotice } from './view';
 
-export { openFeedSubscriptionPanel, attachFeedListEditor } from './open';
+export { openFeedSubscriptionPanel, openFeedList } from './open';
 export { reportFeedPanelError } from './context';
+
+/** Actions whose custom ID carries a detail: a modal nonce, a page number or a row ID. */
+const DETAIL_ACTIONS: ReadonlySet<string> = new Set(['keyword_submit', 'page', 'remove']);
 
 export const handleFeedPanelInteraction = async (
   interaction: PanelInteraction,
@@ -21,7 +24,7 @@ export const handleFeedPanelInteraction = async (
 ): Promise<void> => {
   try {
     const parsed = parseFeedPanelId(interaction.customId);
-    if (!parsed || (parsed.action !== 'keyword_submit' && parsed.detail !== ''))
+    if (!parsed || (!DETAIL_ACTIONS.has(parsed.action) && parsed.detail !== ''))
       throw new FeedPanelError('invalid');
     const sessions = feedPanelSessions(bot);
     const session = sessions.get(parsed.sessionId, actorFor(interaction));
@@ -46,8 +49,15 @@ export const handleFeedPanelInteraction = async (
     }
     await interaction.deferUpdate();
     if (interaction.isButton() && parsed.action === 'cancel') {
-      sessions.close(session.id);
-      await interaction.editReply({ content: t('replies:feed.panel.cancelled'), components: [] });
+      if (session.draft.kind === 'filter' && session.draft.returnTo) {
+        // An editor opened from the list goes back to it instead of closing the panel.
+        session.draft = session.draft.returnTo;
+      } else {
+        sessions.close(session.id);
+        await interaction.editReply(renderFeedPanelNotice(t('replies:feed.panel.cancelled')));
+        return;
+      }
+      await interaction.editReply(renderFeedPanel(session, t));
       return;
     }
     if (!(await updateFeedDraft(interaction, bot, session, parsed))) return;

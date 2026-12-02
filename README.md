@@ -185,7 +185,9 @@ To add a command, follow [adding a slash command](docs/contributing/adding-a-com
 and YouTube channel videos. `/feed subscribe`
 requires `platform` and `target`, with an optional destination `channel`, then
 opens a private filter editor. Nothing is stored until **Save**. `/feed list`
-lists visible-channel subscriptions and offers a paginated filter editor.
+shows the subscriptions in channels you can see as one private message, eight per page:
+each has a **Remove** button, and a menu opens its filter editor in the same message.
+`/feed unsubscribe` with no target asks for confirmation in place before clearing a channel.
 See [feed configuration and examples](docs/configuration.md#feed-subscriptions).
 
 ## Project layout

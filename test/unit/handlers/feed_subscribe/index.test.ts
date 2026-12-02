@@ -48,7 +48,7 @@ import {
 import FeedPanelButton from '../../../../src/handlers/buttons/feed_panel';
 import FeedPanelModal from '../../../../src/handlers/modals/feed_panel';
 import FeedPanelSelect from '../../../../src/handlers/select-menus/feed_panel';
-import { panelComponents } from '../feed-panel/helpers';
+import { panelComponents, panelTexts } from '../feed-panel/helpers';
 import { buildFakeFeedPlatform, buildFeedPost } from '../../../fixtures/social-feed/fake-platform';
 
 const GUILD_ID = 'g-1';
@@ -245,7 +245,7 @@ const executeAndSave = async (
  */
 const reply = (sink: ReturnType<typeof newInteractionSink>): string =>
   [...sink.replies, ...sink.editReplies, ...sink.followUps]
-    .map((message) => message.content ?? '')
+    .flatMap((message) => [message.content ?? '', ...panelTexts(message)])
     .join('\n');
 
 describe('/feed subscribe', () => {
@@ -258,7 +258,7 @@ describe('/feed subscribe', () => {
       panelComponents(sink.editReplies.at(-1)).map(
         (component) => component.custom_id?.split('|')[2],
       ),
-    ).toEqual(['media', 'keyword', 'save', 'cancel']);
+    ).toEqual(['keyword', 'media', 'save', 'cancel']);
     expect(fetchTimeline).not.toHaveBeenCalled();
     expect(upsert).not.toHaveBeenCalled();
   });
@@ -270,9 +270,9 @@ describe('/feed subscribe', () => {
     await new FeedSubscribe().execute(interaction, bot);
     expect(find).toHaveBeenCalledWith('fake', 'someone', HOME_CHANNEL);
     expect(reply(sink)).toContain('stored');
-    expect(panelComponents(sink.editReplies.at(-1))[0]?.options).toContainEqual(
-      expect.objectContaining({ value: 'photo_only', default: true }),
-    );
+    expect(
+      panelComponents(sink.editReplies.at(-1)).find((component) => component.options)?.options,
+    ).toContainEqual(expect.objectContaining({ value: 'photo_only', default: true }));
     expect(fetchTimeline).not.toHaveBeenCalled();
     expect(upsert).not.toHaveBeenCalled();
   });
@@ -530,7 +530,7 @@ describe('/feed subscribe', () => {
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({ filter: { media: 'media_only' } }),
     );
-    const content = sink.editReplies.at(-1)?.content ?? '';
+    const content = panelTexts(sink.editReplies.at(-1)).join('\n');
     expect(content).toContain('replies:feed.account_updated');
     expect(content).toContain('replies:feed.filter_media.media_only');
     expect(content).not.toContain('replies:feed.filter_keyword');

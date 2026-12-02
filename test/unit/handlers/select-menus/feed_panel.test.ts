@@ -51,6 +51,7 @@ const listDraft = (fixture: ReturnType<typeof buildPanel>, count = 1) => {
       platform: doc.platform,
       account: doc.account,
       channelId: doc.channel_id,
+      filter: doc.filter,
     })),
   };
   return docs;
@@ -172,33 +173,52 @@ describe('feed panel select entrypoint', () => {
     },
   );
 
-  it('limits each selector page to 25 and handles both navigation boundaries', async () => {
+  it('limits each page to eight subscriptions and clamps at both boundaries', async () => {
     const fixture = buildPanel();
-    const docs = listDraft(fixture, 26);
-    const page = async (action: string) => {
+    const docs = listDraft(fixture, 9);
+    const page = async (target: number) => {
       const sink = newInteractionSink();
       await new FeedPanelButton().execute(
         buildButtonInteraction({
           guild: fixture.guild,
           message,
-          customId: feedPanelId(fixture.session.id, action),
+          customId: feedPanelId(fixture.session.id, 'page', String(target)),
           sink,
         }),
         fixture.bot,
       );
       return panelComponents(sink.editReplies.at(-1));
     };
-    const first = await page('previous');
-    expect(first[0]?.options).toHaveLength(25);
-    expect(first.find((component) => component.custom_id?.includes('|previous|'))?.disabled).toBe(
+    const menuOf = (components: ReturnType<typeof panelComponents>) =>
+      components.find((component) => component.options)?.options;
+    const first = await page(0);
+    expect(menuOf(first)).toHaveLength(8);
+    expect(first.find((component) => component.custom_id?.endsWith('|page|0'))?.disabled).toBe(
       true,
     );
-    const next = await page('next');
-    expect(next[0]?.options?.map((option) => option.value)).toEqual([docs[25]!._id.toString()]);
-    expect(next.find((component) => component.custom_id?.includes('|next|'))?.disabled).toBe(true);
-    expect((await page('next'))[0]?.options).toHaveLength(1);
-    expect((await page('previous'))[0]?.options).toHaveLength(25);
+    const last = await page(1);
+    expect(menuOf(last)?.map((option) => option.value)).toEqual([docs[8]!._id.toString()]);
+    // A stale button from a longer list lands on the last page.
+    expect(menuOf(await page(9))).toHaveLength(1);
+    expect(menuOf(await page(0))).toHaveLength(8);
     expect(fixture.upsert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a page button without a page number', async () => {
+    const fixture = buildPanel();
+    listDraft(fixture);
+    const sink = newInteractionSink();
+    await new FeedPanelButton().execute(
+      buildButtonInteraction({
+        guild: fixture.guild,
+        message,
+        customId: feedPanelId(fixture.session.id, 'page'),
+        sink,
+      }),
+      fixture.bot,
+    );
+    expect(panelContent(sink)).toContain('replies:feed.panel.invalid');
+    expect(fixture.session.draft).toMatchObject({ kind: 'list', page: 0 });
   });
 
   it('rejects forged target IDs before reading the database', async () => {

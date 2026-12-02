@@ -440,8 +440,10 @@ expiry and bot restarts discard only the draft. A blank keyword clears the filte
 | X, Bahamut | Media (`any` by default, including text-only posts) and keyword |
 | YouTube    | Keyword only                                                    |
 
-`/feed list` keeps its visible-channel-only text listing and adds an edit selector
-with 25 subscriptions per page. Selecting a row loads its current filters.
+`/feed list` is one private message limited to visible channels, eight
+subscriptions per page with in-place paging. **Remove** deletes that
+subscription at once (after rechecking channel access); the menu loads a row's
+current filters into the same message, and **Cancel** returns to the list.
 **Save** rechecks channel access and bot posting permissions. A stale list editor
 cannot recreate a removed subscription.
 

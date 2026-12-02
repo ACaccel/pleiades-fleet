@@ -2,11 +2,11 @@ import type { BaseBot } from '@bot';
 import { feedFilterCapabilities } from '../../infra/social-feed/filter-capabilities';
 import { isFeedMediaFilter } from '../../persistence/schemas/feed-subscription.schema';
 import { requireGuildRepos } from '../require-guild-repos';
+import { removeListedSubscription } from './remove-subscription';
 import { platformNotConfiguredError } from './platform-not-configured';
 import { buildSubscriptionFilter } from './build-filter';
 import { FeedPanelNotice, writableFeedChannel, type PanelInteraction } from './context';
 import { FeedPanelError, type FeedPanelSession } from './session';
-import { FEED_EDITOR_PAGE_SIZE } from './view';
 
 export const updateFeedDraft = async (
   interaction: PanelInteraction,
@@ -16,12 +16,14 @@ export const updateFeedDraft = async (
 ): Promise<boolean> => {
   const draft = session.draft;
   if (draft.kind === 'list') {
-    if (interaction.isButton() && (parsed.action === 'previous' || parsed.action === 'next')) {
-      const pages = Math.ceil(draft.targets.length / FEED_EDITOR_PAGE_SIZE);
-      draft.page = Math.max(
-        0,
-        Math.min(pages - 1, draft.page + (parsed.action === 'next' ? 1 : -1)),
-      );
+    draft.notice = undefined;
+    if (interaction.isButton() && parsed.action === 'page') {
+      // Rendering clamps, so a stale page lands on the last one.
+      const page = Number.parseInt(parsed.detail, 10);
+      if (!Number.isInteger(page)) throw new FeedPanelError('invalid');
+      draft.page = page;
+    } else if (interaction.isButton() && parsed.action === 'remove') {
+      return removeListedSubscription(interaction, bot, draft, parsed.detail);
     } else if (interaction.isStringSelectMenu() && parsed.action === 'target') {
       const selected = draft.targets.find((target) => target.id === interaction.values[0]);
       if (interaction.values.length !== 1 || !selected) throw new FeedPanelError('invalid');
@@ -43,6 +45,7 @@ export const updateFeedDraft = async (
         accounts: [selected.account],
         channelId: selected.channelId,
         subscriptionId: selected.id,
+        returnTo: draft,
         filter: { ...found.value.filter },
       };
     } else throw new FeedPanelError('invalid');

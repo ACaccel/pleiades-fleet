@@ -7,8 +7,8 @@
  * at — a count of "3 more you cannot see" would leak the very fact the
  * channel's permissions exist to hide.
  *
- * The reply is ephemeral and paginated, because one guild's
- * subscriptions can exceed a single message.
+ * The reply is ephemeral, one message that pages in place, because one
+ * guild's subscriptions can exceed what a message holds.
  */
 import type { ChatInputCommandInteraction } from 'discord.js';
 import { MessageFlags, PermissionFlagsBits } from 'discord.js';
@@ -17,10 +17,8 @@ import { Command } from '@cmd';
 
 import { bindTranslator } from '../../../core/i18n';
 import { replyForError } from '../../../infra/discord/reply-for-error';
-import { sendPagedEphemeralReply } from '../../../infra/discord/send-paged-reply';
 import { requireGuildRepos } from '../../require-guild-repos';
-import { attachFeedListEditor } from '../../feed-panel/interaction';
-import { formatSubscriptionPages } from './format-subscriptions';
+import { openFeedList } from '../../feed-panel/interaction';
 
 export default class feed_list extends Command {
   constructor() {
@@ -62,16 +60,11 @@ export default class feed_list extends Command {
       });
 
       // The header counts what is shown, not what exists.
-      const pages = formatSubscriptionPages(visible, t);
-      if (pages.length === 0) {
+      if (visible.length === 0) {
         await interaction.editReply({ content: t('replies:feed.list_empty') });
         return;
       }
-      const failed = await sendPagedEphemeralReply(interaction, pages, {
-        logger: bot.logger,
-        partialNotice: (failed) => t('replies:common.pages_failed', { count: failed }),
-      });
-      if (failed === 0) await attachFeedListEditor(interaction, bot, visible);
+      await openFeedList(interaction, bot, visible);
     } catch (err) {
       await replyForError(interaction, bot, err, 'replies:feed.failed', interaction.guildId);
     }

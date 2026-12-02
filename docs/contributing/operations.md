@@ -17,8 +17,8 @@ platforms. Existing subscriptions require no destructive data migration.
 Source requests are shared within each bot
 process, not across bots; default polling remains five minutes.
 
-Use `/feed subscribe` or the visible-channel selector in `/feed list` to edit
-filters, then Save. Repeating subscribe preserves an existing cursor. Cancel,
+Use `/feed subscribe` or the filter menu in `/feed list` to edit
+filters, then Save; **Remove** in `/feed list` deletes one subscription. Repeating subscribe preserves an existing cursor. Cancel,
 10-minute expiry or restart discards an unsaved draft. Check destination access
 and bot posting permissions if Save fails.
 

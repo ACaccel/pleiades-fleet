@@ -10,6 +10,9 @@
 import { describe, expect, it } from 'vitest';
 import { MessageFlags } from 'discord.js';
 
+import { expectV2Edit } from '../../../helpers/v2-edit';
+import { texts } from '../../../helpers/v2-message';
+
 import FeedClearCancel from '../../../../src/handlers/buttons/feed_clear_cancel';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 import {
@@ -45,10 +48,8 @@ describe('feed_clear_cancel button handler', () => {
 
     await new FeedClearCancel().execute(interaction, bot);
 
-    expect(sink.updates[0]).toEqual({
-      content: 'replies:feed.clear_cancelled',
-      components: [],
-    });
+    // A V2 edit clears content and embeds, so a prompt posted either way converts.
+    expect(texts(expectV2Edit(sink.updates[0] ?? {}))).toEqual(['replies:feed.clear_cancelled']);
   });
 
   it('answers in place rather than leaving the warning above its answer', async () => {
@@ -78,10 +79,7 @@ describe('feed_clear_cancel button handler', () => {
     await new FeedClearCancel().execute(interaction, bot);
 
     expect(sink.replies).toHaveLength(0);
-    expect(sink.updates[0]).toEqual({
-      content: 'replies:feed.clear_stale',
-      components: [],
-    });
+    expect(texts(expectV2Edit(sink.updates[0] ?? {}))).toEqual(['replies:feed.clear_stale']);
   });
 
   it('falls back to the traced failure copy when the update itself is refused', async () => {

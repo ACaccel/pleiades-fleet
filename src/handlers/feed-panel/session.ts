@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { FeedSubscriptionFilterInput } from '../../persistence/repositories';
+import type { DescribableFeedFilter } from '../feed-filter-labels';
 
 const SESSION_LIFETIME_MS = 10 * 60 * 1000;
 
@@ -10,11 +11,14 @@ export interface FeedPanelActor {
   readonly messageId?: string;
 }
 
-interface FeedPanelTarget {
+export interface FeedPanelTarget {
   readonly id: string;
   readonly platform: string;
   readonly account: string;
   readonly channelId: string;
+  /** Shown beside the account so the list needs no database read per render. */
+  readonly filter: DescribableFeedFilter;
+  readonly lastSeenTimestamp?: number;
 }
 
 interface FeedFilterDraft {
@@ -23,13 +27,18 @@ interface FeedFilterDraft {
   readonly accounts: readonly string[];
   readonly channelId: string;
   readonly subscriptionId?: string;
+  /** The list this editor was opened from; cancelling returns to it. */
+  readonly returnTo?: FeedListDraft;
   filter: FeedSubscriptionFilterInput;
 }
 
-interface FeedListDraft {
+export interface FeedListDraft {
   readonly kind: 'list';
-  readonly targets: readonly FeedPanelTarget[];
+  /** Replaced, not mutated, when a subscription is removed. */
+  targets: readonly FeedPanelTarget[];
   page: number;
+  /** One-shot line shown above the list after an action, such as a removal. */
+  notice?: string;
 }
 
 export interface FeedPanelSession {

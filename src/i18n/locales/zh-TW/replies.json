@@ -713,7 +713,7 @@
       "embed_links": "嵌入連結"
     },
     "list_empty": "這個伺服器還沒有任何動態訂閱。",
-    "list_header": "動態訂閱 ({{total}} 筆):",
+    "list_header": "動態訂閱 ({{total}} 筆)",
     "filter_media": {
       "media_only": "限圖片或影片",
       "photo_only": "限圖片",
@@ -733,7 +733,6 @@
       "batch_notice": "這組篩選會套用到本批次的所有目標。",
       "choose_target": "選擇要編輯的訂閱",
       "destination": "接收頻道：{{channel}}",
-      "list_title": "編輯訂閱 · 第 {{page}}／{{pages}} 頁",
       "previous": "上一頁",
       "next": "下一頁",
       "close": "關閉",
@@ -749,10 +748,16 @@
       "forbidden": "只有開啟這個面板的人，能在原本的訊息中操作。",
       "busy": "正在儲存這個訂閱，請稍候。",
       "invalid": "這個操作無法使用，請重新開啟面板。",
-      "capacity": "目前開啟的訂閱面板過多，請稍後再試。"
+      "capacity": "目前開啟的訂閱面板過多，請稍後再試。",
+      "remove": "移除",
+      "removed": "已移除 {{target}}。",
+      "remove_missing": "{{target}} 已經被移除了。",
+      "saving": "正在儲存訂閱…",
+      "accounts_more": "…另外還有 {{count}} 個"
     },
     "filter_videos": "所有新影片",
-    "video_post": "**{{author}}** 發布了新的 YouTube 影片\n{{url}}"
+    "video_post": "**{{author}}** 發布了新的 YouTube 影片\n{{url}}",
+    "clear_working": "正在移除訂閱…"
   },
   "common": {
     "empty_value": "無",

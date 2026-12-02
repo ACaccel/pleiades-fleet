@@ -21,6 +21,7 @@ import { ButtonHandler } from '@button';
 import { bindTranslator } from '../../../core/i18n';
 import { logSystem, ops } from '../../../core/logger';
 import { replyForError } from '../../../infra/discord/reply-for-error';
+import { noticeContainer, v2Edit } from '../../../infra/discord/v2';
 import { gateFeedChannel } from '../../feed-channel-gate';
 import { decodeFeedClearCustomId } from '../../feed-clear-custom-id';
 import { formatRemovedForLog, formatRemovedForReply } from '../../feed-removed-list';
@@ -36,7 +37,9 @@ export default class feed_clear_confirm extends ButtonHandler {
         // An id from an older deployment names no channel, and guessing
         // one would be the worst possible recovery. Retire the prompt
         // rather than leave a button that can never work.
-        await interaction.update({ content: t('replies:feed.clear_stale'), components: [] });
+        await interaction.update(
+          v2Edit([noticeContainer('warning', t('replies:feed.clear_stale'))]),
+        );
         return;
       }
       if (scope.invokerId !== interaction.user.id) {
@@ -51,9 +54,11 @@ export default class feed_clear_confirm extends ButtonHandler {
 
       // Acknowledge and disarm in one request. A database read, a delete
       // and a rendered reply do not reliably fit inside Discord's
-      // three-second window, and taking the buttons away at
-      // acknowledgement time means no later failure can leave them live.
-      await interaction.update({ components: [] });
+      // three-second window, and replacing the prompt at acknowledgement
+      // time means no later failure can leave its buttons live. Every
+      // edit from here is a V2 edit: a prompt posted before the V2 kit
+      // converts on this first one, and a V2 prompt rejects `content`.
+      await interaction.update(v2Edit([noticeContainer('info', t('replies:feed.clear_working'))]));
 
       const guild = interaction.guild;
       const repos = await requireGuildRepos(bot, interaction);
@@ -65,7 +70,7 @@ export default class feed_clear_confirm extends ButtonHandler {
         // The member passed this same gate when the prompt was built, so
         // a refusal here means something changed in between.
         logSystem(bot.logger, ops.feed.clearDenied(scope.channelId, gate.reason));
-        await interaction.editReply({ content: t(gate.key, gate.params) });
+        await interaction.editReply(v2Edit([noticeContainer('warning', t(gate.key, gate.params))]));
         return;
       }
 
@@ -80,9 +85,11 @@ export default class feed_clear_confirm extends ButtonHandler {
       if (removed.length === 0) {
         // Someone else cleared the channel between the prompt and the
         // click. Nothing was lost, so say what is true now.
-        await interaction.editReply({
-          content: t('replies:feed.unsubscribed_none', { channel: gate.mention }),
-        });
+        await interaction.editReply(
+          v2Edit([
+            noticeContainer('info', t('replies:feed.unsubscribed_none', { channel: gate.mention })),
+          ]),
+        );
         return;
       }
 
@@ -92,12 +99,17 @@ export default class feed_clear_confirm extends ButtonHandler {
         bot.logger,
         ops.feed.subscriptionsRemoved(channelId, removed.length, formatRemovedForLog(removed)),
       );
-      await interaction.editReply({
-        content: t('replies:feed.unsubscribed', {
-          count: removed.length,
-          list: formatRemovedForReply(removed, t),
-        }),
-      });
+      await interaction.editReply(
+        v2Edit([
+          noticeContainer(
+            'success',
+            t('replies:feed.unsubscribed', {
+              count: removed.length,
+              list: formatRemovedForReply(removed, t),
+            }),
+          ),
+        ]),
+      );
     } catch (err) {
       await replyForError(interaction, bot, err, 'replies:feed.failed', interaction.guildId);
     }

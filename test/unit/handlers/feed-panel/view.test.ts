@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { bindTranslator } from '../../../../src/core/i18n';
 import { buildFeedKeywordModal, renderFeedPanel } from '../../../../src/handlers/feed-panel/view';
-import { buildPanel, panelComponents } from './helpers';
+import { expectV2Edit } from '../../../helpers/v2-edit';
+import { buildPanel, panelComponents, panelTexts } from './helpers';
 
 describe('platform-specific feed editor', () => {
   it.each([
@@ -11,22 +12,24 @@ describe('platform-specific feed editor', () => {
   ] as const)('shows only relevant controls for %s', (platformId, controls) => {
     const { bot, session } = buildPanel({ platformId });
     const rendered = renderFeedPanel(session, bindTranslator(bot.translator));
+    expectV2Edit(rendered);
     const components = panelComponents(rendered);
+    // The keyword button sits beside the filter text, ahead of the menu.
     expect(components.map((component) => component.custom_id?.split('|')[2])).toEqual([
-      ...controls,
       'keyword',
+      ...controls,
       'save',
       'cancel',
     ]);
-    expect(rendered.content).toContain('replies:feed.panel.save_notice');
+    expect(panelTexts(rendered).join('\n')).toContain('replies:feed.panel.save_notice');
     expect(rendered.allowedMentions).toEqual({ parse: [] });
   });
 
   it('explicitly identifies a shared filter for batches', () => {
     const { bot, session } = buildPanel({ draft: { accounts: ['alpha', 'beta'] } });
-    expect(renderFeedPanel(session, bindTranslator(bot.translator)).content).toContain(
-      'replies:feed.panel.batch_notice',
-    );
+    expect(
+      panelTexts(renderFeedPanel(session, bindTranslator(bot.translator))).join('\n'),
+    ).toContain('replies:feed.panel.batch_notice');
   });
 
   it('preloads the keyword and allows an empty modal submission', () => {

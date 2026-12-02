@@ -236,6 +236,15 @@ still on screen converts on its next press (`v2Edit`).
   member card is a container with the avatar and progress. Paging edits the
   message in place; an emptied board becomes a notice, never an edit with
   `content`. Leaderboards posted as embeds convert on their next press.
+- `/feed` (ephemeral): one message holds either the subscription list or the filter
+  editor, switched in place with `update`. The list is a section per
+  subscription (eight per page) with **Remove**, a menu that opens a row in the
+  editor, and a pager; an editor opened from the list returns to it on **Cancel**.
+  Drafts live in memory per bot and expire after ten minutes, so a restart
+  retires the buttons of an old panel. **Save** replaces the editor with a
+  notice, and the outcome pages follow as V2 follow-ups. `/feed unsubscribe`
+  with no target posts a confirmation container whose answer replaces it; the
+  confirm and cancel buttons answer both V2 and older prompts.
 - `/help` (ephemeral): the overview lists every command by category; the
   category menu (`help_category`) and the `help_page` buttons switch between
   the overview, a category page (one section per command with a details

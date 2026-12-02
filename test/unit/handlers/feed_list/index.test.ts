@@ -1,19 +1,19 @@
 /**
- * `/feed list`'s Discord side: who sees which rows, the paging hand-off
- * from `editReply` to `followUp`, and the failure boundary.
+ * `/feed list`'s Discord side: who sees which rows, the single in-place V2
+ * panel it opens, and the failure boundary.
  *
- * Rendering itself is covered by `format-subscriptions.test.ts`. What
- * matters here is that the listing is bounded by the invoker's own
- * channel access, that a multi-page reply arrives complete and in
- * order, and that it stays ephemeral throughout.
+ * Rendering of one row is covered by `subscription-line.test.ts` and the
+ * panel's paging and removal by `list-panel.test.ts`. What matters here is
+ * that the listing is bounded by the invoker's own channel access and that
+ * it stays ephemeral throughout.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { Types } from 'mongoose';
 
-import { panelComponents } from '../feed-panel/helpers';
+import { panelComponents, panelTexts } from '../feed-panel/helpers';
 import FeedList from '../../../../src/handlers/commands/feed_list/action';
-import { formatSubscriptionPages } from '../../../../src/handlers/commands/feed_list/format-subscriptions';
+import { expectV2Edit } from '../../../helpers/v2-edit';
 import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import type { FeedSubscriptionDoc } from '../../../../src/persistence/schemas/feed-subscription.schema';
@@ -29,10 +29,6 @@ const GUILD_ID = 'g-1';
 const USER_ID = 'u-1';
 const OPEN_CHANNEL = 'chan-open';
 const PRIVATE_CHANNEL = 'chan-private';
-
-/** Echo translator matching the one the fake bot installs. */
-const t = (key: string, params?: Record<string, string | number>): string =>
-  params === undefined ? key : `${key}:${JSON.stringify(params)}`;
 
 const subscription = (overrides: Partial<FeedSubscriptionDoc> = {}): FeedSubscriptionDoc => ({
   _id: new Types.ObjectId(),
@@ -84,13 +80,9 @@ const build = (fixture: { docs?: readonly FeedSubscriptionDoc[]; repoFails?: boo
   return { bot, interaction, sink, list };
 };
 
-/** Everything the command put on screen, in delivery order. */
-const sentPages = (sink: ReturnType<typeof newInteractionSink>): string[] => [
-  ...sink.editReplies
-    .filter((message) => message.content !== undefined)
-    .map((message) => message.content ?? ''),
-  ...sink.followUps.map((message) => message.content ?? ''),
-];
+/** Everything the command put on screen as text. */
+const shown = (sink: ReturnType<typeof newInteractionSink>): string =>
+  sink.editReplies.flatMap((message) => [message.content ?? '', ...panelTexts(message)]).join('\n');
 
 describe('/feed list', () => {
   it('answers ephemerally', async () => {
@@ -101,13 +93,14 @@ describe('/feed list', () => {
     expect(sink.defers[0]?.flags).toBe(MessageFlags.Ephemeral);
   });
 
-  it('reports an empty list without paging anything', async () => {
+  it('reports an empty list without opening a panel', async () => {
     const { bot, interaction, sink } = build();
 
     await new FeedList().execute(interaction, bot);
 
     expect(sink.editReplies).toHaveLength(1);
     expect(sink.editReplies[0]?.content).toContain('replies:feed.list_empty');
+    expect(panelComponents(sink.editReplies[0])).toEqual([]);
     expect(sink.followUps).toHaveLength(0);
   });
 
@@ -121,10 +114,11 @@ describe('/feed list', () => {
 
     await new FeedList().execute(interaction, bot);
 
-    const content = sentPages(sink).join('\n');
+    const content = shown(sink);
     expect(content).toContain('@visible');
     expect(content).not.toContain('@secret');
     expect(content).not.toContain(PRIVATE_CHANNEL);
+    expect(JSON.stringify(panelComponents(sink.editReplies[0]))).not.toContain('secret');
   });
 
   it('counts only what it shows, and hints at nothing it withheld', async () => {
@@ -139,7 +133,7 @@ describe('/feed list', () => {
 
     await new FeedList().execute(interaction, bot);
 
-    expect(sink.editReplies[0]?.content).toContain('replies:feed.list_header:{"total":1}');
+    expect(shown(sink)).toContain('replies:feed.list_header:{"total":1}');
   });
 
   it('reports an empty list when every subscription is out of reach', async () => {
@@ -152,66 +146,41 @@ describe('/feed list', () => {
     expect(sink.editReplies[0]?.content).toContain('replies:feed.list_empty');
   });
 
-  it('sends a single-page list as the deferred reply alone', async () => {
-    const { bot, interaction, sink } = build({ docs: [subscription()] });
-
-    await new FeedList().execute(interaction, bot);
-
-    expect(sink.editReplies[0]?.content).toContain('replies:feed.list_header');
-    expect(sink.followUps).toHaveLength(0);
-  });
-
-  it('delivers every page, in the order the formatter produced them', async () => {
-    const docs = manyIn(OPEN_CHANNEL, 60);
-    const { bot, interaction, sink } = build({ docs });
-
-    await new FeedList().execute(interaction, bot);
-
-    expect(sink.followUps.length).toBeGreaterThan(0);
-    expect(sentPages(sink)).toEqual([...formatSubscriptionPages(docs, t)]);
-  });
-
-  it('keeps the overflow pages ephemeral', async () => {
-    const { bot, interaction, sink } = build({ docs: manyIn(OPEN_CHANNEL, 60) });
-
-    await new FeedList().execute(interaction, bot);
-
-    for (const followUp of sink.followUps) {
-      expect(followUp.flags).toBe(MessageFlags.Ephemeral);
-    }
-  });
-
-  it('attaches only visible targets to the editor without changing the original text', async () => {
+  it('opens one V2 message holding the list and its editor controls', async () => {
     const visible = subscription({ account: 'visible' });
-    const hidden = subscription({ channel_id: PRIVATE_CHANNEL, account: 'secret' });
-    const { bot, interaction, sink } = build({ docs: [visible, hidden] });
+    const { bot, interaction, sink } = build({ docs: [visible] });
+
     await new FeedList().execute(interaction, bot);
-    expect(sink.editReplies).toHaveLength(2);
-    expect(sink.editReplies[1]?.content).toBeUndefined();
-    const target = panelComponents(sink.editReplies[1])[0];
-    expect(target?.options?.map((option) => option.value)).toEqual([visible._id.toString()]);
-    expect(JSON.stringify(target)).not.toContain(hidden._id.toString());
-    expect(JSON.stringify(target)).not.toContain('secret');
+
+    expect(sink.editReplies).toHaveLength(1);
+    expect(sink.followUps).toHaveLength(0);
+    const sent = expectV2Edit(sink.editReplies[0] ?? {});
+    expect(sink.editReplies[0]?.allowedMentions).toEqual({ parse: [] });
+    const controls = panelComponents(sink.editReplies[0]);
+    expect(controls.map((control) => control.custom_id?.split('|')[2])).toEqual([
+      'remove',
+      'target',
+      'cancel',
+    ]);
+    expect(controls[1]?.options?.map((option) => option.value)).toEqual([visible._id.toString()]);
+    expect(sent.length).toBe(1);
   });
 
-  it('paginates the edit selector at 25 targets independently of text overflow', async () => {
+  it('pages a long list in place instead of sending follow-ups', async () => {
     const { bot, interaction, sink } = build({ docs: manyIn(OPEN_CHANNEL, 60) });
+
     await new FeedList().execute(interaction, bot);
-    const components = panelComponents(sink.editReplies.at(-1));
-    expect(components[0]?.options).toHaveLength(25);
-    expect(
-      components.find((component) => component.custom_id?.includes('|previous|'))?.disabled,
-    ).toBe(true);
-    expect(components.find((component) => component.custom_id?.includes('|next|'))?.disabled).toBe(
-      false,
+
+    expect(sink.followUps).toHaveLength(0);
+    expectV2Edit(sink.editReplies[0] ?? {});
+    const page = panelComponents(sink.editReplies[0]).filter((c) =>
+      c.custom_id?.includes('|page|'),
     );
-  });
-
-  it('leaves a partial overflow reply without an active edit selector', async () => {
-    const { bot, interaction, sink } = build({ docs: manyIn(OPEN_CHANNEL, 60) });
-    vi.spyOn(interaction, 'followUp').mockRejectedValue(new Error('Discord unavailable'));
-    await new FeedList().execute(interaction, bot);
-    expect(sink.editReplies.every((reply) => panelComponents(reply).length === 0)).toBe(true);
+    expect(page.map((c) => [c.custom_id?.split('|')[3], c.disabled])).toEqual([
+      ['0', true],
+      ['-1', true],
+      ['1', false],
+    ]);
   });
 
   it('falls back to the traced failure copy when the database refuses', async () => {

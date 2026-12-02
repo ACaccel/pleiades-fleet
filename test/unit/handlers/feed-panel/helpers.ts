@@ -40,16 +40,37 @@ export interface PanelComponent {
   readonly components?: readonly PanelComponent[];
 }
 
+interface PanelNode extends PanelComponent {
+  readonly content?: string;
+  readonly accessory?: PanelNode;
+  readonly components?: readonly PanelNode[];
+}
+
+const nodesOf = (payload: { readonly components?: readonly unknown[] } | undefined): PanelNode[] =>
+  JSON.parse(JSON.stringify(payload?.components ?? [])) as PanelNode[];
+
+const walk = (nodes: readonly PanelNode[]): PanelNode[] =>
+  nodes.flatMap((node) => [
+    node,
+    ...walk(node.components ?? []),
+    ...(node.accessory === undefined ? [] : walk([node.accessory])),
+  ]);
+
+/** The buttons and menus of a panel message, in document order, wherever they are nested. */
 export const panelComponents = (
   payload: { readonly components?: readonly unknown[] } | undefined,
-): PanelComponent[] => {
-  const rows = JSON.parse(JSON.stringify(payload?.components ?? [])) as PanelComponent[];
-  return rows.flatMap((row) => row.components ?? []);
-};
+): PanelComponent[] => walk(nodesOf(payload)).filter((node) => node.custom_id !== undefined);
 
+/** Every text display of a V2 panel message, in order. */
+export const panelTexts = (
+  payload: { readonly components?: readonly unknown[] } | undefined,
+): string[] =>
+  walk(nodesOf(payload)).flatMap((node) => (node.content === undefined ? [] : [node.content]));
+
+/** Everything a sink received as text: plain content and V2 text displays. */
 export const panelContent = (sink: ReturnType<typeof newInteractionSink>): string =>
-  [...sink.replies, ...sink.editReplies, ...sink.followUps]
-    .map((entry) => entry.content ?? '')
+  [...sink.replies, ...sink.editReplies, ...sink.followUps, ...sink.updates]
+    .flatMap((entry) => [entry.content ?? '', ...panelTexts(entry)])
     .join('\n');
 
 export const storedSubscription = (

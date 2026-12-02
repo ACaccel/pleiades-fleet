@@ -1,7 +1,6 @@
 import type { BaseBot } from '@bot';
 import { bindTranslator } from '../../core/i18n';
 import { logError, logSystem, ops } from '../../core/logger';
-import { sendPagedEphemeralReply } from '../../infra/discord/send-paged-reply';
 import type { FeedSubscriptionDoc } from '../../persistence/schemas/feed-subscription.schema';
 import { requireGuildRepos } from '../require-guild-repos';
 import { platformNotConfiguredError } from './platform-not-configured';
@@ -9,6 +8,8 @@ import { writableFeedChannel, type PanelInteraction } from './context';
 import { FEED_BATCH_BUDGET_MS } from './batch-policy';
 import { formatOutcomePages, formatOutcomesForLog } from './format-outcomes';
 import { feedPanelSessions, FeedPanelError, type FeedPanelSession } from './session';
+import { sendFeedOutcomePages } from './outcome-pages';
+import { renderFeedPanelNotice } from './view';
 import { subscribeAccounts } from './subscribe-accounts';
 
 export const saveFeedPanel = async (
@@ -36,7 +37,10 @@ export const saveFeedPanel = async (
   }
   session.saving = true;
   try {
-    await interaction.editReply({ components: [] });
+    // Replaces the editor so no control stays live while the batch runs.
+    await interaction.editReply(
+      renderFeedPanelNotice(bindTranslator(bot.translator)('replies:feed.panel.saving')),
+    );
     const outcomes = await subscribeAccounts({
       platform,
       repo: repos.feedSubscription,
@@ -58,7 +62,7 @@ export const saveFeedPanel = async (
     );
     feedPanelSessions(bot).close(session.id);
     const t = bindTranslator(bot.translator);
-    await sendPagedEphemeralReply(
+    await sendFeedOutcomePages(
       interaction,
       formatOutcomePages(
         outcomes,

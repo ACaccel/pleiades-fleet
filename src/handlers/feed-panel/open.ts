@@ -7,6 +7,7 @@ import { requireGuildRepos } from '../require-guild-repos';
 import { platformNotConfiguredError } from './platform-not-configured';
 import { actorFor, writableFeedChannel } from './context';
 import { feedPanelSessions } from './session';
+import { toFeedPanelTarget } from './subscription-line';
 import { renderFeedPanel } from './view';
 
 export const openFeedSubscriptionPanel = async (
@@ -57,8 +58,8 @@ export const openFeedSubscriptionPanel = async (
   }
 };
 
-/** Attach the editor to the first list page without changing its text or overflow. */
-export const attachFeedListEditor = async (
+/** Open the list panel over the subscriptions the invoker may see, replacing the deferred reply. */
+export const openFeedList = async (
   interaction: ChatInputCommandInteraction,
   bot: BaseBot,
   docs: readonly FeedSubscriptionDoc[],
@@ -67,19 +68,12 @@ export const attachFeedListEditor = async (
   const session = sessions.open(actorFor(interaction), {
     kind: 'list',
     page: 0,
-    targets: docs.map((doc) => ({
-      id: doc._id.toString(),
-      platform: doc.platform,
-      account: doc.account,
-      channelId: doc.channel_id,
-    })),
+    targets: docs.map(toFeedPanelTarget),
   });
   try {
-    const panel = renderFeedPanel(session, bindTranslator(bot.translator));
-    const message = await interaction.editReply({
-      components: panel.components,
-      allowedMentions: { parse: [] },
-    });
+    const message = await interaction.editReply(
+      renderFeedPanel(session, bindTranslator(bot.translator)),
+    );
     session.messageId = message.id;
   } catch (error) {
     sessions.close(session.id);

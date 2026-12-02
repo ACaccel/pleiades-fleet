@@ -13,7 +13,13 @@
  * attempted, because an after-the-fact confirmation is not an undo.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { ButtonStyle, ChannelType, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import {
+  ButtonStyle,
+  ChannelType,
+  ComponentType,
+  MessageFlags,
+  PermissionFlagsBits,
+} from 'discord.js';
 import { Types } from 'mongoose';
 
 import FeedUnsubscribe from '../../../../src/handlers/commands/feed_unsubscribe/action';
@@ -39,6 +45,8 @@ import {
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
 import { echoTranslator } from '../../../fixtures/runtime';
+import { expectV2Edit } from '../../../helpers/v2-edit';
+import { ofType, texts, topLevel } from '../../../helpers/v2-message';
 import { buildFakeFeedPlatform } from '../../../fixtures/social-feed/fake-platform';
 
 const GUILD_ID = 'g-1';
@@ -130,7 +138,9 @@ const build = (fixture: Fixture = {}) => {
 
 const reply = (sink: ReturnType<typeof newInteractionSink>): string => {
   expect(sink.editReplies).toHaveLength(1);
-  return sink.editReplies[0]?.content ?? '';
+  // Refusals and results are plain content; the clear prompt is a V2 container.
+  const sent = sink.editReplies[0];
+  return [sent?.content ?? '', ...texts(topLevel(sent ?? {}))].join('\n');
 };
 
 /** The button rows the prompt carried, flattened to their JSON form. */
@@ -140,13 +150,8 @@ interface RenderedButton {
   readonly style: ButtonStyle;
 }
 
-const buttonsOf = (sink: ReturnType<typeof newInteractionSink>): RenderedButton[] => {
-  const rows = sink.editReplies[0]?.components ?? [];
-  return rows.flatMap((row) => {
-    const json = (row as { toJSON: () => { components: RenderedButton[] } }).toJSON();
-    return json.components;
-  });
-};
+const buttonsOf = (sink: ReturnType<typeof newInteractionSink>): RenderedButton[] =>
+  ofType(topLevel(sink.editReplies[0] ?? {}), ComponentType.Button) as unknown as RenderedButton[];
 
 describe('/feed unsubscribe', () => {
   it('offers the narrowing options before the channel, as /feed subscribe does', () => {
@@ -289,6 +294,8 @@ describe('/feed unsubscribe', () => {
     expect(content).toContain('replies:feed.clear_confirm');
     expect(content).toContain(`<#${HOME_CHANNEL}>`);
     expect(content).toContain('"count":2');
+    // The prompt is a V2 warning container the answer later replaces in place.
+    expectV2Edit(sink.editReplies[0] ?? {});
   });
 
   it('offers a danger confirm and a secondary cancel, both scoped to the invoker', async () => {

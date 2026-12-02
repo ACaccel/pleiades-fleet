@@ -8,10 +8,11 @@
  * The copy is deliberately blunt about being irreversible: this is the
  * last point at which a member can still say no.
  */
-import type { InteractionEditReplyOptions } from 'discord.js';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import { ButtonStyle, ContainerBuilder } from 'discord.js';
 
 import type { BoundTranslate } from '../../../core/i18n';
+import { EMBED_COLORS } from '../../../infra/discord/presentation-colors';
+import { actionButton, buttonRow, textBlock, v2Edit } from '../../../infra/discord/v2';
 import {
   FEED_CLEAR_CANCEL_ID,
   FEED_CLEAR_CONFIRM_ID,
@@ -28,31 +29,39 @@ interface ClearConfirmation extends FeedClearScope {
 }
 
 /**
- * Danger on the destructive button and Secondary on the way out, so the
- * colour carries the same warning the copy does.
+ * The full `editReply` payload for the confirmation prompt: a warning
+ * container whose answer replaces it in place. Danger on the destructive
+ * button and Secondary on the way out, so the colour carries the same
+ * warning the copy does.
  */
-const buildRow = (scope: FeedClearScope, t: BoundTranslate): ActionRowBuilder<ButtonBuilder> =>
-  new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(encodeFeedClearCustomId(FEED_CLEAR_CONFIRM_ID, scope))
-      .setLabel(t('replies:feed.clear_confirm_label'))
-      .setStyle(ButtonStyle.Danger),
-    new ButtonBuilder()
-      .setCustomId(encodeFeedClearCustomId(FEED_CLEAR_CANCEL_ID, scope))
-      .setLabel(t('replies:feed.clear_cancel_label'))
-      .setStyle(ButtonStyle.Secondary),
-  );
-
-/** The full `editReply` payload for the confirmation prompt. */
 export const buildClearConfirmation = (
   confirmation: ClearConfirmation,
   t: BoundTranslate,
-): InteractionEditReplyOptions => ({
-  content: t('replies:feed.clear_confirm', {
-    channel: confirmation.mention,
-    count: confirmation.count,
-  }),
-  components: [
-    buildRow({ channelId: confirmation.channelId, invokerId: confirmation.invokerId }, t),
-  ],
-});
+): ReturnType<typeof v2Edit> => {
+  const scope = { channelId: confirmation.channelId, invokerId: confirmation.invokerId };
+  return v2Edit([
+    new ContainerBuilder()
+      .setAccentColor(EMBED_COLORS.warning)
+      .addTextDisplayComponents(
+        textBlock(
+          t('replies:feed.clear_confirm', {
+            channel: confirmation.mention,
+            count: confirmation.count,
+          }),
+        ),
+      )
+      .addActionRowComponents(
+        buttonRow(
+          actionButton(
+            encodeFeedClearCustomId(FEED_CLEAR_CONFIRM_ID, scope),
+            t('replies:feed.clear_confirm_label'),
+            ButtonStyle.Danger,
+          ),
+          actionButton(
+            encodeFeedClearCustomId(FEED_CLEAR_CANCEL_ID, scope),
+            t('replies:feed.clear_cancel_label'),
+          ),
+        ),
+      ),
+  ]);
+};

@@ -713,7 +713,7 @@
       "embed_links": "Embed Links"
     },
     "list_empty": "This server has no feed subscriptions yet.",
-    "list_header": "Feed subscriptions ({{total}}):",
+    "list_header": "Feed subscriptions ({{total}})",
     "filter_media": {
       "media_only": "photos or videos",
       "photo_only": "photos",
@@ -733,7 +733,6 @@
       "batch_notice": "These filters apply to every target in this batch.",
       "choose_target": "Choose a subscription to edit",
       "destination": "Destination channel: {{channel}}",
-      "list_title": "Edit a subscription · page {{page}}/{{pages}}",
       "previous": "Previous",
       "next": "Next",
       "close": "Close",
@@ -749,10 +748,16 @@
       "forbidden": "Only the person who opened this editor can use it, in its original message.",
       "busy": "This subscription is being saved. Please wait.",
       "invalid": "That editor action is unavailable. Open the editor again.",
-      "capacity": "Too many feed editors are open. Please try again shortly."
+      "capacity": "Too many feed editors are open. Please try again shortly.",
+      "remove": "Remove",
+      "removed": "Removed {{target}}.",
+      "remove_missing": "{{target}} was already removed.",
+      "saving": "Saving subscriptions…",
+      "accounts_more": "…and {{count}} more"
     },
     "filter_videos": "all new videos",
-    "video_post": "**{{author}}** has a new YouTube video\n{{url}}"
+    "video_post": "**{{author}}** has a new YouTube video\n{{url}}",
+    "clear_working": "Removing the subscriptions…"
   },
   "common": {
     "empty_value": "None",

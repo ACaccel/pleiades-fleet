@@ -10,7 +10,7 @@
  * and each of those re-checks is tested here.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { MessageFlags, PermissionFlagsBits, type Message } from 'discord.js';
 import { Types } from 'mongoose';
 
 import FeedClearConfirm from '../../../../src/handlers/buttons/feed_clear_confirm';
@@ -24,6 +24,8 @@ import {
   buildButtonInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
+import { expectV2Edit } from '../../../helpers/v2-edit';
+import { texts } from '../../../helpers/v2-message';
 
 const CHANNEL_ID = 'chan-home';
 const INVOKER_ID = 'u-1';
@@ -88,9 +90,16 @@ const build = (fixture: Fixture = {}) => {
   return { bot, interaction, sink, deleteWhere, logger };
 };
 
-/** The last content the handler wrote onto the prompt message. */
-const finalContent = (sink: ReturnType<typeof newInteractionSink>): string =>
-  sink.editReplies.at(-1)?.content ?? '';
+/**
+ * The last text the handler wrote onto the prompt message. Failure copy
+ * from `replyForError` is plain content (the fixture message is not V2);
+ * every other answer is a V2 notice.
+ */
+const finalContent = (sink: ReturnType<typeof newInteractionSink>): string => {
+  const last = sink.editReplies.at(-1);
+  if (last?.content) return last.content;
+  return texts(expectV2Edit(last ?? {})).join('\n');
+};
 
 describe('feed_clear_confirm button handler', () => {
   it('clears the channel and reports what it removed', async () => {
@@ -117,7 +126,8 @@ describe('feed_clear_confirm button handler', () => {
 
     await new FeedClearConfirm().execute(interaction, bot);
 
-    expect(sink.updates).toEqual([{ components: [] }]);
+    // The prompt is replaced by a working notice, which also converts a legacy prompt.
+    expect(texts(expectV2Edit(sink.updates[0] ?? {}))).toEqual(['replies:feed.clear_working']);
     expect(sink.deferUpdates).toHaveLength(0);
   });
 
@@ -166,10 +176,7 @@ describe('feed_clear_confirm button handler', () => {
     await new FeedClearConfirm().execute(interaction, bot);
 
     expect(deleteWhere).not.toHaveBeenCalled();
-    expect(sink.updates[0]).toEqual({
-      content: 'replies:feed.clear_stale',
-      components: [],
-    });
+    expect(texts(expectV2Edit(sink.updates[0] ?? {}))).toEqual(['replies:feed.clear_stale']);
   });
 
   it('re-checks visibility, refusing a presser who has since lost access', async () => {
@@ -222,6 +229,24 @@ describe('feed_clear_confirm button handler', () => {
     const content = finalContent(sink);
     expect(content).toContain('replies:feed.unsubscribed_none');
     expect(content).toContain(`<#${CHANNEL_ID}>`);
+  });
+
+  it('never edits content onto a V2 prompt when the deletion refuses', async () => {
+    const { bot, interaction, sink } = build({ repoFails: true });
+    // The prompt this press came from is a V2 message, which rejects `content`.
+    Object.assign(interaction, {
+      message: {
+        flags: { has: (flag: number) => flag === MessageFlags.IsComponentsV2 },
+      } as unknown as Message,
+    });
+
+    await new FeedClearConfirm().execute(interaction, bot);
+
+    expect(sink.editReplies).toEqual([]);
+    expect(sink.followUps[0]).toMatchObject({
+      content: expect.stringContaining('replies:feed.failed'),
+      flags: MessageFlags.Ephemeral,
+    });
   });
 
   it('falls back to the traced failure copy when the deletion refuses', async () => {

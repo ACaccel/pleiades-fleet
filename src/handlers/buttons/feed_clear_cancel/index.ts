@@ -13,6 +13,7 @@ import { ButtonHandler } from '@button';
 
 import { bindTranslator } from '../../../core/i18n';
 import { replyForError } from '../../../infra/discord/reply-for-error';
+import { noticeContainer, v2Edit } from '../../../infra/discord/v2';
 import { decodeFeedClearCustomId } from '../../feed-clear-custom-id';
 
 export default class feed_clear_cancel extends ButtonHandler {
@@ -24,7 +25,9 @@ export default class feed_clear_cancel extends ButtonHandler {
       if (scope === undefined) {
         // Symmetric with the confirm button: an id this build cannot
         // read belongs to a prompt that can no longer be answered.
-        await interaction.update({ content: t('replies:feed.clear_stale'), components: [] });
+        await interaction.update(
+          v2Edit([noticeContainer('warning', t('replies:feed.clear_stale'))]),
+        );
         return;
       }
       if (scope.invokerId !== interaction.user.id) {
@@ -36,7 +39,10 @@ export default class feed_clear_cancel extends ButtonHandler {
         });
         return;
       }
-      await interaction.update({ content: t('replies:feed.clear_cancelled'), components: [] });
+      // V2 edits convert a prompt still posted in the legacy format as well.
+      await interaction.update(
+        v2Edit([noticeContainer('info', t('replies:feed.clear_cancelled'))]),
+      );
     } catch (err) {
       await replyForError(interaction, bot, err, 'replies:feed.failed', interaction.guildId);
     }
