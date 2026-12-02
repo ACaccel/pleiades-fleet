@@ -4,7 +4,10 @@ import type { BaseBot } from '@bot';
 /** Modal custom ID; the chosen role, if any, rides in the second segment. */
 const ACTIVITY_MODAL = 'activity_create';
 
-/** The `/activity create` form; lengths keep the post within Discord's embed limits. */
+/**
+ * The `/activity create` form; the length caps leave most of the card's
+ * text budget to the participant list.
+ */
 export const buildActivityModal = (
   translator: BaseBot['translator'],
   roleId: string | undefined,

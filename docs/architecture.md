@@ -105,8 +105,9 @@ Text that members author and the bot re-posts carries explicit `allowedMentions`
   unset; bots cannot be voted on.
 - Giveaway results ping only the winners and the prize owner; the prize text cannot.
 - Guild-event cards (message edits and deletions, role changes) ping nobody.
-- Activity announcements ping only their participants, and a roll call only the
-  members it calls (at most 50).
+- An activity card pings nobody; its sign-up close and start reminder are plain-text
+  messages that ping only the participants. A roll call pings only the members it
+  calls (at most 50).
 - An [`/announce`](announcements.md) post pings only its chosen role, through a
   plain-text line sent before the card (mobile push shows a message's `content`
   but no Components V2 text); the card allows no mentions. A role that is not
@@ -147,7 +148,12 @@ plugin rebuilds both on startup and database recovery: an activity whose
 sign-up deadline passed while the bot was down closes immediately, a start
 reminder more than an hour late is skipped, and a roll call past its deadline
 closes and records attendance on its activity. Closed records expire after seven
-days through TTL indexes.
+days through TTL indexes. The activity announcement is a Components V2 card: the
+close button sits beside the deadline, join and withdraw under the participant
+list (which fills the 4000-character budget, then ends in an "N more" line), and
+the roll-call button beside the latest attendance. Every update edits it in place
+with the kit's `v2Edit`, so an announcement posted as an embed converts on its
+next update. `/activity list` pages in place with the kit's page controls.
 
 Self-service role buttons grant only roles that pass
 [`isSelfAssignableRole`](../src/infra/discord/self-assignable-role.ts): below the

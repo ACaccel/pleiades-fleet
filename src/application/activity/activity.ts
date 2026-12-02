@@ -16,6 +16,7 @@ import { logError, type Logger } from '../../core/logger';
 import { JobManager, retryWithBackoff } from '@core/scheduling';
 import type { ActivityInput } from '../../persistence/repositories/activity.repo';
 import type { ActivityDoc } from '../../persistence/schemas/activity.schema';
+import { v2Edit, v2Message } from '../../infra/discord/v2';
 import { renderActivity } from './activity-view';
 
 export interface ActivityDeps {
@@ -49,7 +50,11 @@ const resolveChannel = async (
   return channel?.isSendable() ? channel : null;
 };
 
-/** Re-render the announcement from the stored state; best effort. */
+/**
+ * Re-render the announcement from the stored state; best effort. The edit
+ * clears `content` and `embeds`, so a legacy embed announcement becomes
+ * the V2 card on its next update.
+ */
 export const refreshAnnouncement = async (
   deps: ActivityDeps,
   guildId: string,
@@ -65,7 +70,7 @@ export const refreshAnnouncement = async (
   try {
     const channel = await resolveChannel(deps, guild, doc.channel_id);
     const message = await channel?.messages.fetch(doc.message_id);
-    await message?.edit(renderActivity(doc, bindTranslator(deps.translator)));
+    await message?.edit(v2Edit(renderActivity(doc, bindTranslator(deps.translator))));
   } catch (error) {
     logError(deps.logger, guildId, error);
   }
@@ -210,7 +215,9 @@ export const createActivity = async (
   const t = bindTranslator(deps.translator);
   let message: Message;
   try {
-    message = await channel.send(renderActivity({ ...input, participants: [], attendance: [] }, t));
+    message = await channel.send(
+      v2Message(renderActivity({ ...input, participants: [], attendance: [] }, t)),
+    );
   } catch (error) {
     logError(deps.logger, guild.id, error);
     return { status: 'announce_failed' };

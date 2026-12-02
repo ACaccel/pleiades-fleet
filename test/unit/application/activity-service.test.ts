@@ -3,6 +3,7 @@
  * announces once, cancelling stops every job, and a restart closes what
  * expired while the bot was down.
  */
+import { MessageFlags } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ok, err } from '../../../src/core/result';
@@ -100,6 +101,41 @@ describe('activity service', () => {
     expect(message.delete).toHaveBeenCalled();
   });
 
+  it('posts the card as a V2 message that pings nobody', async () => {
+    const { deps, send, channel } = build();
+    const guild = deps.client.guilds.cache.get(GUILD) as never;
+
+    await createActivity(deps, guild, channel as never, {
+      title: 'Games',
+      description: '',
+      creator_id: 'creator',
+      expired_at: NOW + 60_000,
+    });
+
+    const payload = send.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(payload).toMatchObject({
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    expect(payload).not.toHaveProperty('content');
+    expect(payload).not.toHaveProperty('embeds');
+  });
+
+  it('converts a legacy embed announcement on its next edit', async () => {
+    const { deps, edit } = build();
+
+    await closeActivity(deps, GUILD, 'a1');
+
+    expect(edit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: '',
+        embeds: [],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      }),
+    );
+  });
+
   it('pings the participants once when sign-ups close', async () => {
     const { deps, activity, send } = build();
 
@@ -108,7 +144,11 @@ describe('activity service', () => {
     expect(await closeActivity(deps, GUILD, 'a1')).toBe(false);
 
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0]?.[0]).toMatchObject({ allowedMentions: { users: ['u1', 'u2'] } });
+    expect(send.mock.calls[0]?.[0]).toMatchObject({
+      content: expect.stringContaining('replies:activity.closed_announcement'),
+      allowedMentions: { users: ['u1', 'u2'] },
+    });
+    expect(send.mock.calls[0]?.[0]).not.toHaveProperty('flags');
   });
 
   it('stops the close and start jobs when cancelled', async () => {

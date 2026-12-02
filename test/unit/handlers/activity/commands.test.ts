@@ -4,12 +4,14 @@
  * holds afterwards. Visibility matters on every path — an activity in a
  * channel the member cannot see must look exactly like a missing one.
  */
-import { MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { MessageFlags, MessageFlagsBitField, PermissionFlagsBits } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
 import ActivityCancel from '../../../../src/handlers/commands/activity_cancel/action';
 import ActivityCreate from '../../../../src/handlers/commands/activity_create/action';
 import ActivityList from '../../../../src/handlers/commands/activity_list/action';
+import ActivityButtons from '../../../../src/handlers/buttons/activity';
+import { ACTIVITY_LIST_PAGE_SIZE } from '../../../../src/handlers/commands/activity-shared/list-view';
 import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
@@ -17,9 +19,12 @@ import { buildTextChannel } from '../../../fixtures/discord/channel-builder';
 import { buildGuild } from '../../../fixtures/discord/guild-builder';
 import {
   buildAutocompleteInteraction,
+  buildButtonInteraction,
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
+import { buildMessage } from '../../../fixtures/discord/message-builder';
+import { cardButtonIds, cardText } from '../../../fixtures/discord/v2-card';
 
 const GUILD_ID = 'g-1';
 const NOW = Date.now();
@@ -228,6 +233,11 @@ describe('/activity list', () => {
     );
     return sink;
   };
+  const components = (reply: unknown): unknown[] => (reply as { components: unknown[] }).components;
+  const listLines = (reply: unknown): string[] =>
+    cardText(components(reply))
+      .split('\n')
+      .filter((line) => line.startsWith('replies:activity.list_line'));
 
   it('lists open activities the member can see, soonest deadline first', async () => {
     const sink = await list([
@@ -238,32 +248,102 @@ describe('/activity list', () => {
     ]);
 
     expect(sink.defers).toEqual([{ flags: MessageFlags.Ephemeral }]);
-    const [header, ...lines] = (sink.editReplies[0]?.content ?? '').split('\n');
-    expect(header).toBe('replies:activity.list_header:{"count":2}');
+    const reply = sink.editReplies[0];
+    expect(reply).toMatchObject({ content: '', embeds: [], flags: MessageFlags.IsComponentsV2 });
+    expect(cardText(components(reply))).toContain('replies:activity.list_header:{"count":2}');
+    const lines = listLines(reply);
     expect(lines.map((line) => JSON.parse(line.slice(line.indexOf('{'))).title)).toEqual([
       'Soon',
       'Late',
     ]);
     expect(lines[0]).toContain(`"link":"https://discord.com/channels/${GUILD_ID}/c-public/soon"`);
     expect(lines[0]).toContain('"count":2');
+    expect(cardButtonIds(components(reply))).toEqual([]);
   });
 
   it('shows a member the private activities of channels they can see', async () => {
     const sink = await list([activity({ channel_id: 'c-private' })], { userId: 'insider' });
 
-    expect(sink.editReplies[0]?.content).toContain('replies:activity.list_header:{"count":1}');
+    expect(cardText(components(sink.editReplies[0]))).toContain(
+      'replies:activity.list_header:{"count":1}',
+    );
   });
 
   it('says so when nothing is open', async () => {
     const sink = await list([activity({ status: 'cancelled' })]);
 
-    expect(sink.editReplies).toEqual([{ content: 'replies:activity.list_empty' }]);
+    expect(cardText(components(sink.editReplies[0]))).toBe('replies:activity.list_empty');
   });
 
   it('turns a read failure into the trace-stamped failure reply', async () => {
     const sink = await list([activity()], { fail: 'list' });
 
     expect(sink.editReplies[0]?.content).toMatch(/^replies:activity\.failed:/);
+  });
+
+  const many = Array.from({ length: ACTIVITY_LIST_PAGE_SIZE + 2 }, (_, i) =>
+    activity({
+      activity_id: `a${String(i)}`,
+      message_id: `a${String(i)}`,
+      title: `T${String(i)}`,
+      expired_at: NOW + 60_000 * (i + 1),
+    }),
+  );
+
+  it('pages a long list with buttons on the same message', async () => {
+    const sink = await list(many);
+
+    const reply = components(sink.editReplies[0]);
+    expect(listLines(sink.editReplies[0])).toHaveLength(ACTIVITY_LIST_PAGE_SIZE);
+    expect(cardButtonIds(reply)).toEqual([
+      'activity|page|0',
+      'activity|page|-1',
+      'activity|page|1',
+    ]);
+  });
+
+  it('turns the page in place, re-reading the list for whoever pressed', async () => {
+    const { bot } = setup(many);
+    const sink = newInteractionSink();
+    await new ActivityButtons().execute(
+      buildButtonInteraction({
+        customId: 'activity|page|1',
+        userId: 'member',
+        guild: guild(),
+        message: buildMessage({ id: 'list' }),
+        sink,
+      }),
+      bot,
+    );
+
+    expect(sink.deferUpdates).toHaveLength(1);
+    expect(sink.defers).toEqual([]);
+    const reply = sink.editReplies[0];
+    expect(reply).toMatchObject({ content: '', embeds: [], flags: MessageFlags.IsComponentsV2 });
+    expect(listLines(reply).map((line) => JSON.parse(line.slice(line.indexOf('{'))).title)).toEqual(
+      ['T10', 'T11'],
+    );
+  });
+
+  it('reports a failed page turn privately without editing the card', async () => {
+    const { bot } = setup(many, { fail: 'list' });
+    const sink = newInteractionSink();
+    await new ActivityButtons().execute(
+      buildButtonInteraction({
+        customId: 'activity|page|1',
+        guild: guild(),
+        message: buildMessage({
+          id: 'list',
+          flags: new MessageFlagsBitField(MessageFlags.IsComponentsV2),
+        }),
+        sink,
+      }),
+      bot,
+    );
+
+    expect(sink.editReplies).toEqual([]);
+    expect(sink.followUps[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+    expect(sink.followUps[0]?.content).toMatch(/^replies:activity\.failed:/);
   });
 });
 

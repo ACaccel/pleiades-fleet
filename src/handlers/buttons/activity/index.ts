@@ -2,11 +2,16 @@ import { MessageFlags, type ButtonInteraction, type GuildMember } from 'discord.
 import type { BaseBot } from '@bot';
 import { ButtonHandler } from '@button';
 
+import { bindTranslator } from '../../../core/i18n';
+import { replyForError } from '../../../infra/discord/reply-for-error';
+import { sendFailureText, v2Edit } from '../../../infra/discord/v2';
+
 import { closeActivity, refreshAnnouncement } from '../../../application/activity/activity';
 import { startRollCall } from '../../../application/roll-call/roll-call';
 import type { ActivityDoc } from '../../../persistence/schemas/activity.schema';
 import { canManageActivity } from '../../commands/activity-shared/authority';
 import { buildActivityDepsFromBot } from '../../commands/activity-shared/deps-from-bot';
+import { renderActivityList } from '../../commands/activity-shared/list-view';
 import { buildRollCallDepsFromBot } from '../../commands/roll_call/deps-from-bot';
 import { ROLL_CALL_MAX_TARGETS } from '../../commands/roll_call/resolve-targets';
 
@@ -18,9 +23,42 @@ const joinRefusal = (doc: ActivityDoc, userId: string): string =>
       ? 'already_joined'
       : 'full';
 
-/** The announcement's buttons; the activity is the message they sit on. */
+/**
+ * Re-render the `/activity list` reply on the requested page. The reply is
+ * ephemeral, so whoever presses is its invoker; visibility is re-read for
+ * them on every press.
+ */
+const turnListPage = async (interaction: ButtonInteraction, bot: BaseBot): Promise<void> => {
+  await interaction.deferUpdate();
+  try {
+    const guild = interaction.guild;
+    const repos = guild ? bot.getRepos(guild.id) : undefined;
+    const t = bindTranslator(bot.translator);
+    if (!guild || !repos) {
+      await sendFailureText(interaction, t('replies:activity.not_found'));
+      return;
+    }
+    const result = await repos.activity.listAll();
+    if (!result.ok) throw result.error;
+    const page = Number(interaction.customId.split('|')[2]);
+    await interaction.editReply(
+      v2Edit(renderActivityList(guild, interaction.user.id, result.value, page, t)),
+    );
+  } catch (error) {
+    await replyForError(interaction, bot, error, 'replies:activity.failed', interaction.guildId);
+  }
+};
+
+/**
+ * The announcement's buttons, where the activity is the message they sit
+ * on, and the page buttons of `/activity list`.
+ */
 export default class activity extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
+    if (interaction.customId.split('|')[1] === 'page') {
+      await turnListPage(interaction, bot);
+      return;
+    }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const t = (key: string, params?: Record<string, string | number>): string =>
       bot.translator?.t(`replies:activity.${key}`, params) ?? '';

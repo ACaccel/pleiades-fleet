@@ -1,18 +1,23 @@
 /**
- * The announcement message of an activity: an embed showing its state
- * and participant list, and the buttons for its current status.
+ * The announcement message of an activity: a Components V2 card showing
+ * its state and participant list, with each button beside the part it
+ * acts on. Mentions render without pinging; the payload helpers set
+ * `allowedMentions: { parse: [] }`.
  */
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  EmbedBuilder,
-  time,
-  TimestampStyles,
-  type MessageEditOptions,
-} from 'discord.js';
+import { ButtonStyle, ContainerBuilder, time, TimestampStyles } from 'discord.js';
 
 import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
+import {
+  V2_MAX_TEXT_LENGTH,
+  actionButton,
+  buttonRow,
+  divider,
+  joinWithinLimit,
+  sectionWithButton,
+  textBlock,
+  v2TextLength,
+  type V2TopLevelComponent,
+} from '../../infra/discord/v2';
 import type { BoundTranslate } from '../../core/i18n';
 
 /** Button custom IDs; `buttons/activity` routes on the second segment. */
@@ -23,7 +28,7 @@ const ACTIVITY_BUTTON = {
   close: 'activity|close',
 } as const;
 
-const FIELD_MAX = 1024;
+const K = 'replies:activity';
 
 /** The stored fields the announcement shows; a lean `ActivityDoc` satisfies it. */
 export interface ActivityView {
@@ -39,105 +44,119 @@ export interface ActivityView {
   readonly attendance?: readonly { readonly present: readonly string[]; readonly total: number }[];
 }
 
-const statusOf = (view: ActivityView): 'open' | 'closed' | 'cancelled' =>
+type ActivityStatus = 'open' | 'closed' | 'cancelled';
+
+const statusOf = (view: ActivityView): ActivityStatus =>
   view.status === 'closed' || view.status === 'cancelled' ? view.status : 'open';
 
-/** Mentions until the field is full, then a count of the rest. */
-const participantList = (ids: readonly string[], t: BoundTranslate): string => {
-  if (ids.length === 0) return t('replies:activity.none');
-  const shown: string[] = [];
-  for (const [index, id] of ids.entries()) {
-    const line = shown.length === 0 ? `<@${id}>` : `${shown.join(' ')} <@${id}>`;
-    const rest = t('replies:activity.and_more', { count: ids.length - index - 1 });
-    if (line.length + rest.length + 1 > FIELD_MAX) {
-      return `${shown.join(' ')} ${t('replies:activity.and_more', { count: ids.length - index })}`;
-    }
-    shown.push(`<@${id}>`);
-  }
-  return shown.join(' ');
-};
+const unix = (at: number): number => Math.floor(at / 1000);
 
-const buttons = (status: 'open' | 'closed' | 'cancelled', t: BoundTranslate) => {
-  if (status === 'cancelled') return [];
-  const row = new ActionRowBuilder<ButtonBuilder>();
-  if (status === 'open') {
-    row.addComponents(
-      new ButtonBuilder()
-        .setCustomId(ACTIVITY_BUTTON.join)
-        .setLabel(t('replies:activity.button_join'))
-        .setStyle(ButtonStyle.Success),
-      new ButtonBuilder()
-        .setCustomId(ACTIVITY_BUTTON.leave)
-        .setLabel(t('replies:activity.button_leave'))
-        .setStyle(ButtonStyle.Secondary),
-    );
-  }
-  row.addComponents(
-    new ButtonBuilder()
-      .setCustomId(ACTIVITY_BUTTON.rollCall)
-      .setLabel(t('replies:activity.button_roll_call'))
-      .setStyle(ButtonStyle.Primary),
-  );
-  if (status === 'open') {
-    row.addComponents(
-      new ButtonBuilder()
-        .setCustomId(ACTIVITY_BUTTON.close)
-        .setLabel(t('replies:activity.button_close'))
-        .setStyle(ButtonStyle.Danger),
-    );
-  }
-  return [row];
-};
-
-/** The full announcement for `view` in its current state. */
-export const renderActivity = (
-  view: ActivityView,
-  t: BoundTranslate,
-): Required<Pick<MessageEditOptions, 'embeds' | 'components'>> => {
-  const status = statusOf(view);
-  const count =
-    typeof view.capacity === 'number'
-      ? `${String(view.participants.length)} / ${String(view.capacity)}`
-      : String(view.participants.length);
-  const embed = new EmbedBuilder()
-    .setTitle(t(`replies:activity.title_${status}`, { title: view.title }))
-    .setColor(status === 'open' ? EMBED_COLORS.celebration : EMBED_COLORS.neutral)
-    .setFooter({ text: t(`replies:activity.footer_${status}`) });
-  if (view.description) embed.setDescription(view.description);
+/** Start, deadline, role and organizer lines. */
+const detailLines = (view: ActivityView, status: ActivityStatus, t: BoundTranslate): string[] => {
+  const lines: string[] = [];
   if (typeof view.starts_at === 'number') {
-    embed.addFields({
-      name: t('replies:activity.field_start'),
-      value: time(Math.floor(view.starts_at / 1000), TimestampStyles.LongDateTime),
-      inline: true,
-    });
+    lines.push(
+      t(`${K}.line_start`, { time: time(unix(view.starts_at), TimestampStyles.LongDateTime) }),
+    );
   }
-  embed.addFields(
-    {
-      name: t('replies:activity.field_deadline'),
-      value:
-        status === 'open'
-          ? time(Math.floor(view.expired_at / 1000), TimestampStyles.RelativeTime)
-          : t('replies:activity.deadline_passed'),
-      inline: true,
-    },
-    { name: t('replies:activity.field_count'), value: count, inline: true },
+  lines.push(
+    status === 'open'
+      ? t(`${K}.line_deadline`, {
+          time: `${time(unix(view.expired_at), TimestampStyles.ShortDateTime)} (${time(unix(view.expired_at), TimestampStyles.RelativeTime)})`,
+        })
+      : t(`${K}.line_deadline`, { time: t(`${K}.deadline_passed`) }),
   );
-  if (view.role_id) {
-    embed.addFields({ name: t('replies:activity.field_role'), value: `<@&${view.role_id}>` });
+  if (view.role_id) lines.push(t(`${K}.line_role`, { role: `<@&${view.role_id}>` }));
+  if (view.creator_id) lines.push(t(`${K}.line_creator`, { creator: `<@${view.creator_id}>` }));
+  return lines;
+};
+
+const countLabel = (view: ActivityView): string =>
+  typeof view.capacity === 'number'
+    ? `${String(view.participants.length)} / ${String(view.capacity)}`
+    : String(view.participants.length);
+
+/** The card with `participants` as the participant list text. */
+const buildCard = (
+  view: ActivityView,
+  status: ActivityStatus,
+  participants: string,
+  t: BoundTranslate,
+): ContainerBuilder => {
+  const card = new ContainerBuilder().setAccentColor(
+    status === 'open' ? EMBED_COLORS.celebration : EMBED_COLORS.neutral,
+  );
+  const heading = `## ${t(`${K}.title_${status}`, { title: view.title })}`;
+  card.addTextDisplayComponents(
+    view.description ? textBlock(heading, view.description) : textBlock(heading),
+  );
+
+  const details = detailLines(view, status, t).join('\n');
+  if (status === 'open') {
+    card.addSectionComponents(
+      sectionWithButton(
+        details,
+        actionButton(ACTIVITY_BUTTON.close, t(`${K}.button_close`), ButtonStyle.Danger),
+      ),
+    );
+  } else {
+    card.addTextDisplayComponents(textBlock(details));
   }
-  if (view.creator_id) {
-    embed.addFields({ name: t('replies:activity.field_creator'), value: `<@${view.creator_id}>` });
+
+  card
+    .addSeparatorComponents(divider())
+    .addTextDisplayComponents(
+      textBlock(t(`${K}.line_participants`, { count: countLabel(view) }), participants),
+    );
+  if (status === 'open') {
+    card.addActionRowComponents(
+      buttonRow(
+        actionButton(ACTIVITY_BUTTON.join, t(`${K}.button_join`), ButtonStyle.Success),
+        actionButton(ACTIVITY_BUTTON.leave, t(`${K}.button_leave`)),
+      ),
+    );
   }
-  embed.addFields({
-    name: t('replies:activity.field_participants'),
-    value: participantList(view.participants, t),
-  });
+
   const latest = view.attendance?.at(-1);
-  if (latest !== undefined) {
-    embed.addFields({
-      name: t('replies:activity.field_attendance'),
-      value: `${String(latest.present.length)} / ${String(latest.total)}`,
-    });
+  const attendance =
+    latest === undefined
+      ? t(`${K}.line_no_attendance`)
+      : t(`${K}.line_attendance`, {
+          present: latest.present.length,
+          total: latest.total,
+        });
+  card.addSeparatorComponents(divider());
+  if (status === 'cancelled') {
+    card.addTextDisplayComponents(textBlock(attendance));
+  } else {
+    card.addSectionComponents(
+      sectionWithButton(
+        attendance,
+        actionButton(ACTIVITY_BUTTON.rollCall, t(`${K}.button_roll_call`), ButtonStyle.Primary),
+      ),
+    );
   }
-  return { embeds: [embed], components: buttons(status, t) };
+  return card.addTextDisplayComponents(textBlock(`-# ${t(`${K}.footer_${status}`)}`));
+};
+
+/**
+ * The announcement for `view` in its current state. The participant list
+ * takes whatever is left of the 4000-character budget and ends with an
+ * "N more" line when it does not fit.
+ */
+export const renderActivity = (view: ActivityView, t: BoundTranslate): V2TopLevelComponent[] => {
+  const status = statusOf(view);
+  if (view.participants.length === 0) {
+    return [buildCard(view, status, t(`${K}.none`), t)];
+  }
+  const budget = V2_MAX_TEXT_LENGTH - v2TextLength([buildCard(view, status, '', t)]);
+  const list = joinWithinLimit(
+    view.participants.map((id) => `<@${id}>`),
+    {
+      maxLength: budget,
+      separator: ' ',
+      more: (count) => t(`${K}.and_more`, { count }),
+    },
+  );
+  return [buildCard(view, status, list, t)];
 };
