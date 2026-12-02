@@ -35,7 +35,7 @@ const ID = '618395-0439fa3666';
 const GRID_URL = `${SITE}/g/618395/0439fa3666/`;
 const PAGE_2_URL = `${SITE}/s/8db045702f/618395-2`;
 const PAGE_2_IMAGE =
-  'https://osozhez.alsuvrpioikk.hath.network:20050/h/a2781878d651a2359c230d28e9d29618e053cb1c-90828-1280-1735-wbp/keystamp=1796235600-7e32b58baa;fileindex=31049863;xres=1280/IMG_0033.webp';
+  'https://osozhez.alsuvrpioikk.hath.network:20050/h/a2781878d651a2359c230d28e9d29618e053cb1c-90828-1280-1735-wbp/keystamp=1700000000-0000000000;fileindex=31049863;xres=1280/IMG_0033.webp';
 
 const u = (href: string): URL => new URL(href);
 

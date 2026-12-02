@@ -3,3 +3,8 @@
 # Synthetic test credentials interpolated from template variables;
 # aaf1c72 rewrote the line, but the commit stays in history.
 1205a7f5caab9cbaf890e1cb8f4bf4e947f55a39:tools/migration/mongo.integration.test.ts:mongodb-connection-uri:171
+
+# An expired, public E-Hentai image-URL signature (`keystamp`) captured in a
+# test fixture; 4de2a644 kept it, later commits use a synthetic value.
+4de2a6442366b48da905f4d1e46211b1274a80ba:test/fixtures/ehentai/page-618395-2.html:generic-api-key:2
+4de2a6442366b48da905f4d1e46211b1274a80ba:test/unit/infra/link-preview/ehentai-source.test.ts:generic-api-key:38
