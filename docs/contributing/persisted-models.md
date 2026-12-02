@@ -37,6 +37,9 @@ ship a dry-run-first one-off script under `tools/`, never a startup migration.
 `Reply` records who added each auto-reply in `created_by`, which `/reply delete`
 checks; pairs stored before the field existed have none and need a member with
 Manage Messages.
+The collection carries a non-unique index on `input`, built when the guild
+connection opens, because the auto-reply plugin queries every guild message
+by it; existing databases gain it on the next start.
 
 `ThreadModeration` stores bot/thread-scoped restrictions, delegated managers,
 requests and audit entries in each guild database. `ThreadMessageSource` stores
