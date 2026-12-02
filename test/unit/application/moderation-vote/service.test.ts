@@ -27,6 +27,7 @@ import type { ModerationVote } from '../../../../src/persistence/repositories/mo
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
+import { MemberPunishments } from '../../../../src/application/moderation-vote/member-punishments';
 
 const GUILD = 'g1';
 const NOW = 10_000_000;
@@ -97,6 +98,7 @@ const harness = (options: { voters?: readonly string[]; enabled?: boolean } = {}
     },
     jobMap: new Map(),
     cardRefresher: new CardRefreshCoalescer(),
+    punishments: new MemberPunishments(() => NOW),
     logger,
     translator: echoTranslator(),
     settings: {
@@ -277,6 +279,7 @@ describe('scheduleModerationVote and rebootModerationVotes', () => {
           moderationVote: {
             reopenInterrupted: async () => ok(0),
             listOpen,
+            listPunishing: async () => ok([]),
           } as never,
           threadModeration: {} as never,
         }),

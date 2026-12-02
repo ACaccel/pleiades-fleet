@@ -5,6 +5,7 @@ import { Command } from '@cmd';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { getOptionalNumber, getRequiredString } from '../../../infra/discord/options';
 import { ancestorChannelIdsOf } from '../../../infra/discord';
+import { isPunishable } from '../../../application/moderation-vote/punish';
 import { startGovernedVote } from './governed-vote';
 import { startLegacyVote } from './legacy-vote';
 
@@ -58,23 +59,26 @@ export default class ban_user extends Command {
         return;
       }
       const user = getRequiredString(interaction, 'user');
-      const member = interaction.guild?.members.cache.get(user);
-      if (!member) {
+      const guild = interaction.guild;
+      const member = guild?.members.cache.get(user);
+      if (!guild || !member) {
         await interaction.editReply({
           content: bot.translator?.t('errors:command.user_not_found') ?? '',
         });
         return;
       }
-      if (member.user.bot) {
+      // Untouchable members are message-banned instead, so only the two
+      // protected groups, or a bot that can do neither, refuse the vote.
+      const refusal = member.user.bot
+        ? 'cannot_ban_bot'
+        : bot.isAdmin(member.id)
+          ? 'cannot_ban_admin'
+          : !isPunishable(member, guild)
+            ? 'target_ineligible'
+            : undefined;
+      if (refusal) {
         await interaction.editReply({
-          content: bot.translator?.t('replies:ban_user.cannot_ban_bot') ?? '',
-        });
-        return;
-      }
-
-      if (settings && !member.moderatable) {
-        await interaction.editReply({
-          content: bot.translator?.t('replies:ban_user.target_ineligible') ?? '',
+          content: bot.translator?.t(`replies:ban_user.${refusal}`) ?? '',
         });
         return;
       }

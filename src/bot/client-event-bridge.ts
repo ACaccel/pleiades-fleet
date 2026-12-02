@@ -38,6 +38,7 @@ import type { Clock } from '../core/time';
 import type { GuildInfo } from './index';
 import { TOKENS } from './tokens';
 import { opsStatusMessage, type OpsCheck } from '../application/ops/status-notice';
+import type { PunishmentGate } from './punishment-gate';
 import type { ThreadModeration } from './thread-moderation';
 import { guildIdForInteraction } from '../core/plugin/event-guild';
 
@@ -58,6 +59,8 @@ export interface ClientEventBridgeSuppression {
  * bridge resolves every other dependency it needs through `container`.
  */
 interface ClientEventBridgeConfig {
+  /** `/ban_user` punishments, enforced in every channel of the guild. */
+  readonly punishments?: PunishmentGate;
   readonly moderation?: ThreadModeration;
   readonly container: ServiceContainer;
   readonly host: PluginHost;
@@ -66,6 +69,9 @@ interface ClientEventBridgeConfig {
   readonly guildInfo: () => ReadonlyMap<string, GuildInfo>;
   readonly suppression?: ClientEventBridgeSuppression;
 }
+
+/** A pre-fan-out check that may consume a message or an interaction. */
+type EventGate = Pick<ThreadModeration, 'allowMessage' | 'allowInteraction'>;
 
 /** Captured (event, listener) pair so {@link detach} can `off()` cleanly. */
 interface Subscription {
@@ -197,13 +203,24 @@ export class ClientEventBridge {
    */
   private installDispatcherForwarders(host: PluginHost): void {
     const dispatcher = host.getEventDispatcher();
-    const moderation = this.config?.moderation;
+    const gates = this.gates();
     const events = dispatcher.subscribedEvents();
-    if (moderation) {
+    // Gates run in order and the first refusal stops the event, so a punished
+    // member's message is deleted once and never reaches a plugin.
+    const allowMessage = async (
+      message: Parameters<EventGate['allowMessage']>[0],
+      deleteNewMessage: boolean,
+    ): Promise<boolean> => {
+      for (const gate of gates) {
+        if (!(await gate.allowMessage(message, deleteNewMessage))) return false;
+      }
+      return true;
+    };
+    if (gates.length > 0) {
       // Moderation must also run on bots with no message-producing plugins.
       this.on(Events.MessageCreate, async (message) => {
         try {
-          if (await moderation.allowMessage(message, true)) {
+          if (await allowMessage(message, true)) {
             await dispatcher.emit(Events.MessageCreate, message);
           }
         } catch (err) {
@@ -212,7 +229,7 @@ export class ClientEventBridge {
       });
       this.on(Events.MessageUpdate, async (before, after) => {
         try {
-          if (await moderation.allowMessage(after, false)) {
+          if (await allowMessage(after, false)) {
             await dispatcher.emit(Events.MessageUpdate, before, after);
           }
         } catch (err) {
@@ -221,12 +238,20 @@ export class ClientEventBridge {
       });
     }
     for (const event of events) {
-      if (moderation && (event === Events.MessageCreate || event === Events.MessageUpdate))
+      if (gates.length > 0 && (event === Events.MessageCreate || event === Events.MessageUpdate))
         continue;
       this.on(event, (...args: ClientEvents[typeof event]) => {
         void dispatcher.emit(event, ...args);
       });
     }
+  }
+
+  /** The configured pre-fan-out gates: the cheap in-memory punishments first. */
+  private gates(): readonly EventGate[] {
+    const gates: EventGate[] = [];
+    if (this.config?.punishments) gates.push(this.config.punishments);
+    if (this.config?.moderation) gates.push(this.config.moderation);
+    return gates;
   }
 
   /** True when a plugin already subscribes to `event`. */
@@ -260,7 +285,9 @@ export class ClientEventBridge {
   private async onScopedInteraction(interaction: Interaction): Promise<void> {
     const config = this.config;
     if (config === undefined) return;
-    if (config.moderation && !(await config.moderation.allowInteraction(interaction))) return;
+    for (const gate of this.gates()) {
+      if (!(await gate.allowInteraction(interaction))) return;
+    }
     // Pre-router defensive path: BaseBot calls `attach` only after
     // the router is built; the branch here keeps the bridge
     // robust under unit-test setups that drive it directly.

@@ -17,6 +17,7 @@ const thresholdSchema = new Schema(
 );
 
 const BALLOT_CHOICES = ['yes', 'no'] as const;
+const PUNISH_MODES = ['timeout', 'message_ban'] as const;
 const BALLOT_MODES = ['reaction', 'button'] as const;
 
 /**
@@ -28,7 +29,9 @@ const BALLOT_MODES = ['reaction', 'button'] as const;
  * A `timeout` vote without `ballot_mode` predates it and is counted from
  * its 👍 reactions. Thread votes hold `open_lock` while undecided so the
  * partial unique indexes allow one open vote per target and per initiator
- * in a thread.
+ * in a thread. A passed `timeout` vote records how it punished the target
+ * (`punish_mode`) and until when (`punished_until`), so a restart restores
+ * the bot-enforced restrictions still in force.
  */
 export const moderationVoteSchema = new Schema(
   {
@@ -53,6 +56,8 @@ export const moderationVoteSchema = new Schema(
     ballots: { type: Map, of: { type: String, enum: BALLOT_CHOICES } },
     open_lock: Boolean,
     judged_by: String,
+    punish_mode: { type: String, enum: PUNISH_MODES },
+    punished_until: Number,
   },
   { collection: 'moderation_votes', strict: 'throw', versionKey: false },
 );
@@ -104,4 +109,8 @@ export interface ModerationVoteDoc {
   readonly open_lock?: boolean;
   /** Process that switched the vote to `judging`; see `reopenInterrupted`. */
   readonly judged_by?: string;
+  /** Passed `timeout` votes stored since the message-ban fallback existed. */
+  readonly punish_mode?: (typeof PUNISH_MODES)[number];
+  /** Epoch milliseconds the recorded punishment ends. */
+  readonly punished_until?: number;
 }

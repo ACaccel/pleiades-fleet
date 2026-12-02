@@ -20,11 +20,12 @@ import type {
   ModerationVote,
 } from '../../persistence/repositories/moderation-vote.repo';
 import { rawTally, type VoteTally } from './ballots';
+import type { AppliedPunishment } from './punish';
 import { buildVoteCard, timeWithRelative } from './vote-card';
 
 const TIMEOUT_VOTE_BUTTON = 'ban_vote';
 
-/** Why a closed `/ban_user` vote applied no timeout, beyond falling short. */
+/** Why a closed `/ban_user` vote applied no punishment, beyond falling short. */
 type TimeoutVoteReason =
   | 'disabled'
   | 'expired'
@@ -33,13 +34,14 @@ type TimeoutVoteReason =
   | 'judgement_failed';
 
 /**
- * How a closed vote ended. A pass that applied the timeout carries
- * `timedOutUntil`; one Discord refused carries `reason: 'timeout_refused'`.
+ * How a closed vote ended. A pass that punished the target carries the
+ * `punishment` applied (a timeout or a message ban); one where neither
+ * could apply carries `reason: 'timeout_refused'`.
  */
 export interface TimeoutVoteResult extends VoteTally {
   readonly status: ClosedModerationVoteStatus;
   readonly reason?: TimeoutVoteReason;
-  readonly timedOutUntil?: number;
+  readonly punishment?: AppliedPunishment;
   /** Who pressed Cancel, for a vote cancelled by hand. */
   readonly cancelledBy?: string;
 }
@@ -79,14 +81,19 @@ const resultText = (
   persona: string,
 ): string => {
   const lines: string[] = [];
-  if (result.status === 'passed' && result.timedOutUntil !== undefined) {
+  if (result.status === 'passed' && result.punishment !== undefined) {
     lines.push(
-      t('replies:ban_user.result_passed', {
-        target: `<@${vote.targetId}>`,
-        persona,
-        duration: durationText(t, vote),
-        until: timeWithRelative(result.timedOutUntil),
-      }),
+      t(
+        result.punishment.mode === 'timeout'
+          ? 'replies:ban_user.result_passed'
+          : 'replies:ban_user.result_passed_message_ban',
+        {
+          target: `<@${vote.targetId}>`,
+          persona,
+          duration: durationText(t, vote),
+          until: timeWithRelative(result.punishment.until),
+        },
+      ),
     );
   } else {
     lines.push(

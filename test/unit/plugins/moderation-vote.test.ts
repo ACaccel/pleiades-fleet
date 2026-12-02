@@ -5,6 +5,7 @@ import { createModerationVotePlugin } from '../../../src/plugins/moderation-vote
 import * as service from '../../../src/application/moderation-vote/service';
 import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
 import { CardRefreshCoalescer } from '../../../src/core/scheduling';
+import { MemberPunishments } from '../../../src/application/moderation-vote/member-punishments';
 
 const options = {
   botId: 'bot-1',
@@ -23,6 +24,7 @@ const context = (logger = silentLogger(), cards = new CardRefreshCoalescer()) =>
   );
   container.registerSingleton(TOKENS.JobMap, () => new Map());
   container.registerSingleton(TOKENS.CardRefresher, () => cards);
+  container.registerSingleton(TOKENS.MemberPunishments, () => new MemberPunishments());
   return buildPluginContext({ logger, resolve: container.resolve.bind(container) });
 };
 

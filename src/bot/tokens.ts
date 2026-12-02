@@ -19,6 +19,7 @@ import type { Translator } from '../core/i18n';
 import { token, type ServiceToken } from '../core/ioc';
 import type { Logger } from '../core/logger';
 import type { CardRefresher } from '../core/scheduling';
+import type { MemberPunishments } from '../application/moderation-vote/member-punishments';
 import type { GuildOnboardingPort, PermissionRankPolicy } from '../core/plugin';
 import type { Clock } from '../core/time';
 import type { ArchiveControlFactory } from '../application/archive/control';
@@ -81,6 +82,12 @@ interface Tokens {
    * to build their service deps and drop pending refreshes on shutdown.
    */
   readonly CardRefresher: ServiceToken<CardRefresher>;
+  /**
+   * Bot-scoped index of `/ban_user` punishments in force. The vote
+   * judgement adds to it, the moderation-vote plugin rebuilds it after a
+   * restart, and the event bridge's punishment gate enforces it.
+   */
+  readonly MemberPunishments: ServiceToken<MemberPunishments>;
   /**
    * Guild-onboarding port. The composition root binds the concrete
    * `BaseBot`-backed implementation; the `guild-events` plugin resolves
@@ -151,6 +158,7 @@ export const TOKENS: Tokens = {
   Env: token<Env>('Env'),
   JobMap: token<Map<string, Job>>('JobMap'),
   CardRefresher: token<CardRefresher>('CardRefresher'),
+  MemberPunishments: token<MemberPunishments>('MemberPunishments'),
   GuildOnboardingPort: token<GuildOnboardingPort>('GuildOnboardingPort'),
   PermissionRankPolicy: token<PermissionRankPolicy>('PermissionRankPolicy'),
   ModelCatalog: token<ModelCatalog>('ModelCatalog'),

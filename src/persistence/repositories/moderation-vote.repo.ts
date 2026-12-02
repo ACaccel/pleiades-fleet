@@ -21,6 +21,8 @@ export type BallotChoice = 'yes' | 'no';
  * the vote message (`/ban_user` votes started before buttons existed).
  */
 type BallotMode = 'reaction' | 'button';
+/** How a passed `timeout` vote punished its target. */
+type VotePunishMode = NonNullable<ModerationVoteDoc['punish_mode']>;
 export type CreateModerationVoteOutcome = 'created' | 'target_busy' | 'initiator_busy';
 export type BallotOutcome =
   | { readonly status: 'cast' | 'retracted'; readonly vote: ModerationVote }
@@ -58,11 +60,13 @@ export interface ModerationVote {
   readonly ballotMode: BallotMode;
   /** Button votes only: each voter's current choice, keyed by user ID. */
   readonly ballots?: Readonly<Record<string, BallotChoice>>;
+  /** Passed `timeout` votes: the punishment applied and when it ends. */
+  readonly punishment?: { readonly mode: VotePunishMode; readonly until: number };
 }
 
 export type NewModerationVote = Omit<
   ModerationVote,
-  'messageId' | 'status' | 'closedAt' | 'ballots'
+  'messageId' | 'status' | 'closedAt' | 'ballots' | 'punishment'
 >;
 
 /** The stored mode, or the one a vote stored before `ballot_mode` existed used. */
@@ -122,6 +126,18 @@ export interface ModerationVoteRepo {
     choice: BallotChoice,
     now: number,
   ): Promise<Result<BallotOutcome, DatabaseError>>;
+  /** Store the punishment a judged vote applied; `false` when the vote is gone. */
+  recordPunishment(
+    botId: string,
+    id: string,
+    mode: VotePunishMode,
+    until: number,
+  ): Promise<Result<boolean, DatabaseError>>;
+  /** This bot's votes whose recorded punishment is still in force at `now`. */
+  listPunishing(
+    botId: string,
+    now: number,
+  ): Promise<Result<readonly ModerationVote[], DatabaseError>>;
   /** Whether a thread vote against `targetId` in this thread failed at or after `since`. */
   hasRecentFailure(
     botId: string,
@@ -164,6 +180,9 @@ const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => {
     ...(doc.closed_at === undefined ? {} : { closedAt: doc.closed_at }),
     ballotMode,
     ...(ballotMode === 'button' ? { ballots: { ...(doc.ballots ?? {}) } } : {}),
+    ...(doc.punish_mode === undefined || doc.punished_until === undefined
+      ? {}
+      : { punishment: { mode: doc.punish_mode, until: doc.punished_until } }),
   };
 };
 
@@ -358,6 +377,37 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
         .lean<ModerationVoteDoc>()
         .exec();
       return cast ? { status: 'cast', vote: moderationVoteFromDoc(cast) } : { status: 'closed' };
+    });
+  }
+
+  public async recordPunishment(
+    botId: string,
+    id: string,
+    mode: VotePunishMode,
+    until: number,
+  ): Promise<Result<boolean, DatabaseError>> {
+    return this.execute('recordPunishment', async () => {
+      const result = await this.conn.models.ModerationVote.updateOne(
+        { _id: id, bot_id: botId },
+        { $set: { punish_mode: mode, punished_until: until } },
+        { runValidators: true },
+      ).exec();
+      return result.matchedCount > 0;
+    });
+  }
+
+  public async listPunishing(
+    botId: string,
+    now: number,
+  ): Promise<Result<readonly ModerationVote[], DatabaseError>> {
+    return this.execute('listPunishing', async () => {
+      const docs = await this.conn.models.ModerationVote.find({
+        bot_id: botId,
+        punished_until: { $gt: now },
+      })
+        .lean<ModerationVoteDoc[]>()
+        .exec();
+      return docs.map(moderationVoteFromDoc);
     });
   }
 

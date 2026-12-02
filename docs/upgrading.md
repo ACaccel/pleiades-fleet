@@ -1,5 +1,23 @@
 # Upgrade notes
 
+## `/ban_user` message bans
+
+A passed `/ban_user` vote against a member Discord timeouts cannot reach (server
+admins, the owner, a role above the bot's) or whose timeout Discord refuses now
+bans their messages instead: the bot deletes their new messages in that server
+for the vote's duration. Every punishment also blocks the member's interactions
+with that bot until it ends, and bot admins can no longer be voted on (see
+[moderation-vote preferences](tomori-settings.md#moderation-vote-preferences)).
+No settings migration and no command re-registration are needed.
+
+- **Permission.** Message bans need **Manage Messages** at server level. Votes
+  against members the bot can neither time out nor message-ban are refused.
+- **Records.** Passed `moderation_votes` records gain `punish_mode` and
+  `punished_until`; older records have neither and restore nothing.
+- **Rollback.** The previous release ignores the new fields, so message bans and
+  interaction blocks in force stop at rollback, and votes against untouchable
+  members are refused again.
+
 ## Thread claim reviewers (server settings schema version 9)
 
 `/thread claim` review cards no longer go to the bot's `config.admin` users. They

@@ -1,10 +1,10 @@
 /**
  * `/ban_user` failure handling.
  *
- * Three failures used to vanish: a rejected `member.timeout` was caught
- * by a bare `catch {}`, the scheduled judgement's rejection escaped as a
- * detached `unhandledRejection`, and the fallback message-deleting
- * listener's removal timer held the event loop open during shutdown.
+ * Two failures used to vanish: a rejected `member.timeout` was caught by
+ * a bare `catch {}`, and the scheduled judgement's rejection escaped as a
+ * detached `unhandledRejection`. Also covers the hybrid punishment: a
+ * timeout when Discord allows one, a message ban otherwise.
  */
 /* eslint-disable import/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -41,6 +41,7 @@ import { databaseErrorFrom } from '../../../../src/persistence/error-translator'
 import type { BallotChoice } from '../../../../src/persistence/repositories/moderation-vote.repo';
 import { v2Buttons, v2Text } from '../../../fixtures/v2-card';
 import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
+import { MemberPunishments } from '../../../../src/application/moderation-vote/member-punishments';
 
 const GUILD_ID = 'g1';
 const TARGET_ID = 'u-target';
@@ -55,6 +56,10 @@ interface Fixture {
   readonly voterRoleId?: string | null;
   readonly settings?: GuildSettings;
   readonly moderatable?: boolean;
+  /** Whether the bot holds Manage Messages at guild level, for message bans. */
+  readonly manageMessages?: boolean;
+  /** Whether the target is one of the bot's configured admins. */
+  readonly targetIsAdmin?: boolean;
   /** The bot's permissions in the invoking channel; defaults to read access. */
   readonly appPermissions?: readonly bigint[];
 }
@@ -89,7 +94,6 @@ const build = (fixture: Fixture) => {
   });
   Object.assign(member, { timeout, moderatable: fixture.moderatable ?? true });
   Object.assign(member.user, { tag: 'target#1' });
-  const clientListeners = new Map<string, unknown>();
   const send = vi.fn(async (_options: unknown) => judgeMessage);
   const channel = {
     id: 'c1',
@@ -98,17 +102,26 @@ const build = (fixture: Fixture) => {
     messages: { fetch: vi.fn(async () => judgeMessage) },
   };
   const guild = buildGuild({ id: GUILD_ID, members: [member] });
+  Object.assign(guild.members, {
+    me: {
+      id: 'bot-1',
+      permissions: new PermissionsBitField(
+        fixture.manageMessages ? [PermissionFlagsBits.ManageMessages] : [],
+      ),
+    },
+  });
+  const punishments = new MemberPunishments();
   const repo = new FakeModerationVoteRepo();
   const repos = { moderationVote: repo };
   const { bot, logger } = buildFakeBot({
     clientId: 'bot-1',
+    isAdmin: (userId: string) => fixture.targetIsAdmin === true && userId === TARGET_ID,
+    memberPunishments: punishments,
     jobMap: new Map(),
     cardRefresher: new CardRefreshCoalescer(),
     getRepos: () => repos,
     guildRegistry: { getRepos: () => repos, listGuildIds: () => [GUILD_ID] },
     client: {
-      prependListener: (event: string, fn: unknown) => clientListeners.set(event, fn),
-      off: (event: string) => clientListeners.delete(event),
       guilds: { cache: new Map([[GUILD_ID, guild]]) },
       channels: { cache: new Map([['c1', channel]]) },
     },
@@ -162,10 +175,10 @@ const build = (fixture: Fixture) => {
     reply,
     send,
     error: logger.error,
-    clientListeners,
     judgeMessage,
     repo,
     channel,
+    punishments,
   };
 };
 
@@ -187,15 +200,15 @@ describe('ban_user judgement', () => {
     expect(sink.defers).toEqual([{}]);
     expect(sink.deletes).toEqual(['@original']);
     scheduledCallbacks[0]?.();
-    await vi.waitFor(() => expect(timeout).toHaveBeenCalledTimes(1));
-
-    expect(reply).toHaveBeenCalledWith('replies:ban_user.timed_out');
+    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith('replies:ban_user.timed_out'));
+    expect(timeout).toHaveBeenCalledTimes(1);
   });
 
-  it('logs the reason when the timeout is refused, then falls back', async () => {
-    const { bot, interaction, reply, error, clientListeners } = build({
+  it('logs the reason when the timeout is refused, then bans their messages', async () => {
+    const { bot, interaction, reply, error, punishments } = build({
       votes: 5,
       timeoutSucceeds: false,
+      manageMessages: true,
     });
 
     await new BanUser().execute(interaction, bot);
@@ -205,8 +218,16 @@ describe('ban_user judgement', () => {
     // A bare `catch {}` used to hide whether this was a missing
     // permission or a role-hierarchy problem.
     expect(error).toHaveBeenCalled();
-    // ...and the fallback listener is installed.
-    expect(clientListeners.size).toBe(1);
+    expect(punishments.messagesBlocked(GUILD_ID, TARGET_ID)).toBe(true);
+  });
+
+  it('applies nothing when the timeout is refused and messages cannot be deleted', async () => {
+    const { bot, interaction, reply, punishments } = build({ votes: 5, timeoutSucceeds: false });
+
+    await new BanUser().execute(interaction, bot);
+    scheduledCallbacks[0]?.();
+    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith('replies:ban_user.timeout_refused'));
+    expect(punishments.isEmpty()).toBe(true);
   });
 
   it('reports a vote that fell short without timing anyone out', async () => {
@@ -408,7 +429,7 @@ describe('guild-configured moderation votes', () => {
     expect(timeout).not.toHaveBeenCalled();
   });
 
-  it('does not start a poll against a protected or unmoderatable member', async () => {
+  it('refuses a target it can neither time out nor message-ban', async () => {
     const { bot, interaction, send, sink } = build({
       votes: 100,
       timeoutSucceeds: true,
@@ -421,8 +442,48 @@ describe('guild-configured moderation votes', () => {
     expect(scheduledCallbacks).toHaveLength(0);
   });
 
-  it('does not fall back to deletion when Discord refuses a configured timeout', async () => {
-    const { bot, interaction, judgeMessage, clientListeners, repo } = build({
+  it.each([true, false])(
+    'refuses a configured bot admin (moderatable: %s)',
+    async (moderatable) => {
+      const { bot, interaction, send, sink } = build({
+        votes: 100,
+        timeoutSucceeds: true,
+        settings: guildSettings(),
+        moderatable,
+        manageMessages: true,
+        targetIsAdmin: true,
+      });
+      await new BanUser().execute(interaction, bot);
+      expect(sink.editReplies).toEqual([{ content: 'replies:ban_user.cannot_ban_admin' }]);
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['an untouchable member', { moderatable: false, timeoutSucceeds: true }],
+    ['a member Discord refuses to time out', { moderatable: true, timeoutSucceeds: false }],
+  ])('message-bans %s and stores the punishment on the vote', async (_label, fixture) => {
+    const { bot, interaction, judgeMessage, repo, timeout, punishments } = build({
+      votes: 100,
+      settings: guildSettings(),
+      manageMessages: true,
+      ...fixture,
+    });
+    await new BanUser().execute(interaction, bot);
+    castBallots(repo, { 'voter-a': 'yes', 'voter-b': 'yes' });
+    scheduledCallbacks[0]?.();
+    await vi.waitFor(() => expect(judgeMessage.edit).toHaveBeenCalled());
+    expect(timeout).toHaveBeenCalledTimes(fixture.moderatable ? 1 : 0);
+    const card = judgedCard(judgeMessage);
+    expect(card).toContain('replies:ban_user.result_passed_message_ban');
+    expect(card).not.toContain('reason_timeout_refused');
+    expect(punishments.messagesBlocked(GUILD_ID, TARGET_ID)).toBe(true);
+    const [stored] = [...repo.votes.values()];
+    expect(stored?.punishment).toEqual({ mode: 'message_ban', until: expect.any(Number) });
+  });
+
+  it('reports no punishment when Discord refuses and messages cannot be deleted', async () => {
+    const { bot, interaction, judgeMessage, repo, punishments } = build({
       votes: 100,
       timeoutSucceeds: false,
       settings: guildSettings(),
@@ -432,7 +493,7 @@ describe('guild-configured moderation votes', () => {
     scheduledCallbacks[0]?.();
     await vi.waitFor(() => expect(judgeMessage.edit).toHaveBeenCalled());
     expect(judgedCard(judgeMessage)).toContain('replies:ban_user.reason_timeout_refused');
-    expect(clientListeners.size).toBe(0);
+    expect(punishments.isEmpty()).toBe(true);
   });
 
   it('applies the configured default duration after enough eligible yes ballots', async () => {

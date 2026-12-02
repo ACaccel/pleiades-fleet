@@ -149,6 +149,29 @@ describe('MongoModerationVoteRepo (integration)', () => {
     });
   });
 
+  it('records a judged punishment and lists only this bot’s punishments still in force', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = await buildRepo(new StaticConnectionManager(connection));
+      const ids = ['a', 'b', 'c'].map((letter) => letter.repeat(24));
+      unwrap(await repo.create(vote({ id: ids[0]! })));
+      unwrap(await repo.create(vote({ id: ids[1]!, targetId: '200000000000000003' })));
+      unwrap(await repo.create(vote({ id: ids[2]!, botId: 'other-bot' })));
+      expect(unwrap(await repo.recordPunishment(botId, ids[0]!, 'message_ban', 5_000))).toBe(true);
+      expect(unwrap(await repo.recordPunishment(botId, ids[1]!, 'timeout', 3_000))).toBe(true);
+      expect(unwrap(await repo.recordPunishment('other-bot', ids[2]!, 'timeout', 5_000))).toBe(
+        true,
+      );
+      expect(unwrap(await repo.recordPunishment(botId, 'd'.repeat(24), 'timeout', 5_000))).toBe(
+        false,
+      );
+      const punishing = unwrap(await repo.listPunishing(botId, 4_000));
+      expect(punishing.map((entry) => [entry.id, entry.punishment])).toEqual([
+        [ids[0], { mode: 'message_ban', until: 5_000 }],
+      ]);
+      expect(unwrap(await repo.listPunishing(botId, 5_000))).toEqual([]);
+    });
+  });
+
   it('allows one undecided thread vote per target and per initiator in a thread', async () => {
     await withFreshConnection(async (connection) => {
       const repo = await buildRepo(new StaticConnectionManager(connection));

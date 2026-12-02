@@ -1,10 +1,9 @@
 import type { ChatInputCommandInteraction, GuildMember } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { logError } from '@core/logger';
-import { judgeTimeoutVote } from '../../../application/moderation-vote/timeout-vote';
+import { judgeTimeoutVote } from '../../../application/moderation-vote/reaction-vote';
 import { buildModerationVoteDepsFromBot } from '../../moderation-vote-deps';
 import { msgReact, scheduleJob } from '../discord-helpers';
-import { startMessageDeletionFallback } from './delete-messages-fallback';
 import { buildVoteMessage } from './vote-message';
 
 const LEGACY_THRESHOLD = 5;
@@ -18,8 +17,8 @@ interface LegacyVoteInput {
 }
 
 /**
- * Without guild settings the poll and its deletion fallback stay in memory:
- * both last at most a few minutes, so a restart simply drops them.
+ * Without guild settings the poll and its punishment stay in memory: both
+ * last at most a few minutes, so a restart simply drops them.
  */
 export const startLegacyVote = async (
   interaction: ChatInputCommandInteraction,
@@ -55,14 +54,6 @@ export const startLegacyVote = async (
       threshold: LEGACY_THRESHOLD,
       duration,
       voteEnabled,
-      onTimeoutRefused: (target) =>
-        startMessageDeletionFallback({
-          client: bot.client,
-          logger: bot.logger,
-          targetMemberId: target.id,
-          guildId: interaction.guild?.id,
-          durationMs: duration * 60 * 1000,
-        }),
     });
   // node-schedule discards the value its callback returns, so the
   // rejection has to be caught here or it escapes as a detached

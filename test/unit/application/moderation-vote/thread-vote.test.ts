@@ -16,6 +16,7 @@ import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { v2Buttons, v2Text } from '../../../fixtures/v2-card';
 import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
+import { MemberPunishments } from '../../../../src/application/moderation-vote/member-punishments';
 import { batchAwareMemberFetch } from '../../../fixtures/discord/member-builder';
 
 const GUILD = '100000000000000001';
@@ -136,6 +137,7 @@ const harness = (options: HarnessOptions = {}) => {
     },
     jobMap: new Map(),
     cardRefresher: new CardRefreshCoalescer(),
+    punishments: new MemberPunishments(() => NOW),
     logger: spyLogger(),
     translator: echoTranslator(),
     settings: {

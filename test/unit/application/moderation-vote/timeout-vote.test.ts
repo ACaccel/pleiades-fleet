@@ -1,5 +1,11 @@
 /* eslint-disable import/first */
-import { ButtonStyle, Collection, MessageFlags } from 'discord.js';
+import {
+  ButtonStyle,
+  Collection,
+  MessageFlags,
+  PermissionFlagsBits,
+  PermissionsBitField,
+} from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const scheduled: Array<{ when: Date; run: () => void }> = [];
@@ -32,6 +38,7 @@ import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { v2Accent, v2Buttons, v2Text } from '../../../fixtures/v2-card';
 import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
+import { MemberPunishments } from '../../../../src/application/moderation-vote/member-punishments';
 import { batchAwareMemberFetch } from '../../../fixtures/discord/member-builder';
 
 const GUILD = 'g1';
@@ -73,6 +80,9 @@ interface HarnessOptions {
   readonly cardMissing?: boolean;
   readonly moderatable?: boolean;
   readonly savedVoterRoles?: readonly string[];
+  /** Whether the bot holds Manage Messages at guild level, for message bans. */
+  readonly manageMessages?: boolean;
+  readonly admins?: readonly string[];
 }
 
 const harness = (options: HarnessOptions = {}) => {
@@ -94,6 +104,11 @@ const harness = (options: HarnessOptions = {}) => {
   });
   const channel = { id: 'c1', isSendable: () => true, send, messages: { fetch: fetchMessage } };
   const members = {
+    me: {
+      permissions: new PermissionsBitField(
+        options.manageMessages ? [PermissionFlagsBits.ManageMessages] : [],
+      ),
+    },
     fetch: vi.fn(
       batchAwareMemberFetch(async (user: string) => {
         if (user === TARGET) return target;
@@ -122,6 +137,7 @@ const harness = (options: HarnessOptions = {}) => {
     },
     jobMap: new Map(),
     cardRefresher: new CardRefreshCoalescer(),
+    punishments: new MemberPunishments(() => NOW),
     logger: spyLogger(),
     translator: echoTranslator(),
     settings: {
@@ -132,7 +148,7 @@ const harness = (options: HarnessOptions = {}) => {
       isEnabled: enabled,
     },
     personaName: () => 'Persona',
-    isAdmin: () => false,
+    isAdmin: (userId) => (options.admins ?? []).includes(userId),
     threadModerationEnabled: true,
     now: () => NOW,
   };
@@ -250,7 +266,12 @@ describe('button /ban_user judgement', () => {
   it.each([
     ['the feature was switched off', { enabled: false }, 'reason_disabled'],
     ['the voter roles changed', { savedVoterRoles: ['new-role'] }, 'reason_disabled'],
-    ['the target is no longer moderatable', { moderatable: false }, 'reason_target_ineligible'],
+    [
+      'the target can be neither timed out nor message-banned',
+      { moderatable: false },
+      'reason_target_ineligible',
+    ],
+    ['the target became a bot admin', { admins: [TARGET] }, 'reason_target_ineligible'],
   ] as const)('cancels without a timeout when %s', async (_case, options, reason) => {
     const h = harness(options);
     h.repo.seed(vote());
@@ -338,6 +359,88 @@ describe('button /ban_user judgement', () => {
     expect(h.send).toHaveBeenCalled();
     expect(h.deps.logger.error).toHaveBeenCalled();
     expect(h.repo.votes.get(ID)?.status).toBe('passed');
+  });
+});
+
+describe('hybrid /ban_user punishment', () => {
+  it('times out a moderatable target, records it and restricts only their interactions', async () => {
+    const h = harness({ manageMessages: true });
+    h.repo.seed(vote());
+    await settleModerationVote(h.deps, GUILD, ID);
+    expect(h.timeout).toHaveBeenCalledOnce();
+    expect(h.repo.votes.get(ID)?.punishment).toEqual({ mode: 'timeout', until: NOW + 180_000 });
+    expect(h.deps.punishments.restrictedUntil(GUILD, TARGET)).toBe(NOW + 180_000);
+    expect(h.deps.punishments.messagesBlocked(GUILD, TARGET)).toBe(false);
+    expect(v2Text(editedCard(h.edit))).toContain('replies:ban_user.result_passed');
+  });
+
+  it.each([
+    ['cannot be timed out', { moderatable: false, refused: false }],
+    ['was refused a timeout by Discord', { moderatable: true, refused: true }],
+  ])('message-bans a target that %s', async (_case, { moderatable, refused }) => {
+    const h = harness({ manageMessages: true, moderatable });
+    if (refused) h.timeout.mockRejectedValue(new Error('Missing Permissions'));
+    const translator = paramTranslator();
+    h.repo.seed(vote());
+    await settleModerationVote({ ...h.deps, translator }, GUILD, ID);
+    expect(h.timeout).toHaveBeenCalledTimes(refused ? 1 : 0);
+    expect(h.repo.votes.get(ID)).toMatchObject({
+      status: 'passed',
+      punishment: { mode: 'message_ban', until: NOW + 180_000 },
+    });
+    expect(h.deps.punishments.messagesBlocked(GUILD, TARGET)).toBe(true);
+    expect(h.deps.punishments.messagesBlocked('other-guild', TARGET)).toBe(false);
+    const text = v2Text(editedCard(h.edit));
+    expect(text).toContain('replies:ban_user.result_passed_message_ban');
+    expect(text).not.toContain('reason_timeout_refused');
+    const until = (NOW + 180_000) / 1000;
+    expect(translator.t).toHaveBeenCalledWith(
+      'replies:ban_user.result_passed_message_ban',
+      expect.objectContaining({ until: `<t:${until}:t> (<t:${until}:R>)` }),
+    );
+  });
+
+  it('restores punishments still in force after a restart, for this bot only', async () => {
+    const h = harness();
+    const passed = { status: 'passed' as const, ballots: {} };
+    h.repo.seed(
+      vote({
+        ...passed,
+        id: 'p1',
+        punishment: { mode: 'message_ban', until: NOW + 60_000 },
+      }),
+    );
+    h.repo.seed(
+      vote({
+        ...passed,
+        id: 'p2',
+        targetId: voter(5),
+        punishment: { mode: 'timeout', until: NOW + 60_000 },
+      }),
+    );
+    h.repo.seed(
+      vote({
+        ...passed,
+        id: 'p3',
+        targetId: voter(6),
+        punishment: { mode: 'message_ban', until: NOW },
+      }),
+    );
+    h.repo.seed(
+      vote({
+        ...passed,
+        id: 'p4',
+        botId: 'other-bot',
+        targetId: voter(7),
+        punishment: { mode: 'message_ban', until: NOW + 60_000 },
+      }),
+    );
+    await rebootModerationVotes(h.deps);
+    expect(h.deps.punishments.messagesBlocked(GUILD, TARGET)).toBe(true);
+    expect(h.deps.punishments.restrictedUntil(GUILD, voter(5))).toBe(NOW + 60_000);
+    expect(h.deps.punishments.messagesBlocked(GUILD, voter(5))).toBe(false);
+    expect(h.deps.punishments.restrictedUntil(GUILD, voter(6))).toBeUndefined();
+    expect(h.deps.punishments.restrictedUntil(GUILD, voter(7))).toBeUndefined();
   });
 });
 

@@ -6,6 +6,7 @@ import type { Translator } from '../../core/i18n';
 import type { Logger } from '../../core/logger';
 import type { CardRefresher } from '../../core/scheduling';
 import type { GuildLookup } from '../guild-lookup';
+import type { MemberPunishments } from './member-punishments';
 
 /**
  * What the moderation vote service needs from its host. The slash-command
@@ -19,12 +20,14 @@ export interface ModerationVoteDeps {
   readonly registry: GuildLookup<'moderationVote' | 'threadModeration'>;
   readonly jobMap: Map<string, Job>;
   readonly cardRefresher: CardRefresher;
+  /** `/ban_user` punishments in force, which the event gate enforces. */
+  readonly punishments: MemberPunishments;
   readonly logger: Logger;
   readonly translator: Translator | undefined;
   readonly settings: GuildSettingsRuntime | undefined;
   /** How results name this bot; read when they are posted, inside the guild's locale. */
   readonly personaName: () => string;
-  /** Configured bot admins, who are protected from and may cancel thread votes. */
+  /** Configured bot admins, who are protected from every vote and may cancel thread votes. */
   readonly isAdmin: (userId: string) => boolean;
   /** Whether this bot enforces thread moderation at all. */
   readonly threadModerationEnabled: boolean;

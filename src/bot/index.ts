@@ -82,6 +82,8 @@ import {
 import { TOKENS, type ReposFactory } from './tokens';
 import { ServiceReadiness } from './service-readiness';
 import { parseThreadModerationConfig, ThreadModeration } from './thread-moderation';
+import { PunishmentGate } from './punishment-gate';
+import { MemberPunishments } from '../application/moderation-vote/member-punishments';
 
 /**
  * Process-wide pool of {@link MongoConnectionManager}s keyed by base
@@ -382,6 +384,9 @@ export abstract class BaseBot<TConfig extends Config = Config> {
    */
   readonly #jobs = new Map<string, Job>();
 
+  /** Backing store for {@link memberPunishments}; bound as `TOKENS.MemberPunishments`. */
+  readonly #punishments = new MemberPunishments();
+
   /** Backing store for {@link cardRefresher}; bound as `TOKENS.CardRefresher`. */
   readonly #cards = new CardRefreshCoalescer({
     onError: (error, key) =>
@@ -638,6 +643,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     this.container.registerSingleton(TOKENS.DiscordClient, () => this.client);
     this.container.registerSingleton(TOKENS.JobMap, () => this.#jobs);
     this.container.registerSingleton(TOKENS.CardRefresher, () => this.#cards);
+    this.container.registerSingleton(TOKENS.MemberPunishments, () => this.#punishments);
     this.container.registerSingleton(
       TOKENS.GuildOnboardingPort,
       () => new BaseBotGuildOnboardingPort(this),
@@ -702,6 +708,14 @@ export abstract class BaseBot<TConfig extends Config = Config> {
    */
   public get cardRefresher(): CardRefresher {
     return this.container.resolve<CardRefresher>(TOKENS.CardRefresher);
+  }
+
+  /**
+   * This bot's `/ban_user` punishments in force — the same index plugins
+   * resolve as `TOKENS.MemberPunishments`.
+   */
+  public get memberPunishments(): MemberPunishments {
+    return this.container.resolve<MemberPunishments>(TOKENS.MemberPunishments);
   }
 
   /**
@@ -777,6 +791,17 @@ export abstract class BaseBot<TConfig extends Config = Config> {
         router: this.interactionRouter,
         guildInfo: () => this.getAllGuildInfo(),
         suppression: this.eventBridgeSuppression(),
+        // Only `/ban_user` adds punishments, so other bots skip the gate.
+        ...((this.config.commands ?? []).includes('ban_user')
+          ? {
+              punishments: new PunishmentGate({
+                punishments: this.#punishments,
+                logger: rootLogger,
+                translator: this.translator,
+                isAdmin: (userId) => this.isAdmin(userId),
+              }),
+            }
+          : {}),
         ...(this.threadModerationEnabled && this.translator
           ? {
               moderation: new ThreadModeration({

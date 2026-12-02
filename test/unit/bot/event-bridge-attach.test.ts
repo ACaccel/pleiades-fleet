@@ -96,4 +96,36 @@ describe('BaseBot event-bridge attachment', () => {
     await fake.fire(Events.InteractionCreate, fakeInteraction);
     expect(dispatchSpy).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['blocks', ['ban_user'], 0],
+    ['leaves alone without /ban_user', [], 1],
+  ] as const)(
+    '%s punished members on the shared punishment index',
+    async (_label, commands, dispatched) => {
+      const fake = buildBridgeFakeClient();
+      const bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', { commands: [...commands] });
+      await bot.run();
+      const router = (
+        bot as unknown as { interactionRouter: { dispatch: (ctx: unknown) => Promise<void> } }
+      ).interactionRouter;
+      const dispatchSpy = vi.spyOn(router, 'dispatch').mockResolvedValue(undefined);
+      bot.memberPunishments.add({
+        guildId: 'g-1',
+        userId: 'u-1',
+        mode: 'timeout',
+        until: Date.now() + 60_000,
+      });
+      const reply = vi.fn(async () => {});
+      await fake.fire(Events.InteractionCreate, {
+        isAutocomplete: () => false,
+        isRepliable: () => true,
+        guildId: 'g-1',
+        user: { id: 'u-1', bot: false },
+        reply,
+      });
+      expect(dispatchSpy).toHaveBeenCalledTimes(dispatched);
+      expect(reply).toHaveBeenCalledTimes(1 - dispatched);
+    },
+  );
 });

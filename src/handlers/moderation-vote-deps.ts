@@ -12,6 +12,7 @@ export const buildModerationVoteDepsFromBot = (bot: BaseBot): ModerationVoteDeps
   registry: bot.guildRegistry,
   jobMap: bot.jobMap,
   cardRefresher: bot.cardRefresher,
+  punishments: bot.memberPunishments,
   logger: bot.requireLogger(),
   translator: bot.translator,
   settings: bot.guildSettings,

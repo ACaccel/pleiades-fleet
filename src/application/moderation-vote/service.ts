@@ -11,6 +11,7 @@ import { JobManager, retryWithBackoff } from '../../core/scheduling';
 import type {
   ClosedModerationVoteStatus,
   ModerationVote,
+  ModerationVoteRepo,
 } from '../../persistence/repositories/moderation-vote.repo';
 import { nowOf, type ModerationVoteDeps } from './deps';
 import { settleThreadVote } from './thread-vote';
@@ -78,8 +79,9 @@ export const scheduleModerationVote = (
 
 /**
  * Reschedule every open vote, for all guilds or the one whose database
- * recovered. Votes a restart interrupted mid-judgement are reopened first, so
- * they are judged again instead of holding their lock until purged.
+ * recovered, and restore the `/ban_user` punishments still in force. Votes a
+ * restart interrupted mid-judgement are reopened first, so they are judged
+ * again instead of holding their lock until purged.
  */
 export const rebootModerationVotes = async (
   deps: ModerationVoteDeps,
@@ -90,20 +92,40 @@ export const rebootModerationVotes = async (
   await Promise.all(
     guildIds.map((guildId) =>
       withGuildContext(deps.translator, guildId, async () => {
-        try {
-          const repo = deps.registry.getRepos(guildId)?.moderationVote;
-          if (!repo) return;
-          await retryWithBackoff(async () =>
-            unwrap(await repo.reopenInterrupted(deps.botId, PROCESS_ID)),
-          );
-          const votes = await retryWithBackoff(async () => unwrap(await repo.listOpen(deps.botId)));
-          for (const vote of votes) scheduleModerationVote(deps, vote);
-        } catch (error: unknown) {
-          logError(deps.logger, guildId, error);
-        }
+        const repo = deps.registry.getRepos(guildId)?.moderationVote;
+        if (!repo) return;
+        // Independent steps: a failed punishment read must not leave open votes unjudged.
+        await Promise.all([
+          (async () => {
+            await retryWithBackoff(async () =>
+              unwrap(await repo.reopenInterrupted(deps.botId, PROCESS_ID)),
+            );
+            const votes = await retryWithBackoff(async () =>
+              unwrap(await repo.listOpen(deps.botId)),
+            );
+            for (const vote of votes) scheduleModerationVote(deps, vote);
+          })().catch((error: unknown) => logError(deps.logger, guildId, error)),
+          restorePunishments(deps, guildId, repo).catch((error: unknown) =>
+            logError(deps.logger, guildId, error),
+          ),
+        ]);
       }),
     ),
   );
+};
+
+/** Re-enter the punishments of passed `/ban_user` votes still in force into the index. */
+const restorePunishments = async (
+  deps: ModerationVoteDeps,
+  guildId: string,
+  repo: ModerationVoteRepo,
+): Promise<void> => {
+  const punishing = await retryWithBackoff(async () =>
+    unwrap(await repo.listPunishing(deps.botId, nowOf(deps))),
+  );
+  for (const { targetId, punishment } of punishing) {
+    if (punishment) deps.punishments.add({ guildId, userId: targetId, ...punishment });
+  }
 };
 
 /** Cancel an open vote before judgement; `false` when it already closed. */

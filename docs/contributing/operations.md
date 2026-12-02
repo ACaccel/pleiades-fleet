@@ -160,12 +160,19 @@ listed in `/settings`) approve through DM, and configured admins use
 `/thread manager` for direct grants and revocation. See
 [DM review](../thread-moderation.md#delegated-management-and-dm-review) for delivery failures.
 
-After a successful `/ban_user` vote, a rejected Discord timeout activates message
-deletion and suppresses configured/self-hosted LLM auto-replies, even if deletion
-fails. This fallback lasts for the requested duration, applies only to that guild
-and bot process, and ends early on restart. Native timeouts remain managed by Discord.
-Tomori and Nijika do not use this fallback; their polls are stored and rescheduled
-after a restart, as described in [moderation-vote preferences](../tomori-settings.md#moderation-vote-preferences).
+A passed `/ban_user` vote times the target out, or, when the bot cannot (server
+admins, the owner, a role above the bot's, or a refused timeout), bans their
+messages: the bot deletes every new message they send in that guild and
+suppresses configured/self-hosted LLM auto-replies, even if deletion fails.
+Either way the bot ignores their interactions in that guild until the
+punishment ends. Bots and configured bot admins are exempt. Message bans need
+**Manage Messages** at server level; with neither it nor a possible timeout,
+the vote is refused. A Discord timeout can be lifted in Discord, but the
+bot-enforced restrictions run their course; restarting the bot does not end
+them on Tomori and Nijika, whose punishments are stored with the vote (see
+[moderation-vote preferences](../tomori-settings.md#moderation-vote-preferences)).
+Personalities without server settings keep them in memory only, so a restart
+ends them early.
 
 ## Dependency overrides
 

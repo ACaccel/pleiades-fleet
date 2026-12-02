@@ -1,20 +1,22 @@
-import { EventEmitter } from 'node:events';
-import type { Client, ClientEvents } from 'discord.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TOKENS } from '../../../../src/bot/tokens';
-import { startMessageDeletionFallback } from '../../../../src/handlers/commands/ban_user/delete-messages-fallback';
-import { areAutoRepliesSuppressed } from '../../../../src/infra/discord/suppressed-auto-replies';
-import { createAutoReplyPlugin } from '../../../../src/plugins/auto-reply';
-import { createLlmAutoReplyPlugin } from '../../../../src/plugins/llm-auto-reply';
-import { buildMessage } from '../../../fixtures/discord/message-builder';
-import { buildPluginContext } from '../../../fixtures/runtime';
+/**
+ * A message-banned member's messages must never trigger stored or LLM
+ * auto-replies, even when Discord refuses the deletion.
+ */
+import type { ClientEvents } from 'discord.js';
+import { describe, expect, it, vi } from 'vitest';
+import { MemberPunishments } from '../../../src/application/moderation-vote/member-punishments';
+import { PunishmentGate } from '../../../src/bot/punishment-gate';
+import { TOKENS } from '../../../src/bot/tokens';
+import { areAutoRepliesSuppressed } from '../../../src/infra/discord/suppressed-auto-replies';
+import { createAutoReplyPlugin } from '../../../src/plugins/auto-reply';
+import { createLlmAutoReplyPlugin } from '../../../src/plugins/llm-auto-reply';
+import { buildMessage } from '../../fixtures/discord/message-builder';
+import { buildPluginContext } from '../../fixtures/runtime';
 
 const targetId = '516912789369913371';
 const build = async () => {
-  vi.useFakeTimers();
-  // A recording client: the fallback attaches with `prependListener`, which
-  // the inert client fixture does not implement.
-  const client = new EventEmitter();
+  let now = Date.now();
+  const punishments = new MemberPunishments(() => now);
   const lookup = vi.fn(async () => ({ ok: true, value: [{ reply: 'matched' }] }));
   const ctx = buildPluginContext({
     services: [[TOKENS.GuildRegistry, { getRepos: () => ({ reply: { findByInput: lookup } }) }]],
@@ -28,19 +30,18 @@ const build = async () => {
     { enabled: true, probability: 1 },
     { clientId: 'bot', client: { reply: llmReply } },
   );
-  const pending: Array<Promise<void> | void> = [];
-  // Production plugin listeners are registered before a vote activates the fallback.
-  client.on('messageCreate', (message: ClientEvents['messageCreate'][0]) => {
-    pending.push(auto.events?.messageCreate?.(ctx, message));
-    pending.push(llm.events?.messageCreate?.(ctx, message));
+  const gate = new PunishmentGate({
+    punishments,
+    logger: ctx.logger,
+    translator: undefined,
+    isAdmin: () => false,
   });
   const start = (durationMs = 1000) =>
-    startMessageDeletionFallback({
-      client: client as unknown as Client,
-      logger: ctx.logger,
-      targetMemberId: targetId,
+    punishments.add({
       guildId: 'g1',
-      durationMs,
+      userId: targetId,
+      mode: 'message_ban',
+      until: now + durationMs,
     });
   const message = (content = '2d6', userId = targetId, guildId = 'g1') => {
     const del = vi.fn(async () => undefined);
@@ -58,19 +59,23 @@ const build = async () => {
       channel: { isSendable: () => true, messages: { fetch: fetchMessages }, send },
       reply,
       delete: del,
-    });
+    }) as ClientEvents['messageCreate'][0];
     return { msg, del, send, fetchMessages, reply };
   };
+  // The gate marks the message synchronously; plugins then run even though the
+  // bridge would withhold it, proving the marker alone silences them.
   const emit = async (sent: ReturnType<typeof message>) => {
-    client.emit('messageCreate', sent.msg);
-    await Promise.all(pending.splice(0));
+    void gate.allowMessage(sent.msg, true);
+    await auto.events?.messageCreate?.(ctx, sent.msg);
+    await llm.events?.messageCreate?.(ctx, sent.msg);
   };
-  return { client, start, message, emit, lookup, llmReply };
+  const advance = (ms: number): void => {
+    now += ms;
+  };
+  return { start, message, emit, advance, lookup, llmReply };
 };
 
-afterEach(() => vi.useRealTimers());
-
-describe('ban_user fallback auto-reply suppression', () => {
+describe('/ban_user message ban auto-reply suppression', () => {
   it.each(['2d6', '長髮男', '<@bot> hello'])(
     'blocks all reply paths before deletion finishes: %s',
     async (content) => {
@@ -106,34 +111,24 @@ describe('ban_user fallback auto-reply suppression', () => {
       expect(sent.del).not.toHaveBeenCalled();
       expect(sent.send).toHaveBeenCalled();
     }
-    await vi.advanceTimersByTimeAsync(1000);
-    const sent = f.message();
-    await f.emit(sent);
-    expect(sent.del).not.toHaveBeenCalled();
-    expect(sent.send).toHaveBeenCalled();
-    expect(f.client.listenerCount('messageCreate')).toBe(1);
-  });
-
-  it('keeps overlapping punishments active until the last window expires', async () => {
-    const f = await build();
-    f.start(1000);
-    f.start(2000);
-    await vi.advanceTimersByTimeAsync(1000);
-    const sent = f.message();
-    await f.emit(sent);
-    expect(sent.send).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1000);
-    await f.emit(f.message());
-    expect(f.lookup).toHaveBeenCalled();
-  });
-
-  it('uses the deadline even if timer cleanup has not run', async () => {
-    const f = await build();
-    f.start();
-    vi.setSystemTime(Date.now() + 1000);
+    f.advance(1000);
     const sent = f.message();
     await f.emit(sent);
     expect(areAutoRepliesSuppressed(sent.msg)).toBe(false);
+    expect(sent.del).not.toHaveBeenCalled();
     expect(sent.send).toHaveBeenCalled();
+  });
+
+  it('keeps overlapping punishments active until the last one expires', async () => {
+    const f = await build();
+    f.start(1000);
+    f.start(2000);
+    f.advance(1000);
+    const sent = f.message();
+    await f.emit(sent);
+    expect(sent.send).not.toHaveBeenCalled();
+    f.advance(1000);
+    await f.emit(f.message());
+    expect(f.lookup).toHaveBeenCalled();
   });
 });

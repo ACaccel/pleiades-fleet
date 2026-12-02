@@ -1,6 +1,7 @@
 /**
- * ModerationVotePlugin — reschedules persisted moderation votes on startup
- * and guild database recovery, through the service the `/ban_user` and
+ * ModerationVotePlugin — reschedules persisted moderation votes and
+ * restores the `/ban_user` punishments still in force on startup and guild
+ * database recovery, through the service the `/ban_user` and
  * `/thread voteban` handlers share in `application/moderation-vote`, and
  * drops pending vote-card redraws on shutdown.
  */
@@ -32,6 +33,7 @@ export const createModerationVotePlugin = (options: ModerationVotePluginOptions)
         registry: ctx.resolve(TOKENS.GuildRegistry),
         jobMap: ctx.resolve(TOKENS.JobMap),
         cardRefresher: ctx.resolve(TOKENS.CardRefresher),
+        punishments: ctx.resolve(TOKENS.MemberPunishments),
         logger: ctx.logger,
         translator: ctx.translator,
         settings: options.settings,

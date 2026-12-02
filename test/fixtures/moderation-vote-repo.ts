@@ -74,6 +74,26 @@ export class FakeModerationVoteRepo implements ModerationVoteRepo {
     return ok<BallotOutcome>({ status: retracted ? 'retracted' : 'cast', vote: updated });
   }
 
+  public async recordPunishment(
+    botId: string,
+    id: string,
+    mode: 'timeout' | 'message_ban',
+    until: number,
+  ) {
+    const vote = this.votes.get(id);
+    if (!vote || vote.botId !== botId) return ok(false);
+    this.votes.set(id, { ...vote, punishment: { mode, until } });
+    return ok(true);
+  }
+
+  public async listPunishing(botId: string, now: number) {
+    return ok(
+      [...this.votes.values()].filter(
+        (vote) => vote.botId === botId && (vote.punishment?.until ?? 0) > now,
+      ),
+    );
+  }
+
   public async hasRecentFailure(botId: string, channelId: string, targetId: string, since: number) {
     return ok(
       [...this.votes.values()].some(

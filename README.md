@@ -57,7 +57,9 @@ Every bot shares the framework capabilities:
   and self-hosted auto-replies.
 - **Moderation.** [Temporary moderation](docs/contributing/operations.md#temporary-moderation)
   through `/ban_user` button votes that survive restarts, with a fixed or
-  activity-based threshold and automatic reply suppression, and
+  activity-based threshold, a Discord timeout or, for members a timeout cannot
+  reach (such as server admins), a bot-enforced message ban with automatic reply
+  suppression, and
   [thread moderation](docs/thread-moderation.md) with paginated ban lists,
   member-initiated vote bans that expire after a set length, delegated
   management approved by DM by each server's managers or chosen reviewers and

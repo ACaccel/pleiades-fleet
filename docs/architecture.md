@@ -105,7 +105,8 @@ Text that members author and the bot re-posts carries explicit `allowedMentions`
 - A `/ban_user` vote pings only its voter roles, through a plain-text line sent
   before the Components V2 card, which allows no mentions; with no voter roles
   it pings nobody. Personalities without server settings ping only the guild's
-  `roles.ban_user`, and nobody when it is unset. Bots cannot be voted on.
+  `roles.ban_user`, and nobody when it is unset. Bots and configured bot admins
+  cannot be voted on.
 - Giveaway results ping only the winners and the prize owner through a plain-text
   message; the prize text cannot, and the giveaway card pings nobody. A giveaway has
   at most 50 winners so that message stays within Discord's 100-mention and
@@ -333,10 +334,19 @@ permissions on every decision. Source-ID records with a seven-day TTL support
 deletion of attributable public replies from external bots; unknown origins are
 retained. See the same contract for private pagination and authority rechecks.
 
-The `/ban_user` deletion fallback marks matching messages before plugin dispatch.
-Both automatic-reply plugins honor that marker even if deletion is slow or fails.
-The listener checks expiration on each message and belongs to the invoking bot
-client and guild. See [temporary moderation](contributing/operations.md#temporary-moderation).
+`/ban_user` punishments are enforced by `PunishmentGate` (`src/bot/punishment-gate.ts`),
+which the event bridge runs before thread moderation in the same pre-fan-out
+gate; the first gate that refuses an event stops it, so the two compose and a
+bot without thread moderation still enforces punishments. The gate reads the
+bot-scoped `MemberPunishments` index (`TOKENS.MemberPunishments`, keyed by guild
+and member) in memory, so an unpunished event costs one map read. During a
+message ban it marks the member's new messages for auto-reply suppression,
+deletes them (an already deleted message is not an error) and withholds them
+and their edits from plugins; during any punishment it answers the member's
+interactions with this bot with a private notice (autocomplete gets no
+choices). Bots and configured bot admins are exempt, and expired entries are
+ignored and pruned. The gate is attached only to bots with `/ban_user`. See
+[temporary moderation](contributing/operations.md#temporary-moderation).
 
 ## Persistence and external services
 
@@ -396,7 +406,10 @@ the closing status (`passed`, `failed`, `cancelled`) is recorded and a
 claiming process; recovery reopens `judging` polls claimed by an earlier
 process, so a poll a restart interrupted is judged again instead of keeping its
 lock. A failed judgement of a button vote closes as cancelled and says so on
-the card.
+the card. A passed `/ban_user` poll records its punishment on the record
+(`punish_mode`: `timeout` or `message_ban`, and `punished_until`); the plugin
+re-enters the punishments still in force into `MemberPunishments` during the
+same recovery, independently of rescheduling, so a restart keeps them enforced.
 
 Tomori and Nijika's [announcements](announcements.md) persist in each guild
 database's `announcements` collection through `AnnouncementRepo`, keyed by a random

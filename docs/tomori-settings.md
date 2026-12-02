@@ -220,7 +220,7 @@ posted, the line is deleted and no poll starts.
   ([live cards](architecture.md#live-cards)).
 - **Pass rule.** A poll passes with **at least n valid yes votes and more yes
   than no**; a tie fails. The yes count is compared with the threshold as the
-  👍 count was, and the no votes can only stop a timeout, never cause one.
+  👍 count was, and the no votes can only stop a punishment, never cause one.
 - **Judgement.** Each ballot is rechecked: voters who left or lost every voter
   role no longer count, and voter roles stay those frozen at the start. Failed
   reads do not authorize punishment. The result, the valid counts and the
@@ -230,10 +230,22 @@ posted, the line is deleted and no poll starts.
   the card names who cancelled.
 
 Existing polls retain their starting parameters; disabling the feature or
-changing its voter-role policy cancels pending punishment. Targets must remain
-moderatable by the bot at creation and judgement. Discord refusal applies no
-alternative punishment in Tomori or Nijika; other personalities retain their
-prior fallback behavior.
+changing its voter-role policy cancels pending punishment.
+
+- **Punishment.** A passed poll times the target out when the bot may (Moderate
+  Members and a role above the target). When it may not, as for server admins
+  and the owner, or when Discord refuses the timeout, the bot instead deletes
+  every new message the target sends anywhere in the server for the same
+  duration and keeps auto-replies and plugins from reacting to them (Manage
+  Messages at server level; a channel that denies it keeps the message and
+  logs the failure). Either way the bot answers the target's commands,
+  buttons, menus and forms privately with a restriction notice until the
+  punishment ends. The card says which punishment applied and until when.
+- **Who cannot be voted on.** Bots and the bot's configured admins, at start
+  and at enforcement. A poll is also refused when the bot can neither time the
+  target out nor delete messages, and a passed one is cancelled with no
+  punishment when the target left or became untouchable meanwhile.
+
 Tomori and Nijika persist each poll, its frozen parameters and its ballots in
 the guild's [`moderation_votes`](architecture.md#persistence-and-external-services)
 collection. After a restart, open polls are rescheduled. A poll whose deadline
@@ -242,8 +254,9 @@ minutes earlier; otherwise it is cancelled on its card with no timeout, because
 a late one-to-five-minute timeout serves no purpose. Polls started before the
 buttons existed are still judged from their 👍 reactions (see
 [upgrade notes](upgrading.md#ban_user-button-votes)).
-Personalities without server settings keep their 👍 poll, its plain-text call
-and the deletion fallback in memory only.
+The punishment is stored on the poll's record, so a restart keeps it enforced
+until it ends. Personalities without server settings keep their 👍 poll, its
+plain-text call and the same punishment in memory only.
 
 ## Thread vote preferences
 
