@@ -184,7 +184,7 @@ environment. Running bots hold no repository credentials. See
 | --------------------------------- | ---------------------------------------------- | ------------------------------------------------------ |
 | One process per personality       | Fault isolation, per-bot config and commands   | Shared code runs once per bot; no cross-bot memory     |
 | Manual typed IoC                  | Explicit wiring, compile-time token types      | Composition roots must bind every service by hand      |
-| `ts-node` at runtime              | No build artefact to drift from source         | Slower startup; type checks happen only in CI          |
+| Compiled JavaScript in releases   | Fast startup, small memory, type-checked build | Development runs (`ts-node`) differ from the release   |
 | Database per guild                | Natural isolation and per-guild recovery       | Cross-guild queries need the read-only `/db` path      |
 | No MongoDB transactions           | Works on standalone MongoDB                    | Atomic single-document patterns everywhere             |
 | One process per application       | In-memory snapshots and panels stay simple     | Replicas would need cross-process cache invalidation   |

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 const checks = [
   'typecheck',
-  'typecheck:emit',
+  'build:check',
   'lint',
   'format:check',
   'docs:check',

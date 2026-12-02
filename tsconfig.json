@@ -1,5 +1,11 @@
 {
+  // One project for type checking (`npm run typecheck`), editors, ts-node
+  // development runs and ESLint's import resolver; `tsconfig.build.json`
+  // narrows it to `src/` for the release build. The path aliases are
+  // declared only here.
   "ts-node": {
+    // Development runs only strip types; `npm run typecheck` is the gate.
+    "transpileOnly": true,
     "require": ["tsconfig-paths/register"]
   },
   "compilerOptions": {
@@ -7,6 +13,7 @@
     "module": "CommonJS",
     "moduleResolution": "Bundler",
     "rootDir": ".",
+    "noEmit": true,
     "paths": {
       "@bot": ["./src/bot/index"],
       "@cmd": ["./src/handlers/commands/index"],
@@ -20,10 +27,16 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "useUnknownInCatchVariables": true,
     "skipDefaultLibCheck": true,
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src/**/*", "scripts/**/*", "test/**/*"],
-  "exclude": ["node_modules", "dist"]
+  "include": ["src/**/*", "scripts/**/*", "test/**/*", "tools/**/*"],
+  "exclude": ["node_modules"]
 }

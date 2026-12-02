@@ -75,7 +75,6 @@ export default defineConfig(
   {
     ignores: [
       'node_modules/**',
-      'dist/**',
       'coverage/**',
       '.release/**',
       '**/*.generated.ts',
@@ -123,12 +122,11 @@ export default defineConfig(
   },
   // Every exported function in `src/` names its return type.
   //
-  // `tsconfig.build.json` emits declarations, but tsc only complains
-  // when an inferred type is unnameable — a wrong-but-nameable inferred
-  // return still ships. This rule is what actually holds the public
-  // surface: a signature change becomes a compile error at the call
-  // site instead of silently widening. Tests and scripts are exempt;
-  // their exports are not a contract.
+  // An inferred return type that is wrong but nameable still compiles.
+  // This rule is what actually holds the public surface: a signature
+  // change becomes a compile error at the call site instead of silently
+  // widening. Tests and scripts are exempt; their exports are not a
+  // contract.
   {
     files: ['src/**/*.ts'],
     rules: {
@@ -389,8 +387,8 @@ export default defineConfig(
       'no-restricted-imports': 'off',
     },
   },
-  // The release launcher is CommonJS so it can register ts-node before any
-  // TypeScript is loaded; `require` is the point of the file.
+  // The release launcher is CommonJS and loads the compiled bot with
+  // `require`; that is the point of the file.
   {
     files: ['bin/**/*.cjs'],
     languageOptions: { sourceType: 'commonjs' },

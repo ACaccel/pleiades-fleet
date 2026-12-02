@@ -36,7 +36,7 @@ jobs:
       - run: npm run handlers:gen:check
       - run: npm run config:docs:check
       - run: npm run typecheck
-      - run: npm run typecheck:emit
+      - run: npm run build:check
       - run: npm run knip
       - run: npm run knip:prod
 

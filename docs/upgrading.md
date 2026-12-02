@@ -90,3 +90,9 @@ taken before the upgrade.
 `.nvmrc` pins the official Node.js 24.22.1 with npm 10.9.2 under `.runtime/`; Conda
 now provides fonts only in `.conda-fonts/`. Run `bash scripts/setup-env.sh` once.
 Deployments use the [LCM release](ops/deploy.md) instead of a checkout.
+
+- **Compiled releases.** `npm run build:release` type-checks and compiles `src/` into
+  `.release/dist/`, and the launcher runs that JavaScript (about 1 s and 200 MB to
+  load instead of 6 s and 660 MB). `ts-node`, `typescript` and `tsconfig-paths` are
+  development dependencies only. `npm run build:check` replaces `typecheck:emit` and
+  no longer writes `dist/`; delete a stale `dist/` from checkouts.

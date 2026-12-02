@@ -14,21 +14,26 @@ npm run build:release   # Node 24 and npm on PATH, network access; no Conda, no 
 
 [`scripts/build-release.mjs`](../../scripts/build-release.mjs) 會寫出 `.release/`：
 
-| 路徑                             | 內容                                                             |
-| -------------------------------- | ---------------------------------------------------------------- |
-| `bin/start.cjs`                  | [launcher](#launcher)                                            |
-| `src/`, `assets/`                | 原始碼與靜態檔案，不含 `.env`、`config.json` 與 symlink          |
-| `package*.json`, `tsconfig.json` | 相依套件 lock 與路徑別名                                         |
-| `node_modules/`                  | 正式環境相依套件，包含 `ts-node`、`typescript`、`tsconfig-paths` |
-| `fonts/`                         | `NotoSansCJKtc-VF.ttf` 與 `NotoColorEmoji.ttf`                   |
+| 路徑            | 內容                                                                |
+| --------------- | ------------------------------------------------------------------- |
+| `bin/start.cjs` | [launcher](#launcher)                                               |
+| `dist/`         | 由 `src/` 編譯出的 JavaScript 與 source map，路徑別名已解析；語系檔 |
+| `assets/`       | 靜態檔案，不含 symlink                                              |
+| `package*.json` | 相依套件 lock                                                       |
+| `node_modules/` | 只有正式環境相依套件                                                |
+| `fonts/`        | `NotoSansCJKtc-VF.ttf` 與 `NotoColorEmoji.ttf`                      |
 
-若有設定 `$LCM_INPUTS_DIR/fonts`，字型取自該處，否則取自本機字型 prefix。建置最後會在另一個目錄中用
-`start.cjs --check` 載入每個 bot，藉此證明整個目錄樹是自足的。CI 的 `release` job 執行相同的建置。
+建置會用 `tsconfig.build.json` 對 `src/` 做型別檢查，有任何錯誤就失敗；沒有 `node_modules`
+的 checkout 會先執行 `npm ci --ignore-scripts` 取得編譯器。若有設定 `$LCM_INPUTS_DIR/fonts`，
+字型取自該處，否則取自本機字型目錄。建置最後會在另一個目錄中用 `start.cjs --check` 載入每個 bot，
+藉此證明整個目錄樹是自足的。CI 的 `release` job 執行相同的建置；`npm run build:check`
+則編譯到暫存目錄。
 
 ## Launcher
 
-`node bin/start.cjs [--check] [<bot>]` 透過 `ts-node`（不做型別檢查）啟動
-`src/bot/<bot>/index.ts`。bot 由引數或 `PLEIADES_BOT` 指定；沒有 `src/bot/<bot>/index.ts` 的名稱會以 exit code 2 結束。launcher 與 release 建置都從這些目錄取得 bot 清單（[`bin/bots.cjs`](../../bin/bots.cjs)）。
+`node bin/start.cjs [--check] [<bot>]` 啟動編譯好的 `dist/bot/<bot>/index.js`，
+並開啟 source map。bot 由引數或 `PLEIADES_BOT` 指定；沒有 `dist/bot/<bot>/index.js` 的名稱會以 exit code 2 結束。
+release 建置從 `src/bot/<bot>/index.ts` 目錄取得 bot 清單，launcher 則讀取其編譯結果（[`bin/bots.cjs`](../../bin/bots.cjs)）。
 它會把 `NODE_ENV` 預設為 `production`，`PLEIADES_FONT_DIR` 預設為 `<release>/fonts`。
 `--check` 會載入程式碼、字型與設定，印出 `ok <bot>` 後結束，不會連線到 Discord。
 

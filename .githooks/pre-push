@@ -36,7 +36,7 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
-for check in typecheck typecheck:emit lint format:check docs:check handlers:gen:check config:docs:check test:coverage knip knip:prod security; do
+for check in typecheck build:check lint format:check docs:check handlers:gen:check config:docs:check test:coverage knip knip:prod security; do
   echo "Running $check before pushing main..."
   npm run "$check"
 done
