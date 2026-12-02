@@ -15,9 +15,11 @@ import type { Translator } from '../../../src/core/i18n';
 import { replyForError, resolveErrorReply } from '../../../src/infra/discord/reply-for-error';
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
 import {
+  buildButtonInteraction,
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
+import { buildMessage } from '../../fixtures/discord/message-builder';
 import { echoTranslator } from '../../fixtures/runtime';
 
 /**
@@ -151,6 +153,25 @@ describe('replyForError — dual-channel boundary', () => {
     expect(editReplies).toHaveLength(0);
     expect(replies).toHaveLength(1);
     expect(replies[0]?.flags).toBe(MessageFlags.Ephemeral);
+  });
+
+  it('never edits content onto a Components V2 message it updated', async () => {
+    const { bot } = stubBot();
+    const sink = newInteractionSink();
+    sink.acknowledged.deferred = true;
+    const interaction = buildButtonInteraction({
+      customId: 'settings|s|tab|chat',
+      message: buildMessage({
+        flags: { has: (flag: number) => flag === MessageFlags.IsComponentsV2 },
+      }),
+      sink,
+    });
+
+    await replyForError(interaction, bot, new Error('boom'), 'replies:help.failed');
+
+    expect(sink.editReplies).toHaveLength(0);
+    expect(sink.followUps).toHaveLength(1);
+    expect(sink.followUps[0]?.flags).toBe(MessageFlags.Ephemeral);
   });
 
   it('replaces a public reply with an ephemeral follow-up when asked', async () => {

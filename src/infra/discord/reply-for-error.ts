@@ -23,6 +23,7 @@ import type { Translator } from '../../core/i18n';
 import { logError, logSystem, ops, type Logger } from '../../core/logger';
 
 import { isExpiredInteractionError } from './expired-interaction';
+import { sendFailureText, type FailureTarget } from './v2/failure';
 
 /**
  * Same widening rationale as `reply-translated.ts`: `executeCommand`
@@ -51,7 +52,11 @@ export interface ErrorReplyOptions {
   readonly privateAfterPublicReply?: boolean;
 }
 
-/** Reply or edit depending on the interaction's acknowledged state. */
+/**
+ * Reply or edit depending on the interaction's acknowledged state. A
+ * Components V2 reply is never edited with `content`; see
+ * {@link sendFailureText}.
+ */
 const sendUserChannel = async (
   bot: { logger: Logger | undefined },
   interaction: HandlerInteraction,
@@ -65,11 +70,7 @@ const sendUserChannel = async (
       await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
       return;
     }
-    if (interaction.deferred || interaction.replied) {
-      await interaction.editReply({ content });
-      return;
-    }
-    await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+    await sendFailureText(interaction as unknown as FailureTarget, content);
   } catch (err) {
     if (isExpiredInteractionError(err)) {
       logSystem(bot.logger, ops.router.replySkipped(err.code));

@@ -72,6 +72,9 @@ and error paths; promote them to a lower layer only when another handler needs t
 
 Use the shared [presentation color tokens](../architecture.md#discord-presentation-colors)
 for embeds, with text or controls that identify the state.
+Build Components V2 messages with the [V2 kit](../architecture.md#components-v2-kit),
+and send failures on a V2 message through `replyForError` or `sendFailureText`,
+never `editReply({ content })`.
 
 Declare whole numbers as `integer` and decimals as `float` options, bound them with
 `min`/`max`, and bound free text with `minLength`/`maxLength` so Discord rejects

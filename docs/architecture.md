@@ -189,7 +189,29 @@ CWA earthquake report embeds use `EARTHQUAKE_REPORT_COLORS` to mirror the agency
 own report color (green, yellow, orange, red) as a severity cue; an unknown color
 falls back to `info`. Early-warning embeds reuse its red at or above the configured ping threshold and
 its orange below. Shared `replyForError` replies remain localized
-plain text.
+plain text and never edit a Components V2 message (see below).
+
+## Components V2 kit
+
+[`infra/discord/v2/`](../src/infra/discord/v2/) holds the shared V2 building
+blocks. A V2 message (`MessageFlags.IsComponentsV2`) carries no `content` or
+embeds, at most 40 components counting nested ones, and at most 4000 characters
+across its text displays; mentions in its text notify, so every payload sets
+`allowedMentions`.
+
+| Helper                                                                     | Use                                                                                       |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `noticeContainer`                                                          | Success, warning, error or info container in the state colour, optionally with one button |
+| `sectionWithButton`, `textBlock`, `divider`, `buttonRow`, `actionButton`   | Rows of text with a button beside them                                                    |
+| `v2Message`, `v2Edit`                                                      | New V2 payloads, and edits that clear `content`/`embeds` to convert a legacy message      |
+| `pageWindow`, `pageControls`                                               | Pagination that re-renders the same message with `update`; IDs stay unique per message    |
+| `joinWithinLimit`, `takeWithinBudget`, `countV2Components`, `v2TextLength` | Degrade to an "N more" line instead of exceeding the limits                               |
+| `sendFailureText`                                                          | Failure text that never edits a V2 message                                                |
+
+`sendFailureText`, which `replyForError` uses, replies privately before
+acknowledgement; after an `update`/`deferUpdate` of a V2 message it sends an
+ephemeral follow-up; otherwise it edits the reply and falls back to a follow-up
+when Discord reports that the reply is a V2 message.
 
 ## Temporary moderation and automatic replies
 

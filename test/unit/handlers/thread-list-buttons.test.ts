@@ -57,7 +57,9 @@ const build = (opts: BuildOptions = {}) => {
     channel: { id: opts.channelId ?? THREAD, isThread: () => true, fetch },
     message: buildMessage({
       author: { id: opts.messageAuthor ?? BOT },
-      flags: { has: () => opts.ephemeral ?? true },
+      flags: {
+        has: (flag: MessageFlags) => flag === MessageFlags.Ephemeral && (opts.ephemeral ?? true),
+      },
       interactionMetadata: { user: { id: opts.origin ?? OWNER } },
     }),
     sink,
