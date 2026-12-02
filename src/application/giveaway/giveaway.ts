@@ -22,6 +22,7 @@ import type { GiveawayDoc } from '../../persistence/schemas/giveaway.schema';
 import { renderGiveaway, type GiveawayCardState } from './giveaway-view';
 
 import { JobManager, retryWithBackoff } from '@core/scheduling';
+import { opsRecoveryFailedMessage } from '../ops/status-notice';
 
 export interface GiveawayDeps {
   readonly client: Client;
@@ -439,7 +440,11 @@ export const rebootGiveawayJobs = async (
           if (debugCh?.isSendable()) {
             await debugCh
               .send(
-                `[ ops ] giveaway reboot listAll failed for guild ${guildId} after ${REBOOT_MAX_ATTEMPTS} attempts; scheduled jobs may be missing until next restart.`,
+                opsRecoveryFailedMessage(
+                  bindTranslator(deps.translator),
+                  'giveaway',
+                  REBOOT_MAX_ATTEMPTS,
+                ),
               )
               .catch((sendErr) => logError(deps.logger, guildId, sendErr));
           }

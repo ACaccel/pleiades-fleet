@@ -24,6 +24,7 @@ import { logError, type Logger } from '../../core/logger';
 import { JobManager, retryWithBackoff } from '@core/scheduling';
 import type { Clock } from '../../core/time';
 import type { TempRoleDoc } from '../../persistence/schemas/temp-role.schema';
+import { opsRecoveryFailedMessage } from '../ops/status-notice';
 
 export interface TempRoleDeps {
   readonly client: Client;
@@ -413,7 +414,11 @@ export const rebootTempRoleJobs = async (
           if (debugCh?.isSendable()) {
             await debugCh
               .send(
-                `[ ops ] temp-role reboot listAll failed for guild ${guildId} after ${REBOOT_MAX_ATTEMPTS} attempts; expiry jobs may be missing until next restart.`,
+                opsRecoveryFailedMessage(
+                  bindTranslator(deps.translator),
+                  'temp_role',
+                  REBOOT_MAX_ATTEMPTS,
+                ),
               )
               .catch((sendErr) => logError(deps.logger, guildId, sendErr));
           }

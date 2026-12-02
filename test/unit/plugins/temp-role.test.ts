@@ -28,6 +28,7 @@ import { buildGuild, buildGuildRoles } from '../../fixtures/discord/guild-builde
 import { buildSendableChannel } from '../../fixtures/discord/channel-builder';
 import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import { buildPluginContext, echoTranslator, silentLogger } from '../../fixtures/runtime';
+import { expectV2Payload, texts } from '../../helpers/v2-message';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 // A fixed point well in the real future so node-schedule (which runs on
@@ -576,6 +577,14 @@ describe('rebootTempRoleJobs', () => {
     await rebootTempRoleJobs(deps);
 
     expect(debugSend).toHaveBeenCalledTimes(1);
+    // A status card with one line per check that pings no one.
+    const [notice] = debugSend.mock.calls[0] as [Parameters<typeof expectV2Payload>[0]];
+    expect(notice).toMatchObject({ allowedMentions: { parse: [] } });
+    expect(texts(expectV2Payload(notice))[0]?.split('\n')).toEqual([
+      expect.stringContaining('## '),
+      expect.stringMatching(/^🔴 /),
+      expect.stringMatching(/^🟡 /),
+    ]);
   });
 });
 

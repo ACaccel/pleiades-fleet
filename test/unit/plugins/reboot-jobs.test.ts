@@ -20,6 +20,7 @@ import { err, ok, type Result } from '../../../src/core/result';
 import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import type { Repos } from '../../../src/persistence/repositories';
 import { buildPluginContext } from '../../fixtures/runtime';
+import { expectV2Payload, texts } from '../../helpers/v2-message';
 
 const HOUR_MS = 60 * 60 * 1000;
 const future = (): number => Date.now() + HOUR_MS;
@@ -226,5 +227,28 @@ describe.each([
     await expect(create().onReady?.(ctx)).resolves.toBeUndefined();
 
     expect(jobMap.size).toBe(0);
+  });
+});
+
+describe('giveaway plugin onReady — unreadable jobs', () => {
+  it('posts a status card with one line per check to the debug channel', async () => {
+    const sent: unknown[] = [];
+    const debug = { isSendable: () => true, send: async (message: unknown) => sent.push(message) };
+    const broken = new FakeGuildRepos([{ id: 'unreachable', deadline: future() }], true);
+    const registry: GuildRegistry = {
+      ...buildRegistry(new Map([['g-broken', broken]])),
+      getChannel: (_guildId, kind) => (kind === 'debug' ? (debug as never) : undefined),
+    };
+
+    await createGiveawayPlugin().onReady?.(buildCtx(registry, jobMap));
+
+    expect(sent).toHaveLength(1);
+    const card = sent[0] as Parameters<typeof expectV2Payload>[0] & { allowedMentions?: unknown };
+    expect(card.allowedMentions).toEqual({ parse: [] });
+    expect(texts(expectV2Payload(card))[0]?.split('\n')).toEqual([
+      expect.stringMatching(/^## /),
+      expect.stringMatching(/^🔴 /),
+      expect.stringMatching(/^🟡 /),
+    ]);
   });
 });

@@ -37,6 +37,7 @@ import type { Clock } from '../core/time';
 
 import type { GuildInfo } from './index';
 import { TOKENS } from './tokens';
+import { opsStatusMessage, type OpsCheck } from '../application/ops/status-notice';
 import type { ThreadModeration } from './thread-moderation';
 import { guildIdForInteraction } from '../core/plugin/event-guild';
 
@@ -124,11 +125,15 @@ export class ClientEventBridge {
   }
 
   /**
-   * For each guild whose `debug` channel is sendable, send the
-   * localised reboot notice. Best-effort: per-guild failures only log
-   * — one broken debug channel must not delay `pluginHost.readyAll`.
+   * For each guild whose `debug` channel is sendable, send the localised
+   * reboot notice: a status container with one line per startup check from
+   * `checksFor`. Best-effort: per-guild failures only log — one broken debug
+   * channel must not delay `pluginHost.readyAll`.
    */
-  public async sendRebootMessages(translator: Translator | undefined): Promise<void> {
+  public async sendRebootMessages(
+    translator: Translator | undefined,
+    checksFor: (guildId: string) => readonly OpsCheck[] = () => [],
+  ): Promise<void> {
     const guildInfo = this.config?.guildInfo() ?? new Map<string, GuildInfo>();
     await Promise.all(
       Array.from(guildInfo.values()).map((slot) =>
@@ -136,12 +141,12 @@ export class ClientEventBridge {
           try {
             const debugChannel = slot.channels?.debug;
             if (debugChannel === undefined || !debugChannel.isSendable()) return;
-            const message =
+            const heading =
               translator?.t('replies:base_bot.reboot_notice', {
                 botName: slot.bot_name,
               }) ?? '';
-            if (message.length === 0) return;
-            await debugChannel.send(message);
+            if (heading.length === 0) return;
+            await debugChannel.send(opsStatusMessage(heading, checksFor(slot.guild.id)));
           } catch (err) {
             logError(this.logger, slot.guild.id, err);
           }

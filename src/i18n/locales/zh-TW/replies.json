@@ -1,6 +1,14 @@
 {
   "base_bot": {
     "reboot_notice": "{{botName}}重開機囉!",
+    "reboot_database_ok": "資料庫已連線",
+    "reboot_database_pending": "資料庫尚未連線，背景會自動重試",
+    "reboot_database_disabled": "資料庫無法使用（錯誤代碼：{{traceId}}）",
+    "reboot_settings_ok": "伺服器設定已載入",
+    "reboot_settings_pending": "伺服器設定尚未載入，背景會自動重試",
+    "reboot_commands_one": "已載入 {{count}} 個指令",
+    "reboot_commands_other": "已載入 {{count}} 個指令",
+    "recovery_read_failed": "讀取已儲存的排程失敗（已重試 {{attempts}} 次）",
     "command_log": {
       "user": "使用者",
       "channel": "頻道",
@@ -776,6 +784,8 @@
   },
   "giveaway": {
     "missing_required_fields": "請輸入持續時間、得獎人數和獎品",
+    "recovery_title": "抽獎排程復原失敗",
+    "recovery_effect": "已排定的抽獎在下次重開機前可能不會自動開獎",
     "invalid_duration": "無效的持續時間,請輸入 1 分鐘到 30 天之間,例如 30m、2h、1d",
     "invalid_winner_num": "中獎人數必須是正整數",
     "create_announce_failed": "無法建立抽獎",
@@ -883,6 +893,8 @@
   },
   "temp_role": {
     "created": "🔔 暫時通知身分組 {{role}} 已建立!將於 {{expiry}} 自動刪除。點下方按鈕領取或取消身分組。",
+    "recovery_title": "限時身分組排程復原失敗",
+    "recovery_effect": "限時身分組在下次重開機前可能不會自動移除",
     "button_label": "領取 / 取消身分組",
     "expired": "⌛ 暫時通知身分組「{{role}}」已到期並被刪除。",
     "at_role_limit": "本伺服器的身分組數量已達上限 ({{max}}),無法建立新的暫時身分組。",

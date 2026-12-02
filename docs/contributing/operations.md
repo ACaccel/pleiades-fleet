@@ -36,7 +36,11 @@ For Tomori and Nijika per-server destinations, feature scopes, permission recove
 settings database failures, see [server settings](../tomori-settings.md). Reboot
 notices use the saved debug destination; the command-log feature switch controls
 command log messages, while a configured debug destination also receives system
-notices.
+notices. The reboot notice is a status card with one marked line per startup check:
+the guild database (connected, still retrying, or unavailable with its error code),
+the server settings (loaded or still retrying) and the number of loaded commands;
+its colour follows the worst check. Giveaway and temporary-role schedulers that
+cannot read their stored jobs at startup post the same kind of card.
 Public language/time-zone edits apply to subsequent guild work, including
 scheduled execution. A process restart clears entertainment cooldowns and
 in-memory moderation polls; their settings remain persisted.

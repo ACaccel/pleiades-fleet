@@ -36,6 +36,7 @@ import { ConfigurationError } from '../core/errors';
 import type { GuildRegistry } from './guild-registry';
 import type { Translator } from '../core/i18n';
 import {
+  bindTranslator,
   createDefaultTranslator,
   isLocale,
   DEFAULT_LOCALE,
@@ -44,6 +45,7 @@ import {
 } from '../core/i18n';
 import type { asGuildId } from '../core/ids';
 import { createContainer, type ServiceContainer } from '../core/ioc';
+import { rebootChecks, type OpsCheck } from '../application/ops/status-notice';
 import { installProcessHandlers, logError, logSystem, ops, type Logger } from '../core/logger';
 import {
   createPermissionRankPolicy,
@@ -1014,6 +1016,32 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   }
 
   /**
+   * What the reboot notice reports for one guild, checked once commands and
+   * handlers are registered: the guild database (when the bot uses one), the
+   * server settings (when it has a panel) and the loaded commands.
+   */
+  private rebootChecksFor(guildId: string): OpsCheck[] {
+    const disabled = this.mongoURI ? this.guildDbConnector.isDisabled(guildId) : undefined;
+    return rebootChecks(bindTranslator(this.translator), {
+      ...(this.mongoURI
+        ? {
+            database:
+              disabled !== undefined
+                ? { kind: 'disabled', traceId: disabled.traceId }
+                : {
+                    kind:
+                      this.#guildInfo.get(guildId)?.repos === undefined ? 'pending' : 'connected',
+                  },
+          }
+        : {}),
+      ...(this.guildSettings === undefined
+        ? {}
+        : { settingsLoaded: this.guildSettings.get(guildId) !== undefined }),
+      commands: this.commandHandlers.size,
+    });
+  }
+
+  /**
    * Body of the `clientReady` handler. Runs guild registration, Mongo
    * fan-out, handler-registry build-out, reboot fan-out, the optional
    * caller callback, and finally `host.readyAll()`.
@@ -1034,7 +1062,9 @@ export abstract class BaseBot<TConfig extends Config = Config> {
       await registerButtons(this);
       await registerSSMs(this);
       await registerModals(this);
-      await this.clientEventBridge.sendRebootMessages(this.translator);
+      await this.clientEventBridge.sendRebootMessages(this.translator, (guildId) =>
+        this.rebootChecksFor(guildId),
+      );
       if (callback !== undefined) {
         await callback();
       }

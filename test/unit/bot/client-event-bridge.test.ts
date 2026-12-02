@@ -25,6 +25,8 @@ import { systemClock } from '../../../src/core/time';
 import { ok } from '../../../src/core/result';
 import type { GuildOnboardingPort, InteractionRouter, PluginHost } from '../../../src/core/plugin';
 import { echoTranslator, silentLogger } from '../../fixtures/runtime';
+import { expectV2Payload, texts } from '../../helpers/v2-message';
+import { EMBED_COLORS } from '../../../src/infra/discord/presentation-colors';
 
 const silent = silentLogger();
 
@@ -254,10 +256,10 @@ describe('ClientEventBridge interaction error path', () => {
 describe('ClientEventBridge.sendRebootMessages', () => {
   it('sends to every sendable debug channel and swallows per-guild failures', async () => {
     const fake = buildFakeClient();
-    const sends: string[] = [];
+    const sends: Parameters<typeof expectV2Payload>[0][] = [];
     const sendable = {
       isSendable: () => true,
-      send: async (msg: string) => {
+      send: async (msg: Parameters<typeof expectV2Payload>[0]) => {
         sends.push(msg);
       },
     } as unknown as Channel;
@@ -296,9 +298,21 @@ describe('ClientEventBridge.sendRebootMessages', () => {
     ]);
     const bridge = new ClientEventBridge(fake.client, silent);
     bridge.attach(baseConfig({ guildInfo }));
-    await expect(bridge.sendRebootMessages(identityTranslator)).resolves.toBeUndefined();
+    const checksFor = vi.fn((guildId: string) => [
+      { state: 'ok' as const, text: `db ${guildId}` },
+      { state: 'warning' as const, text: 'settings pending' },
+    ]);
+    await expect(bridge.sendRebootMessages(identityTranslator, checksFor)).resolves.toBeUndefined();
     expect(sends.length).toBe(1);
-    expect(sends[0]).toContain('replies:base_bot.reboot_notice');
+    // One status card per guild, one marked line per check, in the worst check's colour.
+    const [card] = expectV2Payload(sends[0]!);
+    expect(card?.accent_color).toBe(EMBED_COLORS.warning);
+    expect(texts([card!])[0]?.split('\n')).toEqual([
+      expect.stringContaining('## replies:base_bot.reboot_notice'),
+      '🟢 db g-ok',
+      '🟡 settings pending',
+    ]);
+    expect(checksFor).toHaveBeenCalledWith('g-ok');
   });
 });
 

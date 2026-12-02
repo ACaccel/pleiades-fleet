@@ -1,6 +1,14 @@
 {
   "base_bot": {
     "reboot_notice": "{{botName}} has rebooted!",
+    "reboot_database_ok": "Database connected",
+    "reboot_database_pending": "Database not connected yet; retrying in the background",
+    "reboot_database_disabled": "Database unavailable (error code: {{traceId}})",
+    "reboot_settings_ok": "Server settings loaded",
+    "reboot_settings_pending": "Server settings not loaded yet; retrying in the background",
+    "reboot_commands_one": "{{count}} command loaded",
+    "reboot_commands_other": "{{count}} commands loaded",
+    "recovery_read_failed": "Reading the stored schedule failed after {{attempts}} attempts",
     "command_log": {
       "user": "User",
       "channel": "Channel",
@@ -776,6 +784,8 @@
   },
   "giveaway": {
     "missing_required_fields": "Please enter the duration, number of winners, and prize.",
+    "recovery_title": "Giveaway schedule recovery failed",
+    "recovery_effect": "Scheduled draws may not run until the next restart",
     "invalid_duration": "Invalid duration; enter between 1 minute and 30 days, such as 30m, 2h or 1d.",
     "invalid_winner_num": "Number of winners must be a positive integer.",
     "create_announce_failed": "Could not create the giveaway.",
@@ -883,6 +893,8 @@
   },
   "temp_role": {
     "created": "🔔 Temporary notification role {{role}} created! It will be deleted automatically at {{expiry}}. Use the button below to claim or remove the role.",
+    "recovery_title": "Temporary role schedule recovery failed",
+    "recovery_effect": "Temporary roles may not expire until the next restart",
     "button_label": "Claim / remove role",
     "expired": "⌛ The temporary notification role \"{{role}}\" has expired and was deleted.",
     "at_role_limit": "This server has reached its role limit ({{max}}); a new temporary role cannot be created.",
