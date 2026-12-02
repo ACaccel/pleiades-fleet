@@ -72,7 +72,7 @@ bash scripts/install-hooks.sh
 ```
 
 Hooks check staged whitespace and [commit messages](branching-and-releases.md#commit-conventions).
-Pushing a clean, checked-out commit to `dev` runs the
+Pushing a clean, checked-out commit to `main` runs the
 [quality gates](../../CONTRIBUTING.md#quality-gates); confirm GitHub CI afterward.
 
 The push hook clears repository-local Git environment variables before running

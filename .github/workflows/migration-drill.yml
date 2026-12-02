@@ -26,7 +26,6 @@ on:
   push:
     branches:
       - main
-      - dev
     paths: *drill-paths
   schedule:
     - cron: '0 7 * * 1'

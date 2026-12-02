@@ -13,7 +13,7 @@
 ## Release details (remove for non-release PRs)
 
 - Version and changelog: State the version and link its changelog entry.
-- After merge: Create the tag and GitHub Release, then merge `main` back into `dev`.
+- After merge: Create the tag and GitHub Release.
 
 ## Risks and rollback
 

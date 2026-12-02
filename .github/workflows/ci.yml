@@ -2,7 +2,7 @@ name: CI
 
 on:
   # PR branches are exercised by `pull_request`; the `push` trigger
-  # stays scoped to the long-lived branches (`main`, `dev`) so a push to
+  # stays scoped to the long-lived `main` branch so a push to
   # a feature branch does not fire both events back-to-back (the
   # duplicate doubled CI cost without adding any signal — the PR run
   # already covers the same commit).
@@ -10,7 +10,6 @@ on:
   push:
     branches:
       - main
-      - dev
 
 # Least privilege by default: no job here writes to the repository.
 # A job that genuinely needs more must widen it at the job level.

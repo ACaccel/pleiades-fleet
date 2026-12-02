@@ -100,8 +100,8 @@ For focused development, use `test:unit`, `test:int`, `test:contract`,
 `npm run format` applies formatting fixes.
 
 [Git hooks](docs/contributing/local-setup.md#local-git-hooks) run staged checks
-and the local gates before pushing to `dev`. After pushing, confirm GitHub CI
-is green with `gh run list --branch dev` and fix failures. Gitleaks and CodeQL
+and the local gates before pushing to `main`. After pushing, confirm GitHub CI
+is green with `gh run list --branch main` and fix failures. Gitleaks and CodeQL
 run on GitHub only. A verified Gitleaks false positive that history keeps goes
 into `.gitleaksignore` as its exact fingerprint with the reason; do not widen
 `.gitleaks.toml` for it. A separate workflow runs the isolated MongoDB

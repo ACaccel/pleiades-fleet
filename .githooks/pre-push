@@ -1,20 +1,20 @@
 #!/bin/sh
 set -eu
 
-check_dev=false
-dev_oid=
+check_main=false
+main_oid=
 while read -r local_ref local_oid remote_ref remote_oid; do
-  if [ "$remote_ref" = 'refs/heads/dev' ]; then
+  if [ "$remote_ref" = 'refs/heads/main' ]; then
     if [ "$local_oid" = '0000000000000000000000000000000000000000' ]; then
-      echo 'Deleting dev is not allowed.' >&2
+      echo 'Deleting main is not allowed.' >&2
       exit 1
     fi
-    check_dev=true
-    dev_oid=$local_oid
+    check_main=true
+    main_oid=$local_oid
   fi
 done
 
-if [ "$check_dev" = false ]; then
+if [ "$check_main" = false ]; then
   exit 0
 fi
 
@@ -26,17 +26,17 @@ for git_local_var in $(git rev-parse --local-env-vars); do
   unset "$git_local_var"
 done
 
-if [ "$dev_oid" != "$(git rev-parse HEAD)" ]; then
-  echo 'Push the checked-out HEAD to dev so the local gates verify the pushed commit.' >&2
+if [ "$main_oid" != "$(git rev-parse HEAD)" ]; then
+  echo 'Push the checked-out HEAD to main so the local gates verify the pushed commit.' >&2
   exit 1
 fi
 
 if [ -n "$(git status --porcelain)" ]; then
-  echo 'Commit or clean local changes before pushing dev so the gates verify the pushed commit.' >&2
+  echo 'Commit or clean local changes before pushing main so the gates verify the pushed commit.' >&2
   exit 1
 fi
 
 for check in typecheck typecheck:emit lint format:check handlers:gen:check test:coverage knip security; do
-  echo "Running $check before pushing dev..."
+  echo "Running $check before pushing main..."
   npm run "$check"
 done
