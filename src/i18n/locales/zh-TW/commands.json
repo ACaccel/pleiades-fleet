@@ -732,7 +732,12 @@
     }
   },
   "settings": {
-    "description": "設定此伺服器的機器人功能與偏好"
+    "description": "設定此伺服器的機器人功能與偏好",
+    "options": {
+      "feature": {
+        "description": "直接開啟某個功能的設定"
+      }
+    }
   },
   "announce": {
     "description": "發布或管理伺服器公告",

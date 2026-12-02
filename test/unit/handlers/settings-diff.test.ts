@@ -1,4 +1,3 @@
-import { ChannelType } from 'discord.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   FEATURES,
@@ -15,9 +14,8 @@ import {
   settingsFieldLabel,
   summarizeSettingsList,
 } from '../../../src/application/guild-settings/panel-diff';
-import { buildPanelModal } from '../../../src/application/guild-settings/panel-modal';
-import { renderSettingsPanel } from '../../../src/application/guild-settings/panel-view';
-import type { GuildSettingsSession } from '../../../src/application/guild-settings/session';
+import { renderPanel } from '../../../src/application/guild-settings/panel-view';
+import { panelContext, panelSession, textOf } from '../../fixtures/settings-panel';
 import enCommands from '../../../src/i18n/locales/en/commands.json';
 import enReplies from '../../../src/i18n/locales/en/replies.json';
 import enErrors from '../../../src/i18n/locales/en/errors.json';
@@ -74,7 +72,7 @@ describe.each(['en', 'zh-TW'] as const)('settings differences in %s', (locale) =
     expect(result).toContain(`<#${oldChannel}>`);
     expect(result).toContain(`<#${newChannel}>`);
     expect(result).toContain(t('feature.auto_reply'));
-    expect(result).toContain(t('button.allowed'));
+    expect(result).toContain(t('field.allowed'));
     expect(result).not.toContain('features.auto_reply.channelIds');
   });
   it('redacts unavailable channels and role IDs from delegated previews', () => {
@@ -120,7 +118,7 @@ describe.each(['en', 'zh-TW'] as const)('settings differences in %s', (locale) =
       t('parameter.probability'),
       t('mode.roles'),
       t('grant.auto_reply'),
-      t('allowlist'),
+      t('scope_mode.allowlist'),
       t('strategies.leave'),
       t('provider.twitter'),
       t('disabled'),
@@ -169,93 +167,25 @@ describe.each(['en', 'zh-TW'] as const)('settings differences in %s', (locale) =
       ),
     );
     for (const path of fields) expect(settingsFieldLabel(path, t)).not.toBe(t('unknown_setting'));
-    const session: GuildSettingsSession = {
-      id: 'opaque_session',
-      botId: actor.botId,
-      guildId: actor.guildId,
-      userId: actor.userId,
-      expiresAt: Date.now() + 600000,
-      baseRevision: 0,
-      base: settings,
-      draft: cloneSettings(settings),
-      pending: false,
-      saving: false,
-    };
-    const page = renderSettingsPanel(
-      session,
-      actor,
-      capabilities,
-      t,
-      'history',
-      undefined,
-      'debug',
+    const page = renderPanel(
+      panelSession(settings),
+      panelContext({ settings, t }),
+      { kind: 'history', page: 0 },
       undefined,
       [
         {
+          operationId: 'op',
           revision: 1,
           userId: actor.userId,
+          at: 0,
           paths: ['autoReply.probability', 'features.auto_reply.channelIds'],
         },
       ],
     );
-    const text = JSON.stringify(page);
+    const text = textOf(page);
     expect(text).toContain(t('parameter.probability'));
     expect(text).toContain(t('feature.auto_reply'));
     expect(text).not.toContain('autoReply.probability');
     expect(text).not.toContain('features.auto_reply.channelIds');
-  });
-});
-describe('native feature scope choices', () => {
-  it('supports forum/media parents and voice/stage chats without widening output destinations', () => {
-    const settings = defaultGuildSettings(capabilities);
-    const session: GuildSettingsSession = {
-      id: 'opaque_session',
-      botId: actor.botId,
-      guildId: actor.guildId,
-      userId: actor.userId,
-      expiresAt: Date.now() + 600000,
-      baseRevision: 0,
-      base: settings,
-      draft: cloneSettings(settings),
-      pending: false,
-      saving: false,
-    };
-    const t = (key: string) => key.split('.').pop() ?? key;
-    const scope = buildPanelModal(
-      session,
-      'scope_auto_reply',
-      'nonce',
-      true,
-      capabilities,
-      t,
-    ).toJSON();
-    const selectors = scope.components.flatMap((label) =>
-      'component' in label && 'channel_types' in label.component ? [label.component] : [],
-    );
-    expect(selectors).toHaveLength(2);
-    for (const selector of selectors)
-      expect(selector.channel_types).toEqual(
-        expect.arrayContaining([
-          ChannelType.GuildForum,
-          ChannelType.GuildMedia,
-          ChannelType.GuildVoice,
-          ChannelType.GuildStageVoice,
-        ]),
-      );
-    const destinations = buildPanelModal(
-      session,
-      'channels',
-      'nonce',
-      true,
-      capabilities,
-      t,
-    ).toJSON();
-    expect(destinations.components).toHaveLength(3);
-    for (const label of destinations.components)
-      if ('component' in label && 'channel_types' in label.component)
-        expect(label.component.channel_types).toEqual([
-          ChannelType.GuildText,
-          ChannelType.GuildAnnouncement,
-        ]);
   });
 });

@@ -1,4 +1,5 @@
 import { ENTERTAINMENT_COMMANDS, FEATURES, type GuildSettings } from '../../core/guild-settings';
+import { readSettingsPath } from './paths';
 
 export type SettingsDiffTranslate = (
   key: string,
@@ -30,11 +31,11 @@ export const settingsFieldLabel = (path: string, t: SettingsDiffTranslate): stri
     const label = t(`feature.${name}`);
     const suffix =
       parameter === 'mode'
-        ? t('button.scope')
+        ? t('field.scope_mode')
         : parameter === 'channelIds'
-          ? t('button.allowed')
+          ? t('field.allowed')
           : parameter === 'excludedChannelIds'
-            ? t('button.excluded')
+            ? t('field.excluded')
             : undefined;
     return parameter === 'enabled' ? label : suffix ? `${label} · ${suffix}` : t('unknown_setting');
   }
@@ -77,14 +78,12 @@ export const settingsFieldLabel = (path: string, t: SettingsDiffTranslate): stri
       'voterRoleIds',
     ].includes(name ?? '')
   )
-    return `${t('category.thread_vote')} · ${t(`parameter.${name}`)}`;
-  if (section === 'announcements' && name === 'publisherRoleIds')
-    return t('parameter.publisherRoleIds');
+    return `${t('feature.thread_vote')} · ${t(`parameter.${name}`)}`;
   if (section === 'access')
     return name === 'mode'
       ? t('audience')
       : name === 'roleIds'
-        ? t('role_placeholder')
+        ? t('roles')
         : name === 'categories'
           ? t('grants')
           : t('unknown_setting');
@@ -106,16 +105,6 @@ export const summarizeSettingsList = (
     shown.push(t('more_items', { count: values.length - shown.length }));
   return shown.join(', ');
 };
-const readPath = (settings: GuildSettings, path: string): unknown =>
-  path
-    .split('.')
-    .reduce<unknown>(
-      (value, key) =>
-        value !== null && typeof value === 'object'
-          ? (value as Record<string, unknown>)[key]
-          : undefined,
-      settings,
-    );
 const fieldValue = (
   path: string,
   value: unknown,
@@ -162,7 +151,7 @@ const fieldValue = (
       return resources.visibleChannelIds.has(value) ? `<#${value}>` : t('hidden_resource');
     if (path === 'access.mode') return t(`mode.${value}`);
     if (path.endsWith('.thresholdMode')) return t(`threshold_mode.${value}`);
-    if (path.endsWith('.mode')) return t(value);
+    if (path.endsWith('.mode')) return t(`scope_mode.${value}`);
     if (path === 'socialPreview.originalMessageStrategy') return t(`strategies.${value}`);
   }
   return t('unknown_setting');
@@ -198,8 +187,8 @@ export const previewSettingsChanges = (
   const lines = paths.map((path) =>
     t('diff', {
       field: settingsFieldLabel(path, t),
-      before: fieldValue(path, readPath(before, path), t, resources),
-      after: fieldValue(path, readPath(after, path), t, resources),
+      before: fieldValue(path, readSettingsPath(before, path), t, resources),
+      after: fieldValue(path, readSettingsPath(after, path), t, resources),
     }),
   );
   return lines.length > 0 ? boundedPanelLines(lines, t) : t('no_changes');

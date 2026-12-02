@@ -732,7 +732,12 @@
     }
   },
   "settings": {
-    "description": "Configure bot preferences for this server"
+    "description": "Configure bot preferences for this server",
+    "options": {
+      "feature": {
+        "description": "Jump straight to one feature's settings"
+      }
+    }
   },
   "announce": {
     "description": "Publish or manage server announcements",

@@ -16,10 +16,20 @@ import {
 } from '../../core/guild-settings';
 import type { GuildSettingsRepo } from '../../persistence/repositories/guild-settings.repo';
 import { assertSettingsAuthority, canOpenSettings } from './authority';
+import { readSettingsPath, settingsPathsOverlap, writeSettingsPath } from './paths';
 import { GuildSettingsSessions, type GuildSettingsSession } from './session';
 import { validateSettings } from './validation';
 
 export type GuildSettingsActorIdentity = Pick<GuildSettingsActor, 'botId' | 'guildId' | 'userId'>;
+
+/** The outcome of an immediate save. */
+export interface GuildSettingsChange {
+  readonly snapshot: GuildSettingsSnapshot;
+  /** Changed leaf paths; empty when the submitted values matched the saved ones. */
+  readonly paths: readonly string[];
+  /** The committed settings the change replaced. */
+  readonly before: GuildSettings;
+}
 
 export interface GuildSettingsServiceOptions {
   readonly resolveActor?: (identity: GuildSettingsActorIdentity) => Promise<GuildSettingsActor>;
@@ -131,6 +141,14 @@ export class GuildSettingsService implements GuildSettingsRuntime {
   get(guildId: string): GuildSettingsSnapshot | undefined {
     return this.pendingGuilds.has(guildId) ? undefined : this.effectiveSnapshots.get(guildId);
   }
+  /**
+   * The saved (not capability-constrained) snapshot held in memory, or
+   * `undefined` while it is missing or a write is unconfirmed. Never reads
+   * the database, so interaction paths can answer within Discord's window.
+   */
+  committed(guildId: string): GuildSettingsSnapshot | undefined {
+    return this.pendingGuilds.has(guildId) ? undefined : this.snapshots.get(guildId);
+  }
   isEnabled(
     guildId: string,
     feature: GuildFeature,
@@ -150,6 +168,26 @@ export class GuildSettingsService implements GuildSettingsRuntime {
     const snapshot = await this.refreshGuild(actor.guildId);
     if (!canOpenSettings(actor, snapshot.settings)) throw new GuildSettingsError('forbidden');
     return this.sessions.open(actor, snapshot);
+  }
+  /** Open a panel from memory only, for a command that must answer with a modal. */
+  openCached(actor: GuildSettingsActor): GuildSettingsSession {
+    this.assertBot(actor);
+    const snapshot = this.committed(actor.guildId);
+    if (!this.initialized || !snapshot) throw new GuildSettingsError('unavailable');
+    if (!canOpenSettings(actor, snapshot.settings)) throw new GuildSettingsError('forbidden');
+    return this.sessions.open(actor, snapshot);
+  }
+  /**
+   * Check panel ownership and access against memory only, for navigation
+   * that re-renders the panel without saving.
+   */
+  peekSession(id: string, actor: GuildSettingsActor): GuildSettingsSession {
+    this.assertBot(actor);
+    const session = this.sessions.get(id, actor);
+    const snapshot = this.committed(actor.guildId);
+    if (!this.initialized || !snapshot) throw new GuildSettingsError('unavailable');
+    if (!canOpenSettings(actor, snapshot.settings)) throw new GuildSettingsError('forbidden');
+    return session;
   }
   async getSession(id: string, actor: GuildSettingsActor): Promise<GuildSettingsSession> {
     this.assertBot(actor);
@@ -181,6 +219,9 @@ export class GuildSettingsService implements GuildSettingsRuntime {
     if (session.saving || session.pending || this.pendingGuilds.has(actor.guildId))
       throw new GuildSettingsError('pending');
     if (!canOpenSettings(actor, committed.settings)) throw new GuildSettingsError('forbidden');
+    session.baseRevision = committed.revision;
+    session.base = cloneSettings(committed.settings);
+    session.draft = cloneSettings(committed.settings);
     session.modalNonce = randomBytes(12).toString('base64url');
     session.modalContext = context;
     return { session, nonce: session.modalNonce };
@@ -275,6 +316,44 @@ export class GuildSettingsService implements GuildSettingsRuntime {
     this.pendingGuilds.add(actor.guildId);
     this.pendingWrites.set(actor.guildId, session);
     return this.recoverPendingGuild(actor.guildId);
+  }
+
+  /**
+   * Save one form's edits immediately. `next` is `base` (the settings the
+   * form was opened with, at `baseRevision`) with that form's values. Fields
+   * the form left alone come from the latest committed settings, so an
+   * unrelated save in between does not conflict; a newer save to any field
+   * this change touches does. Validation, authority, resource checks, the
+   * revision compare-and-swap and the audit entry are those of {@link save}.
+   */
+  async commitChange(
+    id: string,
+    actor: GuildSettingsActor,
+    base: GuildSettings,
+    baseRevision: number,
+    next: GuildSettings,
+  ): Promise<GuildSettingsChange> {
+    const session = await this.getSession(id, actor);
+    if (session.pending) throw new GuildSettingsError('pending');
+    const committed = this.snapshots.get(actor.guildId);
+    if (!committed) throw new GuildSettingsError('unavailable');
+    const paths = changedSettingsPaths(base, next);
+    if (paths.length === 0) return { snapshot: committed, paths, before: committed.settings };
+    if (committed.revision !== baseRevision) {
+      const moved = changedSettingsPaths(base, committed.settings);
+      if (paths.some((path) => moved.some((other) => settingsPathsOverlap(path, other))))
+        throw new GuildSettingsError('conflict');
+    }
+    const merged = cloneSettings(committed.settings);
+    for (const path of paths) writeSettingsPath(merged, path, readSettingsPath(next, path));
+    const validated = validateSettings(merged, this.capabilities, actor, committed.settings);
+    const written = changedSettingsPaths(committed.settings, validated);
+    assertSettingsAuthority(actor, committed.settings, written, validated);
+    session.baseRevision = committed.revision;
+    session.base = cloneSettings(committed.settings);
+    session.draft = cloneSettings(validated);
+    const snapshot = await this.save(id, actor);
+    return { snapshot, paths: written, before: committed.settings };
   }
 
   async discard(id: string, actor: GuildSettingsActor): Promise<GuildSettingsSession> {

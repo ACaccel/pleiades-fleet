@@ -30,50 +30,87 @@ existing Discord, creator and operator authority checks. Entertainment has a mas
 per-member cooldowns. General language/time-zone, moderation-vote parameters and
 announcement publisher roles remain manager-only.
 
-Role removal and category revocation invalidate permission to save existing
-drafts. Deleted editor roles never open access to everyone. Managers can repair
-them. Access changes require a separate save from preference changes.
+Every save rechecks current membership, roles and grants, so role removal or
+category revocation takes effect on the next submission. Deleted editor roles
+never open access to everyone; the panel lists them as needing attention so
+managers can repair them. Access has its own form and is always saved apart from
+preference changes.
 
-## Panel controls
+## Panel layout
 
-| Category          | Available controls                                                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| General           | Public response language and IANA time zone; managers only                                                                 |
-| Entertainment     | Individual command switches and per-member cooldowns                                                                       |
-| Moderation votes  | Threshold mode and values, window and default timeout in one form, voter roles in another; managers only                   |
-| Thread votes      | `/thread voteban` threshold mode and values, window and ban length in one form, voter roles in another; managers only      |
-| Announcements     | Roles whose members may use [`/announce`](announcements.md); managers only                                                 |
-| Access            | Form for audience, editor roles and delegated categories; managers only                                                    |
-| Features          | Inline master switches; a scope form selects all/selected channels and exclusions                                          |
-| Channels          | One form for command-log, event-mirror and default giveaway destinations; managers only                                    |
-| Automatic replies | Keyword, random, dice and reaction switches; random percentage and cooldown seconds                                        |
-| Social previews   | Allowed provider subset, video download opt-out, original embed strategy; managers also control deletion and preview count |
-| Earthquake        | Tomori only: separate warning/report switches, shared destination and optional warning role; managers only                 |
-| Status            | Effective capabilities, missing destination permissions and storage notice                                                 |
-| History           | Recent configuration revisions and changed field names, filtered by editing authority                                      |
+The panel is one private Components V2 message that changes in place. Four tabs
+list at most six rows each; a tab with nothing the editor may change is hidden,
+as is any feature the deployment does not offer.
 
-General, access, output destinations, automatic replies, social previews and
-moderation preferences use forms. Feature master switches stay inline; **Edit
-scope** opens a form for that feature's inclusion/exclusion rules. Entertainment
-has a command selector and individual switch/cooldown controls.
+| Tab        | Rows                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| Chat       | Automatic replies, social previews, `/talk`, entertainment                                          |
+| Moderation | Event mirroring, command logs, moderation votes, thread management, thread votes, announcements     |
+| Activities | Activities, giveaways, roll calls, temporary roles, role panels, reports                            |
+| Server     | Earthquake notifications (Tomori), editing access, language and time zone, output channels, history |
 
-Open **Edit parameters** on the Automatic replies or Social previews page to
-change its values, submit the form, then choose **Save** on the panel. Reply
-behaviors and providers allow an empty selection to disable all entries.
+Each row shows 🟢 on, ⚪ off or 🟡 needs attention, and one line of key
+parameters. A **needs attention** list above the tabs collects every row that
+cannot work as configured, each with a button that opens its fix: an enabled
+event mirror or command log without a usable channel, an earthquake feed whose
+channel is gone or lacks bot permissions, an unusable default giveaway channel
+while giveaways are on, automatic replies with no reply type, social previews
+with no available platform, votes whose voter roles were all deleted, and
+role-based access whose editor roles were all deleted. Destination checks read
+the bot's cached permissions (View Channel, Send Messages, Embed Links).
+
+| Row kind                          | **Settings** opens                                           | Forms                                                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Simple feature                    | One form: switch, scope mode, selected and excluded channels | Event mirroring and command logs add their output channel to the same form                                                            |
+| Automatic replies                 | A feature page                                               | Switch and channels; reply types; random percentage and cooldown                                                                      |
+| Social previews                   | A feature page                                               | Switch and channels; platforms; video, original-embed strategy and (managers) preview count                                           |
+| Entertainment                     | A feature page                                               | Switch and channels; enabled commands; slash-command cooldowns; context-menu cooldowns                                                |
+| Moderation votes                  | A feature page; managers only                                | Switch and channels; threshold mode and values; window and default timeout; voter roles                                               |
+| Thread votes                      | A feature page; managers only                                | Switch and channels; threshold mode and values; window and ban length; voter roles                                                    |
+| Earthquake                        | A feature page; Tomori managers only                         | Warning and report switches with the shared channel; optional warning role                                                            |
+| Access, language, output channels | One form; managers only                                      | Audience, editor roles and delegated categories; language and IANA time zone; command-log, event-mirror and default giveaway channels |
+| History                           | A read-only list paged in place                              | Recent revisions with editor, time and changed fields, filtered by editing authority                                                  |
+
+A feature page has one section per parameter group, each with **Edit** for a
+form holding only that group, and **← Back** to the tab. A disabled simple
+feature shows **Turn on** instead of **Settings**, which enables it in place;
+when its output channel is missing it shows **Settings** so the channel can be
+chosen first. `/settings feature:<name>` jumps straight to a row: a simple row
+opens its form at once, a page row opens the page, and an unavailable name opens
+the panel with a notice. Suggestions list only rows the member may change.
+
+Reply types and platforms allow an empty selection to disable all entries.
 The nhentai and wnacg providers act only in age-restricted channels and start
 selected on every server, including those saved before they existed; see
 [nhentai and wnacg readers](configuration.md#nhentai-and-wnacg-readers).
 The preview-count field shows the actual deployment-constrained range: integer
 `1` through `min(5, social_link_preview.maxUrlsPerMessage)`. This counts successful
 URL previews from one message, rather than restricting posted links. Optional
-modal multi-selects explicitly use `required: false` with `min_values: 0`, as required
+modal multi-choices explicitly use `required: false` with `min_values: 0`, as required
 by the [Discord component contract](https://docs.discord.com/developers/components/reference#string-select-string-select-structure).
+A form has at most five fields.
 
-Changes are drafts until **Save**. **Preview** shows differences; **Discard** or
-**Reload** restores the latest committed settings. Switching categories preserves
-the draft. A conflicting save retains the draft and asks the editor to reload
-before editing again. Drafts expire after ten minutes and are lost on restart.
-Save failures never imply success; an uncertain database acknowledgement remains
+## Saving and undo
+
+Each form saves when submitted; there is no draft. The panel then shows a saved
+notice with every changed field as before → after and an **Undo** button, and
+marks the edited group on a feature page. **Undo** restores the previous values
+of exactly those fields through the same checks as a save.
+
+A form is based on the settings at the moment it opened. A save in between by
+someone else is merged when it touched other fields; when it touched the same
+fields, nothing is saved and a notice offers **Fill in again**, which reopens the
+form with the submitted values on top of the latest settings. **Undo** likewise
+refuses when those fields changed since. Invalid input, such as a number out of
+range or an unknown time zone, saves nothing and shows which field, the accepted
+range and what was typed, with **Fill in again**.
+
+Navigation and opening a form answer from the in-memory snapshot, never waiting on
+the database, so they stay within Discord's three-second window. A save
+acknowledges first, then re-reads membership and settings. Each panel and modal
+is bound to its editor and message; a modal submission consumes a one-use nonce
+tied to its form. A panel expires after ten idle minutes and on restart. Save
+failures never imply success; an uncertain database acknowledgement remains
 pending until the stored operation can be reconciled.
 
 Unapplied retries recheck the original editor's current membership, grants and
@@ -253,7 +290,7 @@ a stale upgrade. Unknown versions fail closed. The repository maintains a unique
 application/server index, schema version, revision and the latest 50 atomic audit entries (actor/time/field names).
 No custom reply text, interaction tokens or message content enters this history.
 
-Leaving a server clears runtime snapshots and drafts but retains persisted
+Leaving a server clears runtime snapshots and panels but retains persisted
 settings for rejoin. Rejoining reloads settings and revalidates resources before
 use. One process per application is supported; concurrent replicas need
 separate cache-invalidation work.
@@ -273,9 +310,11 @@ the panel's per-server language preference.
 
 ## Earthquake notifications
 
-Tomori managers open **Earthquake notifications** and **Edit parameters** to choose
-separate early-warning and CWA-report switches, a shared text/announcement channel,
-and an optional role. Save the draft to apply changes. Both switches default off
+Tomori managers open **Earthquake notifications** on the Server tab. One form holds
+the separate early-warning and CWA-report switches with the shared
+text/announcement channel; another holds the optional role. A switch for a source
+the operator has not configured is only offered while it is still on, so it can
+be turned off. Both switches default off
 for existing and new servers. Enabling either feed requires a destination; clearing
 the role is valid and preserves delivery without mentions. Only warnings reaching
 the deployment intensity threshold mention the selected role. CWA reports never

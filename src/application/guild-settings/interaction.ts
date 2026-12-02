@@ -1,9 +1,21 @@
+/**
+ * `/settings` controller: opens the panel, navigates it in place and saves
+ * each submitted form immediately.
+ *
+ * Navigation and modal opening answer from memory (the cached snapshot and
+ * the session), so they never wait on the database before `update` or
+ * `showModal`. Saving acknowledges first, then re-reads membership and
+ * settings and goes through the service's revision, authority and audit
+ * checks.
+ */
+import { randomBytes } from 'node:crypto';
 import {
   ChannelType,
-  ComponentType,
   GuildMember,
   MessageFlags,
   PermissionFlagsBits,
+  escapeMarkdown,
+  type AutocompleteInteraction,
   type ButtonInteraction,
   type ChannelSelectMenuInteraction,
   type ChatInputCommandInteraction,
@@ -12,37 +24,50 @@ import {
   type StringSelectMenuInteraction,
 } from 'discord.js';
 import {
-  FEATURES,
-  ENTERTAINMENT_COMMANDS,
   cloneSettings,
-  changedSettingsPaths,
   GuildSettingsError,
-  type GuildFeature,
-  type EntertainmentCommand,
   type GuildSettingsActor,
+  type GuildSettingsSnapshot,
 } from '../../core/guild-settings';
 import type { Translator } from '../../core/i18n';
 import { logError, type Logger } from '../../core/logger';
+import { getOptionalString } from '../../infra/discord/options';
 import { replyForError } from '../../infra/discord/reply-for-error';
-import type { GuildSettingsService } from './service';
-import { parsePanelId } from './panel-id';
+import { sendFailureText, v2Edit } from '../../infra/discord/v2';
+import { canOpenSettings } from './authority';
+import { panelTranslate, type PanelContext } from './panel-context';
 import { previewSettingsChanges } from './panel-diff';
 import {
-  buildPanelModal,
-  applyPanelModal,
-  parseModalContext,
-  modalResourceValues,
   DESTINATION_CHANNEL_TYPES,
   SCOPE_CHANNEL_TYPES,
-  type PanelModalContext,
-} from './panel-modal';
+  SettingsInputError,
+  expectedFieldTypes,
+  listOf,
+  readSubmission,
+} from './panel-fields';
+import { settingsForm, type SettingsForm } from './panel-forms';
+import { parsePanelId, type PanelId } from './panel-id';
 import {
-  renderSettingsPanel,
-  panelTranslate,
-  canEditPanelPath,
-  panelCategories,
-  type PanelCategory,
+  PANEL_ENTRIES,
+  canEnableInPlace,
+  entryVisible,
+  opensModal,
+  panelEntry,
+  type PanelTab,
+} from './panel-registry';
+import {
+  buildFormModal,
+  decodeView,
+  encodeView,
+  entryForForm,
+  formLabel,
+  renderPanel,
+  type PanelNotice,
+  type PanelView,
 } from './panel-view';
+import { readSettingsPath, writeSettingsPath } from './paths';
+import type { GuildSettingsChange, GuildSettingsService } from './service';
+import type { GuildSettingsSession, SettingsFormValues } from './session';
 
 export interface SettingsPanelHost {
   readonly guildSettings: GuildSettingsService | undefined;
@@ -55,8 +80,13 @@ export type SettingsSelectInteraction =
   | ChannelSelectMenuInteraction;
 type ComponentInteraction = ButtonInteraction | SettingsSelectInteraction | ModalSubmitInteraction;
 type SettingsInteraction = ComponentInteraction | ChatInputCommandInteraction;
+type GuildInteraction = SettingsInteraction | AutocompleteInteraction;
+
+/** The `/settings` option that jumps straight to one entry. */
+export const SETTINGS_FEATURE_OPTION = 'feature';
+
 const actorFor = async (
-  interaction: SettingsInteraction,
+  interaction: GuildInteraction,
   fetchMember: boolean,
 ): Promise<GuildSettingsActor> => {
   if (!interaction.guild || !interaction.guildId || !interaction.member)
@@ -84,47 +114,86 @@ const serviceFor = (host: SettingsPanelHost): GuildSettingsService => {
   if (!host.guildSettings) throw new GuildSettingsError('unavailable');
   return host.guildSettings;
 };
+const committedFor = (service: GuildSettingsService, guildId: string): GuildSettingsSnapshot => {
+  const snapshot = service.committed(guildId);
+  if (!snapshot) throw new GuildSettingsError('unavailable');
+  return snapshot;
+};
+const errorText = (host: SettingsPanelHost, locale: string, code: string): string =>
+  host.translator?.t(
+    `errors:settings.${code}`,
+    undefined,
+    locale.startsWith('en') ? 'en' : 'zh-TW',
+  ) ?? code;
 const reportError = async (
-  interaction: SettingsInteraction,
+  interaction: GuildInteraction,
   host: SettingsPanelHost,
   error: unknown,
 ): Promise<void> => {
+  if (interaction.isAutocomplete()) return;
   if (!(error instanceof GuildSettingsError)) {
     await replyForError(interaction, host, error, 'errors:settings.failed', interaction.guildId);
     return;
   }
   logError(host.logger, interaction.guildId, error);
-  const content =
-    host.translator?.t(
-      `errors:settings.${error.code}`,
-      undefined,
-      interaction.locale.startsWith('en') ? 'en' : 'zh-TW',
-    ) ?? error.code;
-  if (interaction.deferred || interaction.replied)
-    await interaction.followUp({
-      content,
-      flags: MessageFlags.Ephemeral,
-      allowedMentions: { parse: [] },
-    });
-  else
-    await interaction.reply({
-      content,
-      flags: MessageFlags.Ephemeral,
-      allowedMentions: { parse: [] },
-    });
+  await sendFailureText(interaction, errorText(host, interaction.locale, error.code));
 };
-const featureFrom = (value: string | undefined): GuildFeature => {
-  const feature = FEATURES.find((candidate) => candidate === value);
-  if (!feature) throw new GuildSettingsError('invalid');
-  return feature;
+
+const visibleChannels = (interaction: GuildInteraction): ReadonlySet<string> => {
+  if (!interaction.guild || !interaction.member) return new Set();
+  return new Set(
+    interaction.guild.channels.cache
+      .filter(
+        (channel) =>
+          channel.permissionsFor(interaction.user.id)?.has(PermissionFlagsBits.ViewChannel) ===
+          true,
+      )
+      .keys(),
+  );
 };
-const channelIds = async (
+/** Whether the bot can post an output in `channelId`, judged from the channel cache. */
+const destinationUsable = (interaction: GuildInteraction, channelId: string): boolean => {
+  const channel = interaction.guild?.channels.cache.get(channelId);
+  const me = interaction.guild?.members.me;
+  return (
+    channel !== undefined &&
+    me !== undefined &&
+    me !== null &&
+    !channel.isThread() &&
+    (channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement) &&
+    channel
+      .permissionsFor(me)
+      ?.has([
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.EmbedLinks,
+      ]) === true
+  );
+};
+const contextFor = (
+  interaction: GuildInteraction,
+  host: SettingsPanelHost,
+  actor: GuildSettingsActor,
+  snapshot: GuildSettingsSnapshot,
+): PanelContext => ({
+  actor,
+  capabilities: serviceFor(host).capabilities,
+  t: panelTranslate(host.translator, interaction.locale),
+  committed: snapshot.settings,
+  revision: snapshot.revision,
+  visibleChannelIds: visibleChannels(interaction),
+  availableRoleIds: new Set(interaction.guild?.roles.cache.keys() ?? []),
+  destinationUsable: (channelId) => destinationUsable(interaction, channelId),
+});
+
+const checkChannels = async (
   interaction: ComponentInteraction,
   values: readonly string[],
   destination: boolean,
-): Promise<string[]> => {
+): Promise<void> => {
   if (!interaction.guild || !/^\d{17,20}$/.test(interaction.user.id))
     throw new GuildSettingsError('invalid');
+  if (values.length === 0) return;
   const member = await interaction.guild.members.fetch({ user: interaction.user.id, force: true });
   const allowed = new Set<ChannelType>(
     destination ? DESTINATION_CHANNEL_TYPES : SCOPE_CHANNEL_TYPES,
@@ -141,139 +210,8 @@ const channelIds = async (
     )
       throw new GuildSettingsError('invalid');
   }
-  return [...values];
 };
-const visibleChannels = (interaction: SettingsInteraction): ReadonlySet<string> => {
-  if (!interaction.guild || !interaction.member) return new Set();
-  return new Set(
-    interaction.guild.channels.cache
-      .filter(
-        (channel) =>
-          channel.permissionsFor(interaction.user.id)?.has(PermissionFlagsBits.ViewChannel) ===
-          true,
-      )
-      .keys(),
-  );
-};
-const resourceStatus = (
-  interaction: SettingsInteraction,
-  host: SettingsPanelHost,
-  actor: GuildSettingsActor,
-): string | undefined => {
-  if (!actor.manager || !interaction.guild) return undefined;
-  const snapshot = host.guildSettings?.get(actor.guildId);
-  const member = interaction.guild.members.me;
-  if (!snapshot) return undefined;
-  const t = panelTranslate(host.translator, interaction.locale);
-  const destinations = Object.entries(snapshot.settings.channels);
-  const earthquake = snapshot.settings.earthquake;
-  if ((earthquake.alertsEnabled || earthquake.reportsEnabled) && earthquake.channelId)
-    destinations.push(['earthquake', earthquake.channelId]);
-  return (
-    destinations
-      .filter(([, id]) => id !== null)
-      .map(([name, id]) => {
-        const channel = id ? interaction.guild?.channels.cache.get(id) : undefined;
-        const valid =
-          channel &&
-          !channel.isThread() &&
-          (channel.type === ChannelType.GuildText ||
-            channel.type === ChannelType.GuildAnnouncement) &&
-          member &&
-          channel
-            .permissionsFor(member)
-            ?.has([
-              PermissionFlagsBits.ViewChannel,
-              PermissionFlagsBits.SendMessages,
-              PermissionFlagsBits.EmbedLinks,
-            ]);
-        return valid
-          ? ''
-          : t('destination_unavailable', {
-              destination: t(
-                name === 'earthquake' ? 'parameter.earthquakeChannelId' : `destination.${name}`,
-              ),
-            });
-      })
-      .filter(Boolean)
-      .join('\n') || undefined
-  );
-};
-export const openSettingsPanel = async (
-  interaction: ChatInputCommandInteraction,
-  host: SettingsPanelHost,
-): Promise<void> => {
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  try {
-    if (!interaction.guildId) {
-      await interaction.editReply({
-        content: host.translator?.t('errors:settings.guild_only') ?? '',
-      });
-      return;
-    }
-    const service = serviceFor(host);
-    const actor = await actorFor(interaction, true);
-    const session = await service.open(actor);
-    await interaction.editReply(
-      renderSettingsPanel(
-        session,
-        actor,
-        service.capabilities,
-        panelTranslate(host.translator, interaction.locale),
-        'features',
-        undefined,
-        'debug',
-        undefined,
-        [],
-        visibleChannels(interaction),
-        service.get(actor.guildId)?.settings,
-        new Set(interaction.guild?.roles.cache.keys() ?? []),
-      ),
-    );
-    const message = await interaction.fetchReply();
-    await service.bindMessage(session.id, actor, message.id);
-  } catch (error) {
-    await reportError(interaction, host, error);
-  }
-};
-const categoryForContext = (context: PanelModalContext): PanelCategory =>
-  context.startsWith('scope_')
-    ? 'features'
-    : context.startsWith('entertainment_')
-      ? 'entertainment'
-      : context === 'moderation_roles'
-        ? 'moderation'
-        : context === 'thread_vote_roles'
-          ? 'thread_vote'
-          : (context as PanelCategory);
-const pathForContext = (context: PanelModalContext): string =>
-  context.startsWith('scope_')
-    ? `features.${context.slice(6)}.mode`
-    : context.startsWith('entertainment_')
-      ? `entertainment.${context.slice(14)}.enabled`
-      : ((
-          {
-            access: 'access.mode',
-            channels: 'channels.debug',
-            general: 'general.language',
-            auto_reply: 'autoReply.probability',
-            social: 'socialPreview.videoEnabled',
-            moderation: 'moderationVote.threshold',
-            moderation_roles: 'moderationVote.voterRoleIds',
-            thread_vote: 'threadVote.thresholdMode',
-            thread_vote_roles: 'threadVote.voterRoleIds',
-            announcements: 'announcements.publisherRoleIds',
-            earthquake: 'earthquake.alertsEnabled',
-          } as Record<string, string>
-        )[context] ?? '');
-const separateAccess = (
-  session: Awaited<ReturnType<GuildSettingsService['getSession']>>,
-  context: PanelModalContext,
-): boolean =>
-  changedSettingsPaths(session.base, session.draft).some((path) =>
-    context === 'access' ? !path.startsWith('access.') : path.startsWith('access.'),
-  );
-const validateRoles = async (
+const checkRoles = async (
   interaction: ComponentInteraction,
   ids: readonly string[],
   editorRoles: boolean,
@@ -291,209 +229,380 @@ const validateRoles = async (
       throw new GuildSettingsError('invalid');
   }
 };
+const checkResources = async (
+  interaction: ComponentInteraction,
+  form: SettingsForm,
+  values: SettingsFormValues,
+): Promise<void> => {
+  for (const { field, destination } of form.channels ?? [])
+    await checkChannels(interaction, listOf(values, field), destination);
+  for (const { field, editor } of form.roles ?? [])
+    await checkRoles(interaction, listOf(values, field), editor);
+};
+
+/** A form is usable only through a row this editor can see on this deployment. */
+const formUsable = (form: SettingsForm, ctx: PanelContext): boolean => {
+  const entry = entryForForm(form.id);
+  return entry !== undefined && entryVisible(entry, ctx) && form.available(ctx);
+};
+
+const defaultView = (session: GuildSettingsSession, tab: PanelTab = 'chat'): PanelView =>
+  decodeView(session.view) ?? { kind: 'tab', tab };
+const render = (
+  session: GuildSettingsSession,
+  ctx: PanelContext,
+  view: PanelView,
+  notice: PanelNotice | undefined,
+  audit: GuildSettingsSnapshot['audit'],
+) => {
+  session.view = encodeView(view);
+  return v2Edit(renderPanel(session, ctx, view, notice, audit));
+};
+
+const changeLines = (change: GuildSettingsChange, ctx: PanelContext): string =>
+  previewSettingsChanges(change.before, change.snapshot.settings, change.paths, ctx.t, {
+    visibleChannelIds: ctx.visibleChannelIds,
+    availableRoleIds: ctx.availableRoleIds,
+    manager: ctx.actor.manager,
+  });
+const savedNotice = (
+  session: GuildSettingsSession,
+  label: string,
+  formId: string,
+  change: GuildSettingsChange,
+  ctx: PanelContext,
+): PanelNotice => {
+  if (change.paths.length === 0)
+    return { tone: 'info', text: ctx.t('notice.unchanged', { label }) };
+  const token = randomBytes(6).toString('base64url');
+  session.undo = {
+    token,
+    form: formId,
+    revision: change.snapshot.revision,
+    after: cloneSettings(change.snapshot.settings),
+    before: cloneSettings(change.before),
+    paths: [...change.paths],
+  };
+  return {
+    tone: 'success',
+    text: `${ctx.t('notice.saved', { label })}\n${changeLines(change, ctx)}`,
+    action: { action: 'undo', detail: token, label: ctx.t('button.undo') },
+  };
+};
+const failureNotice = (
+  error: GuildSettingsError,
+  form: SettingsForm | undefined,
+  host: SettingsPanelHost,
+  interaction: GuildInteraction,
+  ctx: PanelContext,
+): PanelNotice => {
+  const retry =
+    form && (error.code === 'invalid' || error.code === 'conflict')
+      ? { action: 'retry', detail: form.id, label: ctx.t('button.retry') }
+      : undefined;
+  const reason =
+    error instanceof SettingsInputError
+      ? ctx.t('notice.invalid_input', {
+          field: error.field,
+          hint: error.hint,
+          value: escapeMarkdown(error.value.slice(0, 50)),
+        })
+      : errorText(host, interaction.locale, error.code);
+  return {
+    tone: error.code === 'conflict' || error.code === 'pending' ? 'warning' : 'error',
+    text: ctx.t('notice.not_saved', { reason }),
+    ...(retry ? { action: retry } : {}),
+  };
+};
+
+const showForm = async (
+  interaction: ButtonInteraction | ChatInputCommandInteraction,
+  service: GuildSettingsService,
+  session: GuildSettingsSession,
+  actor: GuildSettingsActor,
+  form: SettingsForm,
+  ctx: PanelContext,
+  values?: SettingsFormValues,
+): Promise<void> => {
+  if (!formUsable(form, ctx)) throw new GuildSettingsError('forbidden');
+  const { nonce } = service.beginModal(session.id, actor, form.id);
+  await interaction.showModal(
+    buildFormModal(session, form, nonce, values ?? form.read(ctx.committed, ctx), ctx),
+  );
+};
+
+/** Tabs, pages, history pages, and opening entries or forms: memory only. */
+const navigate = async (
+  interaction: ButtonInteraction,
+  host: SettingsPanelHost,
+  id: PanelId,
+): Promise<void> => {
+  const service = serviceFor(host);
+  const actor = await actorFor(interaction, false);
+  const session = service.peekSession(id.sessionId, actor);
+  const snapshot = committedFor(service, actor.guildId);
+  const ctx = contextFor(interaction, host, actor, snapshot);
+  let view: PanelView;
+  if (id.action === 'tab' || id.action === 'back') {
+    const tab = (['chat', 'moderation', 'activities', 'server'] as const).find(
+      (candidate) => candidate === id.detail,
+    );
+    if (!tab) throw new GuildSettingsError('invalid');
+    view = { kind: 'tab', tab };
+  } else if (id.action === 'history') {
+    const page = Number.parseInt(id.detail, 10);
+    if (!Number.isInteger(page) || page < 0) throw new GuildSettingsError('invalid');
+    view = { kind: 'history', page };
+  } else if (id.action === 'open' || id.action === 'fix') {
+    const entry = panelEntry(id.detail);
+    if (!entry) throw new GuildSettingsError('invalid');
+    if (!entryVisible(entry, ctx)) throw new GuildSettingsError('forbidden');
+    const form = opensModal(entry) ? settingsForm(entry.forms[0] ?? '') : undefined;
+    if (form) return showForm(interaction, service, session, actor, form, ctx);
+    view = entry.view ? { kind: 'history', page: 0 } : { kind: 'page', entry: entry.id };
+  } else {
+    const form = settingsForm(id.detail);
+    if (!form) throw new GuildSettingsError('invalid');
+    const retry =
+      id.action === 'retry' && session.retry?.form === form.id ? session.retry.values : undefined;
+    return showForm(interaction, service, session, actor, form, ctx, retry);
+  }
+  await interaction.update(render(session, ctx, view, undefined, snapshot.audit));
+};
+
+/** Re-render after a write, with the latest snapshot the service holds. */
+const afterWrite = async (
+  interaction: ButtonInteraction | ModalSubmitInteraction,
+  host: SettingsPanelHost,
+  session: GuildSettingsSession,
+  actor: GuildSettingsActor,
+  fallback: GuildSettingsSnapshot,
+  view: PanelView,
+  notice: (ctx: PanelContext) => PanelNotice,
+): Promise<void> => {
+  const snapshot = serviceFor(host).committed(actor.guildId) ?? fallback;
+  const ctx = contextFor(interaction, host, actor, snapshot);
+  await interaction.editReply(render(session, ctx, view, notice(ctx), snapshot.audit));
+};
+
+const submitForm = async (
+  interaction: ModalSubmitInteraction,
+  host: SettingsPanelHost,
+  id: PanelId,
+): Promise<void> => {
+  const form = settingsForm(id.detail);
+  if (!form || !id.nonce) throw new GuildSettingsError('invalid');
+  const fromMessage = interaction.isFromMessage();
+  if (fromMessage) await interaction.deferUpdate();
+  else await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const service = serviceFor(host);
+  const actor = await actorFor(interaction, true);
+  const session = await service.consumeModalNonce(id.sessionId, actor, id.nonce, form.id);
+  const before = committedFor(service, actor.guildId);
+  const ctx = contextFor(interaction, host, actor, before);
+  if (!formUsable(form, ctx)) throw new GuildSettingsError('forbidden');
+  const entry = entryForForm(form.id);
+  const current = defaultView(session, entry?.tab);
+  let view = current;
+  let notice: (after: PanelContext) => PanelNotice;
+  try {
+    const values = readSubmission(
+      interaction.fields,
+      expectedFieldTypes(form.fields(form.read(session.base, ctx), ctx)),
+    );
+    session.retry = { form: form.id, values };
+    await checkResources(interaction, form, values);
+    const draft = cloneSettings(session.base);
+    form.apply(draft, values, ctx);
+    const change = await service.commitChange(
+      session.id,
+      actor,
+      session.base,
+      session.baseRevision,
+      draft,
+    );
+    delete session.retry;
+    if (current.kind === 'page' && current.entry === entry?.id)
+      view = { kind: 'page', entry: current.entry, edited: form.id };
+    notice = (after) => savedNotice(session, formLabel(form, after), form.id, change, after);
+  } catch (error) {
+    if (!(error instanceof GuildSettingsError)) throw error;
+    logError(host.logger, interaction.guildId, error);
+    notice = (after) => failureNotice(error, form, host, interaction, after);
+  }
+  await afterWrite(interaction, host, session, actor, before, view, notice);
+  if (!fromMessage) {
+    const message = await interaction.fetchReply();
+    await service.bindMessage(session.id, actor, message.id);
+  }
+};
+
+/** "Turn on" for a disabled simple feature, and "Undo" for the last save. */
+const quickChange = async (
+  interaction: ButtonInteraction,
+  host: SettingsPanelHost,
+  id: PanelId,
+): Promise<void> => {
+  await interaction.deferUpdate();
+  const service = serviceFor(host);
+  const actor = await actorFor(interaction, true);
+  const session = await service.getSession(id.sessionId, actor);
+  const before = committedFor(service, actor.guildId);
+  const ctx = contextFor(interaction, host, actor, before);
+  const view = defaultView(session);
+  let notice: (after: PanelContext) => PanelNotice;
+  try {
+    if (id.action === 'on') {
+      const entry = panelEntry(id.detail);
+      if (!entry?.feature || !entryVisible(entry, ctx) || !canEnableInPlace(entry, ctx))
+        throw new GuildSettingsError('forbidden');
+      const feature = entry.feature;
+      const draft = cloneSettings(before.settings);
+      draft.features[feature].enabled = true;
+      const change = await service.commitChange(
+        session.id,
+        actor,
+        before.settings,
+        before.revision,
+        draft,
+      );
+      notice = (after) =>
+        savedNotice(session, after.t(entry.label), `scope-${feature}`, change, after);
+    } else {
+      const undo = session.undo;
+      if (!undo || undo.token !== id.detail) {
+        notice = (after) => ({ tone: 'info', text: after.t('notice.undo_expired') });
+      } else {
+        const next = cloneSettings(undo.after);
+        for (const path of undo.paths)
+          writeSettingsPath(next, path, readSettingsPath(undo.before, path));
+        const change = await service.commitChange(
+          session.id,
+          actor,
+          undo.after,
+          undo.revision,
+          next,
+        );
+        delete session.undo;
+        const form = settingsForm(undo.form);
+        notice = (after) => ({
+          tone: 'success',
+          text: `${after.t('notice.undone', { label: form ? formLabel(form, after) : '' })}\n${changeLines(change, after)}`,
+        });
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof GuildSettingsError)) throw error;
+    logError(host.logger, interaction.guildId, error);
+    notice = (after) =>
+      id.action === 'undo' && error.code === 'conflict'
+        ? { tone: 'warning', text: after.t('notice.undo_conflict') }
+        : failureNotice(error, undefined, host, interaction, after);
+  }
+  await afterWrite(interaction, host, session, actor, before, view, notice);
+};
+
 export const handleSettingsInteraction = async (
   interaction: ComponentInteraction,
   host: SettingsPanelHost,
 ): Promise<void> => {
-  const id = parsePanelId(interaction.customId);
   try {
+    const id = parsePanelId(interaction.customId);
     if (!id) throw new GuildSettingsError('invalid');
-    const service = serviceFor(host);
-    const isModalOpen = interaction.isButton() && id.action === 'edit';
-    if (!isModalOpen) await interaction.deferUpdate();
-    const actor = await actorFor(interaction, !isModalOpen);
-    const t = panelTranslate(host.translator, interaction.locale);
-    let category: PanelCategory = 'features';
-    let feature: GuildFeature | undefined;
-    let entertainmentCommand: EntertainmentCommand = 'gay';
-    let notice: string | undefined;
-    if (isModalOpen) {
-      const context = parseModalContext(id.detail);
-      if (!context) throw new GuildSettingsError('invalid');
-      const { session, nonce } = service.beginModal(id.sessionId, actor, context);
-      if (
-        !canEditPanelPath(
-          actor,
-          service.get(actor.guildId)?.settings ?? session.base,
-          pathForContext(context),
-        )
-      )
-        throw new GuildSettingsError('forbidden');
-      if (separateAccess(session, context)) {
-        await interaction.reply({ content: t('access_separate'), flags: MessageFlags.Ephemeral });
-        return;
-      }
-      await interaction.showModal(
-        buildPanelModal(session, context, nonce, actor.manager, service.capabilities, t, {
-          visibleChannelIds: visibleChannels(interaction),
-          availableRoleIds: new Set(interaction.guild?.roles.cache.keys() ?? []),
-        }),
-      );
-      return;
-    }
-    let session = await service.getSession(id.sessionId, actor);
-    const draft = cloneSettings(session.draft);
-    if (['save', 'discard', 'reload', 'preview'].includes(id.action) && interaction.isButton()) {
-      category =
-        panelCategories(
-          actor,
-          session,
-          service.get(actor.guildId)?.settings,
-          service.capabilities,
-        ).find((value) => value === id.detail) ?? 'features';
-      if (id.action === 'save') {
-        await service.save(session.id, actor);
-        session = await service.getSession(session.id, actor);
-        notice = t('saved');
-      } else if (id.action === 'discard' || id.action === 'reload') {
-        session = await service.discard(session.id, actor);
-        notice = t('discarded');
-      } else
-        notice = previewSettingsChanges(
-          session.base,
-          session.draft,
-          changedSettingsPaths(session.base, session.draft).filter((path) =>
-            canEditPanelPath(actor, service.get(actor.guildId)?.settings ?? session.base, path),
-          ),
-          t,
-          {
-            visibleChannelIds: visibleChannels(interaction),
-            availableRoleIds: new Set(interaction.guild?.roles.cache.keys() ?? []),
-            manager: actor.manager,
-          },
-        );
-    } else if (interaction.isStringSelectMenu() && id.action === 'category') {
-      const selected = panelCategories(
-        actor,
-        session,
-        service.get(actor.guildId)?.settings,
-        service.capabilities,
-      ).find((value) => value === interaction.values[0]);
-      if (!selected) throw new GuildSettingsError('forbidden');
-      if (selected === 'access' && separateAccess(session, 'access')) notice = t('access_separate');
-      else if (
-        selected !== 'access' &&
-        changedSettingsPaths(session.base, session.draft).some((path) => path.startsWith('access.'))
-      ) {
-        category = 'access';
-        notice = t('access_separate');
-      } else category = selected;
-    } else if (interaction.isStringSelectMenu() && id.action === 'feature')
-      feature = featureFrom(interaction.values[0]);
-    else if (interaction.isStringSelectMenu() && id.action === 'entertainment') {
-      const command = ENTERTAINMENT_COMMANDS.find((value) => value === interaction.values[0]);
-      if (!command) throw new GuildSettingsError('invalid');
-      if (
-        !canEditPanelPath(
-          actor,
-          service.get(actor.guildId)?.settings ?? session.base,
-          `entertainment.${command}.enabled`,
-        )
-      )
-        throw new GuildSettingsError('forbidden');
-      category = 'entertainment';
-      entertainmentCommand = command;
-    } else if (interaction.isButton() && id.action === 'toggle') {
-      feature = featureFrom(id.detail);
-      draft.features[feature].enabled = !draft.features[feature].enabled;
-      await service.stage(session.id, actor, draft);
-    } else if (interaction.isButton() && id.action === 'entertainment_toggle') {
-      const command = ENTERTAINMENT_COMMANDS.find((value) => value === id.detail);
-      if (!command) throw new GuildSettingsError('invalid');
-      category = 'entertainment';
-      entertainmentCommand = command;
-      draft.entertainment[command].enabled = !draft.entertainment[command].enabled;
-      await service.stage(session.id, actor, draft);
-    } else if (interaction.isModalSubmit() && id.action === 'modal' && id.nonce) {
-      const context = parseModalContext(id.detail);
-      if (!context) throw new GuildSettingsError('invalid');
-      session = await service.consumeModalNonce(session.id, actor, id.nonce, context);
-      if (
-        !canEditPanelPath(
-          actor,
-          service.get(actor.guildId)?.settings ?? session.base,
-          pathForContext(context),
-        )
-      )
-        throw new GuildSettingsError('forbidden');
-      if (separateAccess(session, context)) throw new GuildSettingsError('invalid');
-      category = categoryForContext(context);
-      applyPanelModal(draft, interaction, context, actor.manager, service.capabilities);
-      if (context.startsWith('scope_')) {
-        feature = featureFrom(context.slice(6));
-        const mode = interaction.fields.getStringSelectValues('mode');
-        if (mode.length !== 1 || (mode[0] !== 'all' && mode[0] !== 'allowlist'))
-          throw new GuildSettingsError('invalid');
-        const scope = draft.features[feature];
-        scope.mode = mode[0];
-        const visible = visibleChannels(interaction);
-        for (const [field, key] of [
-          ['allowed', 'channelIds'],
-          ['excluded', 'excludedChannelIds'],
-        ] as const) {
-          const selected = await channelIds(
-            interaction,
-            modalResourceValues(interaction, field, ComponentType.ChannelSelect),
-            false,
-          );
-          const retained = actor.manager ? [] : scope[key].filter((value) => !visible.has(value));
-          scope[key] = [...new Set([...retained, ...selected])];
-        }
-      } else if (context === 'channels') {
-        for (const destination of ['debug', 'event', 'giveaway'] as const)
-          draft.channels[destination] =
-            (
-              await channelIds(
-                interaction,
-                modalResourceValues(interaction, destination, ComponentType.ChannelSelect),
-                true,
-              )
-            )[0] ?? null;
-      } else if (context === 'earthquake') {
-        draft.earthquake.channelId =
-          (
-            await channelIds(
-              interaction,
-              draft.earthquake.channelId ? [draft.earthquake.channelId] : [],
-              true,
-            )
-          )[0] ?? null;
-        await validateRoles(
-          interaction,
-          draft.earthquake.roleId ? [draft.earthquake.roleId] : [],
-          false,
-        );
-      } else if (context === 'access') await validateRoles(interaction, draft.access.roleIds, true);
-      else if (context === 'moderation_roles')
-        await validateRoles(interaction, draft.moderationVote.voterRoleIds, false);
-      else if (context === 'thread_vote_roles')
-        await validateRoles(interaction, draft.threadVote.voterRoleIds, false);
-      else if (context === 'announcements')
-        await validateRoles(interaction, draft.announcements.publisherRoleIds, false);
-      else if (context.startsWith('entertainment_'))
-        entertainmentCommand = context.slice(14) as EntertainmentCommand;
-      await service.stage(session.id, actor, draft);
-    } else throw new GuildSettingsError('invalid');
-    session = await service.getSession(session.id, actor);
-    if (category === 'status') notice = resourceStatus(interaction, host, actor);
-    await interaction.editReply(
-      renderSettingsPanel(
-        session,
-        actor,
-        service.capabilities,
-        t,
-        category,
-        feature,
-        'debug',
-        notice,
-        service.get(actor.guildId)?.audit,
-        visibleChannels(interaction),
-        service.get(actor.guildId)?.settings,
-        new Set(interaction.guild?.roles.cache.keys() ?? []),
-        entertainmentCommand,
-      ),
-    );
+    if (interaction.isModalSubmit()) return await submitForm(interaction, host, id);
+    // Selects belonged to the retired draft panel; its sessions cannot exist any more.
+    if (!interaction.isButton()) throw new GuildSettingsError('expired');
+    if (id.action === 'on' || id.action === 'undo') return await quickChange(interaction, host, id);
+    if (['tab', 'back', 'history', 'open', 'fix', 'edit', 'retry'].includes(id.action))
+      return await navigate(interaction, host, id);
+    throw new GuildSettingsError('expired');
   } catch (error) {
     await reportError(interaction, host, error);
   }
+};
+
+/**
+ * Open a modal entry straight from `/settings feature:<entry>` when the
+ * snapshot is cached; `false` means the caller should open the panel.
+ */
+const openEntryModal = async (
+  interaction: ChatInputCommandInteraction,
+  host: SettingsPanelHost,
+  entryId: string,
+): Promise<boolean> => {
+  const entry = panelEntry(entryId);
+  const service = host.guildSettings;
+  if (!entry || !opensModal(entry) || !service || !interaction.guildId) return false;
+  const snapshot = service.committed(interaction.guildId);
+  if (!snapshot) return false;
+  const actor = await actorFor(interaction, false);
+  const ctx = contextFor(interaction, host, actor, snapshot);
+  const form = settingsForm(entry.forms[0] ?? '');
+  if (!form || !entryVisible(entry, ctx) || !form.available(ctx)) return false;
+  const session = service.openCached(actor);
+  session.view = encodeView({ kind: 'tab', tab: entry.tab });
+  await showForm(interaction, service, session, actor, form, ctx);
+  return true;
+};
+
+export const openSettingsPanel = async (
+  interaction: ChatInputCommandInteraction,
+  host: SettingsPanelHost,
+): Promise<void> => {
+  const entryId = getOptionalString(interaction, SETTINGS_FEATURE_OPTION);
+  try {
+    if (entryId !== undefined && (await openEntryModal(interaction, host, entryId))) return;
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (!interaction.guildId) {
+      await interaction.editReply({ content: errorText(host, interaction.locale, 'guild_only') });
+      return;
+    }
+    const service = serviceFor(host);
+    const actor = await actorFor(interaction, true);
+    const session = await service.open(actor);
+    const snapshot = committedFor(service, actor.guildId);
+    const ctx = contextFor(interaction, host, actor, snapshot);
+    const entry = entryId === undefined ? undefined : panelEntry(entryId);
+    const reachable = entry !== undefined && entryVisible(entry, ctx);
+    const view: PanelView = !reachable
+      ? { kind: 'tab', tab: 'chat' }
+      : entry.view
+        ? { kind: 'history', page: 0 }
+        : opensModal(entry)
+          ? { kind: 'tab', tab: entry.tab }
+          : { kind: 'page', entry: entry.id };
+    const notice: PanelNotice | undefined =
+      entryId !== undefined && !reachable
+        ? { tone: 'warning', text: ctx.t('notice.entry_unavailable') }
+        : undefined;
+    await interaction.editReply(render(session, ctx, view, notice, snapshot.audit));
+    const message = await interaction.fetchReply();
+    await service.bindMessage(session.id, actor, message.id);
+  } catch (error) {
+    await reportError(interaction, host, error);
+  }
+};
+
+/** `/settings feature` suggestions: the entries this member can open, from memory. */
+export const settingsEntrySuggestions = async (
+  interaction: AutocompleteInteraction,
+  host: SettingsPanelHost,
+): Promise<{ name: string; value: string }[]> => {
+  const service = host.guildSettings;
+  const snapshot = interaction.guildId ? service?.committed(interaction.guildId) : undefined;
+  if (!service || !snapshot) return [];
+  const actor = await actorFor(interaction, false);
+  if (!canOpenSettings(actor, snapshot.settings)) return [];
+  const ctx = contextFor(interaction, host, actor, snapshot);
+  const query = interaction.options.getFocused().trim().toLowerCase();
+  return PANEL_ENTRIES.filter((entry) => entryVisible(entry, ctx))
+    .map((entry) => ({
+      name: `${ctx.t(`tab.${entry.tab}`)} › ${ctx.t(entry.label)}`,
+      value: entry.id,
+    }))
+    .filter(
+      (choice) =>
+        query === '' || choice.name.toLowerCase().includes(query) || choice.value.includes(query),
+    )
+    .slice(0, 25);
 };

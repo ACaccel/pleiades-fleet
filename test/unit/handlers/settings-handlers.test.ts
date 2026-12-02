@@ -1,5 +1,6 @@
 import {
   ComponentType,
+  type AutocompleteInteraction,
   type ButtonInteraction,
   type ChatInputCommandInteraction,
   type ModalSubmitInteraction,
@@ -9,6 +10,7 @@ import type { BaseBot } from '../../../src/bot';
 import {
   handleSettingsInteraction,
   openSettingsPanel,
+  settingsEntrySuggestions,
   type SettingsSelectInteraction,
 } from '../../../src/application/guild-settings/interaction';
 import Command from '../../../src/handlers/commands/settings';
@@ -16,8 +18,10 @@ import Button from '../../../src/handlers/buttons/settings';
 import Select from '../../../src/handlers/select-menus/settings';
 import Modal from '../../../src/handlers/modals/settings';
 vi.mock('../../../src/application/guild-settings/interaction', () => ({
+  SETTINGS_FEATURE_OPTION: 'feature',
   openSettingsPanel: vi.fn(),
   handleSettingsInteraction: vi.fn(),
+  settingsEntrySuggestions: vi.fn().mockResolvedValue([{ name: 'n', value: 'talk' }]),
 }));
 const bot = {} as BaseBot;
 describe('settings handler entry points', () => {
@@ -25,6 +29,13 @@ describe('settings handler entry points', () => {
     const interaction = {} as ChatInputCommandInteraction;
     await new Command().execute(interaction, bot);
     expect(openSettingsPanel).toHaveBeenCalledWith(interaction, bot);
+  });
+  it('routes jump-option suggestions to the controller', async () => {
+    const interaction = {} as AutocompleteInteraction;
+    await expect(new Command().autocomplete(interaction, bot)).resolves.toEqual([
+      { name: 'n', value: 'talk' },
+    ]);
+    expect(settingsEntrySuggestions).toHaveBeenCalledWith(interaction, bot);
   });
   it('routes buttons to the owner-bound controller', async () => {
     const interaction = {} as ButtonInteraction;

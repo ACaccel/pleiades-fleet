@@ -211,7 +211,8 @@ across its text displays; mentions in its text notify, so every payload sets
 `sendFailureText`, which `replyForError` uses, replies privately before
 acknowledgement; after an `update`/`deferUpdate` of a V2 message it sends an
 ephemeral follow-up; otherwise it edits the reply and falls back to a follow-up
-when Discord reports that the reply is a V2 message.
+when Discord reports that the reply is a V2 message. The
+[`/settings` panel](tomori-settings.md#panel-layout) is built from these helpers.
 
 ## Temporary moderation and automatic replies
 
@@ -236,7 +237,10 @@ client and guild. See [temporary moderation](contributing/operations.md#temporar
 Tomori and Nijika share a [guild settings service](tomori-settings.md) factory in
 `src/bot/guild-settings.ts`. It uses an application-scoped
 singleton in each guild database, an atomic revision/operation-ID update with
-bounded audit history, owner-bound temporary drafts and per-field authority.
+bounded audit history, owner-bound panel sessions and per-field authority.
+Panel forms save on submit: a change merges onto a newer revision unless that
+revision touched the same fields, and undo restores exactly the changed fields
+under the same rule.
 Saved preferences are distinct from immutable effective snapshots constrained by
 operator capabilities. A fixed application control-database inventory separates
 legacy seeds from later guild defaults. Commands/components and plugins share

@@ -11,14 +11,10 @@ import {
   defaultGuildSettings,
   type GuildSettings,
   type GuildSettingsActor,
-  type GuildSettingsAudit,
-  type GuildSettingsSnapshot,
   type OperatorCapabilities,
 } from '../../../../src/core/guild-settings';
 import { err, ok } from '../../../../src/core/result';
-import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
-import type { GuildSettingsRepo } from '../../../../src/persistence/repositories/guild-settings.repo';
-import type { GuildSettingsMigrationDoc } from '../../../../src/persistence/schemas/guild-settings.schema';
+import { MemoryRepo, databaseError } from '../../../fixtures/guild-settings-repo';
 
 const botId = '100000000000000001';
 const guildId = '200000000000000001';
@@ -42,57 +38,6 @@ const caps: OperatorCapabilities = {
   minCooldownSeconds: 2,
   maxPreviewUrls: 5,
 };
-const databaseError = () =>
-  databaseErrorFrom(new Error('Lost acknowledgement'), { operation: 'test' });
-class MemoryRepo implements GuildSettingsRepo {
-  readonly documents = new Map<string, GuildSettingsSnapshot>();
-  inventory: GuildSettingsMigrationDoc | undefined;
-  ambiguous = false;
-  readsFail = false;
-  private key(bot: string, guild: string): string {
-    return `${bot}:${guild}`;
-  }
-  async find(bot: string, guild: string) {
-    return this.readsFail ? err(databaseError()) : ok(this.documents.get(this.key(bot, guild)));
-  }
-  async seed(snapshot: GuildSettingsSnapshot) {
-    const key = this.key(snapshot.botId, snapshot.guildId);
-    const existing = this.documents.get(key);
-    if (!existing) this.documents.set(key, structuredClone(snapshot));
-    return ok(this.documents.get(key)!);
-  }
-  async compareAndSwap(
-    bot: string,
-    guild: string,
-    revision: number,
-    settings: GuildSettings,
-    audit: GuildSettingsAudit,
-  ) {
-    const key = this.key(bot, guild);
-    const previous = this.documents.get(key);
-    if (!previous || previous.revision !== revision) return ok(undefined);
-    const next: GuildSettingsSnapshot = {
-      ...previous,
-      settings: cloneSettings(settings),
-      revision: revision + 1,
-      lastOperationId: audit.operationId,
-      audit: [...previous.audit, audit].slice(-50),
-    };
-    this.documents.set(key, next);
-    if (this.ambiguous) return err(databaseError());
-    return ok(next);
-  }
-  async getMigration() {
-    return ok(this.inventory);
-  }
-  async fixMigration(
-    bot: string,
-    guildIds: readonly string[],
-  ): ReturnType<GuildSettingsRepo['fixMigration']> {
-    this.inventory ??= { botId: bot, guildIds: [...guildIds], createdAt: 0 };
-    return ok(this.inventory);
-  }
-}
 const setup = async (
   repo = new MemoryRepo(),
   guilds: readonly string[] = [guildId],
@@ -842,7 +787,7 @@ describe('GuildSettingsService', () => {
       code: 'forbidden',
     });
   });
-  it('expires sessions absolutely, bounds capacity and invalidates guild drafts', async () => {
+  it('expires idle sessions, bounds capacity and invalidates guild drafts', async () => {
     let now = 0;
     const { service } = await setup(new MemoryRepo(), [guildId], () => now);
     const session = await service.open(actor);
@@ -916,5 +861,131 @@ describe('earthquake settings policy', () => {
       ok: true,
       value: { settings: { earthquake: { alertsEnabled: true, reportsEnabled: true } } },
     });
+  });
+});
+
+describe('immediate panel saves', () => {
+  it('answers from memory without reading the database', async () => {
+    const repo = new MemoryRepo();
+    const { service } = await setup(repo);
+    const reads = vi.spyOn(repo, 'find');
+    expect(service.committed(guildId)?.revision).toBe(0);
+    const session = service.openCached(actor);
+    expect(service.peekSession(session.id, actor)).toBe(session);
+    expect(() =>
+      service.peekSession(session.id, { ...actor, userId: '500000000000000009' }),
+    ).toThrow(expect.objectContaining({ code: 'forbidden' }));
+    expect(() => service.openCached({ ...actor, guildId: otherGuild })).toThrow(
+      expect.objectContaining({ code: 'unavailable' }),
+    );
+    expect(reads).not.toHaveBeenCalled();
+  });
+  it('refuses cached panels to members without access', async () => {
+    const { service } = await setup();
+    const member = { ...actor, userId: '500000000000000002', manager: false };
+    expect(() => service.openCached(member)).toThrow(
+      expect.objectContaining({ code: 'forbidden' }),
+    );
+  });
+  it('extends a session on each use', async () => {
+    let now = 0;
+    const { service } = await setup(new MemoryRepo(), [guildId], () => now);
+    const session = await service.open(actor);
+    now = 500000;
+    service.peekSession(session.id, actor);
+    now = 900000;
+    expect(service.peekSession(session.id, actor)).toBe(session);
+  });
+  it('saves one form, records the audit and reports the previous values', async () => {
+    const repo = new MemoryRepo();
+    const { service } = await setup(repo);
+    const session = await service.open(actor);
+    const committed = service.committed(guildId)!;
+    const next = cloneSettings(committed.settings);
+    next.moderationVote.threshold = 3;
+    const change = await service.commitChange(session.id, actor, committed.settings, 0, next);
+    expect(change.paths).toEqual(['moderationVote.threshold']);
+    expect(change.before.moderationVote.threshold).toBe(5);
+    expect(change.snapshot.revision).toBe(1);
+    expect(change.snapshot.audit.at(-1)).toMatchObject({
+      userId: actor.userId,
+      paths: ['moderationVote.threshold'],
+    });
+  });
+  it('returns without writing when nothing changed', async () => {
+    const repo = new MemoryRepo();
+    const { service } = await setup(repo);
+    const session = await service.open(actor);
+    const committed = service.committed(guildId)!;
+    const write = vi.spyOn(repo, 'compareAndSwap');
+    const change = await service.commitChange(
+      session.id,
+      actor,
+      committed.settings,
+      0,
+      cloneSettings(committed.settings),
+    );
+    expect(change.paths).toEqual([]);
+    expect(write).not.toHaveBeenCalled();
+  });
+  it('merges onto a newer revision unless the same fields changed', async () => {
+    const { service } = await setup();
+    const first = await service.open(actor);
+    const second = await service.open({ ...actor, userId: '500000000000000002' });
+    const base = cloneSettings(service.committed(guildId)!.settings);
+    const one = cloneSettings(base);
+    one.autoReply.dice = false;
+    await service.commitChange(first.id, actor, base, 0, one);
+    const other = { ...actor, userId: '500000000000000002' };
+    const unrelated = cloneSettings(base);
+    unrelated.moderationVote.threshold = 7;
+    const merged = await service.commitChange(second.id, other, base, 0, unrelated);
+    expect(merged.snapshot.settings.autoReply.dice).toBe(false);
+    expect(merged.snapshot.settings.moderationVote.threshold).toBe(7);
+    const clash = cloneSettings(base);
+    clash.autoReply.dice = false;
+    await expect(service.commitChange(second.id, other, base, 0, clash)).rejects.toMatchObject({
+      code: 'conflict',
+    });
+  });
+  it('keeps authority, validation and access-separation checks', async () => {
+    const { service } = await setup();
+    const manager = await service.open(actor);
+    const base = cloneSettings(service.committed(guildId)!.settings);
+    const access = cloneSettings(base);
+    access.access = { mode: 'everyone', roleIds: [], categories: ['auto_reply'] };
+    await service.commitChange(manager.id, actor, base, 0, access);
+    const editor = { ...actor, userId: '500000000000000002', manager: false };
+    const session = await service.open(editor);
+    const current = cloneSettings(service.committed(guildId)!.settings);
+    const forbidden = cloneSettings(current);
+    forbidden.moderationVote.threshold = 9;
+    await expect(
+      service.commitChange(session.id, editor, current, 1, forbidden),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    const invalid = cloneSettings(current);
+    invalid.autoReply.probability = 0.9;
+    await expect(
+      service.commitChange(session.id, editor, current, 1, invalid),
+    ).rejects.toMatchObject({
+      code: 'invalid',
+    });
+    const incomplete = cloneSettings(current);
+    incomplete.access = { mode: 'roles', roleIds: [], categories: [] };
+    await expect(
+      service.commitChange(manager.id, actor, current, 1, incomplete),
+    ).rejects.toMatchObject({ code: 'invalid' });
+  });
+  it('refreshes the form base when a modal opens', async () => {
+    const { service } = await setup();
+    const session = await service.open(actor);
+    const other = await service.open({ ...actor, userId: '500000000000000002' });
+    const base = cloneSettings(service.committed(guildId)!.settings);
+    const next = cloneSettings(base);
+    next.autoReply.dice = false;
+    await service.commitChange(other.id, { ...actor, userId: '500000000000000002' }, base, 0, next);
+    service.beginModal(session.id, actor, 'auto_reply-behaviors');
+    expect(session.baseRevision).toBe(1);
+    expect(session.base.autoReply.dice).toBe(false);
   });
 });

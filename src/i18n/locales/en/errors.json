@@ -77,9 +77,9 @@
     "forbidden": "You no longer have permission to edit these settings.",
     "expired": "This panel expired. Open /settings again.",
     "invalid": "Invalid settings or resources. Check the values and channel/role permissions.",
-    "conflict": "Another editor saved first. Your draft is preserved; preview it or reload the latest settings.",
+    "conflict": "Someone else just changed the same settings; the panel now shows the latest values.",
     "unavailable": "Settings are temporarily unavailable. Please try again later.",
-    "pending": "The previous save outcome is being reconciled. Further saves are blocked.",
+    "pending": "The previous save is still being confirmed; try again shortly.",
     "guild_only": "Open /settings in a server.",
     "failed": "Settings could not be updated. Please try again later."
   }

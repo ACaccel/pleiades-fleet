@@ -7,13 +7,30 @@ import {
   type GuildSettingsSnapshot,
 } from '../../core/guild-settings';
 
+/** Raw values a settings form submitted, kept so a rejected form can be filled in again. */
+export type SettingsFormValues = Readonly<Record<string, string | readonly string[]>>;
+
+/** The last change an editor saved from this panel, which "Undo" restores. */
+interface SettingsUndo {
+  readonly token: string;
+  readonly form: string;
+  /** Revision the change produced; undo conflicts if those fields changed since. */
+  readonly revision: number;
+  readonly after: GuildSettings;
+  readonly before: GuildSettings;
+  readonly paths: readonly string[];
+}
+
+/** Idle lifetime of a panel; each use extends it. */
+const SETTINGS_SESSION_IDLE_MS = 600000;
+
 export interface GuildSettingsSession {
   readonly id: string;
   readonly botId: string;
   readonly guildId: string;
   readonly userId: string;
   messageId?: string;
-  readonly expiresAt: number;
+  expiresAt: number;
   baseRevision: number;
   base: GuildSettings;
   draft: GuildSettings;
@@ -25,6 +42,10 @@ export interface GuildSettingsSession {
   pendingSettings?: GuildSettings;
   pendingActor?: GuildSettingsActor;
   cancellationOperationId?: string;
+  /** Where the panel message currently is, so a save can re-render it. */
+  view?: string;
+  retry?: { readonly form: string; readonly values: SettingsFormValues };
+  undo?: SettingsUndo;
 }
 export class GuildSettingsSessions {
   private readonly sessions = new Map<string, GuildSettingsSession>();
@@ -49,7 +70,7 @@ export class GuildSettingsSessions {
       botId: actor.botId,
       guildId: actor.guildId,
       userId: actor.userId,
-      expiresAt: this.now() + 600000,
+      expiresAt: this.now() + SETTINGS_SESSION_IDLE_MS,
       baseRevision: snapshot.revision,
       base: cloneSettings(snapshot.settings),
       draft: cloneSettings(snapshot.settings),
@@ -71,6 +92,7 @@ export class GuildSettingsSessions {
       session.messageId !== actor.messageId
     )
       throw new GuildSettingsError('forbidden');
+    session.expiresAt = this.now() + SETTINGS_SESSION_IDLE_MS;
     return session;
   }
   forgetGuild(guildId: string): void {
