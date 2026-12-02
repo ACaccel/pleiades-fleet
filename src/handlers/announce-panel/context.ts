@@ -16,9 +16,7 @@ import { isExpiredInteractionError } from '../../infra/discord/expired-interacti
 import { AnnounceNotice, type AnnounceActor } from './session';
 
 export type AnnounceComponentInteraction =
-  | ButtonInteraction
-  | ModalSubmitInteraction
-  | StringSelectMenuInteraction;
+  ButtonInteraction | ModalSubmitInteraction | StringSelectMenuInteraction;
 export type AnnounceInteraction = AnnounceComponentInteraction | ChatInputCommandInteraction;
 
 export interface AnnounceContext {

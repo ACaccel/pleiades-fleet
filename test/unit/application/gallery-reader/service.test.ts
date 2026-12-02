@@ -196,11 +196,10 @@ describe('GalleryReaderService', () => {
       ...gallery(1),
       pages: [{ urls: ['https://a.example.net/1.webp', 'https://b.example.net/1.webp'] }],
     };
-    const getImage = vi.fn(
-      async (url: string): Promise<GalleryImageOutcome> =>
-        url.startsWith('https://b.')
-          ? { ok: true, image: image(8) }
-          : { ok: false, reason: 'failed' },
+    const getImage = vi.fn(async (url: string): Promise<GalleryImageOutcome> =>
+      url.startsWith('https://b.')
+        ? { ok: true, image: image(8) }
+        : { ok: false, reason: 'failed' },
     );
     expect(
       (await reader(sourceReturning(twoMirrors), getImage, 0).loadPage('nhentai', '1', 1)).status,

@@ -228,16 +228,14 @@ const estimateSchema = lenientObject({
   phase: z.enum(archivePhases).optional().catch(undefined),
 })
   .refine((estimate) => estimate.upperMs >= estimate.lowerMs)
-  .transform(
-    ({ lowerMs, upperMs, scope, reason, phase }): ArchiveRemainingEstimate => ({
-      lowerMs,
-      upperMs,
-      scope,
-      confidence: 'low',
-      reason,
-      ...(phase === undefined ? {} : { phase }),
-    }),
-  )
+  .transform(({ lowerMs, upperMs, scope, reason, phase }): ArchiveRemainingEstimate => ({
+    lowerMs,
+    upperMs,
+    scope,
+    confidence: 'low',
+    reason,
+    ...(phase === undefined ? {} : { phase }),
+  }))
   .optional()
   .catch(undefined);
 

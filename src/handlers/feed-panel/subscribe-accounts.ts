@@ -39,9 +39,7 @@ interface FeedSubscribeSkipped {
  * reaching for `cause` does not compile.
  */
 export type FeedSubscribeOutcome =
-  | FeedSubscribeSuccess
-  | FeedSubscribeFailure
-  | FeedSubscribeSkipped;
+  FeedSubscribeSuccess | FeedSubscribeFailure | FeedSubscribeSkipped;
 
 interface SubscribeAccountsRequest {
   readonly existingId?: Types.ObjectId;

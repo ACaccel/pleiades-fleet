@@ -81,8 +81,7 @@ export interface ArchiveInboxBacklog {
 }
 /** A claimed event is fenced by its claim token; an unclaimable one must still be open. */
 export type ArchiveInboxFence =
-  | { readonly kind: 'claim'; readonly token: string }
-  | { readonly kind: 'unclaimable' };
+  { readonly kind: 'claim'; readonly token: string } | { readonly kind: 'unclaimable' };
 /** Failure bookkeeping stored with a deferred or dead event. */
 export interface ArchiveInboxCounters {
   readonly attempts?: number;

@@ -4,6 +4,7 @@ import GiveScore from '../../../../src/handlers/commands/give_score';
 import { scoreFor } from '../../../../src/handlers/commands/give_score/score';
 import { localizeCommandConfig } from '../../../../src/handlers/commands/command';
 import { buildCommandJsonBody } from '../../../../src/handlers/commands/command-builder';
+import { chatInputBody } from '../../../helpers/command-body';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 import {
   buildChatInputInteraction,
@@ -69,8 +70,8 @@ afterEach(() => vi.useRealTimers());
 describe('/give_score', () => {
   it('registers optional subject and user inputs', () => {
     const { bot } = buildFakeBot();
-    const body = buildCommandJsonBody(
-      localizeCommandConfig(new GiveScore().config, bot.translator),
+    const body = chatInputBody(
+      buildCommandJsonBody(localizeCommandConfig(new GiveScore().config, bot.translator)),
     );
     expect(body.options).toEqual(
       expect.arrayContaining([

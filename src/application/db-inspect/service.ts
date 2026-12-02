@@ -179,8 +179,7 @@ export class DbInspectService {
   private readonly now: () => number;
   private readonly targets = new Map<string, { target: Target; expiresAt: number }>();
   private databases:
-    | { readonly entries: readonly GuildDatabaseEntry[]; readonly expiresAt: number }
-    | undefined;
+    { readonly entries: readonly GuildDatabaseEntry[]; readonly expiresAt: number } | undefined;
 
   public constructor(private readonly deps: DbInspectServiceDeps) {
     this.now = deps.now ?? Date.now;

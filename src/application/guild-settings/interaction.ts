@@ -77,9 +77,7 @@ export interface SettingsPanelHost {
   readonly logger: Logger | undefined;
 }
 export type SettingsSelectInteraction =
-  | StringSelectMenuInteraction
-  | RoleSelectMenuInteraction
-  | ChannelSelectMenuInteraction;
+  StringSelectMenuInteraction | RoleSelectMenuInteraction | ChannelSelectMenuInteraction;
 type ComponentInteraction = ButtonInteraction | SettingsSelectInteraction | ModalSubmitInteraction;
 type SettingsInteraction = ComponentInteraction | ChatInputCommandInteraction;
 type GuildInteraction = SettingsInteraction | AutocompleteInteraction;

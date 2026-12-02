@@ -15,9 +15,7 @@ import { PERMISSION_LABEL_KEYS, missingFeedPermissions } from './permission-requ
 import { FeedPanelError, type FeedPanelActor } from './session';
 
 export type PanelInteraction =
-  | ButtonInteraction
-  | StringSelectMenuInteraction
-  | ModalSubmitInteraction;
+  ButtonInteraction | StringSelectMenuInteraction | ModalSubmitInteraction;
 export type FeedInteraction = PanelInteraction | ChatInputCommandInteraction;
 
 export class FeedPanelNotice extends Error {

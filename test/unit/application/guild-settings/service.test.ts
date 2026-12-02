@@ -397,9 +397,10 @@ describe('GuildSettingsService', () => {
   });
   it('resolves current authority before normal saves instead of trusting the panel actor', async () => {
     const repo = new MemoryRepo();
-    const resolveActor = vi.fn(
-      async (): Promise<GuildSettingsActor> => ({ ...actor, manager: false }),
-    );
+    const resolveActor = vi.fn(async (): Promise<GuildSettingsActor> => ({
+      ...actor,
+      manager: false,
+    }));
     const service = new GuildSettingsService({
       botId,
       capabilities: caps,

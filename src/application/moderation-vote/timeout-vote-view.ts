@@ -27,11 +27,7 @@ const TIMEOUT_VOTE_BUTTON = 'ban_vote';
 
 /** Why a closed `/ban_user` vote applied no punishment, beyond falling short. */
 type TimeoutVoteReason =
-  | 'disabled'
-  | 'expired'
-  | 'target_ineligible'
-  | 'timeout_refused'
-  | 'judgement_failed';
+  'disabled' | 'expired' | 'target_ineligible' | 'timeout_refused' | 'judgement_failed';
 
 /**
  * How a closed vote ended. A pass that punished the target carries the

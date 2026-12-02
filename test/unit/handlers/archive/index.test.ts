@@ -7,6 +7,7 @@ import type { ArchiveControl } from '../../../../src/application/archive/control
 import { createDefaultTranslator } from '../../../../src/core/i18n';
 import { localizeCommandConfig } from '../../../../src/handlers/commands/command';
 import { buildCommandJsonBody } from '../../../../src/handlers/commands/command-builder';
+import { chatInputBody } from '../../../helpers/command-body';
 import {
   buildChatInputInteraction,
   newInteractionSink,
@@ -99,7 +100,9 @@ describe('/archive', () => {
       localesDir: path.resolve(__dirname, '../../../../src/i18n/locales'),
       fallbackLocale: 'en',
     });
-    const body = buildCommandJsonBody(localizeCommandConfig(new Archive().config, translator));
+    const body = chatInputBody(
+      buildCommandJsonBody(localizeCommandConfig(new Archive().config, translator)),
+    );
     expect(body.default_member_permissions ?? null).toBeNull();
     expect(body.options?.map((option) => option.name)).toEqual(['backup', 'status', 'schedule']);
     const scheduleOptions = (

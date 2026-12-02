@@ -8,29 +8,34 @@ import {
 
 import { buildCommandJsonBody } from '../../../src/handlers/commands/command-builder';
 import type { LocalizedCommandConfig } from '../../../src/handlers/commands/command';
+import { chatInputBody } from '../../helpers/command-body';
 
 describe('buildCommandJsonBody', () => {
   it('combines root subcommands with a group and preserves autocomplete', () => {
-    const json = buildCommandJsonBody({
-      name: 'archive',
-      description: 'Archive controls',
-      subcommandGroups: [
-        {
-          name: 'schedule',
-          description: 'Schedule',
-          subcommands: [{ name: 'status', description: 'Status' }],
-        },
-      ],
-      subcommands: [
-        {
-          name: 'apply',
-          description: 'Apply plan',
-          options: {
-            string: [{ name: 'run_id', description: 'Run ID', required: true, autocomplete: true }],
+    const json = chatInputBody(
+      buildCommandJsonBody({
+        name: 'archive',
+        description: 'Archive controls',
+        subcommandGroups: [
+          {
+            name: 'schedule',
+            description: 'Schedule',
+            subcommands: [{ name: 'status', description: 'Status' }],
           },
-        },
-      ],
-    });
+        ],
+        subcommands: [
+          {
+            name: 'apply',
+            description: 'Apply plan',
+            options: {
+              string: [
+                { name: 'run_id', description: 'Run ID', required: true, autocomplete: true },
+              ],
+            },
+          },
+        ],
+      }),
+    );
     expect(json.options).toMatchObject([
       { name: 'schedule', type: ApplicationCommandOptionType.SubcommandGroup },
       {

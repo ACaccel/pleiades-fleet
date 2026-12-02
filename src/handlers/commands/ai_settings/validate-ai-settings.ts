@@ -6,8 +6,7 @@ import type { UserApiDoc } from './provider-choices';
  * corresponding i18n reply key without further branching.
  */
 type AiSettingsCheck =
-  | { ok: true; doc: UserApiDoc }
-  | { ok: false; reason: 'no_doc' | 'no_models' };
+  { ok: true; doc: UserApiDoc } | { ok: false; reason: 'no_doc' | 'no_models' };
 
 export const checkAiSettingsReady = (
   doc: UserApiDoc | undefined,

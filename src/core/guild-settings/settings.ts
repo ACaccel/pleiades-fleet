@@ -388,12 +388,7 @@ export interface GuildSettingsRuntime {
   ): boolean;
 }
 export type GuildSettingsErrorCode =
-  | 'forbidden'
-  | 'expired'
-  | 'invalid'
-  | 'conflict'
-  | 'unavailable'
-  | 'pending';
+  'forbidden' | 'expired' | 'invalid' | 'conflict' | 'unavailable' | 'pending';
 export class GuildSettingsError extends Error {
   constructor(
     public readonly code: GuildSettingsErrorCode,

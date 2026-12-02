@@ -60,9 +60,8 @@ export const buildFakeFeedPlatform = (
   const displayName = options.displayName ?? DEFAULT_DISPLAY_NAME;
   const invalid = options.invalidAccounts ?? new Set<string>();
 
-  const fetchTimeline = vi.fn(
-    async (): Promise<Result<readonly FeedPost[], FeedFailure>> =>
-      options.failWith === undefined ? ok(options.posts ?? []) : err(options.failWith),
+  const fetchTimeline = vi.fn(async (): Promise<Result<readonly FeedPost[], FeedFailure>> =>
+    options.failWith === undefined ? ok(options.posts ?? []) : err(options.failWith),
   );
 
   const platform: FeedPlatform = {

@@ -12,10 +12,7 @@
 import { DomainError, type DomainErrorInit } from './domain-error';
 
 export type ExternalServiceErrorCode =
-  | 'EXTERNAL_SERVICE_FAILURE'
-  | 'TIMEOUT'
-  | 'RATE_LIMITED'
-  | 'INVALID_RESPONSE';
+  'EXTERNAL_SERVICE_FAILURE' | 'TIMEOUT' | 'RATE_LIMITED' | 'INVALID_RESPONSE';
 
 export class ExternalServiceError<
   Code extends string = ExternalServiceErrorCode,

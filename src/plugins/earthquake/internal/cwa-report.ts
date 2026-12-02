@@ -108,23 +108,21 @@ const reportSchema = z
       .optional()
       .catch(undefined),
   })
-  .transform(
-    (raw): CwaReport => ({
-      number: raw.EarthquakeNo,
-      color: raw.ReportColor,
-      content: raw.ReportContent,
-      imageUrl: raw.ReportImageURI,
-      webUrl: raw.Web,
-      originTimeMs: toEpochMs(raw.EarthquakeInfo.OriginTime),
-      magnitude: raw.EarthquakeInfo.EarthquakeMagnitude.MagnitudeValue,
-      depthKm: raw.EarthquakeInfo.FocalDepth,
-      epicenter: raw.EarthquakeInfo.Epicenter.Location,
-      areas: (raw.Intensity?.ShakingArea ?? []).map((area) => ({
-        county: area.CountyName,
-        intensity: area.AreaIntensity,
-      })),
-    }),
-  );
+  .transform((raw): CwaReport => ({
+    number: raw.EarthquakeNo,
+    color: raw.ReportColor,
+    content: raw.ReportContent,
+    imageUrl: raw.ReportImageURI,
+    webUrl: raw.Web,
+    originTimeMs: toEpochMs(raw.EarthquakeInfo.OriginTime),
+    magnitude: raw.EarthquakeInfo.EarthquakeMagnitude.MagnitudeValue,
+    depthKm: raw.EarthquakeInfo.FocalDepth,
+    epicenter: raw.EarthquakeInfo.Epicenter.Location,
+    areas: (raw.Intensity?.ShakingArea ?? []).map((area) => ({
+      county: area.CountyName,
+      intensity: area.AreaIntensity,
+    })),
+  }));
 
 const envelopeSchema = z.object({
   records: z.object({ Earthquake: z.array(z.unknown()) }),
