@@ -14,7 +14,7 @@ describe('DomainError subclasses', () => {
     const cases: Array<[DomainError, string]> = [
       [
         new ConfigurationError({
-          code: 'MISSING_ENV',
+          code: 'INVALID_ENV',
           messageKey: 'errors:configuration.missing_env',
           context: { operation: 'test' },
         }),
@@ -67,7 +67,7 @@ describe('DomainError subclasses', () => {
       context: { operation: 'test' },
     });
     const configError = new ConfigurationError({
-      code: 'MISSING_ENV',
+      code: 'INVALID_ENV',
       messageKey: 'errors:configuration.missing_env',
       context: { operation: 'test' },
     });

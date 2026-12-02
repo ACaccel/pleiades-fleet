@@ -28,8 +28,8 @@ const MAX_ANCESTOR_DEPTH = 8;
  * its forum / text channel, whose own `parentId` is the category).
  *
  * Without `lookup` — or when an ancestor is absent from it — the walk stops,
- * degrading to the immediate parent only (the prior one-level behaviour), so
- * extending a caller is strictly additive and never under-resolves below today.
+ * degrading to the immediate parent only, so a caller without `lookup` still
+ * gets the one level it can resolve.
  */
 export const ancestorChannelIdsOf = (
   channel: Channel | null | undefined,

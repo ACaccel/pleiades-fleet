@@ -110,4 +110,4 @@ Discord 會在十分鐘內出現 10,000 次無效請求（401、403、429）後�
 
 在提高 `archive_runtime.concurrency` 之前，請先查看 `Archive pipeline performance`：如果 `scheduler.queued` 持續增加，而管線仍有餘裕，增加讀取者會有幫助；如果 `globalWaitMs` 持續增加，則表示瓶頸在 Discord 的限制。
 
-啟動替代的 msg-archive 之前，請先停止舊的；只要前一個擁有者可能仍在執行，啟動時就會拒絕接手。請不要刪除它的 lease。
+啟動替代的 msg-archive 之前，請先停止舊的；只要前一個擁有者可能仍在執行，啟動時就會拒絕接手。請不要刪除它的 lease。主機重新開機後，或舊的 process ID 已屬於其他程序時，舊擁有者會視為已停止。

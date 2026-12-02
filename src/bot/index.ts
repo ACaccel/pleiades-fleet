@@ -356,8 +356,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
    * it under `TOKENS.ModelCatalog` through `ctx.registerInstance`,
    * and bots that do not register the plugin see `undefined`. The
    * `/ai settings` handler reaches the live model list through this
-   * getter so the prior `listProviderModels` module-global is no
-   * longer needed.
+   * getter.
    */
   public get modelCatalog(): ModelCatalog | undefined {
     return this.container.tryResolve<ModelCatalog>(TOKENS.ModelCatalog);
@@ -830,9 +829,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   /**
    * Open (or reuse) the per-guild MongoDB connection and populate
    * `guildInfo[g].repos`. Delegates to the {@link GuildDbConnector}
-   * collaborator. Re-throws on failure so existing callers
-   * (`connectGuildDB`, the {@link BaseBotGuildOnboardingPort}) keep
-   * their prior control-flow semantics.
+   * collaborator. Re-throws on failure so callers (`connectGuildDB`,
+   * the {@link BaseBotGuildOnboardingPort}) see the failure.
    */
   public connectOneGuild = async (guildId: string): Promise<void> => {
     const slot = this.#guildInfo.get(guildId);

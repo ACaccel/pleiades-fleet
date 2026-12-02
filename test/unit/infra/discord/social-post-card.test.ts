@@ -11,10 +11,7 @@ import { ComponentType } from 'discord.js';
 import type { Translator } from '../../../../src/core/i18n';
 import type { PostClip, SocialPost } from '../../../../src/infra/link-preview';
 import { echoTranslator } from '../../../fixtures/runtime';
-import {
-  buildPostContainer,
-  pickVideoVariants,
-} from '../../../../src/plugins/social-link-preview/internal/render-post';
+import { buildPostContainer, pickVideoVariants } from '../../../../src/infra/discord/social-post';
 
 /** Echoes the key's last segment and its params, so assertions see both. */
 const translator: Translator = {

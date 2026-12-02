@@ -70,6 +70,8 @@ taken before the upgrade.
 - **Owner-only files.** Data and log files are created `0700`/`0600`. Once after
   deploying, run `chmod -R go-rwx` on `PLEIADES_DATA_DIR` and `LOG_DIR` as the service
   user; a log reader running as another user needs the service group.
+- **Archive ownership.** msg-archive now recognizes its previous owner as stopped after
+  a host reboot or when the old process ID was reused, instead of refusing to start.
 - **Link previews** check resolved addresses on every fetch hop; a host resolving to a
   private address now fails.
 - **AI temperature.** Claude models no longer apply the member's temperature (the

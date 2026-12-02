@@ -142,7 +142,7 @@ export const closeActivity = async (
   activityId: string,
   now: number = Date.now(),
 ): Promise<boolean> => {
-  new JobManager(deps.jobMap).cancel(activityCloseJobKey(activityId));
+  new JobManager(deps.jobMap, deps.logger).cancel(activityCloseJobKey(activityId));
   const repos = deps.registry.getRepos(guildId);
   if (!repos) return false;
   const finished = await repos.activity.finish(activityId, ['open'], 'closed', purgeAt(now));
@@ -171,7 +171,7 @@ export const cancelActivity = async (
     purgeAt(now),
   );
   if (!finished.ok) throw finished.error;
-  const jobs = new JobManager(deps.jobMap);
+  const jobs = new JobManager(deps.jobMap, deps.logger);
   jobs.cancel(activityCloseJobKey(activityId));
   jobs.cancel(activityStartJobKey(activityId));
   await settleAnnouncement(deps, guildId, activityId);

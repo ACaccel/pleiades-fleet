@@ -24,7 +24,6 @@ export {
 /** The durable Gateway inbox: admission, claims, outcomes and dead letters. */
 export interface ArchiveInboxRepo {
   enqueue(entry: ArchiveInboxDraft): Promise<void>;
-  claimInbox(token: string, now: number, leaseMs: number): Promise<ArchiveInboxEntry | undefined>;
   claimInboxBatch(
     token: string,
     now: number,
@@ -124,13 +123,6 @@ export class MongoArchiveInboxRepo implements ArchiveInboxRepo {
       { upsert: true },
     ).exec();
     this.invalidateInboxProbe();
-  }
-  public async claimInbox(
-    token: string,
-    now: number,
-    leaseMs: number,
-  ): Promise<ArchiveInboxEntry | undefined> {
-    return (await this.claimInboxBatch(token, now, leaseMs, 1))[0];
   }
   /** Claims retain each event's lease and order; a losing consumer cannot acknowledge another token. */
   public async claimInboxBatch(

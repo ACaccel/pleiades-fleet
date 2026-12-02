@@ -52,7 +52,7 @@ describe('Result', () => {
       err(a),
       () =>
         new ConfigurationError({
-          code: 'MISSING_ENV',
+          code: 'INVALID_ENV',
           messageKey: 'errors:configuration.missing_env',
           context: { operation: 'test' },
         }),

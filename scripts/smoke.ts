@@ -15,7 +15,9 @@
  * Usage: `npm run smoke -- --bot <name>` (default nijika; `-b` short form);
  * `SMOKE_TIMEOUT_MS` overrides the step timeout.
  */
+import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
+import { parseEnv } from 'node:util';
 import { Client, GatewayIntentBits } from 'discord.js';
 import mongoose from 'mongoose';
 
@@ -72,11 +74,14 @@ const withTimeout = async <T>(label: string, ms: number, work: () => Promise<T>)
 
 const loadBotEnv = (botName: string): Env => {
   const envPath = path.resolve(process.cwd(), 'src', 'bot', botName, '.env');
-  // `requireDb: false` — we want to surface a missing MONGO_URI as a
-  // skipped step, not a load-time failure. The DB step decides per-bot
-  // whether the URI is actually required (Konata/Tomori run without
-  // Mongo today; Nijika and Msg-archive need it).
-  return loadEnv({ envFile: envPath, requireDb: false, exitOnFailure: false });
+  // `requireDb: false` — a missing MONGO_URI is a skipped step, not a
+  // load-time failure: gopher runs without MongoDB, every other bot
+  // needs it.
+  return loadEnv({
+    requireDb: false,
+    exitOnFailure: false,
+    source: parseEnv(readFileSync(envPath, 'utf8')),
+  });
 };
 
 const pingMongo = async (env: Env, timeoutMs: number): Promise<'ok' | 'skipped'> => {

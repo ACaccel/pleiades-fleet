@@ -1,6 +1,7 @@
 /**
- * Logger built directly from `process.env` (`LOG_LEVEL`, `NODE_ENV`,
- * `LOG_DIR`, `LOG_RETENTION_DAYS`) for the window before `loadEnv()` runs.
+ * Logger built from the raw environment (`LOG_LEVEL`, `NODE_ENV`, `LOG_DIR`,
+ * `LOG_RETENTION_DAYS`, read through `processEnvironment`) for the window
+ * before `loadEnv()` runs.
  *
  * `BaseBot.run()` uses it as the lazy IoC Logger factory, which needs a
  * Logger before a typed `Env` exists. It validates the level, pretty-prints
@@ -10,6 +11,7 @@
  */
 import { createFileSink, createLogger, type Logger, type LogLevel } from '../logger';
 import { DEFAULT_LOG_RETENTION_DAYS, parseLogRetentionDays } from '../logger/log-retention';
+import { processEnvironment } from './env';
 
 const VALID_LEVELS = new Set<LogLevel>([
   'trace',
@@ -48,9 +50,8 @@ interface BootstrapLoggerOptions {
 }
 
 /**
- * Build a root {@link Logger} from `process.env.LOG_LEVEL` /
- * `process.env.NODE_ENV` / `process.env.LOG_DIR` /
- * `process.env.LOG_RETENTION_DAYS`. Pretty-print is
+ * Build a root {@link Logger} from `LOG_LEVEL`, `NODE_ENV`, `LOG_DIR` and
+ * `LOG_RETENTION_DAYS`. Pretty-print is
  * enabled outside production. The file-router sink is enabled whenever
  * `LOG_DIR` resolves to a non-empty string (default `'logs'`) — unless
  * the caller passes `{ fileRouter: false }` (or `LOG_DIR=''`) to force
@@ -61,16 +62,25 @@ export const createBootstrapLogger = (
   base?: Readonly<Record<string, unknown>>,
   options?: BootstrapLoggerOptions,
 ): Logger => {
-  const level = parseLevel(process.env.LOG_LEVEL);
-  const nodeEnv = process.env.NODE_ENV ?? 'development';
-  const fileRootDir = process.env.LOG_DIR ?? 'logs';
-  const retentionDays = parseRetentionDays(process.env.LOG_RETENTION_DAYS);
+  const source = processEnvironment();
+  const level = parseLevel(source.LOG_LEVEL);
+  const nodeEnv = source.NODE_ENV ?? 'development';
+  const fileRootDir = source.LOG_DIR ?? 'logs';
+  const retentionDays = parseRetentionDays(source.LOG_RETENTION_DAYS);
   const fileRouterEnabled = options?.fileRouter ?? true;
   // `silent` short-circuits every sink inside `createLogger`, so
   // building a file sink that pino will never write to is a wasted fd.
+  const botId = base?.['bot'];
   const extraStreams =
     fileRouterEnabled && fileRootDir.length > 0 && level !== 'silent'
-      ? [createFileSink({ rootDir: fileRootDir, level, retentionDays })]
+      ? [
+          createFileSink({
+            rootDir: fileRootDir,
+            botId: typeof botId === 'string' ? botId : '',
+            level,
+            retentionDays,
+          }),
+        ]
       : [];
   return createLogger({
     level,

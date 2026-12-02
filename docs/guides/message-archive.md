@@ -155,4 +155,6 @@ growing `scheduler.queued` with room in the pipeline means more readers help, wh
 growing `globalWaitMs` means Discord's limit is the bottleneck.
 
 Stop the old msg-archive before starting a replacement; startup refuses to take
-over while the previous owner may still be running. Do not delete its lease.
+over while the previous owner may still be running. Do not delete its lease. After a
+host reboot, or once the old process ID belongs to another process, the old owner
+counts as stopped.

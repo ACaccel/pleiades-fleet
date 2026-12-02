@@ -221,7 +221,7 @@ export const scheduleGiveaway = async (
 
   const deleteResult = await repos.giveaway.deleteByMessageId(message_id);
   if (!deleteResult.ok) throw deleteResult.error;
-  new JobManager(deps.jobMap).cancel(giveawayJobKey(message_id));
+  new JobManager(deps.jobMap, deps.logger).cancel(giveawayJobKey(message_id));
   return { status: 'completed' };
 };
 
@@ -248,7 +248,7 @@ export const deleteGiveaway = async (
   if (!giveaway) return { status: 'giveaway_not_found' };
   if (!canCancel(giveaway.prize_owner_id)) return { status: 'forbidden' };
 
-  new JobManager(deps.jobMap).cancel(giveawayJobKey(message_id));
+  new JobManager(deps.jobMap, deps.logger).cancel(giveawayJobKey(message_id));
   const deleteResult = await repos.giveaway.deleteByMessageId(message_id);
   if (!deleteResult.ok) throw deleteResult.error;
   await markAnnouncementCancelled(deps, guild, giveaway);

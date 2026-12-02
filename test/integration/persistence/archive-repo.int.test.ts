@@ -617,9 +617,17 @@ describe('Mongo archive durability', () => {
       await inboxRepo.enqueue(event);
       await inboxRepo.enqueue(event);
       // A claim is not a failure: only reported failures count as attempts.
-      expect((await inboxRepo.claimInbox('first', 10, 100))?.attempts).toBe(0);
-      expect(await inboxRepo.claimInbox('second', 50, 100)).toBeUndefined();
-      expect((await inboxRepo.claimInbox('second', 110, 100))?.attempts).toBe(0);
+      expect(
+        (await inboxRepo.claimInboxBatch('first', 10, 100, 1).then((claimed) => claimed[0]))
+          ?.attempts,
+      ).toBe(0);
+      expect(
+        await inboxRepo.claimInboxBatch('second', 50, 100, 1).then((claimed) => claimed[0]),
+      ).toBeUndefined();
+      expect(
+        (await inboxRepo.claimInboxBatch('second', 110, 100, 1).then((claimed) => claimed[0]))
+          ?.attempts,
+      ).toBe(0);
       await expect(inboxRepo.ackInbox('e1', 'first')).rejects.toThrow('claim lost');
       await inboxRepo.ackInbox('e1', 'second');
       expect(await conn.models.ArchiveInbox.countDocuments()).toBe(0);
@@ -631,12 +639,20 @@ describe('Mongo archive durability', () => {
       const inboxRepo = new MongoArchiveInboxRepo(conn, 'msg-archive');
       await inboxRepo.enqueue(reactionEvent('denied', 1));
       await inboxRepo.enqueue(reactionEvent('later', 2));
-      expect((await inboxRepo.claimInbox('a', 10, 100))?.eventId).toBe('denied');
+      expect(
+        (await inboxRepo.claimInboxBatch('a', 10, 100, 1).then((claimed) => claimed[0]))?.eventId,
+      ).toBe('denied');
       await inboxRepo.deferInbox('denied', 'a', 'source-denied', 1000);
-      expect((await inboxRepo.claimInbox('b', 20, 100))?.eventId).toBe('later');
+      expect(
+        (await inboxRepo.claimInboxBatch('b', 20, 100, 1).then((claimed) => claimed[0]))?.eventId,
+      ).toBe('later');
       await inboxRepo.ackInbox('later', 'b');
-      expect(await inboxRepo.claimInbox('c', 999, 100)).toBeUndefined();
-      expect((await inboxRepo.claimInbox('c', 1000, 100))?.eventId).toBe('denied');
+      expect(
+        await inboxRepo.claimInboxBatch('c', 999, 100, 1).then((claimed) => claimed[0]),
+      ).toBeUndefined();
+      expect(
+        (await inboxRepo.claimInboxBatch('c', 1000, 100, 1).then((claimed) => claimed[0]))?.eventId,
+      ).toBe('denied');
     });
   });
   it('records failure counters and claim streaks under the claim fence', async () => {
@@ -645,7 +661,9 @@ describe('Mongo archive durability', () => {
       const inboxRepo = new MongoArchiveInboxRepo(conn, 'msg-archive');
       const stored = () => conn.models.ArchiveInbox.findOne({ eventId: 'poison' }).lean();
       await inboxRepo.enqueue(reactionEvent('poison', 1));
-      expect((await inboxRepo.claimInbox('a', 10, 100))?.claims).toBe(1);
+      expect(
+        (await inboxRepo.claimInboxBatch('a', 10, 100, 1).then((claimed) => claimed[0]))?.claims,
+      ).toBe(1);
       await expect(inboxRepo.deferInbox('poison', 'stale', 'transient', 20)).rejects.toThrow(
         'claim lost',
       );
@@ -661,8 +679,12 @@ describe('Mongo archive durability', () => {
         claims: 0,
       });
       // A claim that expires without an outcome extends the streak; a release ends it.
-      expect((await inboxRepo.claimInbox('b', 20, 100))?.claims).toBe(1);
-      expect((await inboxRepo.claimInbox('c', 200, 100))?.claims).toBe(2);
+      expect(
+        (await inboxRepo.claimInboxBatch('b', 20, 100, 1).then((claimed) => claimed[0]))?.claims,
+      ).toBe(1);
+      expect(
+        (await inboxRepo.claimInboxBatch('c', 200, 100, 1).then((claimed) => claimed[0]))?.claims,
+      ).toBe(2);
       await inboxRepo.releaseInbox('poison', 'c');
       expect(await stored()).toMatchObject({ state: 'pending', claims: 0, attempts: 3 });
     });
@@ -673,7 +695,9 @@ describe('Mongo archive durability', () => {
       const inboxRepo = new MongoArchiveInboxRepo(conn, 'msg-archive');
       await inboxRepo.enqueue(reactionEvent('poison', 1));
       await inboxRepo.enqueue(reactionEvent('later', 2));
-      expect((await inboxRepo.claimInbox('b', 20, 100))?.eventId).toBe('poison');
+      expect(
+        (await inboxRepo.claimInboxBatch('b', 20, 100, 1).then((claimed) => claimed[0]))?.eventId,
+      ).toBe('poison');
       await expect(
         inboxRepo.deadLetterInbox('poison', { kind: 'claim', token: 'a' }, 'stale token', 30),
       ).rejects.toThrow('claim lost');
@@ -690,31 +714,46 @@ describe('Mongo archive durability', () => {
       expect(dead).toMatchObject({ state: 'dead', attempts: 11, deadAt: new Date(30) });
       expect(dead).not.toHaveProperty('claimToken');
       expect(dead).not.toHaveProperty('nextAttemptAt');
-      expect((await inboxRepo.claimInbox('c', 40, 100))?.eventId).toBe('later');
+      expect(
+        (await inboxRepo.claimInboxBatch('c', 40, 100, 1).then((claimed) => claimed[0]))?.eventId,
+      ).toBe('later');
       await inboxRepo.ackInbox('later', 'c');
       // Only the dead event remains. Its missing retry time must not defeat the
       // short empty-inbox cache, so a second poll within it issues no query.
       const find = vi.spyOn(conn.models.ArchiveInbox.collection, 'find');
       const now = Date.now();
-      expect(await inboxRepo.claimInbox('d', now, 100)).toBeUndefined();
-      expect(await inboxRepo.claimInbox('d', now + 1, 100)).toBeUndefined();
+      expect(
+        await inboxRepo.claimInboxBatch('d', now, 100, 1).then((claimed) => claimed[0]),
+      ).toBeUndefined();
+      expect(
+        await inboxRepo.claimInboxBatch('d', now + 1, 100, 1).then((claimed) => claimed[0]),
+      ).toBeUndefined();
       expect(find).toHaveBeenCalledTimes(1);
       find.mockRestore();
       await inboxRepo.enqueue(reactionEvent('next', 3));
-      expect((await inboxRepo.claimInbox('d', now + 2, 100))?.eventId).toBe('next');
+      expect(
+        (await inboxRepo.claimInboxBatch('d', now + 2, 100, 1).then((claimed) => claimed[0]))
+          ?.eventId,
+      ).toBe('next');
     });
   });
   it('queries an empty inbox again once the empty-claim cache window ends', async () => {
     await withFreshConnection(async (connection) => {
       const { conn, inboxRepo } = await openRepo(connection);
       const find = vi.spyOn(conn.models.ArchiveInbox.collection, 'find');
-      expect(await inboxRepo.claimInbox('a', 1_000, 100)).toBeUndefined();
       expect(
-        await inboxRepo.claimInbox('a', 1_000 + ARCHIVE_INBOX_EMPTY_CLAIM_CACHE_MS - 1, 100),
+        await inboxRepo.claimInboxBatch('a', 1_000, 100, 1).then((claimed) => claimed[0]),
+      ).toBeUndefined();
+      expect(
+        await inboxRepo
+          .claimInboxBatch('a', 1_000 + ARCHIVE_INBOX_EMPTY_CLAIM_CACHE_MS - 1, 100, 1)
+          .then((claimed) => claimed[0]),
       ).toBeUndefined();
       expect(find).toHaveBeenCalledTimes(1);
       expect(
-        await inboxRepo.claimInbox('a', 1_000 + ARCHIVE_INBOX_EMPTY_CLAIM_CACHE_MS, 100),
+        await inboxRepo
+          .claimInboxBatch('a', 1_000 + ARCHIVE_INBOX_EMPTY_CLAIM_CACHE_MS, 100, 1)
+          .then((claimed) => claimed[0]),
       ).toBeUndefined();
       expect(find).toHaveBeenCalledTimes(2);
       find.mockRestore();
@@ -724,7 +763,9 @@ describe('Mongo archive durability', () => {
     await withFreshConnection(async (connection) => {
       const conn = await new StaticConnectionManager(connection).getConnection(guildId);
       const inboxRepo = new MongoArchiveInboxRepo(conn, 'msg-archive', { emptyClaimCacheMs: 0 });
-      expect(await inboxRepo.claimInbox('a', 1_000, 100)).toBeUndefined();
+      expect(
+        await inboxRepo.claimInboxBatch('a', 1_000, 100, 1).then((claimed) => claimed[0]),
+      ).toBeUndefined();
       // A write that bypasses the repository is visible to the next claim at the
       // same instant; with the default cache that claim would still return nothing.
       await conn.models.ArchiveInbox.collection.insertOne({
@@ -732,7 +773,10 @@ describe('Mongo archive durability', () => {
         state: 'pending',
         attempts: 0,
       });
-      expect((await inboxRepo.claimInbox('a', 1_000, 100))?.eventId).toBe('direct');
+      expect(
+        (await inboxRepo.claimInboxBatch('a', 1_000, 100, 1).then((claimed) => claimed[0]))
+          ?.eventId,
+      ).toBe('direct');
     });
   });
   it('expires dead letters after 30 days through a TTL index', async () => {
@@ -764,12 +808,17 @@ describe('Mongo archive durability', () => {
         ['valid'],
       );
       await inboxRepo.ackInbox('valid', 'a');
-      const error = await inboxRepo.claimInbox('b', 10, 100).catch((caught: unknown) => caught);
+      const error = await inboxRepo
+        .claimInboxBatch('b', 10, 100, 1)
+        .then((claimed) => claimed[0])
+        .catch((caught: unknown) => caught);
       expect(error).toBeInstanceOf(ArchiveInboxInvalidError);
       expect((error as ArchiveInboxInvalidError).eventId).toBe('broken');
       expect(isArchiveInboxUnclaimable(error)).toBe(true);
       await inboxRepo.deadLetterInbox('broken', { kind: 'unclaimable' }, 'invalid', 10);
-      expect(await inboxRepo.claimInbox('b', 10, 100)).toBeUndefined();
+      expect(
+        await inboxRepo.claimInboxBatch('b', 10, 100, 1).then((claimed) => claimed[0]),
+      ).toBeUndefined();
     });
   });
 
@@ -810,13 +859,18 @@ describe('Mongo archive durability', () => {
       await inboxRepo.enqueue(reactionEvent('small', 2));
       limits.pipelineBytes = 2048;
       try {
-        const error = await inboxRepo.claimInbox('a', 10, 100).catch((caught: unknown) => caught);
+        const error = await inboxRepo
+          .claimInboxBatch('a', 10, 100, 1)
+          .then((claimed) => claimed[0])
+          .catch((caught: unknown) => caught);
         expect(error).toBeInstanceOf(ArchiveInboxOversizedError);
         expect(error).toBeInstanceOf(ArchiveLimitExceededError);
         expect(error).not.toBeInstanceOf(RangeError);
         expect((error as ArchiveInboxOversizedError).eventId).toBe('huge');
         await inboxRepo.deadLetterInbox('huge', { kind: 'unclaimable' }, 'oversized', 10);
-        expect((await inboxRepo.claimInbox('a', 10, 100))?.eventId).toBe('small');
+        expect(
+          (await inboxRepo.claimInboxBatch('a', 10, 100, 1).then((claimed) => claimed[0]))?.eventId,
+        ).toBe('small');
         await expect(
           inboxRepo.deadLetterInbox('huge', { kind: 'unclaimable' }, 'again', 11),
         ).rejects.toThrow('claim lost');

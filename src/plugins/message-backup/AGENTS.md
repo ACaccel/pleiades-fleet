@@ -8,8 +8,8 @@ domain contracts: `src/core/archive/`; control and panels: `src/application/arch
 
 - msg-archive is the only writer. `buildArchiveWriterRepos` refuses a connection
   without msg-archive ownership; other bots get read-only repositories only.
-- Startup refuses takeover until the previous owner is proven stopped; never delete
-  an active lease.
+- Takeover waits until the previous owner is proven stopped (its owner ID pins the boot
+  and process start, so a reboot or a reused PID counts); never delete an active lease.
 - `/archive` handlers enqueue jobs and read status through the control service and
   never write archive data. The worker may edit only a backup's own panel and must
   leave an open gap-details page alone; worker and handler edits of one message

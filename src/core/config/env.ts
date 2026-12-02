@@ -251,13 +251,6 @@ export class EnvLoadError extends Error {
 }
 
 interface LoadEnvOptions {
-  /**
-   * Path to a `.env` file to load before parsing. Resolved relative to
-   * `process.cwd()` if not absolute. Omit to read only `process.env`.
-   * If the path is provided but the file cannot be read, this is a
-   * configuration error and triggers fail-fast.
-   */
-  envFile?: string;
   /** Require MONGO_URI to be present and valid. Defaults to true. */
   requireDb?: boolean;
   /** When true (default), validation failure exits the process. */
@@ -273,25 +266,7 @@ interface LoadEnvOptions {
  * @returns a frozen {@link Env} containing only the typed, known keys.
  */
 export const loadEnv = (options: LoadEnvOptions = {}): Env => {
-  const { envFile, requireDb = true, exitOnFailure = true, source } = options;
-
-  if (envFile && !source) {
-    const resolved = path.isAbsolute(envFile) ? envFile : path.resolve(process.cwd(), envFile);
-    try {
-      process.loadEnvFile(resolved);
-    } catch (error: unknown) {
-      return handleFailure(
-        [
-          {
-            code: 'custom',
-            path: ['envFile'],
-            message: `Failed to load env file at ${resolved}: ${(error as Error).message}`,
-          },
-        ],
-        exitOnFailure,
-      );
-    }
-  }
+  const { requireDb = true, exitOnFailure = true, source } = options;
 
   const schema = envSchema.superRefine((value, ctx) => {
     if (requireDb && value.MONGO_URI === undefined) {
@@ -396,6 +371,14 @@ const handleFailure = (issues: readonly z.core.$ZodIssue[], exitOnFailure: boole
   }
   throw error;
 };
+
+/**
+ * The process environment for the readers that run before or without
+ * {@link loadEnv}: the bootstrap logger and the deployment path helpers. They
+ * parse leniently and leave validation to `loadEnv`; nothing else reads the
+ * environment directly.
+ */
+export const processEnvironment = (): NodeJS.ProcessEnv => process.env;
 
 /**
  * Pino numeric level mapping. We emit numeric levels here so the

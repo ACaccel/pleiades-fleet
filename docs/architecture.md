@@ -162,7 +162,8 @@ data. Invariants: [`src/plugins/message-backup/AGENTS.md`](../src/plugins/messag
 - `ConfigurationError` marks a deployment fault: fail fast at startup, or log and
   answer with a trace ID when a feature finds it only at use.
 - Pino logs carry bot and guild context; file logs are JSON Lines under `LOG_DIR`,
-  pruned after `LOG_RETENTION_DAYS`.
+  one file per guild and local day (routed from pino's write metadata, not by
+  re-parsing records), closed at midnight and pruned after `LOG_RETENTION_DAYS`.
 - User-facing text comes from aligned `en` and `zh-TW`
   [catalogs](../src/i18n/locales/); a test rejects CJK literals in source.
   Guild-scoped output renders in the guild's language; private panels follow the

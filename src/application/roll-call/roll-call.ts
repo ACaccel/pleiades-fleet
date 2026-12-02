@@ -175,7 +175,7 @@ export const closeRollCall = async (
   messageId: string,
   now: number = Date.now(),
 ): Promise<boolean> => {
-  new JobManager(deps.jobMap).cancel(rollCallJobKey(messageId));
+  new JobManager(deps.jobMap, deps.logger).cancel(rollCallJobKey(messageId));
   const repos = deps.registry.getRepos(guildId);
   const guild = deps.client.guilds.cache.get(guildId);
   if (!repos || !guild) return false;

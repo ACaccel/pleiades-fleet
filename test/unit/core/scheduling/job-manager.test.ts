@@ -30,7 +30,7 @@ describe('JobManager', () => {
       timeZone: guildId === 'a' ? zone : 'UTC',
     }));
     scheduleJobMock.mockImplementation(() => fakeJob());
-    const manager = new JobManager(new Map());
+    const manager = new JobManager(new Map(), silentLogger());
     const observed: string[] = [];
     scope.run('a', () =>
       manager.schedule('a', new Date(), () => {
@@ -53,7 +53,7 @@ describe('JobManager', () => {
     const job = fakeJob();
     scheduleJobMock.mockReturnValue(job);
     const jobs = new Map<string, Job>();
-    const manager = new JobManager(jobs);
+    const manager = new JobManager(jobs, silentLogger());
     const date = new Date('2030-01-01T00:00:00Z');
     const callback = () => undefined;
 
@@ -70,7 +70,7 @@ describe('JobManager', () => {
     const job = fakeJob();
     scheduleJobMock.mockReturnValue(job);
     const jobs = new Map<string, Job>();
-    const manager = new JobManager(jobs);
+    const manager = new JobManager(jobs, silentLogger());
     const callback = () => undefined;
 
     const result = manager.scheduleRecurring('llm-chat:refresh', '0 4 * * 1', callback);
@@ -84,7 +84,7 @@ describe('JobManager', () => {
     const first = fakeJob();
     const second = fakeJob();
     const jobs = new Map<string, Job>();
-    const manager = new JobManager(jobs);
+    const manager = new JobManager(jobs, silentLogger());
 
     scheduleJobMock.mockReturnValueOnce(first);
     manager.scheduleRecurring('k', '0 4 * * 1', () => undefined);
@@ -98,7 +98,7 @@ describe('JobManager', () => {
     const first = fakeJob();
     const second = fakeJob();
     const jobs = new Map<string, Job>();
-    const manager = new JobManager(jobs);
+    const manager = new JobManager(jobs, silentLogger());
 
     scheduleJobMock.mockReturnValueOnce(first);
     manager.schedule('k', new Date(), () => undefined);
@@ -111,7 +111,7 @@ describe('JobManager', () => {
   it('cancels a stored job, removes it and reports success', () => {
     const job = fakeJob();
     const jobs = new Map<string, Job>([['k', job]]);
-    const manager = new JobManager(jobs);
+    const manager = new JobManager(jobs, silentLogger());
 
     const cancelled = manager.cancel('k');
 
@@ -121,7 +121,7 @@ describe('JobManager', () => {
   });
 
   it('returns false when cancelling an unknown key', () => {
-    const manager = new JobManager(new Map<string, Job>());
+    const manager = new JobManager(new Map<string, Job>(), silentLogger());
 
     expect(manager.cancel('missing')).toBe(false);
   });
@@ -129,7 +129,7 @@ describe('JobManager', () => {
   it('exposes get / has for stored jobs', () => {
     const job = fakeJob();
     const jobs = new Map<string, Job>([['k', job]]);
-    const manager = new JobManager(jobs);
+    const manager = new JobManager(jobs, silentLogger());
 
     expect(manager.get('k')).toBe(job);
     expect(manager.has('k')).toBe(true);

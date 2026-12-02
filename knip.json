@@ -2,8 +2,8 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "scripts/*.ts",
-    "src/register.ts",
-    "src/bot/*/index.ts",
+    "src/register.ts!",
+    "src/bot/*/index.ts!",
     "tools/archive-benchmark/cpu.ts",
     "tools/archive-benchmark/cpu-persistence.ts",
     "tools/archive-benchmark/rest.ts",
@@ -12,9 +12,13 @@
     "tools/archive-benchmark/stats.ts",
     "tools/archive-benchmark/worker.ts",
     "tools/archive-benchmark/reobserve.ts",
-    "tools/archive-benchmark/storage.ts"
+    "tools/archive-benchmark/storage.ts",
+    "src/bot/bot-files.ts!",
+    "src/infra/graphics/canvas-font.ts!",
+    "src/infra/graphics/canvas-emoji.ts!",
+    "bin/start.cjs!"
   ],
-  "project": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", "tools/**/*.ts"],
+  "project": ["src/**/*.ts!", "bin/**/*.cjs!", "scripts/**/*.ts", "test/**/*.ts", "tools/**/*.ts"],
   "vitest": {
     "config": ["vitest.config.ts", "vitest.projects.ts"],
     "entry": ["test/**/*.test.ts", "test/**/setup.ts"]
@@ -30,16 +34,13 @@
   },
   "ignoreDependencies": ["audit-ci"],
   "ignore": [
-    "src/persistence/index.ts",
     "src/persistence/repositories/index.ts",
     "src/persistence/schemas/index.ts",
-    "src/core/index.ts",
     "src/core/i18n/index.ts",
     "src/core/errors/index.ts",
     "src/core/ioc/index.ts",
     "src/core/result/index.ts",
     "src/infra/llm/index.ts",
-    "src/infra/social-feed/index.ts",
     "src/handlers/*/index.ts"
   ],
   "rules": {

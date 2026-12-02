@@ -1,5 +1,6 @@
 import { hostname } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ARCHIVE_PROCESS_ID } from '../../../src/infra/archive/owner';
 import type { GuildConnection } from '../../../src/persistence/connection';
 import { releaseTerminatedArchiveOwner } from '../../../src/plugins/message-backup/runtime/owner-recovery';
 
@@ -47,6 +48,14 @@ describe('archive owner recovery', () => {
     expect(await remote.release()).toBe(false);
     expect(kill).toHaveBeenCalledTimes(1);
     expect(remote.deleteOne).not.toHaveBeenCalled();
+  });
+  it('releases a lease written before a host reboot although its pid is alive again', async () => {
+    vi.spyOn(process, 'kill').mockReturnValue(true);
+    const [host] = ARCHIVE_PROCESS_ID.split(':');
+    const ownerId = `${host}:12345:not-this-boot:1:old`;
+    const { release, deleteOne } = fixture(ownerId);
+    expect(await release()).toBe(true);
+    expect(deleteOne).toHaveBeenCalledWith('lease', ownerId);
   });
   it('retains ownership if the dead process still has a server operation', async () => {
     vi.spyOn(process, 'kill').mockImplementation(() => {

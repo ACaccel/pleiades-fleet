@@ -85,9 +85,8 @@ export class GuildDbConnector {
   /**
    * @param container - the bot's IoC container; resolved per call so
    *   a future hot-swap of `TOKENS.ReposFactory` is observable.
-   * @param mongoURI - the bot's Mongo base URI; `undefined` or empty
-   *   means the bot was built without a database — `connectAll`
-   *   short-circuits, mirroring the prior BaseBot behaviour.
+   * @param mongoURI - the bot's Mongo base URI; `undefined` means the
+   *   bot was built without a database and `connectAll` short-circuits.
    * @param logger - structured logger for ops visibility. The injected
    *   logger already carries `{ bot: <clientId> }` in its base bindings,
    *   so every line stays grep-able by bot without an explicit param.
@@ -113,14 +112,13 @@ export class GuildDbConnector {
     attachRepos: AttachReposFn,
   ): Promise<void> {
     logSystem(this.logger, ops.guildDb.poolStart());
-    if (this.mongoURI === undefined || this.mongoURI.length === 0) {
+    if (this.mongoURI === undefined) {
       logSystem(this.logger, ops.guildDb.uriMissing());
       return;
     }
     // Promise.all with per-slot try/catch (rather than allSettled +
-    // post-hoc inspection) preserves the prior BaseBot ordering:
-    // per-guild success log line interleaves with per-guild
-    // connect output, which ops grep against.
+    // post-hoc inspection) logs each guild's success as it connects,
+    // beside that guild's connect output, which ops grep against.
     await Promise.all(
       Array.from(guildInfo.entries()).map(async ([guildId, slot]) => {
         try {
@@ -145,11 +143,11 @@ export class GuildDbConnector {
    * Mongo URI configured. Callers (BaseBot) decide how to publish the
    * result; the connector itself is stateless.
    *
-   * Re-throws the normalised `Error` after logging so callers keep
-   * the prior control-flow semantics.
+   * Re-throws the normalised `Error` after logging so callers see the
+   * failure.
    */
   public async connectOne(guildId: string): Promise<Repos | undefined> {
-    if (this.mongoURI === undefined || this.mongoURI.length === 0) {
+    if (this.mongoURI === undefined) {
       return undefined;
     }
     const branded = asGuildId(guildId);

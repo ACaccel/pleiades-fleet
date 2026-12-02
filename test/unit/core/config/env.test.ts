@@ -276,22 +276,6 @@ describe('loadEnv', () => {
       const lines = stderrCapture.lines();
       expect(lines.some((l) => l.event === 'env_load_failed' && l.level === 60)).toBe(true);
     });
-
-    it('fails fast when an explicit envFile path does not exist', () => {
-      // The env-file branch must report a structured envFile issue rather
-      // than falling through to "TOKEN missing" — otherwise a misnamed
-      // env path looks like an env-content bug to operators.
-      expect(() =>
-        loadEnv({
-          exitOnFailure: false,
-          envFile: '/tmp/pleiades-no-such-file.env',
-        }),
-      ).toThrow(EnvLoadError);
-      const issues = stderrCapture
-        .lines()
-        .flatMap((l) => (Array.isArray(l['issues']) ? l['issues'] : []));
-      expect(issues.some((i) => (i as { path?: string }).path === 'envFile')).toBe(true);
-    });
   });
 
   describe('notification relay API', () => {
