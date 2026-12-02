@@ -28,6 +28,7 @@ import type { Repos } from '../../../src/persistence/repositories';
 import { TOKENS } from '../../../src/bot/tokens';
 import { archiveControlFactory } from '../../../src/application/archive/control';
 import { buildArchiveRepos } from '../../../src/persistence/repositories/archive-repos';
+import { testEnv } from './fixtures';
 
 const fakeGuild = (id: string): Guild => buildGuild({ id, name: `Guild ${id}` });
 
@@ -47,7 +48,11 @@ class TestBot extends BaseBot<Config> {
 }
 
 const buildBot = (): TestBot =>
-  new TestBot(buildInertClient(), 'token', '', 'bot-client', {} satisfies Config);
+  new TestBot(
+    buildInertClient(),
+    testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }),
+    {} satisfies Config,
+  );
 
 describe('BaseBot guildInfo accessors', () => {
   it('getGuildInfo returns undefined for an unregistered guild', () => {

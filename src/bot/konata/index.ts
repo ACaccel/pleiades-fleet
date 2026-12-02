@@ -9,7 +9,7 @@ bootstrapPersonality<typeof configShape>({
   // `loadEnv` already requires a long enough `NOTIFY_API_KEY` whenever
   // `NOTIFY_API_PORT` is set; without a port the relay API stays off.
   build: (client, env, config) =>
-    new Konata(client, env.TOKEN, env.MONGO_URI ?? '', env.CLIENT_ID, config, {
+    new Konata(client, env, config, {
       port: env.NOTIFY_API_PORT,
       apiKey: env.NOTIFY_API_KEY,
     }),

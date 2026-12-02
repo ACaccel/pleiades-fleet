@@ -27,6 +27,7 @@ import { BaseBot, type Config } from '../../../src/bot/index';
 import { echoTranslator } from '../../fixtures/runtime';
 import { Tomori } from '../../../src/bot/tomori/tomori';
 import type { Plugin } from '../../../src/core/plugin';
+import { testEnv } from './fixtures';
 
 const collectRegisteredPluginIds = (): string[] => {
   const ids: string[] = [];
@@ -38,7 +39,9 @@ const collectRegisteredPluginIds = (): string[] => {
     return this;
   });
   try {
-    new Tomori(buildInertClient(), 'token', '', 'bot-client', { commands: [] } satisfies Config);
+    new Tomori(buildInertClient(), testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
+      commands: [],
+    } satisfies Config);
   } finally {
     useSpy.mockRestore();
   }
@@ -49,7 +52,7 @@ describe('Tomori composition', () => {
   it('refuses the nijika-only db command', () => {
     expect(
       () =>
-        new Tomori(buildInertClient(), 'token', '', 'bot-client', {
+        new Tomori(buildInertClient(), testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
           commands: ['db'],
         } satisfies Config),
     ).toThrow(/available only on nijika/);
@@ -82,9 +85,7 @@ describe('Tomori composition', () => {
   it('shares configured feed platforms with commands and keeps earthquake capabilities operator-controlled', () => {
     const bot = new Tomori(
       buildInertClient(),
-      'token',
-      '',
-      'bot-client',
+      testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }),
       {
         commands: ['feed'],
         social_feed: { enabled: true, platforms: { x: {} } },
@@ -96,11 +97,17 @@ describe('Tomori composition', () => {
   });
   it('validates the early-warning key and threshold at composition time', () => {
     expect(
-      () => new Tomori(buildInertClient(), 'token', '', 'bot-client', {}, { alertPort: 4001 }),
+      () =>
+        new Tomori(
+          buildInertClient(),
+          testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }),
+          {},
+          { alertPort: 4001 },
+        ),
     ).toThrow(/needs a key/);
     expect(
       () =>
-        new Tomori(buildInertClient(), 'token', '', 'bot-client', {
+        new Tomori(buildInertClient(), testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
           earthquake_alert: { ping_min_local_intensity: '8' },
         }),
     ).toThrow(/Invalid earthquake_alert/);
@@ -136,7 +143,9 @@ describe('Tomori presence', () => {
 
   it('sets a Playing online presence from the translated key on ClientReady', () => {
     const { client, fireReady, setPresence } = buildPresenceHarness();
-    const bot = new Tomori(client, 'token', '', 'bot-client', { commands: [] } satisfies Config);
+    const bot = new Tomori(client, testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
+      commands: [],
+    } satisfies Config);
     bot.translator = fakeTranslator(PRESENCE_TEXT);
 
     fireReady();
@@ -152,7 +161,9 @@ describe('Tomori presence', () => {
     const { client, fireReady, setPresence } = buildPresenceHarness();
     // No translator is attached yet, so `this.translator?.t(...) ?? ''`
     // resolves to '' and the guard skips setPresence entirely.
-    new Tomori(client, 'token', '', 'bot-client', { commands: [] } satisfies Config);
+    new Tomori(client, testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
+      commands: [],
+    } satisfies Config);
 
     fireReady();
 
@@ -161,7 +172,9 @@ describe('Tomori presence', () => {
 
   it('skips presence when an attached translator yields empty text', () => {
     const { client, fireReady, setPresence } = buildPresenceHarness();
-    const bot = new Tomori(client, 'token', '', 'bot-client', { commands: [] } satisfies Config);
+    const bot = new Tomori(client, testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
+      commands: [],
+    } satisfies Config);
     // Translator is present but the key resolves to '' — pins the
     // `text.length === 0` guard independently of the undefined-translator path.
     bot.translator = fakeTranslator('');
@@ -173,7 +186,9 @@ describe('Tomori presence', () => {
 
   it('does not throw when the client user is not yet available', () => {
     const { client, fireReady, setPresence } = buildPresenceHarness({ nullUser: true });
-    const bot = new Tomori(client, 'token', '', 'bot-client', { commands: [] } satisfies Config);
+    const bot = new Tomori(client, testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
+      commands: [],
+    } satisfies Config);
     bot.translator = fakeTranslator(PRESENCE_TEXT);
 
     // `client.user` is null (login not completed); the `?.` guard must make

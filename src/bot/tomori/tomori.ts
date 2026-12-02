@@ -3,6 +3,7 @@ import { ActivityType, Events } from 'discord.js';
 
 import type { Config } from '@bot';
 import { BaseBot } from '@bot';
+import type { Env } from '../../core/config';
 import { TOKENS } from '../tokens';
 import { createGuildSettings } from '../guild-settings';
 import { commandsForBot } from '../default-commands';
@@ -64,13 +65,11 @@ interface EarthquakeSettings {
 export class Tomori extends BaseBot<TomoriConfig> {
   public constructor(
     client: Client,
-    token: string,
-    mongoURI: string,
-    clientId: string,
+    env: Env,
     config: TomoriConfig,
     earthquake: EarthquakeSettings = {},
   ) {
-    super(client, token, mongoURI, clientId, {
+    super(client, env, {
       ...config,
       commands: commandsForBot('tomori', config.commands),
     });
@@ -111,7 +110,7 @@ export class Tomori extends BaseBot<TomoriConfig> {
     // Persisted `/ban_user` and thread votes are rescheduled after restarts.
     this.use(
       createModerationVotePlugin({
-        botId: clientId,
+        botId: this.clientId,
         settings: this.guildSettings,
         personaName: () => this.personaName,
         isAdmin: (userId) => this.isAdmin(userId),
@@ -121,7 +120,7 @@ export class Tomori extends BaseBot<TomoriConfig> {
     // Scheduled `/announce` posts are rescheduled after restarts.
     this.use(
       createAnnouncementPlugin({
-        botId: clientId,
+        botId: this.clientId,
         settings: this.guildSettings,
         isAdmin: (userId) => this.isAdmin(userId),
       }),

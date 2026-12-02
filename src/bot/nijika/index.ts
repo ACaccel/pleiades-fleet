@@ -16,9 +16,7 @@ bootstrapPersonality<typeof configShape>({
   build: (client, env, config) =>
     new Nijika(
       client,
-      env.TOKEN,
-      env.MONGO_URI ?? '',
-      env.CLIENT_ID,
+      env,
       config,
       {
         alertPort: env.EARTHQUAKE_ALERT_PORT,

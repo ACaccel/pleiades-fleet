@@ -2,6 +2,7 @@ import type { Client } from 'discord.js';
 import { ActivityType, Events } from 'discord.js';
 import type { Config } from '@bot';
 import { BaseBot } from '@bot';
+import type { Env } from '../../core/config';
 import {
   createAutoReplyPlugin,
   createActivityPlugin,
@@ -85,14 +86,12 @@ export class Nijika extends BaseBot<NijikaConfig> {
    */
   public constructor(
     client: Client,
-    token: string,
-    mongoURI: string,
-    clientId: string,
+    env: Env,
     config: NijikaConfig,
     earthquake: EarthquakeSettings,
     mongoInspectUri: string | undefined,
   ) {
-    super(client, token, mongoURI, clientId, {
+    super(client, env, {
       ...config,
       commands: commandsForBot('nijika', config.commands),
     });
@@ -121,7 +120,7 @@ export class Nijika extends BaseBot<NijikaConfig> {
     // Persisted `/ban_user` and thread votes are rescheduled after restarts.
     this.use(
       createModerationVotePlugin({
-        botId: clientId,
+        botId: this.clientId,
         settings: this.guildSettings,
         personaName: () => this.personaName,
         isAdmin: (userId) => this.isAdmin(userId),
@@ -131,7 +130,7 @@ export class Nijika extends BaseBot<NijikaConfig> {
     // Scheduled `/announce` posts are rescheduled after restarts.
     this.use(
       createAnnouncementPlugin({
-        botId: clientId,
+        botId: this.clientId,
         settings: this.guildSettings,
         isAdmin: (userId) => this.isAdmin(userId),
       }),

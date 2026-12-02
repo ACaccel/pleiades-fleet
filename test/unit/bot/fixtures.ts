@@ -1,28 +1,18 @@
-import { afterEach, beforeEach, vi, type MockInstance } from 'vitest';
+import type { Env } from '../../../src/core/config';
 
 /**
- * Drop `loadEnv`'s `env_load_failed` NDJSON line for every test in the
- * calling file.
- *
- * `BaseBot.run()` loads the typed Env from `process.env`. Suites that
- * boot a bot without TOKEN / CLIENT_ID take the documented "Env
- * unbound" fallback on purpose, and `loadEnv` writes its fatal line
- * straight to stderr, where it reads like a real failure in the test
- * output. Every other stderr write still goes through.
+ * A typed `Env` as `loadEnv` would produce it, without validation, so a test
+ * can construct a bot with exactly the keys it cares about (including
+ * combinations `loadEnv` rejects, to exercise the bot's own checks).
  */
-export const quietEnvLoadFailure = (): void => {
-  let spy: MockInstance<typeof process.stderr.write> | undefined;
-  beforeEach(() => {
-    const write = process.stderr.write.bind(process.stderr) as (...args: unknown[]) => boolean;
-    spy = vi
-      .spyOn(process.stderr, 'write')
-      .mockImplementation(((chunk: unknown, ...rest: unknown[]) =>
-        typeof chunk === 'string' && chunk.includes('"event":"env_load_failed"')
-          ? true
-          : write(chunk, ...rest)) as typeof process.stderr.write);
-  });
-  afterEach(() => {
-    spy?.mockRestore();
-    spy = undefined;
-  });
-};
+export const testEnv = (overrides: Partial<Env> = {}): Env =>
+  Object.freeze({
+    TOKEN: 'test-token',
+    CLIENT_ID: 'test-client',
+    MONGO_READY_TIMEOUT_SECONDS: 120,
+    MONGO_RECOVERY_INTERVAL_MS: 60_000,
+    NODE_ENV: 'test',
+    LOG_LEVEL: 'info',
+    LOG_RETENTION_DAYS: 60,
+    ...overrides,
+  } as Env);

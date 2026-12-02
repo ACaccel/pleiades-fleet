@@ -31,7 +31,7 @@ import { registerModals } from '@modal';
 import type { SSMHandler, SelectMenuInteraction } from '@select-menu';
 import { registerSSMs } from '@select-menu';
 
-import { createBootstrapLogger, loadEnv, type Env } from '../core/config';
+import { createBootstrapLogger, type Env } from '../core/config';
 import { ConfigurationError, toError } from '../core/errors';
 import type { GuildRegistry } from './guild-registry';
 import type { Translator } from '../core/i18n';
@@ -277,7 +277,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
             schedule();
           }
         })().catch((error: unknown) => logError(this.logger, null, error));
-      }, this.env?.MONGO_RECOVERY_INTERVAL_MS ?? 60000);
+      }, this.env.MONGO_RECOVERY_INTERVAL_MS);
       this.settingsRecoveryTimer.unref();
     };
     schedule();
@@ -475,8 +475,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   /** Bot-scoped structured logger. Undefined only in the pre-`run()` window. */
   public logger: Logger | undefined;
 
-  /** Typed, validated process environment. Undefined when env validation failed at boot. */
-  public env: Env | undefined;
+  /** Typed process environment, validated by the composition root before construction. */
+  public readonly env: Env;
 
   // ---- protected hook fields ----
 
@@ -533,7 +533,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   protected interactionRouter: InteractionRouter | undefined;
 
   private readonly token: string;
-  private readonly mongoURI?: string;
+  /** Base MongoDB URI; `undefined` for a database-free bot. */
+  private readonly mongoURI: string | undefined;
   private readonly localesDir: string;
   private readonly pendingPlugins: Plugin[] = [];
   private pluginHost: PluginHost | undefined;
@@ -550,18 +551,22 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     queueMicrotask(() => this.publishServiceReadiness());
   };
 
+  /**
+   * @param env - The environment validated once by the composition root
+   *   (`bootstrapPersonality`); the bot never reloads it. A bot without
+   *   `MONGO_URI` runs database-free.
+   */
   public constructor(
     client: Client,
-    token: string,
-    mongoURI: string,
-    clientId: string,
+    env: Env,
     config: TConfig,
     localesDir: string = resolveLocalesDir(),
   ) {
-    this.token = token;
-    this.mongoURI = mongoURI;
+    this.env = env;
+    this.token = env.TOKEN;
+    this.mongoURI = env.MONGO_URI;
     this.client = client;
-    this.clientId = clientId;
+    this.clientId = env.CLIENT_ID;
     this.config = config;
     this.adminIds = config.admin ?? [];
     // A misspelled or retired command name would otherwise be skipped
@@ -585,7 +590,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
       throw new Error(`Unknown config.timeZone: ${this.timeZone}`, { cause: err });
     }
     this.threadModerationEnabled = parseThreadModerationConfig(config.thread_moderation);
-    if (this.threadModerationEnabled && !mongoURI) {
+    if (this.threadModerationEnabled && this.mongoURI === undefined) {
       throw new Error('thread_moderation.enabled requires MONGO_URI');
     }
     // The composition root injects the locales path; `core/i18n`
@@ -596,6 +601,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     this.localesDir = localesDir;
 
     this.container = createContainer();
+    this.container.registerSingleton(TOKENS.Env, () => env);
     // Logger is the first registration so downstream factories may
     // resolve it for their own structured logs. Bound with
     // `{ bot: clientId }` so every line carries the bot identity.
@@ -606,19 +612,15 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     // `sharedConnectionManagerForUri` — one pool per URI keeps
     // multi-bot processes from opening duplicate Mongo connections.
     //
-    // A database-free bot (gopher: empty `mongoURI`) leaves the token
-    // unbound rather than binding a factory that throws. That is what
-    // makes the documented `connectionManager` getter contract true —
-    // `tryResolve` returns `undefined` instead of propagating the
-    // factory's throw to every null-checking caller.
+    // A database-free bot (no `MONGO_URI`) leaves the token unbound
+    // rather than binding a factory that throws. That is what makes the
+    // documented `connectionManager` getter contract true — `tryResolve`
+    // returns `undefined` instead of propagating the factory's throw to
+    // every null-checking caller.
     const uri = this.mongoURI;
-    if (uri !== undefined && uri.length > 0) {
+    if (uri !== undefined) {
       this.container.registerSingleton(TOKENS.ConnectionManager, () =>
-        sharedConnectionManagerForUri(
-          uri,
-          this.env?.MONGO_RECOVERY_INTERVAL_MS,
-          this.archiveOwner(),
-        ),
+        sharedConnectionManagerForUri(uri, env.MONGO_RECOVERY_INTERVAL_MS, this.archiveOwner()),
       );
     }
     const reposFactory: ReposFactory = async (guildId: ReturnType<typeof asGuildId>) => {
@@ -769,7 +771,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
    */
   public run = async (callback?: () => Promise<void>): Promise<void> => {
     const rootLogger = this.setupContainer();
-    if (this.env?.PLEIADES_READY_FILE !== undefined) {
+    if (this.env.PLEIADES_READY_FILE !== undefined) {
       this.serviceReadiness = new ServiceReadiness(this.env.PLEIADES_READY_FILE);
       this.client.on(Events.ShardReady, this.retryServiceReadiness);
       this.client.on(Events.ShardResume, this.retryServiceReadiness);
@@ -931,9 +933,9 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   // ---- private orchestration helpers ----
 
   /**
-   * Phase 1: bind structured logger, install process safety nets,
-   * load typed Env. Returns the bot-scoped logger so the caller can
-   * hand it to phase 2 without resolving the container twice.
+   * Phase 1: bind structured logger and install process safety nets.
+   * Returns the bot-scoped logger so the caller can hand it to phase 2
+   * without resolving the container twice.
    */
   private setupContainer(): Logger {
     const rootLogger = this.container.resolve<Logger>(TOKENS.Logger);
@@ -947,23 +949,6 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     // that would crash the whole process. Installed here so it spans the
     // client's full lifecycle, including login (see client-safety-listeners).
     installClientSafetyListeners({ client: this.client, logger: rootLogger });
-    try {
-      // An empty `mongoURI` means the bot was built without a database
-      // (e.g. gopher), matching how `GuildDbConnector` / `ConnectionManager`
-      // already treat `undefined`-or-empty. Without the length check an
-      // empty string would (wrongly) demand a valid `MONGO_URI` here.
-      const env = loadEnv({
-        exitOnFailure: false,
-        requireDb: this.mongoURI !== undefined && this.mongoURI.length > 0,
-      });
-      this.container.registerSingleton(TOKENS.Env, () => env);
-      this.env = env;
-    } catch (envErr: unknown) {
-      rootLogger.warn(
-        { err: toError(envErr) },
-        'BaseBot.run: typed Env load failed; TOKENS.Env will be unbound. Plugins requiring it (e.g. LlmChatPlugin) will fail at init.',
-      );
-    }
     return rootLogger;
   }
 
@@ -1126,7 +1111,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
           await this.pluginHost?.guildDatabaseReady(guildId);
           this.publishServiceReadiness();
         },
-        this.env?.MONGO_RECOVERY_INTERVAL_MS ?? 60_000,
+        this.env.MONGO_RECOVERY_INTERVAL_MS,
       );
     } catch (err) {
       logError(this.logger, null, err);

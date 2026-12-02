@@ -8,6 +8,5 @@ bootstrapPersonality<typeof configShape>({
   name: 'gopher',
   intents: MESSAGE_BOT_INTENTS,
   env: { requireDb: false },
-  build: (client, env, config) =>
-    new Gopher(client, env.TOKEN, env.MONGO_URI ?? '', env.CLIENT_ID, config),
+  build: (client, env, config) => new Gopher(client, env, config),
 });

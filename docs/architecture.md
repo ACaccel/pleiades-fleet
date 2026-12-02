@@ -49,7 +49,8 @@ archive writer and control services.
 
 1. Bootstrap validates the environment ([`env.ts`](../src/core/config/env.ts)) and
    `config.json`; invalid values throw `ConfigurationError` and exit 1.
-2. `BaseBot` builds services and runs every plugin's `init`, then `start`.
+2. `BaseBot` receives that validated `Env` (it never reloads the environment), builds
+   services and runs every plugin's `init`, then `start`.
 3. Listeners attach before guild registration. Database-backed bots wait for MongoDB
    (`MONGO_READY_TIMEOUT_SECONDS`) before logging in.
 4. After login, guilds register, per-guild repositories connect and `onReady` runs.

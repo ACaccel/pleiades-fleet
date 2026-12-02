@@ -2,6 +2,7 @@ import type { Client } from 'discord.js';
 
 import type { Config } from '@bot';
 import { BaseBot } from '@bot';
+import type { Env } from '../../core/config';
 import type { ClientEventBridgeSuppression } from '../client-event-bridge';
 import { TOKENS } from '../tokens';
 import { archiveControlFactory } from '../../application/archive/control';
@@ -36,14 +37,8 @@ const MINUTE_MS = 60 * 1000;
  * `eventBridgeSuppression` hook.
  */
 export class MsgArchive extends BaseBot<MsgArchiveConfig> {
-  public constructor(
-    client: Client,
-    token: string,
-    mongoURI: string,
-    clientId: string,
-    config: MsgArchiveConfig,
-  ) {
-    super(client, token, mongoURI, clientId, {
+  public constructor(client: Client, env: Env, config: MsgArchiveConfig) {
+    super(client, env, {
       ...config,
       commands: ['archive'],
     });

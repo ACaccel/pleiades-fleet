@@ -9,11 +9,12 @@ vi.mock('@select-menu', () => barrelStubs.selectMenu);
 import { BaseBot } from '../../../src/bot/index';
 import { TOKENS } from '../../../src/bot/tokens';
 import type { GuildSettingsService } from '../../../src/application/guild-settings/service';
+import { testEnv } from './fixtures';
 
 class LocaleBot extends BaseBot {}
 describe('BaseBot scoped language and time zone', () => {
   it('supports constructor defaults and isolates simultaneous guild getter consumers', async () => {
-    const bot = new LocaleBot(buildInertClient(), 'token', '', 'bot', {
+    const bot = new LocaleBot(buildInertClient(), testEnv({ TOKEN: 'token', CLIENT_ID: 'bot' }), {
       language: 'en',
       timeZone: 'Europe/London',
     });
@@ -47,7 +48,11 @@ describe('BaseBot scoped language and time zone', () => {
   });
 
   it('falls back to the framework locale and UTC before translator bootstrap', () => {
-    const bot = new LocaleBot(buildInertClient(), 'token', '', 'bot', {});
+    const bot = new LocaleBot(
+      buildInertClient(),
+      testEnv({ TOKEN: 'token', CLIENT_ID: 'bot' }),
+      {},
+    );
     expect(bot.language).toBe('zh-TW');
     expect(bot.timeZone).toBe('UTC');
     expect(bot.withGuildContext('missing', () => [bot.language, bot.timeZone])).toEqual([

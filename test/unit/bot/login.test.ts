@@ -19,9 +19,7 @@ vi.mock('@select-menu', () => barrelStubs.selectMenu);
 import { BaseBot, type Config } from '../../../src/bot/index';
 import { buildInertClient } from '../../fixtures/discord/client-builder';
 import { ConfigurationError } from '../../../src/core/errors';
-import { quietEnvLoadFailure } from './fixtures';
-
-quietEnvLoadFailure();
+import { testEnv } from './fixtures';
 
 interface FakeBits {
   readonly client: Client;
@@ -51,7 +49,11 @@ describe('BaseBot.run() — login failure', () => {
       },
       user: { id: 'bot-1', username: 'Botty' },
     });
-    const bot = new MinimalBot(fake.client, 'fake-token', '', 'bot-1', {});
+    const bot = new MinimalBot(
+      fake.client,
+      testEnv({ TOKEN: 'fake-token', CLIENT_ID: 'bot-1' }),
+      {},
+    );
 
     const rejection = await bot.run().then(
       () => undefined,
@@ -74,7 +76,11 @@ describe('BaseBot.run() — login failure', () => {
       login: async () => 'ok',
       user: null,
     });
-    const bot = new MinimalBot(fake.client, 'fake-token', '', 'bot-1', {});
+    const bot = new MinimalBot(
+      fake.client,
+      testEnv({ TOKEN: 'fake-token', CLIENT_ID: 'bot-1' }),
+      {},
+    );
 
     const rejection = await bot.run().then(
       () => undefined,

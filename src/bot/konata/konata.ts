@@ -3,6 +3,7 @@ import { ActivityType, Events } from 'discord.js';
 
 import type { Config } from '@bot';
 import { BaseBot } from '@bot';
+import type { Env } from '../../core/config';
 import type { ClientEventBridgeSuppression } from '../client-event-bridge';
 import { createLlmChatPlugin, createNotificationRelayPlugin } from '@plugins';
 import { parseAiPolicy } from '../../application/ai/policy';
@@ -32,13 +33,11 @@ interface NotifyApiSettings {
 export class Konata extends BaseBot<KonataConfig> {
   public constructor(
     client: Client,
-    token: string,
-    mongoURI: string,
-    clientId: string,
+    env: Env,
     config: KonataConfig,
     notifyApi: NotifyApiSettings = {},
   ) {
-    super(client, token, mongoURI, clientId, config);
+    super(client, env, config);
     this.use(
       createLlmChatPlugin({
         clientId: this.clientId,

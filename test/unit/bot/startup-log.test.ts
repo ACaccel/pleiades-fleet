@@ -13,9 +13,8 @@ import type * as ConfigModule from '../../../src/core/config';
 
 const { infoSpy } = vi.hoisted(() => ({ infoSpy: vi.fn() }));
 
-// Partial-mock the config barrel: keep `loadEnv` real (setupContainer
-// needs it) but swap `createBootstrapLogger` for a fake whose `info` is
-// a shared spy so the startup line is observable.
+// Partial-mock the config barrel: swap `createBootstrapLogger` for a fake
+// whose `info` is a shared spy so the startup line is observable.
 vi.mock('../../../src/core/config', async (importOriginal) => {
   const actual = await importOriginal<typeof ConfigModule>();
   const make = (): unknown => ({
@@ -39,9 +38,7 @@ vi.mock('@select-menu', () => barrelStubs.selectMenu);
 
 import { BaseBot, type Config } from '../../../src/bot/index';
 import { buildInertClient } from '../../fixtures/discord/client-builder';
-import { quietEnvLoadFailure } from './fixtures';
-
-quietEnvLoadFailure();
+import { testEnv } from './fixtures';
 
 class MinimalBot extends BaseBot<Config> {}
 
@@ -61,7 +58,7 @@ describe('BaseBot startup log', () => {
       username: 'archive',
       displayName: 'Server Message Backup',
     });
-    const bot = new MinimalBot(client, 'fake-token', '', 'bot-1', {});
+    const bot = new MinimalBot(client, testEnv({ TOKEN: 'fake-token', CLIENT_ID: 'bot-1' }), {});
 
     await bot.run();
 

@@ -9,7 +9,7 @@ bootstrapPersonality<typeof configShape>({
   // `/bug_report` replies reach the bot as DMs.
   partials: DM_PARTIALS,
   build: (client, env, config) =>
-    new Tomori(client, env.TOKEN, env.MONGO_URI ?? '', env.CLIENT_ID, config, {
+    new Tomori(client, env, config, {
       alertPort: env.EARTHQUAKE_ALERT_PORT,
       alertKey: env.EARTHQUAKE_ALERT_KEY,
       cwaApiKey: env.CWA_API_KEY,

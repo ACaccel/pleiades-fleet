@@ -5,6 +5,7 @@ import { MsgArchive } from '../../../src/bot/msg-archive/msg-archive';
 import { TOKENS } from '../../../src/bot/tokens';
 import { ArchiveControlService } from '../../../src/application/archive/control';
 import type { GuildConnection } from '../../../src/persistence/connection';
+import { testEnv } from './fixtures';
 
 const wiring = vi.hoisted(() => ({
   use: vi.fn(),
@@ -16,18 +17,18 @@ vi.mock('../../../src/bot/index', () => ({
     config: unknown;
     use = wiring.use;
     container = { registerSingleton: wiring.register };
-    constructor(
-      _client: unknown,
-      _token: string,
-      _mongoURI: string,
-      _clientId: string,
-      config: unknown,
-    ) {
+    constructor(_client: unknown, _env: unknown, config: unknown) {
       this.config = config;
     }
   },
 }));
 vi.mock('../../../src/plugins', () => ({ createMessageBackupPlugin: wiring.createPlugin }));
+
+const archiveEnv = testEnv({
+  TOKEN: 'token',
+  CLIENT_ID: 'client',
+  MONGO_URI: 'mongodb://localhost',
+});
 
 class InspectableMsgArchive extends MsgArchive {
   public suppression() {
@@ -40,13 +41,7 @@ beforeEach(() => vi.clearAllMocks());
 describe('MsgArchive command wiring', () => {
   it('exposes only archive administration and enables interactions', () => {
     const config = { backup_server: ['guild'], commands: ['talk'] };
-    const bot = new InspectableMsgArchive(
-      new Client({ intents: [] }),
-      'token',
-      'mongo',
-      'client',
-      config,
-    );
+    const bot = new InspectableMsgArchive(new Client({ intents: [] }), archiveEnv, config);
     expect(bot.config.commands).toEqual(['archive']);
     expect(config.commands).toEqual(['talk']);
     expect(bot.suppression()).toEqual({ guildCreate: true });
@@ -61,7 +56,7 @@ describe('MsgArchive command wiring', () => {
   });
 
   it('passes the configured admins to the plugin for its notice mentions', () => {
-    new InspectableMsgArchive(new Client({ intents: [] }), 'token', 'mongo', 'client', {
+    new InspectableMsgArchive(new Client({ intents: [] }), archiveEnv, {
       backup_server: [],
       admin: ['42'],
     });
@@ -69,7 +64,7 @@ describe('MsgArchive command wiring', () => {
   });
 
   it('binds the archive control factory that the /archive handlers resolve', () => {
-    new InspectableMsgArchive(new Client({ intents: [] }), 'token', 'mongo', 'client', {
+    new InspectableMsgArchive(new Client({ intents: [] }), archiveEnv, {
       backup_server: [],
     });
     expect(wiring.register).toHaveBeenCalledWith(
@@ -83,7 +78,7 @@ describe('MsgArchive command wiring', () => {
   });
 
   it('passes the initial schedule interval to the plugin', () => {
-    new InspectableMsgArchive(new Client({ intents: [] }), 'token', 'mongo', 'client', {
+    new InspectableMsgArchive(new Client({ intents: [] }), archiveEnv, {
       backup_server: [],
       backup_interval_minutes: 90,
     });

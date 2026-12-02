@@ -21,9 +21,7 @@ vi.mock('@modal', () => barrelStubs.modal);
 vi.mock('@select-menu', () => barrelStubs.selectMenu);
 
 import { BaseBot, type Config } from '../../../src/bot/index';
-import { quietEnvLoadFailure } from './fixtures';
-
-quietEnvLoadFailure();
+import { testEnv } from './fixtures';
 
 interface BridgeFakeClient {
   readonly client: Client;
@@ -71,7 +69,7 @@ class MinimalBot extends BaseBot<Config> {}
 describe('BaseBot event-bridge attachment', () => {
   it('routes a client InteractionCreate through the interaction router after run()', async () => {
     const fake = buildBridgeFakeClient();
-    const bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
+    const bot = new MinimalBot(fake.client, testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' }), {});
     await bot.run();
 
     // Spy on the live router the bridge captured during attach so the
@@ -104,7 +102,9 @@ describe('BaseBot event-bridge attachment', () => {
     '%s punished members on the shared punishment index',
     async (_label, commands, dispatched) => {
       const fake = buildBridgeFakeClient();
-      const bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', { commands: [...commands] });
+      const bot = new MinimalBot(fake.client, testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' }), {
+        commands: [...commands],
+      });
       await bot.run();
       const router = (
         bot as unknown as { interactionRouter: { dispatch: (ctx: unknown) => Promise<void> } }

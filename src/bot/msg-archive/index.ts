@@ -9,6 +9,5 @@ import { bootstrapPersonality, GUILD_OBSERVER_INTENTS } from '../bootstrap';
 bootstrapPersonality<typeof configShape>({
   name: 'msg-archive',
   intents: [...GUILD_OBSERVER_INTENTS, GatewayIntentBits.GuildMessagePolls],
-  build: (client, env, config) =>
-    new MsgArchive(client, env.TOKEN, env.MONGO_URI ?? '', env.CLIENT_ID, config),
+  build: (client, env, config) => new MsgArchive(client, env, config),
 });
