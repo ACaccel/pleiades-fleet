@@ -1,4 +1,4 @@
-import type { ChatInputCommandInteraction } from 'discord.js';
+import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { Command } from '@cmd';
 
@@ -6,6 +6,9 @@ import { requireGuildRepos } from '../../require-guild-repos';
 
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { getRequiredString } from '../../../infra/discord/options';
+import { parseReplyLimits } from '../../../core/config/reply-limits';
+import { isReplyCapExempt } from '../reply-shared/authority';
+
 export default class add_reply extends Command {
   constructor() {
     super();
@@ -26,6 +29,15 @@ export default class add_reply extends Command {
     bot: BaseBot,
   ): Promise<void> {
     await interaction.deferReply();
+    // The confirmation is public, so a refusal retracts the deferred reply
+    // and tells only the requester.
+    const refuse = async (key: 'member_limit' | 'guild_limit', max: number): Promise<void> => {
+      await interaction.deleteReply();
+      await interaction.followUp({
+        content: bot.translator?.t(`replies:add_reply.${key}`, { max }) ?? '',
+        flags: MessageFlags.Ephemeral,
+      });
+    };
     try {
       const input = getRequiredString(interaction, 'keyword');
       const reply = getRequiredString(interaction, 'reply');
@@ -40,6 +52,21 @@ export default class add_reply extends Command {
       const existPair = existPairResult.value;
 
       if (existPair.length === 0) {
+        const limits = parseReplyLimits(bot.config);
+        const guildCountResult = await repos.reply.countAll();
+        if (!guildCountResult.ok) throw guildCountResult.error;
+        if (guildCountResult.value >= limits.maxRepliesPerGuild) {
+          await refuse('guild_limit', limits.maxRepliesPerGuild);
+          return;
+        }
+        if (!isReplyCapExempt(interaction, bot)) {
+          const memberCountResult = await repos.reply.countByCreator(interaction.user.id);
+          if (!memberCountResult.ok) throw memberCountResult.error;
+          if (memberCountResult.value >= limits.maxRepliesPerMember) {
+            await refuse('member_limit', limits.maxRepliesPerMember);
+            return;
+          }
+        }
         const createResult = await repos.reply.create(input, reply, interaction.user.id);
         if (!createResult.ok) throw createResult.error;
         await interaction.editReply({

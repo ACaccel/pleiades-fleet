@@ -33,7 +33,7 @@ const pair = (input: string, reply: string, createdBy = 'author'): StoredPair =>
   created_by: createdBy,
 });
 
-type Failure = 'find' | 'create';
+type Failure = 'find' | 'create' | 'count';
 
 const buildStore = (pairs: readonly StoredPair[], fail?: Failure) => {
   const store = [...pairs];
@@ -43,6 +43,9 @@ const buildStore = (pairs: readonly StoredPair[], fail?: Failure) => {
       fail === 'find'
         ? failure()
         : ok(store.filter((row) => row.input === input && row.reply === text)),
+    countAll: async () => (fail === 'count' ? failure() : ok(store.length)),
+    countByCreator: async (createdBy: string) =>
+      fail === 'count' ? failure() : ok(store.filter((row) => row.created_by === createdBy).length),
     findByInput: async (input: string) =>
       fail === 'find' ? failure() : ok(store.filter((row) => row.input === input)),
     create: async (input: string, text: string, createdBy: string) => {
@@ -59,6 +62,8 @@ interface RunInput {
   readonly userId?: string;
   readonly permissions?: readonly bigint[];
   readonly fail?: Failure;
+  /** The bot's raw config, where the `auto_reply` caps live. */
+  readonly config?: unknown;
   /** `false`: no database; `'disabled'`: the guild's connection was disabled. */
   readonly db?: false | 'disabled';
 }
@@ -68,6 +73,7 @@ const setup = (pairs: readonly StoredPair[], input: RunInput) => {
   const { bot } = buildFakeBot({
     translator: echoTranslatorWithParams(),
     isAdmin: (id: string) => id === 'admin',
+    ...(input.config === undefined ? {} : { config: input.config }),
     getRepos: (id: string) => (id === GUILD_ID && input.db === undefined ? { reply } : undefined),
     connectionManager: {
       isDisabled: () => (input.db === 'disabled' ? { traceId: 'tr4ce1' } : undefined),
@@ -98,6 +104,9 @@ describe('/reply add', () => {
     return { sink, store, sent: sink.editReplies[0] };
   };
 
+  const owned = (count: number, owner: string): StoredPair[] =>
+    Array.from({ length: count }, (_, i) => pair(`k${String(i)}`, `r${String(i)}`, owner));
+
   it('stores a new pair under its author and confirms it publicly without pinging', async () => {
     const { sink, store, sent } = await add([], { userId: 'writer' });
 
@@ -116,6 +125,84 @@ describe('/reply add', () => {
       'replies:add_reply.already_exists:{"input":"hi","reply":"@everyone"}',
     );
     expect(store).toHaveLength(1);
+  });
+
+  describe('caps', () => {
+    const config = { auto_reply: { maxRepliesPerMember: 3, maxRepliesPerGuild: 5 } };
+
+    it('refuses privately once a member holds the per-member cap', async () => {
+      const { sink, store } = await add(owned(3, 'writer'), { userId: 'writer', config });
+
+      expect(sink.deletes).toEqual(['@original']);
+      expect(sink.followUps).toEqual([
+        { content: 'replies:add_reply.member_limit:{"max":3}', flags: MessageFlags.Ephemeral },
+      ]);
+      expect(store).toHaveLength(3);
+    });
+
+    it('lets a member below the cap add, counting only their own entries', async () => {
+      const { sink, store } = await add([...owned(2, 'writer'), ...owned(2, 'other')], {
+        userId: 'writer',
+        config,
+      });
+
+      expect(sink.followUps).toEqual([]);
+      expect(store).toHaveLength(5);
+    });
+
+    it.each([
+      ['a bot admin', { userId: 'admin' }],
+      [
+        'a member with Manage Messages',
+        { userId: 'mod', permissions: [PermissionFlagsBits.ManageMessages] },
+      ],
+    ])('exempts %s from the per-member cap', async (_label, who) => {
+      const { sink, store } = await add(owned(3, who.userId), { ...who, config });
+
+      expect(sink.followUps).toEqual([]);
+      expect(store).toHaveLength(4);
+    });
+
+    it.each([
+      ['an ordinary member', { userId: 'writer' }],
+      ['a bot admin', { userId: 'admin' }],
+      [
+        'a member with Manage Messages',
+        { userId: 'mod', permissions: [PermissionFlagsBits.ManageMessages] },
+      ],
+    ])('applies the per-guild cap to %s', async (_label, who) => {
+      const { sink, store } = await add(owned(5, 'other'), { ...who, config });
+
+      expect(sink.followUps).toEqual([
+        { content: 'replies:add_reply.guild_limit:{"max":5}', flags: MessageFlags.Ephemeral },
+      ]);
+      expect(store).toHaveLength(5);
+    });
+
+    it('answers a duplicate as already existing even at the cap', async () => {
+      const { sink, sent } = await add([...owned(2, 'writer'), pair('hi', '@everyone', 'writer')], {
+        userId: 'writer',
+        config,
+      });
+
+      expect(sink.followUps).toEqual([]);
+      expect(sent?.content).toContain('already_exists');
+    });
+
+    it('falls back to the defaults of 50 per member and 1000 per guild', async () => {
+      const member = await add(owned(50, 'writer'), { userId: 'writer' });
+      expect(member.sink.followUps[0]?.content).toBe('replies:add_reply.member_limit:{"max":50}');
+
+      const guild = await add(owned(1000, 'other'), { userId: 'writer' });
+      expect(guild.sink.followUps[0]?.content).toBe('replies:add_reply.guild_limit:{"max":1000}');
+    });
+
+    it('turns a count failure into the trace-stamped failure reply', async () => {
+      const { store, sent } = await add([], { fail: 'count', config });
+
+      expect(sent?.content).toMatch(/^replies:add_reply\.failed:/);
+      expect(store).toEqual([]);
+    });
   });
 
   it.each(['find', 'create'] as const)(

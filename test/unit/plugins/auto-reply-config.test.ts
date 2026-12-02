@@ -8,11 +8,11 @@ import { buildPluginContext } from '../../fixtures/runtime';
 
 describe('parseAutoReplyConfig', () => {
   it('defaults to the 0.5% global random probability', () => {
-    expect(parseAutoReplyConfig(undefined)).toEqual({ globalLuckyProbability: 0.005 });
+    expect(parseAutoReplyConfig(undefined).globalLuckyProbability).toBe(0.005);
   });
 
   it.each([0, 0.02, 1])('accepts a global probability of %s', (probability) => {
-    expect(parseAutoReplyConfig({ globalLuckyProbability: probability })).toEqual({
+    expect(parseAutoReplyConfig({ globalLuckyProbability: probability })).toMatchObject({
       globalLuckyProbability: probability,
     });
   });

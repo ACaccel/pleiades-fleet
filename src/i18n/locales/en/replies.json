@@ -86,6 +86,8 @@
   "add_reply": {
     "added": "Added input: {{input}} reply: {{reply}}!",
     "already_exists": "The pair input: {{input}} reply: {{reply}} already exists!",
+    "member_limit": "You already have {{max}} auto-replies in this server. Delete one before adding another.",
+    "guild_limit": "This server has reached its limit of {{max}} auto-replies. Delete one before adding another.",
     "failed": "Hmm... adding it failed. Give it another try later! (error code: {{traceId}})"
   },
   "ai_whitelist": {

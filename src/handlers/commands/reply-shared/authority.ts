@@ -14,3 +14,14 @@ export const canDeleteReply = (
   (createdBy !== undefined && createdBy !== null && createdBy === interaction.user.id) ||
   bot.isAdmin(interaction.user.id) ||
   interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages) === true;
+
+/**
+ * Whether the requester is exempt from the per-member cap on added replies:
+ * a bot admin or a member who manages messages.
+ */
+export const isReplyCapExempt = (
+  interaction: Pick<RepliableInteraction, 'user' | 'memberPermissions'>,
+  bot: Pick<BaseBot, 'isAdmin'>,
+): boolean =>
+  bot.isAdmin(interaction.user.id) ||
+  interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages) === true;

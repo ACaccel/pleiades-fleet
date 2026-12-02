@@ -86,6 +86,8 @@
   "add_reply": {
     "added": "已新增 輸入:{{input}} 回覆:{{reply}}!",
     "already_exists": "此配對 輸入:{{input}} 回覆:{{reply}} 已經存在!",
+    "member_limit": "你在此伺服器已有 {{max}} 則自動回覆,請先刪除一則再新增。",
+    "guild_limit": "此伺服器的自動回覆已達上限 {{max}} 則,請先刪除一則再新增。",
     "failed": "唔...新增失敗了,稍後再試一次看看吧!(錯誤代碼:{{traceId}})"
   },
   "ai_whitelist": {

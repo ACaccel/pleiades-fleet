@@ -57,6 +57,21 @@ describe('MongoReplyRepo (integration)', () => {
     });
   });
 
+  it('countAll and countByCreator count the guild and one member', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = new MongoReplyRepo(
+        await new StaticConnectionManager(connection).getConnection(guildId),
+      );
+      expect(unwrap(await repo.countAll())).toBe(0);
+      unwrap(await repo.create('a', '1', 'u-one'));
+      unwrap(await repo.create('b', '2', 'u-one'));
+      unwrap(await repo.create('c', '3', 'u-two'));
+      expect(unwrap(await repo.countAll())).toBe(3);
+      expect(unwrap(await repo.countByCreator('u-one'))).toBe(2);
+      expect(unwrap(await repo.countByCreator('nobody'))).toBe(0);
+    });
+  });
+
   it('findExactPair returns matching pairs only', async () => {
     await withFreshConnection(async (connection) => {
       const repo = new MongoReplyRepo(

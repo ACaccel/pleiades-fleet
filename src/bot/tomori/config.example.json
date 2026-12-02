@@ -126,7 +126,9 @@
     ]
   },
   "auto_reply": {
-    "globalLuckyProbability": 0.005
+    "globalLuckyProbability": 0.005,
+    "maxRepliesPerMember": 50,
+    "maxRepliesPerGuild": 1000
   },
   "temp_role": {
     "maxActivePerMember": 3
