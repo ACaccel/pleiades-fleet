@@ -15,6 +15,7 @@ import { loadEnv, type Env } from '../core/config';
 import { waitForMongoReady } from '../infra/mongo/ready';
 
 import { loadBotConfig, loadBotEnvFile } from './bot-files';
+import type { BotConfig, BotName } from './config-schema';
 import { runOrExit, type StartablePersonality } from './run-or-exit';
 
 /**
@@ -56,12 +57,12 @@ export const MESSAGE_BOT_INTENTS: readonly GatewayIntentBits[] = [
   GatewayIntentBits.MessageContent,
 ];
 
-interface BootstrapOptions<C> {
+interface BootstrapOptions<B extends BotName> {
   /**
    * Personality directory name under `src/bot/`. Selects the `.env` and
    * `config.json` files loaded before validation.
    */
-  readonly name: string;
+  readonly name: B;
   readonly intents: readonly GatewayIntentBits[];
   /** Partial structures to receive, such as DM channels for DM message events. */
   readonly partials?: readonly Partials[];
@@ -71,11 +72,17 @@ interface BootstrapOptions<C> {
     readonly requireDb?: boolean;
   };
   /**
-   * Construct the personality from its validated env and client, plus the
-   * parsed `config.json`. `C` is the shape of the committed example config.
+   * Construct the personality from its validated env and client, plus its
+   * `config.json` validated against the bot's config schema.
    */
-  readonly build: (client: Client, env: Env, config: C) => StartablePersonality;
+  readonly build: (client: Client, env: Env, config: BotConfig<B>) => StartablePersonality;
 }
+
+/**
+ * Partials for personalities that read DMs: discord.js emits a DM's
+ * `messageCreate` only when the uncached DM channel may be partial.
+ */
+export const DM_PARTIALS: readonly Partials[] = [Partials.Channel];
 
 /**
  * Boot one personality. Returns once startup has been handed to
@@ -83,19 +90,13 @@ interface BootstrapOptions<C> {
  * teardown, exit 1) so a rejected login can never leave a zombie
  * process behind.
  */
-/**
- * Partials for personalities that read DMs: discord.js emits a DM's
- * `messageCreate` only when the uncached DM channel may be partial.
- */
-export const DM_PARTIALS: readonly Partials[] = [Partials.Channel];
-
-export const bootstrapPersonality = <C>(options: BootstrapOptions<C>): void => {
+export const bootstrapPersonality = <B extends BotName>(options: BootstrapOptions<B>): void => {
   loadBotEnvFile(options.name);
   const requireDb = options.env?.requireDb ?? true;
   const env = loadEnv({ requireDb });
-  let config: C;
+  let config: BotConfig<B>;
   try {
-    config = loadBotConfig<C>(options.name);
+    config = loadBotConfig(options.name);
   } catch (err: unknown) {
     process.stderr.write(`bot startup failed: ${(err as Error).message}\n`);
     process.exit(1);

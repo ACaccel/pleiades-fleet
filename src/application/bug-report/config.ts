@@ -10,7 +10,7 @@ const snowflake = z.string().regex(/^\d{17,20}$/, 'must be a Discord ID');
 const TAG_KEYS = ['bug', 'suggestion', 'other', 'open', 'in_progress', 'closed'] as const;
 export type BugTagKey = (typeof TAG_KEYS)[number];
 
-const BlockSchema = z
+export const bugReportBlockSchema = z
   .object({
     hub: z.object({ guildId: snowflake, channelId: snowflake }).strict(),
     tags: z
@@ -20,7 +20,7 @@ const BlockSchema = z
   })
   .strict();
 
-const ConfigSchema = z.object({ bug_report: BlockSchema.optional() }).loose();
+const ConfigSchema = z.object({ bug_report: bugReportBlockSchema.optional() }).loose();
 
 export interface BugReportConfig {
   readonly hub: { readonly guildId: string; readonly channelId: string };

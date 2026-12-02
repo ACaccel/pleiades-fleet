@@ -44,6 +44,65 @@ describe('loadEnv', () => {
     }
   });
 
+  it('supplies the shared client pool and timeout defaults and validates overrides', () => {
+    const defaults = loadEnv({ exitOnFailure: false, source: validBase });
+    expect(defaults.MONGO_MAX_POOL_SIZE).toBe(50);
+    expect(defaults.MONGO_SERVER_SELECTION_TIMEOUT_MS).toBe(30_000);
+    expect(defaults.MONGO_SOCKET_TIMEOUT_MS).toBe(0);
+    const tuned = loadEnv({
+      exitOnFailure: false,
+      source: {
+        ...validBase,
+        MONGO_MAX_POOL_SIZE: '20',
+        MONGO_SERVER_SELECTION_TIMEOUT_MS: ' ',
+        MONGO_SOCKET_TIMEOUT_MS: '120000',
+      },
+    });
+    expect(tuned.MONGO_MAX_POOL_SIZE).toBe(20);
+    expect(tuned.MONGO_SERVER_SELECTION_TIMEOUT_MS).toBe(30_000);
+    expect(tuned.MONGO_SOCKET_TIMEOUT_MS).toBe(120_000);
+    for (const [key, value] of [
+      ['MONGO_MAX_POOL_SIZE', '0'],
+      ['MONGO_MAX_POOL_SIZE', '1.5'],
+      ['MONGO_SERVER_SELECTION_TIMEOUT_MS', '999'],
+      ['MONGO_SOCKET_TIMEOUT_MS', '-1'],
+    ] as const) {
+      expect(() =>
+        loadEnv({ exitOnFailure: false, source: { ...validBase, [key]: value } }),
+      ).toThrow(EnvLoadError);
+    }
+  });
+
+  it('accepts a MONGO_URI without a database path, with or without options', () => {
+    for (const uri of [
+      'mongodb://db.example.com:27017',
+      'mongodb://db.example.com:27017/',
+      'mongodb://db.example.com:27017/?authSource=admin&replicaSet=rs0',
+    ]) {
+      expect(
+        loadEnv({ exitOnFailure: false, source: { ...validBase, MONGO_URI: uri } }).MONGO_URI,
+      ).toBe(uri);
+    }
+  });
+
+  it('rejects a MONGO_URI that names a database', () => {
+    for (const uri of [
+      'mongodb://db.example.com:27017/guilds',
+      'mongodb://db.example.com:27017/admin?authSource=admin',
+    ]) {
+      expect(() =>
+        loadEnv({ exitOnFailure: false, source: { ...validBase, MONGO_URI: uri } }),
+      ).toThrow(/MONGO_URI must not name a database/);
+    }
+    // The read-only inspection account keeps whatever path it was given.
+    expect(
+      loadEnv({
+        exitOnFailure: false,
+        source: { ...validBase, MONGO_INSPECT_URI: 'mongodb://db.example.com:27017/admin' },
+      }).MONGO_INSPECT_URI,
+    ).toBe('mongodb://db.example.com:27017/admin');
+  });
+
   it('accepts only absolute deployment readiness paths', () => {
     expect(
       loadEnv({
@@ -81,9 +140,9 @@ describe('loadEnv', () => {
     it('accepts mongodb+srv:// scheme', () => {
       const env = loadEnv({
         exitOnFailure: false,
-        source: { ...validBase, MONGO_URI: 'mongodb+srv://cluster.example.com/db' },
+        source: { ...validBase, MONGO_URI: 'mongodb+srv://cluster.example.com/' },
       });
-      expect(env.MONGO_URI).toBe('mongodb+srv://cluster.example.com/db');
+      expect(env.MONGO_URI).toBe('mongodb+srv://cluster.example.com/');
     });
 
     it('strips unknown env vars from the returned object', () => {

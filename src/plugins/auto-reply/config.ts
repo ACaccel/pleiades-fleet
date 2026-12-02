@@ -25,3 +25,6 @@ type AutoReplyPluginConfig = z.infer<typeof ConfigSchema>;
  */
 export const parseAutoReplyConfig = (raw: unknown): AutoReplyPluginConfig =>
   ConfigSchema.parse(raw ?? {});
+
+/** The block schema, for the bot config registry (`src/bot/config-schema.ts`). */
+export { ConfigSchema as autoReplyConfigSchema };

@@ -13,6 +13,9 @@
 - **訂閱關鍵字**是布林運算式。已儲存的關鍵字若含有完整單字的 `and`/`or`/`not`、`&`、`|`、開頭的 `!` 或成對括號，現在會被解析為運算式；請用引號儲存以維持字面比對。
 - **E-Hentai 閱讀器。** `social_link_preview.providers` 清單必須包含 `ehentai`。
 - 部署後請**重新註冊**每個 bot（`npm run register`）：指令有新增、移除與變更（`/change_avatar` 現在預設為管理伺服器權限，沒有有效 `level_roles` 的 bot 會隱藏 `/role sync`）。
+- **`config.json` 會整份驗證。** 啟動（以及 `bin/start.cjs --check`）會拒絕未知的 key、放在不支援該區塊之 bot 上的區塊（見[參考文件](reference/config.md)）、不支援的 `language`、未知的 `timeZone`，以及格式錯誤的 `level_roles`；這些過去會被忽略或只記 log。部署前請對每個實例執行 `--check`。
+- **`npm run register` 的選項要放在 `--` 之後**（`npm run register -- -t nijika`）；被 npm 吃掉選項時指令會拒絕執行。它會像 bot 一樣驗證設定，並在搭配 `-t` 時採用 `PLEIADES_CONFIG_FILE`。
+- **MongoDB client。** 每個 bot 改為開一個 client，並在其上選用各 guild 的資料庫，不再每個 guild 各開一條連線；連線池上限由 `MONGO_MAX_POOL_SIZE`（預設 50）控制。`MONGO_URI` 不可指定資料庫：路徑不是 `/` 的 URI 會讓啟動失敗。
 - **防洪限制**（選用，皆有預設值）：Gopher 的 `llm_auto_reply` 新增 `forcedCooldownSeconds`（10）與 `maxConcurrent`（2）；Nijika 與 Tomori 的 `auto_reply` 新增 `/reply add` 用的 `maxRepliesPerMember`（50）與 `maxRepliesPerGuild`（1000）。已超過上限的既有項目會保留，只是不能再新增。
 
 ## 伺服器設定 schema

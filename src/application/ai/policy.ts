@@ -33,30 +33,28 @@ type Provider = (typeof PROVIDERS)[number];
 const ModelNameSchema = z.string().min(1).max(100);
 const ModelRefSchema = z.object({ provider: z.enum(PROVIDERS), model: ModelNameSchema }).strict();
 
-const PolicySchema = z
+/** The `ai` block of a bot's `config.json`. */
+export const aiConfigBlockSchema = z
   .object({
-    ai: z
+    models: z
       .object({
-        models: z
-          .object({
-            default: ModelRefSchema,
-            allowed: z.partialRecord(z.enum(PROVIDERS), z.array(ModelNameSchema).min(1).max(25)),
-          })
-          .strict()
-          .optional(),
-        rateLimit: z
-          .object({
-            perUserPerHour: z.number().int().min(1),
-            perUserPerDay: z.number().int().min(1),
-            concurrent: z.number().int().min(1).max(5),
-          })
-          .strict()
-          .optional(),
+        default: ModelRefSchema,
+        allowed: z.partialRecord(z.enum(PROVIDERS), z.array(ModelNameSchema).min(1).max(25)),
+      })
+      .strict()
+      .optional(),
+    rateLimit: z
+      .object({
+        perUserPerHour: z.number().int().min(1),
+        perUserPerDay: z.number().int().min(1),
+        concurrent: z.number().int().min(1).max(5),
       })
       .strict()
       .optional(),
   })
-  .loose();
+  .strict();
+
+const PolicySchema = z.object({ ai: aiConfigBlockSchema.optional() }).loose();
 
 interface ModelRef {
   readonly provider: Provider;

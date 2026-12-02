@@ -61,18 +61,17 @@ import { createGuildEventsPlugin } from '../../../src/plugins/guild-events/plugi
 import { createSocialLinkPreviewPlugin } from '../../../src/plugins/social-link-preview/plugin';
 import { Tomori } from '../../../src/bot/tomori/tomori';
 import { echoTranslator } from '../../fixtures/runtime';
+import { testEnv } from './fixtures';
 
 /** Build nijika with the minimum config its constructor requires. */
 const buildNijika = (
   config: Record<string, unknown> = {},
-  earthquake: ConstructorParameters<typeof Nijika>[5] = {},
+  earthquake: ConstructorParameters<typeof Nijika>[3] = {},
   mongoInspectUri?: string,
 ): Nijika =>
   new Nijika(
     buildInertClient(),
-    'token',
-    '',
-    'bot-client',
+    testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }),
     { commands: [], level_roles: {}, ...config },
     earthquake,
     mongoInspectUri,
@@ -106,7 +105,13 @@ describe('Nijika presence', () => {
         return undefined;
       },
     });
-    const bot = new Nijika(client, 'token', '', 'bot-client', { level_roles: {} }, {}, undefined);
+    const bot = new Nijika(
+      client,
+      testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }),
+      { level_roles: {} },
+      {},
+      undefined,
+    );
     return { bot, setPresence, fireReady: () => readyHandler?.() };
   };
   const translatorFor = (text: string): NonNullable<Nijika['translator']> => ({
@@ -162,7 +167,11 @@ describe('Nijika composition', () => {
 
   it('does not share runtime settings state with Tomori', () => {
     const nijika = buildNijika();
-    const tomori = new Tomori(buildInertClient(), 'token', '', 'tomori-client', { commands: [] });
+    const tomori = new Tomori(
+      buildInertClient(),
+      testEnv({ TOKEN: 'token', CLIENT_ID: 'tomori-client' }),
+      { commands: [] },
+    );
     expect(nijika.guildSettings).not.toBe(tomori.guildSettings);
   });
 
@@ -174,7 +183,13 @@ describe('Nijika composition', () => {
   it('clears runtime settings when leaving a guild', () => {
     const client = buildInertClient();
     const on = vi.spyOn(client, 'on');
-    const bot = new Nijika(client, 'token', '', 'bot-client', { level_roles: {} }, {}, undefined);
+    const bot = new Nijika(
+      client,
+      testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }),
+      { level_roles: {} },
+      {},
+      undefined,
+    );
     const forget = vi.spyOn(bot.guildSettings!, 'forgetGuild');
     const listener = on.mock.calls.find(([event]) => event === Events.GuildDelete)?.[1];
     expect(listener).toBeDefined();

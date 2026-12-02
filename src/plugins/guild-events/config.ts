@@ -64,3 +64,6 @@ type GuildEventsPluginConfig = z.infer<typeof ConfigSchema>;
 /** An absent block yields the defaults. */
 export const parseGuildEventsConfig = (raw: unknown): GuildEventsPluginConfig =>
   ConfigSchema.parse(raw ?? {});
+
+/** The block schema, for the bot config registry (`src/bot/config-schema.ts`). */
+export { ConfigSchema as guildEventsConfigSchema };

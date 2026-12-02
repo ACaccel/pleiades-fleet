@@ -23,6 +23,7 @@ import { BaseBot } from '../../../src/bot/index';
 import { Konata } from '../../../src/bot/konata/konata';
 import type { Plugin } from '../../../src/core/plugin';
 import { createNotificationRelayPlugin } from '../../../src/plugins/notification-relay/plugin';
+import { testEnv } from './fixtures';
 
 const KEY = 'k'.repeat(32);
 const ROUTES = {
@@ -35,9 +36,7 @@ const buildKonata = (
 ): Konata =>
   new Konata(
     buildInertClient(),
-    'token',
-    '',
-    'konata-client',
+    testEnv({ TOKEN: 'token', CLIENT_ID: 'konata-client' }),
     { commands: [], ...config },
     notifyApi,
   );

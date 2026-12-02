@@ -28,7 +28,6 @@
     "validation": "資料格式不太對,沒辦法存進資料庫,檢查一下輸入內容再試一次。",
     "operation_failed": "資料庫操作失敗,請稍後再試。",
     "not_found": "找不到資料庫",
-    "not_configured": "請先設定資料庫",
     "guild_disabled": "本伺服器的資料庫於啟動時連線失敗,指令暫時無法使用,請聯絡管理員。錯誤編號:{{traceId}}"
   },
   "llm": {

@@ -8,7 +8,7 @@ import {
 } from '../../../src/core/guild-settings';
 import { asGuildId } from '../../../src/core/ids';
 import { unwrap } from '../../../src/core/result';
-import { StaticConnectionManager } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import { MongoGuildSettingsRepo } from '../../../src/persistence/repositories/guild-settings.repo';
 import { withFreshConnection } from '../helpers/mongo';
 import type { GuildConnection } from '../../../src/persistence/connection';

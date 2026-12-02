@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { asGuildId } from '../../../src/core/ids';
 import { unwrap } from '../../../src/core/result';
-import { StaticConnectionManager } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import {
   MongoActivityRepo,
   type ActivityInput,

@@ -30,7 +30,8 @@ const run = async (second?: string) => {
   // Neither member is cached: the reply must still go out. The builder
   // has no member resolver.
   Object.assign(interaction.options, { getMember: () => null });
-  const { bot } = buildFakeBot({ timeZone: 'UTC' });
+  // A guild without an archive database still gets its reading.
+  const { bot } = buildFakeBot({ timeZone: 'UTC', getRepos: () => undefined });
   await new Gay().execute(interaction, bot);
   return sink.replies[0];
 };

@@ -51,6 +51,14 @@ const nonPlaceholder = (label: string) =>
       `${label} contains a placeholder substring (e.g. "your_token", "changeme")`,
     );
 
+const parseUrl = (value: string): URL | undefined => {
+  try {
+    return new URL(value);
+  } catch {
+    return undefined;
+  }
+};
+
 const mongoUriSchema = (label: string) =>
   z
     .string()
@@ -58,13 +66,27 @@ const mongoUriSchema = (label: string) =>
       (v) => v.startsWith('mongodb://') || v.startsWith('mongodb+srv://'),
       `${label} must use the mongodb:// or mongodb+srv:// scheme`,
     )
-    .refine((v) => {
-      try {
-        return new URL(v).hostname.length > 0;
-      } catch {
-        return false;
-      }
-    }, `${label} must include a non-empty host`);
+    .refine(
+      (v) => (parseUrl(v)?.hostname.length ?? 0) > 0,
+      `${label} must include a non-empty host`,
+    );
+
+/**
+ * The bot's base URI. Each guild selects its own database on the one client,
+ * so a database path would silently change the authentication database and
+ * name nothing the bot uses; query options such as `authSource` stay.
+ */
+const baseMongoUriSchema = mongoUriSchema('MONGO_URI').refine(
+  (v) => ['', '/'].includes(parseUrl(v)?.pathname ?? '/'),
+  'MONGO_URI must not name a database: end the host part with "/" or nothing, then optional "?options"',
+);
+
+/** A whole number with a default; a blank value keeps the default. */
+const integerSetting = (min: number, max: number, fallback: number) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' && v.trim().length === 0 ? undefined : v),
+    z.coerce.number().int().min(min).max(max).default(fallback),
+  );
 
 // Optional third-party API keys (the LLM providers and the CWA open-data
 // API). These live in the typed Env so their consumers receive them
@@ -123,7 +145,7 @@ const envShape = {
     .optional(),
   TOKEN: nonPlaceholder('TOKEN'),
   CLIENT_ID: nonPlaceholder('CLIENT_ID'),
-  MONGO_URI: mongoUriSchema('MONGO_URI').optional(),
+  MONGO_URI: baseMongoUriSchema.optional(),
   /**
    * Read-only account for nijika's `/db` inspection. Required only when
    * nijika enables that command; startup rejects an account that can write.
@@ -133,12 +155,15 @@ const envShape = {
    * Seconds a bot waits for MongoDB to accept connections before it logs in
    * to Discord; `0` skips the wait. A blank value keeps the default.
    */
-  MONGO_READY_TIMEOUT_SECONDS: z.preprocess(
-    (v) => (typeof v === 'string' && v.trim().length === 0 ? undefined : v),
-    z.coerce.number().int().min(0).max(600).default(DEFAULT_MONGO_READY_TIMEOUT_SECONDS),
-  ),
+  MONGO_READY_TIMEOUT_SECONDS: integerSetting(0, 600, DEFAULT_MONGO_READY_TIMEOUT_SECONDS),
   /** Cooldown and polling interval for transient per-guild connection failures. */
   MONGO_RECOVERY_INTERVAL_MS: z.coerce.number().int().positive().max(2_147_483_647).default(60_000),
+  /** Pooled connections the bot's one MongoDB client may open, shared by every guild. */
+  MONGO_MAX_POOL_SIZE: integerSetting(1, 1_000, 50),
+  /** Milliseconds an operation waits for a usable MongoDB server before failing. */
+  MONGO_SERVER_SELECTION_TIMEOUT_MS: integerSetting(1_000, 600_000, 30_000),
+  /** Milliseconds a socket may wait for a reply; `0` (default) never times out. */
+  MONGO_SOCKET_TIMEOUT_MS: integerSetting(0, 2_147_483_647, 0),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
   /**

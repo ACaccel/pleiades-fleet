@@ -19,8 +19,10 @@
 const { existsSync } = require('node:fs');
 const path = require('node:path');
 
-const BOTS = ['gopher', 'konata', 'msg-archive', 'nijika', 'tomori'];
+const { listBots } = require('./bots.cjs');
+
 const root = path.resolve(__dirname, '..');
+const BOTS = listBots(root);
 
 function fail(message) {
   process.stderr.write(`pleiades launcher: ${message}\n`);

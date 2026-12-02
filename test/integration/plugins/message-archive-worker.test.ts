@@ -4,10 +4,8 @@ import { MongoArchiveScheduleRepo } from '../../../src/persistence/repositories/
 import type * as StorageModule from '../../../src/infra/archive/storage-usage';
 import { type Client, ChannelType } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  StaticConnectionManager,
-  type ConnectionManager,
-} from '../../../src/infra/mongo/connection-manager';
+import { type ConnectionManager } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import { asGuildId } from '../../../src/core/ids';
 import { ArchiveGatewayDecoder } from '../../../src/plugins/message-backup/runtime/gateway-event';
 import type { ArchiveGatewayReadiness } from '../../../src/plugins/message-backup/runtime/gateway-readiness';

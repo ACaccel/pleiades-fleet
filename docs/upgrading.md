@@ -22,6 +22,17 @@ v1.2.0 and earlier are in the Git history of this file.
 - **Re-register** every bot after deploying (`npm run register`): commands were added,
   removed and changed (`/change_avatar` now defaults to Manage Server, and
   `/role sync` is hidden on bots without valid `level_roles`).
+- **`config.json` is validated whole.** Startup (and `bin/start.cjs --check`) rejects
+  an unknown key, a block on a bot that does not accept it (see the
+  [reference](reference/config.md)), an unsupported `language`, an unknown `timeZone`
+  and a malformed `level_roles`, which used to be ignored or only logged. Check each
+  instance with `--check` before deploying.
+- **`npm run register` options go after `--`** (`npm run register -- -t nijika`); the
+  command refuses options npm consumed. It validates configs like the bots do and
+  honours `PLEIADES_CONFIG_FILE` with `-t`.
+- **MongoDB client.** Each bot opens one client and selects each guild's database on it,
+  instead of one connection per guild; `MONGO_MAX_POOL_SIZE` (default 50) caps its pool.
+  `MONGO_URI` must not name a database: a URI with a path other than `/` stops startup.
 - **Flood limits** (optional, with defaults): Gopher `llm_auto_reply` gains
   `forcedCooldownSeconds` (10) and `maxConcurrent` (2); Nijika and Tomori `auto_reply`
   gain `maxRepliesPerMember` (50) and `maxRepliesPerGuild` (1000) for `/reply add`.

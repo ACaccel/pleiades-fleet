@@ -26,7 +26,7 @@ interface SettingsConfig extends Config {
   guild_settings?: unknown;
 }
 
-const operatorSchema = z
+export const guildSettingsOperatorSchema = z
   .object({
     maxRandomProbability: z.number().min(0).max(1).default(1),
     minCooldownSeconds: z.number().int().min(0).max(86400).default(0),
@@ -48,7 +48,7 @@ const capabilitiesOf = (
   config: SettingsConfig,
   options: Pick<OperatorCapabilities, 'earthquake'>,
 ): OperatorCapabilities => {
-  const limits = operatorSchema.parse(config.guild_settings ?? {});
+  const limits = guildSettingsOperatorSchema.parse(config.guild_settings ?? {});
   const social = parseSocialLinkPreviewConfig(config.social_link_preview);
   const commands = new Set(config.commands ?? []);
   const features = Object.fromEntries(FEATURES.map((feature) => [feature, false])) as Record<

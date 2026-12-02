@@ -28,7 +28,6 @@
     "validation": "The data format isn't quite right, so it couldn't be saved. Check the input and try again.",
     "operation_failed": "The database operation failed. Please try again later.",
     "not_found": "Database not found.",
-    "not_configured": "Please configure the database first.",
     "guild_disabled": "This server's database failed to connect at startup, so commands are temporarily unavailable. Please contact an administrator. Error ID: {{traceId}}"
   },
   "llm": {

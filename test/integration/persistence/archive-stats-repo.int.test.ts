@@ -14,10 +14,8 @@ import type { ArchiveMessage } from '../../../src/core/archive/types';
 import { asGuildId } from '../../../src/core/ids';
 import { resolvePeriod } from '../../../src/handlers/commands/traffic-shared/period';
 import { map, unwrap } from '../../../src/core/result';
-import {
-  StaticConnectionManager,
-  type GuildConnection,
-} from '../../../src/infra/mongo/connection-manager';
+import { type GuildConnection } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import { buildRepos } from '../../../src/persistence/repositories';
 import {
   activityPipeline,

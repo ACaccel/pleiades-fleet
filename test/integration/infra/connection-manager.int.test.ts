@@ -1,10 +1,12 @@
 /**
  * Integration smoke for `MongoConnectionManager`.
  *
- * Covers production-side paths the message-repo suite does not
- * exercise (it uses `StaticConnectionManager`):
+ * Covers production-side paths the repository suites do not exercise
+ * (they use the static test adapter):
  *   - In-flight dedupe via the `pending` map (two simultaneous
  *     `getConnection(g)` calls share one open).
+ *   - One client per manager: distinct guilds are distinct databases on
+ *     the same client.
  *   - Tolerance for `model.init()` failures: when an index build
  *     rejects (legacy duplicate data, missing `createIndex`
  *     permission, etc.) the manager logs the rejection but still
@@ -19,9 +21,15 @@ import { asGuildId } from '../../../src/core/ids';
 import { DatabaseError } from '../../../src/core/errors';
 import {
   MongoConnectionManager,
-  buildGuildMongoUri,
+  type MongoConnectionManagerOptions,
 } from '../../../src/infra/mongo/connection-manager';
 import { integrationMongoBaseUri, uniqueGuildId } from '../helpers/mongo';
+
+const client: MongoConnectionManagerOptions['client'] = {
+  maxPoolSize: 5,
+  serverSelectionTimeoutMS: 30_000,
+  socketTimeoutMS: 0,
+};
 
 /**
  * The production manager names each guild's database after the guild
@@ -29,13 +37,11 @@ import { integrationMongoBaseUri, uniqueGuildId } from '../helpers/mongo';
  * this cleanup give them the same isolation.
  */
 const dropGuildDatabases = async (baseUri: string, guildIds: readonly string[]): Promise<void> => {
-  for (const id of guildIds) {
-    const connection = await mongoose.createConnection(buildGuildMongoUri(baseUri, id)).asPromise();
-    try {
-      await connection.dropDatabase();
-    } finally {
-      await connection.close();
-    }
+  const connection = await mongoose.createConnection(baseUri).asPromise();
+  try {
+    for (const id of guildIds) await connection.useDb(id).dropDatabase();
+  } finally {
+    await connection.close();
   }
 };
 
@@ -43,7 +49,7 @@ describe('MongoConnectionManager (integration)', () => {
   it('dedupes concurrent getConnection() calls for the same guild', async () => {
     const baseUri = integrationMongoBaseUri();
     const guildId = asGuildId(uniqueGuildId());
-    const mgr = new MongoConnectionManager(baseUri);
+    const mgr = new MongoConnectionManager(baseUri, { client });
     try {
       const [a, b, c] = await Promise.all([
         mgr.getConnection(guildId),
@@ -58,15 +64,20 @@ describe('MongoConnectionManager (integration)', () => {
     }
   });
 
-  it('opens distinct connections for distinct guild ids', async () => {
+  it('opens distinct guild databases on one shared client', async () => {
     const baseUri = integrationMongoBaseUri();
     const first = asGuildId(uniqueGuildId());
     const second = asGuildId(uniqueGuildId());
-    const mgr = new MongoConnectionManager(baseUri);
+    const mgr = new MongoConnectionManager(baseUri, { client });
     try {
       const a = await mgr.getConnection(first);
       const b = await mgr.getConnection(second);
       expect(a.connection).not.toBe(b.connection);
+      expect(a.connection.name).toBe(first);
+      expect(b.connection.name).toBe(second);
+      expect(a.connection.getClient()).toBe(b.connection.getClient());
+      await a.models.Reply.create({ input: 'only-in-a', reply: 'x' });
+      expect(await b.models.Reply.countDocuments()).toBe(0);
     } finally {
       await mgr.closeAll();
       await dropGuildDatabases(baseUri, [first, second]);
@@ -86,12 +97,12 @@ describe('MongoConnectionManager (integration)', () => {
     // Short serverSelectionTimeout keeps the test fast; 2 attempts with
     // a no-op sleep means the whole case is sub-second despite 2 real
     // (failed) connection attempts.
-    const brokenUri = 'mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=200&connectTimeoutMS=200&';
-    const mgr = new MongoConnectionManager(
-      brokenUri,
-      { maxAttempts: 2, initialDelayMs: 1, maxDelayMs: 1 },
-      async () => {},
-    );
+    const brokenUri = 'mongodb://127.0.0.1:1/?connectTimeoutMS=200';
+    const mgr = new MongoConnectionManager(brokenUri, {
+      client: { ...client, serverSelectionTimeoutMS: 200 },
+      retryPolicy: { maxAttempts: 2, initialDelayMs: 1, maxDelayMs: 1 },
+      sleep: async () => {},
+    });
     try {
       const brokenGuild = asGuildId('444444444444444444');
       await expect(mgr.getConnection(brokenGuild)).rejects.toBeInstanceOf(DatabaseError);
@@ -115,10 +126,9 @@ describe('MongoConnectionManager (integration)', () => {
     // must not attempt to repair legacy duplicates or create archive indexes.
     const baseUri = integrationMongoBaseUri();
     const tolerateGuildId = asGuildId(uniqueGuildId());
-    const seedUri = buildGuildMongoUri(baseUri, tolerateGuildId);
-
     try {
-      const seed = await mongoose.createConnection(seedUri).asPromise();
+      const seedClient = await mongoose.createConnection(baseUri).asPromise();
+      const seed = seedClient.useDb(tolerateGuildId);
       try {
         await seed.collection('messages').insertMany([
           { messageId: 'collide', timestamp: 1 },
@@ -128,7 +138,7 @@ describe('MongoConnectionManager (integration)', () => {
           .collection('userapisettings')
           .insertMany([{ userId: 'same' }, { userId: 'same' }]);
       } finally {
-        await seed.close();
+        await seedClient.close();
       }
 
       // Silence the operator-facing stderr line during the test run; it
@@ -140,7 +150,7 @@ describe('MongoConnectionManager (integration)', () => {
         return true;
       }) as typeof process.stderr.write;
 
-      const mgr = new MongoConnectionManager(baseUri);
+      const mgr = new MongoConnectionManager(baseUri, { client });
       try {
         const guildConn = await mgr.getConnection(tolerateGuildId);
         expect(guildConn.connection.readyState).toBe(1);

@@ -7,10 +7,10 @@ import type { Translator } from '../core/i18n';
 import type { Logger } from '../core/logger';
 import type { ThreadModerationRepo } from '../persistence/repositories/thread-moderation.repo';
 
-const configSchema = z.object({ enabled: z.boolean() }).strict();
+export const threadModerationConfigSchema = z.object({ enabled: z.boolean() }).strict();
 
 export const parseThreadModerationConfig = (raw: unknown): boolean =>
-  raw === undefined ? false : configSchema.parse(raw).enabled;
+  raw === undefined ? false : threadModerationConfigSchema.parse(raw).enabled;
 
 interface ThreadChannelContext {
   readonly id: string;

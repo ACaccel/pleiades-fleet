@@ -1,9 +1,8 @@
 import { Nijika } from './nijika';
-import type configShape from './config.json';
 
 import { bootstrapPersonality, DM_PARTIALS, GUILD_OBSERVER_INTENTS } from '../bootstrap';
 
-bootstrapPersonality<typeof configShape>({
+bootstrapPersonality({
   name: 'nijika',
   intents: GUILD_OBSERVER_INTENTS,
   // `/bug_report` replies reach the bot as DMs.
@@ -16,9 +15,7 @@ bootstrapPersonality<typeof configShape>({
   build: (client, env, config) =>
     new Nijika(
       client,
-      env.TOKEN,
-      env.MONGO_URI ?? '',
-      env.CLIENT_ID,
+      env,
       config,
       {
         alertPort: env.EARTHQUAKE_ALERT_PORT,

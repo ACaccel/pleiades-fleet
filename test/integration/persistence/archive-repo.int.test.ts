@@ -5,7 +5,7 @@ import { ARCHIVE_LIMITS } from '../../../src/core/archive/limits';
 import { ArchiveLimitExceededError } from '../../../src/core/archive/errors';
 import { normalizeMessage } from '../../../src/core/archive/normalize';
 import { ARCHIVE_EDIT_HISTORY_LIMIT, type ArchiveMessage } from '../../../src/core/archive/types';
-import { StaticConnectionManager } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import {
   MongoArchiveRepo,
   type ArchiveMutationInterceptor,

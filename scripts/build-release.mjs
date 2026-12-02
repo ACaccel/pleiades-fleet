@@ -24,9 +24,11 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import bots from '../bin/bots.cjs';
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = join(root, '.release');
-const BOTS = ['gopher', 'konata', 'msg-archive', 'nijika', 'tomori'];
+const BOTS = bots.listBots(root);
 const FILES = ['package.json', 'package-lock.json', 'tsconfig.json'];
 const DIRECTORIES = ['bin', 'src', 'assets'];
 const FONT_FILES = ['NotoSansCJKtc-VF.ttf', 'NotoColorEmoji.ttf'];

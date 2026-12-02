@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 import { INTENSITIES, type Intensity } from './alert-request';
 
-const EarthquakeAlertConfigSchema = z
+export const EarthquakeAlertConfigSchema = z
   .object({
     /** Lowest local intensity that pings the guild's `earthquake` role and turns the card red. */
     ping_min_local_intensity: z.enum(INTENSITIES).default('4'),

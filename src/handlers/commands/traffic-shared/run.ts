@@ -94,10 +94,8 @@ export const runTrafficAction = async (
     }
     const lookup = lookupGuildRepos(bot, guild.id);
     const policy = bot.permissionRankPolicy;
-    if (lookup.kind !== 'ready' || !policy) {
-      const key = lookup.kind === 'ready' ? 'errors:db.not_configured' : lookup.key;
-      const params = lookup.kind === 'ready' ? undefined : lookup.params;
-      await answerPrivately(interaction, t(key, params), false);
+    if (lookup.kind !== 'ready') {
+      await answerPrivately(interaction, t(lookup.key, lookup.params), false);
       return;
     }
     await interaction.deferReply(isPublic ? {} : { flags: MessageFlags.Ephemeral });

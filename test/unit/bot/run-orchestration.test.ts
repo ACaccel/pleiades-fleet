@@ -37,11 +37,10 @@ vi.mock('@select-menu', () => barrelStubs.selectMenu);
 
 import { GuildDbConnector } from '../../../src/bot/guild-db-connector';
 import { BaseBot, type Config } from '../../../src/bot/index';
+import { TOKENS } from '../../../src/bot/tokens';
 import type { Repos } from '../../../src/persistence/repositories';
 import { ServiceReadiness } from '../../../src/bot/service-readiness';
-import { quietEnvLoadFailure } from './fixtures';
-
-quietEnvLoadFailure();
+import { testEnv } from './fixtures';
 
 /** Build a minimal Discord.js Client fake usable by BaseBot.run(). */
 interface RunFakeClient {
@@ -117,7 +116,11 @@ class MinimalBot extends BaseBot<Config> {}
 describe('BaseBot.run() — contract baseline', () => {
   it('boots without throwing and exposes logger / translator / container / host', async () => {
     const fake = buildRunFakeClient({ guilds: [{ id: 'g-1', name: 'Guild One' }] });
-    const bot = new MinimalBot(fake.client, 'fake-token', '', 'bot-1', {});
+    const bot = new MinimalBot(
+      fake.client,
+      testEnv({ TOKEN: 'fake-token', CLIENT_ID: 'bot-1' }),
+      {},
+    );
 
     await bot.run();
     // ClientReady is the gate for guildInfo / commandHandlers — fire it.
@@ -126,7 +129,6 @@ describe('BaseBot.run() — contract baseline', () => {
     expect(bot.logger).toBeDefined();
     expect(bot.translator).toBeDefined();
     expect(bot.container).toBeDefined();
-    expect(bot.getPluginHost()).toBeDefined();
     expect(fake.logins).toEqual(['fake-token']);
     expect(bot.getGuildInfo('g-1')).toBeDefined();
     await bot.shutdown();
@@ -134,7 +136,7 @@ describe('BaseBot.run() — contract baseline', () => {
 
   it('installs raw listeners for the interaction-class events BaseBot owns', async () => {
     const fake = buildRunFakeClient();
-    const bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
+    const bot = new MinimalBot(fake.client, testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' }), {});
 
     await bot.run();
 
@@ -154,7 +156,7 @@ describe('BaseBot.run() — contract baseline', () => {
 
   it('invokes the optional ClientReady callback exactly once', async () => {
     const fake = buildRunFakeClient({ guilds: [{ id: 'g-1', name: 'G' }] });
-    const bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
+    const bot = new MinimalBot(fake.client, testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' }), {});
 
     const cb = vi.fn(async () => {});
     await bot.run(cb);
@@ -170,7 +172,11 @@ describe('BaseBot.run() — contract baseline', () => {
     (fake.client as unknown as { login: () => Promise<string> }).login = async () => {
       throw new Error('An invalid token was provided.');
     };
-    const bot = new MinimalBot(fake.client, 'bad-token', '', 'bot-1', {});
+    const bot = new MinimalBot(
+      fake.client,
+      testEnv({ TOKEN: 'bad-token', CLIENT_ID: 'bot-1' }),
+      {},
+    );
 
     await expect(bot.run()).rejects.toThrow();
 
@@ -183,43 +189,26 @@ describe('BaseBot.run() — contract baseline', () => {
 
   it('shutdown() is safe to call after a successful run()', async () => {
     const fake = buildRunFakeClient();
-    const bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
+    const bot = new MinimalBot(fake.client, testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' }), {});
     await bot.run();
     await expect(bot.shutdown()).resolves.toBeUndefined();
   });
 
-  it('binds the typed Env without a MONGO_URI when constructed database-free', async () => {
-    // gopher is database-free: BaseBot must treat an empty mongoURI as
-    // "no DB" and NOT demand MONGO_URI when loading the typed Env, so
-    // TOKENS.Env still binds. (no-restricted-syntax is off in test files,
-    // so direct process.env manipulation is permitted here.)
-    const saved = {
-      TOKEN: process.env.TOKEN,
-      CLIENT_ID: process.env.CLIENT_ID,
-      MONGO_URI: process.env.MONGO_URI,
-    };
-    process.env.TOKEN = 'real-bot-token-value-xyz';
-    process.env.CLIENT_ID = '123456789012345678';
-    delete process.env.MONGO_URI;
-    try {
-      const fake = buildRunFakeClient();
-      const bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
-      await bot.run();
-      expect(bot.env).toBeDefined();
-      expect(bot.env?.MONGO_URI).toBeUndefined();
-      await bot.shutdown();
-    } finally {
-      for (const [key, value] of Object.entries(saved)) {
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      }
-    }
+  it('binds the injected Env and runs database-free without a MONGO_URI', async () => {
+    const fake = buildRunFakeClient();
+    const env = testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' });
+    const bot = new MinimalBot(fake.client, env, {});
+    await bot.run();
+    expect(bot.env).toBe(env);
+    expect(bot.container.resolve(TOKENS.Env)).toBe(env);
+    expect(bot.connectionManager).toBeUndefined();
+    await bot.shutdown();
   });
 });
 
 it('does not start database recovery when shutdown overtakes clientReady', async () => {
   const fake = buildRunFakeClient();
-  const bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
+  const bot = new MinimalBot(fake.client, testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' }), {});
   const startRecovery = vi.spyOn(GuildDbConnector.prototype, 'startRecovery');
   try {
     await bot.run(async () => {
@@ -241,24 +230,19 @@ describe('deployment startup readiness', () => {
   beforeEach(() => {
     directory = mkdtempSync(join(tmpdir(), 'pleiades-ready-'));
     marker = join(directory, 'ready.json');
-    vi.stubEnv('PLEIADES_READY_FILE', marker);
-    vi.stubEnv('TOKEN', 'real-bot-token-value');
-    vi.stubEnv('CLIENT_ID', '123456789012345678');
-    vi.stubEnv('MONGO_URI', 'mongodb://localhost:27017');
   });
 
   afterEach(async () => {
     await bot?.shutdown();
     bot = undefined;
     vi.restoreAllMocks();
-    vi.unstubAllEnvs();
     rmSync(directory, { recursive: true, force: true });
   });
 
   it('clears stale readiness, waits for Discord, and clears readiness on shutdown', async () => {
     writeFileSync(marker, '{"pid":1}');
     const fake = buildRunFakeClient();
-    bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
+    bot = new MinimalBot(fake.client, testEnv({ PLEIADES_READY_FILE: marker }), {});
     await bot.run();
     expect(existsSync(marker)).toBe(false);
     await fake.fire(Events.ClientReady);
@@ -272,7 +256,7 @@ describe('deployment startup readiness', () => {
 
   it('allows a database-free bot with joined guilds to become ready', async () => {
     const fake = buildRunFakeClient({ guilds: [{ id: 'g-1', name: 'G' }] });
-    bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
+    bot = new MinimalBot(fake.client, testEnv({ PLEIADES_READY_FILE: marker }), {});
     await bot.run();
     await fake.fire(Events.ClientReady);
     expect(existsSync(marker)).toBe(true);
@@ -285,7 +269,11 @@ describe('deployment startup readiness', () => {
     const recovery = vi
       .spyOn(GuildDbConnector.prototype, 'startRecovery')
       .mockImplementation(() => {});
-    bot = new MinimalBot(fake.client, 'tk', 'mongodb://localhost:27017', 'bot-1', {});
+    bot = new MinimalBot(
+      fake.client,
+      testEnv({ PLEIADES_READY_FILE: marker, MONGO_URI: 'mongodb://localhost:27017' }),
+      {},
+    );
     await bot.run();
     await fake.fire(Events.ClientReady);
     expect(existsSync(marker)).toBe(false);
@@ -297,7 +285,7 @@ describe('deployment startup readiness', () => {
 
   it('withholds readiness when a plugin fails its ready hook', async () => {
     const fake = buildRunFakeClient();
-    bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
+    bot = new MinimalBot(fake.client, testEnv({ PLEIADES_READY_FILE: marker }), {});
     bot.use({
       id: 'broken',
       version: '1.0.0',
@@ -316,7 +304,7 @@ describe('deployment startup readiness', () => {
       throw new Error('Read-only runtime directory');
     });
     const recovery = vi.spyOn(GuildDbConnector.prototype, 'startRecovery');
-    bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
+    bot = new MinimalBot(fake.client, testEnv({ PLEIADES_READY_FILE: marker }), {});
     await bot.run();
     await fake.fire(Events.ClientReady);
     expect(publish).toHaveBeenCalledOnce();
@@ -332,7 +320,7 @@ describe('deployment startup readiness', () => {
     async (event) => {
       const fake = buildRunFakeClient();
       const isReady = vi.spyOn(fake.client, 'isReady').mockReturnValue(false);
-      bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
+      bot = new MinimalBot(fake.client, testEnv({ PLEIADES_READY_FILE: marker }), {});
       await bot.run();
       await fake.fire(Events.ClientReady);
       expect(existsSync(marker)).toBe(false);
@@ -347,7 +335,7 @@ describe('deployment startup readiness', () => {
   it('removes retry listeners before shutdown and ignores a pending reconnect callback', async () => {
     const fake = buildRunFakeClient();
     vi.spyOn(fake.client, 'isReady').mockReturnValue(false);
-    bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
+    bot = new MinimalBot(fake.client, testEnv({ PLEIADES_READY_FILE: marker }), {});
     await bot.run();
     await fake.fire(Events.ClientReady);
     const initialListeners = fake.listeners.get(Events.ShardResume)?.length ?? 0;
@@ -360,7 +348,7 @@ describe('deployment startup readiness', () => {
 
   it('never publishes when shutdown overtakes startup', async () => {
     const fake = buildRunFakeClient();
-    bot = new MinimalBot(fake.client, 'tk', '', 'bot-1', {});
+    bot = new MinimalBot(fake.client, testEnv({ PLEIADES_READY_FILE: marker }), {});
     await bot.run(async () => {
       await bot?.shutdown();
     });

@@ -46,7 +46,7 @@ export default class gay extends Command {
         : pairReading(first.id, second.id, bot.timeZone, now);
     const guild = interaction.guild;
     const policy = bot.permissionRankPolicy;
-    if (guild !== null && policy !== undefined) {
+    if (guild !== null) {
       const member =
         interaction.member instanceof GuildMember
           ? interaction.member

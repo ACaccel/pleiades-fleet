@@ -1,29 +1,16 @@
 import type { Client } from 'discord.js';
 
-import type { Config } from '@bot';
 import { BaseBot } from '@bot';
+import type { Env } from '../../core/config';
+import type { BotConfig } from '../config-schema';
 import type { ClientEventBridgeSuppression } from '../client-event-bridge';
 import { TOKENS } from '../tokens';
 import { archiveControlFactory } from '../../application/archive/control';
 import { buildArchiveRepos } from '../../persistence/repositories/archive-repos';
 import { createMessageBackupPlugin } from '@plugins';
 
-interface MsgArchiveConfig extends Config {
-  backup_server: string[];
-  /**
-   * Initial interval for guilds without a persisted archive schedule.
-   * Optional — defaults to one hour. New schedules start disabled.
-   */
-  backup_interval_minutes?: number;
-  /**
-   * Whether each backup pass writes its per-guild transcript to
-   * `logs/backup/`. Optional — defaults to `false`. This only controls
-   * transcripts, independently of whether a guild's schedule is enabled.
-   */
-  backup_log_enabled?: boolean;
-  archive_policy?: unknown;
-  archive_runtime?: unknown;
-}
+/** `msg-archive`'s `config.json`, validated against its schema at startup. */
+type MsgArchiveConfig = BotConfig<'msg-archive'>;
 
 const MINUTE_MS = 60 * 1000;
 
@@ -36,14 +23,8 @@ const MINUTE_MS = 60 * 1000;
  * `eventBridgeSuppression` hook.
  */
 export class MsgArchive extends BaseBot<MsgArchiveConfig> {
-  public constructor(
-    client: Client,
-    token: string,
-    mongoURI: string,
-    clientId: string,
-    config: MsgArchiveConfig,
-  ) {
-    super(client, token, mongoURI, clientId, {
+  public constructor(client: Client, env: Env, config: MsgArchiveConfig) {
+    super(client, env, {
       ...config,
       commands: ['archive'],
     });

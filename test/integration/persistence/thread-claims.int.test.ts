@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { asGuildId } from '../../../src/core/ids';
 import type { DatabaseError } from '../../../src/core/errors';
 import { unwrap, type Result } from '../../../src/core/result';
-import { StaticConnectionManager } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import {
   MongoThreadModerationRepo,
   type ThreadBlock,

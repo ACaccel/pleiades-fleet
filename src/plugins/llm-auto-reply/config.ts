@@ -62,3 +62,6 @@ export type LlmAutoReplyPluginConfig = z.infer<typeof ConfigSchema>;
 /** An absent block yields the disabled defaults. */
 export const parseLlmAutoReplyConfig = (raw: unknown): LlmAutoReplyPluginConfig =>
   ConfigSchema.parse(raw ?? {});
+
+/** The block schema, for the bot config registry (`src/bot/config-schema.ts`). */
+export { ConfigSchema as llmAutoReplyConfigSchema };

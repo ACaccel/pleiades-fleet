@@ -20,6 +20,7 @@ vi.mock('@select-menu', () => barrelStubs.selectMenu);
 import { BaseBot, type Config } from '../../../src/bot/index';
 import { Gopher } from '../../../src/bot/gopher/gopher';
 import type { Plugin } from '../../../src/core/plugin';
+import { testEnv } from './fixtures';
 
 const collectRegisteredPluginIds = (): string[] => {
   const ids: string[] = [];
@@ -32,7 +33,7 @@ const collectRegisteredPluginIds = (): string[] => {
   });
   try {
     // Gopher is database-free, so an empty mongoURI is passed deliberately.
-    new Gopher(buildInertClient(), 'token', '', 'bot-client', {
+    new Gopher(buildInertClient(), testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
       commands: ['help'],
     } satisfies Config);
   } finally {
@@ -58,9 +59,13 @@ describe('Gopher composition', () => {
     // `undefined` result for that case; a registered factory that threw
     // instead turned every null-check into an exception (notably
     // `requireGuildRepos`' disabled-guild lookup).
-    const gopher = new Gopher(buildInertClient(), 'token', '', 'bot-client', {
-      commands: ['help'],
-    } satisfies Config);
+    const gopher = new Gopher(
+      buildInertClient(),
+      testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }),
+      {
+        commands: ['help'],
+      } satisfies Config,
+    );
     expect(gopher.connectionManager).toBeUndefined();
   });
 });

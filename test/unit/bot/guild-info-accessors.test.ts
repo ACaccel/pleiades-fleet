@@ -3,7 +3,7 @@
  * write seams (`registerGuildSlotInternal`, `updateBotName`, `attachRepos`).
  *
  * `guildInfo` is held as a private `Map` exposed through
- * `getGuildInfo`, `getAllGuildInfo`, and `getRepos`, rather than a
+ * `getGuildInfo`, `guildRegistry`, and `getRepos`, rather than a
  * public mutable `Record`. These tests assert the read /
  * write contract from the consumer side without reaching into BaseBot
  * internals.
@@ -28,6 +28,7 @@ import type { Repos } from '../../../src/persistence/repositories';
 import { TOKENS } from '../../../src/bot/tokens';
 import { archiveControlFactory } from '../../../src/application/archive/control';
 import { buildArchiveRepos } from '../../../src/persistence/repositories/archive-repos';
+import { testEnv } from './fixtures';
 
 const fakeGuild = (id: string): Guild => buildGuild({ id, name: `Guild ${id}` });
 
@@ -47,7 +48,11 @@ class TestBot extends BaseBot<Config> {
 }
 
 const buildBot = (): TestBot =>
-  new TestBot(buildInertClient(), 'token', '', 'bot-client', {} satisfies Config);
+  new TestBot(
+    buildInertClient(),
+    testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }),
+    {} satisfies Config,
+  );
 
 describe('BaseBot guildInfo accessors', () => {
   it('getGuildInfo returns undefined for an unregistered guild', () => {
@@ -66,18 +71,18 @@ describe('BaseBot guildInfo accessors', () => {
     expect(got?.guild.id).toBe('g-1');
   });
 
-  it('getAllGuildInfo returns a Map view that reflects later inserts', () => {
+  it('guildRegistry lists every registered guild, including later inserts', () => {
     const bot = buildBot();
-    const view = bot.getAllGuildInfo();
-    expect(view).toBeInstanceOf(Map);
-    expect(view.size).toBe(0);
+    expect(bot.guildRegistry.listGuildIds()).toEqual([]);
 
     bot.registerGuildSlotInternal('g-1', { bot_name: 'A', guild: fakeGuild('g-1') });
     bot.registerGuildSlotInternal('g-2', { bot_name: 'B', guild: fakeGuild('g-2') });
 
-    // Same reference, post-insert size must reflect new entries.
-    expect(view.size).toBe(2);
-    expect(Array.from(view.keys()).sort()).toEqual(['g-1', 'g-2']);
+    expect([...bot.guildRegistry.listGuildIds()].sort()).toEqual(['g-1', 'g-2']);
+  });
+
+  it('always resolves the permission rank policy built at construction', () => {
+    expect(buildBot().permissionRankPolicy).toBeDefined();
   });
 
   it('getRepos returns undefined before attachRepos and the repos after', () => {

@@ -92,14 +92,9 @@ export class BaseBotGuildOnboardingPort implements GuildOnboardingPort {
    * Re-throws on failure: the guild is unusable without its database.
    */
   private async connectDatabase(guildId: string): Promise<boolean> {
-    const mongoURI = this.bot.getMongoURI();
-    // A bot built without Mongo gets either `undefined` or the
-    // empty-string fallback (`env.MONGO_URI ?? ''`) — treat both as
-    // "no database configured", a deployment choice rather than a
-    // per-guild failure.
-    if (mongoURI === undefined || mongoURI.length === 0) {
-      return false;
-    }
+    // A bot without MONGO_URI is database-free by deployment choice,
+    // not a per-guild failure.
+    if (this.bot.getMongoURI() === undefined) return false;
     await this.bot.connectOneGuild(guildId);
     return this.bot.getRepos(guildId) !== undefined;
   }

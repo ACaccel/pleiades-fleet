@@ -96,3 +96,6 @@ export type SocialFeedPluginConfig = z.infer<typeof ConfigSchema>;
  */
 export const parseSocialFeedConfig = (raw: unknown): SocialFeedPluginConfig =>
   ConfigSchema.parse(raw ?? {});
+
+/** The block schema, for the bot config registry (`src/bot/config-schema.ts`). */
+export { ConfigSchema as socialFeedConfigSchema };

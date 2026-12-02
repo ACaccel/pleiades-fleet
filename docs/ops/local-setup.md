@@ -86,12 +86,15 @@ npm run nijika   # or tomori, konata, gopher, msg-archive
 Registration is separate from running and deployment.
 
 ```bash
-npm run register                                  # every bot with config.json and .env
-npm run register -t nijika --dry-run              # preview names and descriptions
-npm run register -t nijika --dev-guild <guild_id> # one test guild, applies at once
-npm run register -t nijika                        # global
+npm run register                                     # every bot with config.json and .env
+npm run register -- -t nijika --dry-run              # preview names and descriptions
+npm run register -- -t nijika --dev-guild <guild_id> # one test guild, applies at once
+npm run register -- -t nijika                        # global
 ```
 
+- Options go after `--`; without it npm consumes them, and the command refuses to
+  run. It loads and validates each bot's config as the bot does; with
+  `PLEIADES_CONFIG_FILE` set, name the bot with `-t`.
 - **Global registration removes guild-scoped commands in every guild.** Add
   `--keep-guild-commands` to keep them, or `--cleanup-guild-commands` to only remove
   them.

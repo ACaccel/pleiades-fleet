@@ -30,8 +30,9 @@ same build.
 ## Launcher
 
 `node bin/start.cjs [--check] [<bot>]` starts `src/bot/<bot>/index.ts` through
-`ts-node` without type checking. The bot is the argument or `PLEIADES_BOT`; an
-unknown name exits with code 2. It defaults `NODE_ENV` to `production` and
+`ts-node` without type checking. The bot is the argument or `PLEIADES_BOT`; a name
+without a `src/bot/<bot>/index.ts` exits with code 2. The launcher and the release
+build read the bot list from those directories ([`bin/bots.cjs`](../../bin/bots.cjs)). It defaults `NODE_ENV` to `production` and
 `PLEIADES_FONT_DIR` to `<release>/fonts`. `--check` loads the code, fonts and
 config, prints `ok <bot>` and exits without connecting to Discord.
 
@@ -88,7 +89,7 @@ The host grants the build an input `fonts` holding the two font files
   rollback restores code and dependencies, not configuration, database writes or
   Discord messages; check [upgrade notes](../upgrading.md) before rolling back.
 - **New commands.** A command reaches Discord only after it is in the instance's
-  `config.json`, the instance restarts, and `npm run register -t <bot>` runs from a
+  `config.json`, the instance restarts, and `npm run register -- -t <bot>` runs from a
   checkout with the same `commands` and `CLIENT_ID`.
 - **Restart and logs.** `systemctl restart <service>@<instance>` and
   `journalctl -u <service>@<instance>`. Configuration changes need a restart.

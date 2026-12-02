@@ -111,6 +111,10 @@
     },
     "docs/playbooks/deploy-config.md": {
       "max": 40
+    },
+    "docs/reference/config.md": {
+      "max": 400,
+      "generated": true
     }
   }
 }

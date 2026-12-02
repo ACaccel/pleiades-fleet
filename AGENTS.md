@@ -8,11 +8,12 @@ MongoDB via Mongoose 9, zod 4, i18next, pino, vitest; ESLint 10 with import-x; D
 ```
 Setup:      bash scripts/setup-env.sh            Install: npm run install-lock
 Run:        npm run <nijika|tomori|konata|gopher|msg-archive>
-Register:   npm run register [-t <bot>] [--dry-run] [--dev-guild <id>]
+Register:   npm run register -- [-t <bot>] [--dry-run] [--dev-guild <id>]
 Test:       npm run test   (test:unit | test:int | test:contract | test:i18n | test:tools)
 Codegen:    npm run handlers:gen                 (after adding or removing a handler)
 Format:     npm run format
 Docs:       npm run docs:check                   (links, paths, budgets, twins, AGENTS index)
+Config ref: npm run config:docs                  (regenerates docs/reference/config.md)
 All gates:  npm run verify                       (same list as the pre-push hook and CI)
 Release:    npm run build:release
 ```

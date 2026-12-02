@@ -172,3 +172,6 @@ export const createEarthquakePlugin = (
     },
   };
 };
+
+/** The block schema, for the bot config registry (`src/bot/config-schema.ts`). */
+export { EarthquakeAlertConfigSchema as earthquakeAlertConfigSchema } from './internal/alert-config';

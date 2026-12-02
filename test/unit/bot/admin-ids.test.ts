@@ -22,9 +22,10 @@ vi.mock('@select-menu', () => barrelStubs.selectMenu);
 
 import type { Config } from '../../../src/bot/index';
 import { Tomori } from '../../../src/bot/tomori/tomori';
+import { testEnv } from './fixtures';
 
 const buildBot = (config: Config): Tomori =>
-  new Tomori(buildInertClient(), 'token', '', 'bot-client', config);
+  new Tomori(buildInertClient(), testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), config);
 
 describe('BaseBot admin ids', () => {
   it('resolves adminIds from config.admin and matches via isAdmin', () => {

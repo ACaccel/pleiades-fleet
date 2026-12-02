@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ArchiveMessage } from '../../../src/core/archive/types';
 import { asGuildId } from '../../../src/core/ids';
 import { unwrap } from '../../../src/core/result';
-import { StaticConnectionManager } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import { MongoGayStatsRepo } from '../../../src/persistence/repositories/gay-stats.repo';
 import { withFreshConnection } from '../helpers/mongo';
 

@@ -28,7 +28,7 @@ npm run build:release   # Node 24 and npm on PATH, network access; no Conda, no 
 ## Launcher
 
 `node bin/start.cjs [--check] [<bot>]` 透過 `ts-node`（不做型別檢查）啟動
-`src/bot/<bot>/index.ts`。bot 由引數或 `PLEIADES_BOT` 指定；未知名稱會以 exit code 2 結束。
+`src/bot/<bot>/index.ts`。bot 由引數或 `PLEIADES_BOT` 指定；沒有 `src/bot/<bot>/index.ts` 的名稱會以 exit code 2 結束。launcher 與 release 建置都從這些目錄取得 bot 清單（[`bin/bots.cjs`](../../bin/bots.cjs)）。
 它會把 `NODE_ENV` 預設為 `production`，`PLEIADES_FONT_DIR` 預設為 `<release>/fonts`。
 `--check` 會載入程式碼、字型與設定，印出 `ok <bot>` 後結束，不會連線到 Discord。
 
@@ -83,7 +83,7 @@ spec:
 - **更新與 rollback。** LCM 從 `main` 重新建置並保留先前的 release。rollback 只還原程式碼與相依套件，
   不還原設定、資料庫寫入或 Discord 訊息；rollback 前請先查看[升級說明](../upgrading.zh-TW.md)。
 - **新指令。** 指令必須先列入該執行個體的 `config.json`、重新啟動執行個體，並從擁有相同 `commands`
-  與 `CLIENT_ID` 的 checkout 執行 `npm run register -t <bot>`，才會出現在 Discord。
+  與 `CLIENT_ID` 的 checkout 執行 `npm run register -- -t <bot>`，才會出現在 Discord。
 - **重新啟動與 log。** 使用 `systemctl restart <service>@<instance>` 與
   `journalctl -u <service>@<instance>`。設定變更需要重新啟動。
 - **資料庫。** MongoDB 備份由 LCM 負責；參閱 [runbook](runbook.zh-TW.md)。

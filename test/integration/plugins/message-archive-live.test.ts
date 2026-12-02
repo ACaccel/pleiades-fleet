@@ -1,7 +1,7 @@
 import type { Connection } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 import type * as StorageModule from '../../../src/infra/archive/storage-usage';
-import { StaticConnectionManager } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import { ArchiveGatewayDecoder } from '../../../src/plugins/message-backup/runtime/gateway-event';
 import { ArchiveScheduler } from '../../../src/plugins/message-backup/flow/scheduler';
 import { withFreshConnection } from '../helpers/mongo';
