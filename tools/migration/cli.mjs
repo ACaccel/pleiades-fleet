@@ -3,8 +3,8 @@ import { constants } from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 import { loadConfig, ensurePrivateState, validateBackupMetadata } from './config.mjs';
 import {
   checkBundle,
@@ -116,8 +116,7 @@ async function readUri(repo, relative) {
   if (path.isAbsolute(relative) || !contains(repo, path.resolve(repo, relative)))
     fail('Unsafe MongoDB env path.');
   await safePath(path.join(repo, relative));
-  const require = createRequire(path.join(repo, 'package.json'));
-  const value = require('dotenv').parse(await fs.readFile(path.join(repo, relative))).MONGO_URI;
+  const value = parseEnv(await fs.readFile(path.join(repo, relative), 'utf8')).MONGO_URI;
   if (typeof value !== 'string' || /[\r\n]/.test(value)) fail('Missing or multiline MONGO_URI.');
   let url;
   try {

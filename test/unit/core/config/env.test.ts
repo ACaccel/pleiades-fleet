@@ -219,7 +219,7 @@ describe('loadEnv', () => {
     });
 
     it('fails fast when an explicit envFile path does not exist', () => {
-      // The dotenv branch must report a structured envFile issue rather
+      // The env-file branch must report a structured envFile issue rather
       // than falling through to "TOKEN missing" — otherwise a misnamed
       // env path looks like an env-content bug to operators.
       expect(() =>

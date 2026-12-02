@@ -280,7 +280,6 @@ const path = require('node:path');
 if (process.argv[2] === '--version') console.log('10.9.2');
 else if (process.argv.slice(2).join(' ') === 'ci') {
   fs.mkdirSync('node_modules', { recursive: true });
-  fs.cpSync(${JSON.stringify(resolve(__dirname, '../../node_modules/dotenv'))}, path.join(process.cwd(), 'node_modules/dotenv'), { recursive: true });
 } else process.exit(2);
 `,
         { mode: 0o700 },

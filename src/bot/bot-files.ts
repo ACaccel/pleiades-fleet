@@ -6,10 +6,8 @@
  * `EnvironmentFile`) and points `PLEIADES_CONFIG_FILE` at the config instead.
  * The `src/bot/<name>/` locations remain the fallbacks, so both layouts work.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
-
-import dotenv from 'dotenv';
 
 import { readBotConfigFile } from '../core/config';
 
@@ -19,7 +17,8 @@ import { readBotConfigFile } from '../core/config';
  * error: the typed env schema decides whether what is present suffices.
  */
 export const loadBotEnvFile = (name: string): void => {
-  dotenv.config({ path: `./src/bot/${name}/.env` });
+  const file = `./src/bot/${name}/.env`;
+  if (existsSync(file)) process.loadEnvFile(file);
 };
 
 /**

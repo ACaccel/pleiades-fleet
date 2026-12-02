@@ -23,7 +23,6 @@
  *     schema; tests own that namespace.
  */
 import { z } from 'zod';
-import * as dotenv from 'dotenv';
 import * as path from 'path';
 
 import { DEFAULT_LOG_RETENTION_DAYS, parseLogRetentionDays } from '../logger/log-retention';
@@ -257,14 +256,15 @@ export const loadEnv = (options: LoadEnvOptions = {}): Env => {
 
   if (envFile && !source) {
     const resolved = path.isAbsolute(envFile) ? envFile : path.resolve(process.cwd(), envFile);
-    const result = dotenv.config({ path: resolved });
-    if (result.error) {
+    try {
+      process.loadEnvFile(resolved);
+    } catch (error: unknown) {
       return handleFailure(
         [
           {
             code: z.ZodIssueCode.custom,
             path: ['envFile'],
-            message: `Failed to load env file at ${resolved}: ${result.error.message}`,
+            message: `Failed to load env file at ${resolved}: ${(error as Error).message}`,
           },
         ],
         exitOnFailure,

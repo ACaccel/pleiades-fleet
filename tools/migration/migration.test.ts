@@ -324,6 +324,8 @@ describe('simplified CLI failures', () => {
         '--ignoreConfig',
         '--strict',
         'false',
+        '--types',
+        'node',
         '--noEmit',
         '--allowJs',
         '--checkJs',
