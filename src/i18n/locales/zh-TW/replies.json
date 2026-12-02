@@ -1226,7 +1226,9 @@
       "title": "資料庫統計",
       "total": "{{collections}} 個 collection · 共 {{size}}",
       "line": "`{{name}}` — {{count}} 筆 · {{size}} · {{indexes}} 個索引",
-      "empty": "這個資料庫沒有任何 collection。"
+      "empty": "這個資料庫沒有任何 collection。",
+      "more_one": "還有 {{count}} 個 collection 未列出。",
+      "more_other": "還有 {{count}} 個 collection 未列出。"
     },
     "schema": {
       "title": "{{collection}} 的欄位",
@@ -1235,7 +1237,9 @@
       "inferred": "欄位是從最近的資料推測的，不一定完整。",
       "indexes": "**索引** {{indexes}}",
       "sample_title": "最新一筆資料",
-      "no_sample": "這個 collection 沒有資料。"
+      "no_sample": "這個 collection 沒有資料。",
+      "more_fields_one": "還有 {{count}} 個欄位，完整清單在附件中。",
+      "more_fields_other": "還有 {{count}} 個欄位，完整清單在附件中。"
     },
     "list": {
       "title": "{{collection}}",
@@ -1243,8 +1247,9 @@
       "unindexed": "這個欄位沒有索引，大型 collection 的查詢可能較慢或逾時。",
       "empty": "沒有符合條件的資料。",
       "total_capped": "{{count}}+",
-      "footer": "第 {{page}}/{{pages}} 頁 · 共 {{total}} 筆 · {{sort}}",
-      "view_placeholder": "檢視詳細內容"
+      "sort": "**排序** {{sort}}",
+      "page_info": "第 {{page}}/{{pages}} 頁 · 共 {{total}} 筆",
+      "detail": "詳細"
     },
     "document": {
       "title": "{{collection}} · {{id}}",

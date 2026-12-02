@@ -20,7 +20,8 @@ import {
   GUILD_ID,
   description,
   documentView,
-  embedJson,
+  replyButtonIds,
+  replyText,
   fakeService,
   markedTranslator,
   queryPage,
@@ -98,9 +99,7 @@ describe('/db target database', () => {
 
     await execute();
 
-    expect(sink.editReplies).toEqual([
-      { content: '[replies:db_inspect.unavailable]', embeds: [], components: [], files: [] },
-    ]);
+    expect(sink.editReplies).toEqual([{ content: '[replies:db_inspect.unavailable]' }]);
   });
 
   it('asks for the guild option in a DM', async () => {
@@ -132,9 +131,7 @@ describe('/db target database', () => {
     await execute();
 
     expect(mocks['stats']).toHaveBeenCalledWith(ADMIN_ID, '200000000000000002');
-    expect(embedJson(sink.editReplies[0]?.embeds?.[0]).description).toMatch(
-      /200000000000000002 \(.*not.*joined/,
-    );
+    expect(replyText(sink.editReplies[0])).toMatch(/200000000000000002 \(.*not.*joined/);
   });
 });
 
@@ -158,10 +155,13 @@ describe('/db subcommands', () => {
     expect(mocks['stats']).toHaveBeenCalledWith(ADMIN_ID, GUILD_ID);
     expect(sink.editReplies).toHaveLength(1);
     const [reply] = sink.editReplies;
-    expect(reply).toMatchObject({ content: '', allowedMentions: { parse: [] } });
-    const embed = embedJson(reply?.embeds?.[0]);
-    expect(embed.title).toBe('[replies:db_inspect.stats.title]');
-    expect(embed.description).toContain('Guild One (100000000000000001)');
+    expect(reply).toMatchObject({
+      content: '',
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    expect(replyText(reply)).toContain('## [replies:db_inspect.stats.title]');
+    expect(replyText(reply)).toContain('Guild One (100000000000000001)');
   });
 
   it('schema describes the chosen collection', async () => {
@@ -175,7 +175,7 @@ describe('/db subcommands', () => {
 
     expect(mocks['describe']).toHaveBeenCalledWith(ADMIN_ID, GUILD_ID, 'bugtickets');
     expect(sink.editReplies[0]).toMatchObject({ content: '', allowedMentions: { parse: [] } });
-    expect(sink.editReplies[0]?.embeds).toHaveLength(2);
+    expect(replyText(sink.editReplies[0])).toContain('[replies:db_inspect.schema.sample_title]');
   });
 
   it('list passes the filter and sort through', async () => {
@@ -201,7 +201,7 @@ describe('/db subcommands', () => {
       sort: 'number:asc',
     });
     expect(sink.editReplies[0]).toMatchObject({ content: '', allowedMentions: { parse: [] } });
-    expect(sink.editReplies[0]?.components).toHaveLength(1);
+    expect(replyButtonIds(sink.editReplies[0])).toEqual(['db_view|tok1|0', 'db_view|tok1|1']);
   });
 
   it('list leaves the sort out when none is chosen', async () => {
@@ -229,7 +229,7 @@ describe('/db subcommands', () => {
 
     expect(mocks['get']).toHaveBeenCalledWith(ADMIN_ID, GUILD_ID, 'bugtickets', 'aaa');
     expect(sink.editReplies[0]).toMatchObject({ content: '', allowedMentions: { parse: [] } });
-    expect(embedJson(sink.editReplies[0]?.embeds?.[0]).title).toContain('"id":"aaa"');
+    expect(replyText(sink.editReplies[0])).toContain('"id":"aaa"');
   });
 
   it('ignores a subcommand it does not know', async () => {
@@ -255,12 +255,7 @@ describe('/db failures', () => {
     await execute();
 
     expect(sink.editReplies).toEqual([
-      {
-        content: '[replies:db_inspect.unknown_collection]{"collection":"nope"}',
-        embeds: [],
-        components: [],
-        files: [],
-      },
+      { content: '[replies:db_inspect.unknown_collection]{"collection":"nope"}' },
     ]);
     expect(logger.error).not.toHaveBeenCalled();
   });

@@ -1226,7 +1226,9 @@
       "title": "Database statistics",
       "total": "{{collections}} collections · {{size}} total",
       "line": "`{{name}}` — {{count}} documents · {{size}} · {{indexes}} indexes",
-      "empty": "This database has no collections."
+      "empty": "This database has no collections.",
+      "more_one": "{{count}} more collection not shown.",
+      "more_other": "{{count}} more collections not shown."
     },
     "schema": {
       "title": "Fields of {{collection}}",
@@ -1235,7 +1237,9 @@
       "inferred": "Fields are inferred from recent documents and may be incomplete.",
       "indexes": "**Indexes** {{indexes}}",
       "sample_title": "Newest document",
-      "no_sample": "This collection has no documents."
+      "no_sample": "This collection has no documents.",
+      "more_fields_one": "{{count}} more field; the full list is attached.",
+      "more_fields_other": "{{count}} more fields; the full list is attached."
     },
     "list": {
       "title": "{{collection}}",
@@ -1243,8 +1247,9 @@
       "unindexed": "This field has no index; on a large collection the query may be slow or time out.",
       "empty": "No documents match.",
       "total_capped": "{{count}}+",
-      "footer": "Page {{page}}/{{pages}} · {{total}} documents · {{sort}}",
-      "view_placeholder": "View details"
+      "sort": "**Sort** {{sort}}",
+      "page_info": "Page {{page}}/{{pages}} · {{total}} documents",
+      "detail": "Details"
     },
     "document": {
       "title": "{{collection}} · {{id}}",

@@ -1,22 +1,25 @@
-/** The `/db schema` reply: fields, indexes and the newest document. */
-import { AttachmentBuilder, EmbedBuilder, escapeMarkdown } from 'discord.js';
+/** The `/db schema` reply: fields, indexes and the newest document in one container. */
+import { AttachmentBuilder, ContainerBuilder, escapeMarkdown } from 'discord.js';
 
 import { toJson } from '../../../application/db-inspect/display';
 import type { CollectionDescription } from '../../../application/db-inspect/service';
 import type { BoundTranslate } from '../../../core/i18n';
 import type { InspectField } from '../../../persistence/inspect/catalog';
 import { EMBED_COLORS } from '../../../infra/discord/presentation-colors';
+import { divider, joinWithinLimit, textBlock, v2TextLength } from '../../../infra/discord/v2';
 
 import {
-  EMBED_DESCRIPTION_LIMIT,
-  INLINE_JSON_LIMIT,
+  REPLY_TEXT_LIMIT,
   codeBlock,
   dbReply,
   formatCount,
-  joinLines,
   safeFileName,
+  showFile,
   type DbReply,
 } from './text';
+
+/** The field list may take this much; the newest document gets the rest. */
+const FIELDS_LIMIT = 2400;
 
 const fieldLine = (field: InspectField, t: BoundTranslate): string => {
   const parts = [`\`${field.path}\``, field.type];
@@ -24,29 +27,6 @@ const fieldLine = (field: InspectField, t: BoundTranslate): string => {
   if (field.enumValues !== undefined) parts.push(field.enumValues.join(' | '));
   if (field.ref !== undefined) parts.push(`→ ${field.ref}`);
   return parts.join(' · ');
-};
-
-const sampleEmbed = (
-  description: CollectionDescription,
-  t: BoundTranslate,
-  files: AttachmentBuilder[],
-): EmbedBuilder => {
-  if (description.sample === undefined) {
-    return new EmbedBuilder()
-      .setColor(EMBED_COLORS.neutral)
-      .setDescription(t('replies:db_inspect.schema.no_sample'));
-  }
-  const json = toJson(description.sample);
-  const embed = new EmbedBuilder()
-    .setColor(EMBED_COLORS.info)
-    .setTitle(t('replies:db_inspect.schema.sample_title'));
-  if (json.length <= INLINE_JSON_LIMIT) return embed.setDescription(codeBlock('json', json));
-  files.push(
-    new AttachmentBuilder(Buffer.from(json, 'utf8'), {
-      name: safeFileName('json', 'sample', description.name),
-    }),
-  );
-  return embed.setDescription(t('replies:db_inspect.document.attached'));
 };
 
 export const buildSchemaReply = (
@@ -67,16 +47,44 @@ export const buildSchemaReply = (
   ];
   const files: AttachmentBuilder[] = [];
   const fullText = lines.join('\n');
-  if (fullText.length > EMBED_DESCRIPTION_LIMIT) {
+  const shown = joinWithinLimit(lines, {
+    maxLength: FIELDS_LIMIT,
+    more: (hidden) => `-# ${t('replies:db_inspect.schema.more_fields', { count: hidden })}`,
+  });
+  // The complete field list goes into a file whenever the container shortens it.
+  if (shown !== fullText) {
     files.push(
       new AttachmentBuilder(Buffer.from(fullText, 'utf8'), {
         name: safeFileName('txt', 'schema', description.name),
       }),
     );
   }
-  const fieldsEmbed = new EmbedBuilder()
-    .setColor(EMBED_COLORS.info)
-    .setTitle(t('replies:db_inspect.schema.title', { collection: description.name }))
-    .setDescription(joinLines(lines));
-  return dbReply([fieldsEmbed, sampleEmbed(description, t, files)], { files });
+  const container = new ContainerBuilder()
+    .setAccentColor(EMBED_COLORS.info)
+    .addTextDisplayComponents(
+      textBlock(`## ${t('replies:db_inspect.schema.title', { collection: description.name })}`),
+      textBlock(shown),
+    )
+    .addSeparatorComponents(divider());
+  if (description.sample === undefined) {
+    container.addTextDisplayComponents(textBlock(t('replies:db_inspect.schema.no_sample')));
+  } else {
+    const heading = `### ${t('replies:db_inspect.schema.sample_title')}`;
+    const inline = codeBlock('json', toJson(description.sample));
+    if (v2TextLength([container]) + heading.length + inline.length <= REPLY_TEXT_LIMIT) {
+      container.addTextDisplayComponents(textBlock(heading), textBlock(inline));
+    } else {
+      files.push(
+        new AttachmentBuilder(Buffer.from(toJson(description.sample), 'utf8'), {
+          name: safeFileName('json', 'sample', description.name),
+        }),
+      );
+      container.addTextDisplayComponents(
+        textBlock(heading),
+        textBlock(t('replies:db_inspect.document.attached')),
+      );
+    }
+  }
+  for (const file of files) showFile(container, file);
+  return dbReply(container, files);
 };

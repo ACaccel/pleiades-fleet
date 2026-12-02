@@ -581,6 +581,12 @@ Nijika's `/db` reads any guild database through the db-inspect plugin and
   `_id` and leading index keys; filters on unindexed fields are flagged as slow.
 - **Sessions.** A result panel's buttons carry a token for an in-memory session
   bound to the invoker, expiring 15 minutes after last use or on restart.
+- **Panels.** Each reply is one [Components V2](#components-v2-kit) container. The
+  list shows the filter and sort in its header and one row per document with
+  **Details**, which opens that document in a new private reply; ◀ / ▶ page the
+  same message. Document, schema and statistics views shorten to the V2 text
+  limit; long JSON and a shortened field list are attached as files shown in the
+  container.
 - **Access and audit.** Only `admin` IDs may run the command or its components;
   autocomplete returns nothing to others. Replies are ephemeral with no mentions.
   Each read logs `ops:db_inspect.read` with the user, database, collection and

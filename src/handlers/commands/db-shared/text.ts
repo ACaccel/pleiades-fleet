@@ -1,14 +1,14 @@
 /** Size limits and text helpers for `/db` replies. */
-import type { AttachmentBuilder, EmbedBuilder, InteractionEditReplyOptions } from 'discord.js';
+import { FileBuilder, type AttachmentBuilder, type ContainerBuilder } from 'discord.js';
 
-export const EMBED_DESCRIPTION_LIMIT = 4096;
-/** JSON longer than this goes into an attachment instead of the embed. */
-export const INLINE_JSON_LIMIT = 3800;
-export const FIELD_VALUE_LIMIT = 1024;
+import { v2Edit } from '../../../infra/discord/v2';
+
+/** Text the parts of one reply may use together; the V2 limit is 4000. */
+export const REPLY_TEXT_LIMIT = 3900;
 export const SUMMARY_PART_LIMIT = 60;
-export const MENU_TEXT_LIMIT = 100;
 
-export type DbReply = InteractionEditReplyOptions & { files: AttachmentBuilder[] };
+/** A V2 reply body; `files` are shown through File components in the container. */
+export type DbReply = ReturnType<typeof v2Edit> & { files: AttachmentBuilder[] };
 
 export const truncate = (text: string, limit: number): string =>
   text.length <= limit ? text : `${text.slice(0, Math.max(0, limit - 1))}…`;
@@ -37,8 +37,8 @@ export const formatBytes = (bytes: number): string => {
   return `${unit === 0 ? value : value.toFixed(1)} ${units[unit] ?? 'B'}`;
 };
 
-/** Fit lines into one embed text, dropping the tail; an over-long first line is cut. */
-export const joinLines = (lines: readonly string[], limit = EMBED_DESCRIPTION_LIMIT): string => {
+/** Fit lines into one text, dropping the tail; an over-long first line is cut. */
+export const joinLines = (lines: readonly string[], limit = REPLY_TEXT_LIMIT): string => {
   let text = '';
   for (const line of lines) {
     const next = text.length === 0 ? line : `${text}\n${line}`;
@@ -48,12 +48,18 @@ export const joinLines = (lines: readonly string[], limit = EMBED_DESCRIPTION_LI
   return text;
 };
 
-/** An ephemeral-safe reply that mentions nobody and clears earlier content. */
-export const dbReply = (embeds: EmbedBuilder[], extra: Partial<DbReply> = {}): DbReply => ({
-  content: '',
-  embeds,
-  components: [],
-  files: [],
-  allowedMentions: { parse: [] },
-  ...extra,
-});
+/**
+ * A reply of one container that mentions nobody. Clearing content and embeds
+ * converts a panel sent as an embed before the V2 redesign.
+ */
+export const dbReply = (
+  container: ContainerBuilder,
+  files: readonly AttachmentBuilder[] = [],
+): DbReply => ({ ...v2Edit([container]), files: [...files] });
+
+/**
+ * Adds `file` to the reply's container. A V2 message shows an attachment only
+ * through a component that references it.
+ */
+export const showFile = (container: ContainerBuilder, file: AttachmentBuilder): ContainerBuilder =>
+  container.addFileComponents(new FileBuilder().setURL(`attachment://${file.name ?? ''}`));

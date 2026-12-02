@@ -16,12 +16,14 @@ import { DbInspectError, DomainError } from '../../../core/errors';
 import { bindTranslator } from '../../../core/i18n';
 import { logError } from '../../../core/logger';
 import { isExpiredInteractionError } from '../../../infra/discord/expired-interaction';
+import { sendFailureText } from '../../../infra/discord/v2';
 
 type DbInteraction = ChatInputCommandInteraction | ButtonInteraction | StringSelectMenuInteraction;
 
 /**
  * Replies privately. A panel component never edits the panel it sits on;
- * a command or a detail view replaces its own deferred reply.
+ * a command or a detail view replaces its own deferred reply, or follows up
+ * once that reply is a V2 message.
  */
 export const dbFailure = async (
   interaction: DbInteraction,
@@ -44,7 +46,7 @@ export const dbFailure = async (
     } else if (options.keepMessage === true) {
       await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
     } else {
-      await interaction.editReply({ content, embeds: [], components: [], files: [] });
+      await sendFailureText(interaction, content);
     }
   } catch (replyError) {
     if (!isExpiredInteractionError(replyError)) throw replyError;

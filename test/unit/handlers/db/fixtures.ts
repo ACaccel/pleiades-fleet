@@ -1,8 +1,8 @@
 /**
  * Shared builders for the `/db` handler suites: a fake `DbInspectService`,
- * a `client` for interactions, plain-data panel inputs and embed readers.
+ * a `client` for interactions, plain-data panel inputs and V2 reply readers.
  */
-import { DiscordAPIError, type Client, type EmbedBuilder } from 'discord.js';
+import { ComponentType, DiscordAPIError, type Client } from 'discord.js';
 import { vi, type Mock } from 'vitest';
 
 import type {
@@ -14,6 +14,7 @@ import type {
 import { echoTranslator } from '../../../fixtures/runtime';
 import type { Translator } from '../../../../src/core/i18n';
 import type { InspectField } from '../../../../src/persistence/inspect/catalog';
+import { ofType, texts, topLevel } from '../../../helpers/v2-message';
 
 export const ADMIN_ID = 'admin-1';
 export const GUILD_ID = '100000000000000001';
@@ -75,21 +76,15 @@ export const withClient = <T extends object>(
   guilds: Readonly<Record<string, string>> = {},
 ): T => Object.defineProperty(interaction, 'client', { value: fakeClient(guilds) });
 
-/** An embed as the JSON Discord would receive. */
-export const embedJson = (embed: unknown) => (embed as EmbedBuilder).toJSON();
+/** All text of a V2 reply, one text display per line group. */
+export const replyText = (reply: unknown): string =>
+  texts(topLevel(reply as Parameters<typeof topLevel>[0])).join('\n');
 
-/** A component row as the JSON Discord would receive. */
-export const rowJson = (row: unknown) =>
-  (row as { toJSON(): unknown }).toJSON() as {
-    type: number;
-    components: Array<{
-      custom_id: string;
-      disabled?: boolean;
-      label?: string;
-      placeholder?: string;
-      options?: Array<{ label: string; value: string; description?: string }>;
-    }>;
-  };
+/** The custom IDs of a V2 reply's buttons, in document order. */
+export const replyButtonIds = (reply: unknown): (string | undefined)[] =>
+  ofType(topLevel(reply as Parameters<typeof topLevel>[0]), ComponentType.Button).map(
+    (button) => (button as { custom_id?: string }).custom_id,
+  );
 
 export const expiredInteractionError = (): DiscordAPIError =>
   new DiscordAPIError(

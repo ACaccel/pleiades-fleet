@@ -19,7 +19,8 @@ import {
   fakeService,
   markedTranslator,
   queryPage,
-  rowJson,
+  replyButtonIds,
+  replyText,
   withClient,
 } from './fixtures';
 
@@ -117,9 +118,18 @@ describe('db_page button', () => {
     expect(sink.replies).toEqual([]);
     expect(sink.editReplies).toHaveLength(1);
     const [edit] = sink.editReplies;
-    expect(edit).toMatchObject({ content: '', allowedMentions: { parse: [] } });
-    const buttons = rowJson(edit?.components?.[1]).components;
-    expect(buttons.map((b) => b.custom_id)).toEqual(['db_page|tok1|1', 'db_page|tok1|3']);
+    // The edit replaces the panel in place and converts a legacy embed panel.
+    expect(edit).toMatchObject({
+      content: '',
+      embeds: [],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    expect(replyButtonIds(edit).filter((id) => id?.startsWith('db_page|'))).toEqual([
+      'db_page|tok1|1',
+      'db_page|tok1|-1',
+      'db_page|tok1|3',
+    ]);
   });
 
   it('names the page database in the panel', async () => {
@@ -128,8 +138,7 @@ describe('db_page button', () => {
 
     await execute();
 
-    const embed = sink.editReplies[0]?.embeds?.[0] as { toJSON(): { description?: string } };
-    expect(embed.toJSON().description).toContain('Guild One');
+    expect(replyText(sink.editReplies[0])).toContain('Guild One');
   });
 
   it('follows up privately and leaves the panel alone when paging fails after acknowledging', async () => {

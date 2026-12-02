@@ -2,17 +2,17 @@
  * Pins the `/db` text helpers (size limits, escaping, number formatting)
  * and the value renderers that panels and select-menu labels share.
  */
-import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
+import { AttachmentBuilder, ComponentType, ContainerBuilder, MessageFlags } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
 import {
-  FIELD_VALUE_LIMIT,
   codeBlock,
   dbReply,
   formatBytes,
   formatCount,
   joinLines,
   safeFileName,
+  showFile,
   truncate,
 } from '../../../../src/handlers/commands/db-shared/text';
 import {
@@ -74,22 +74,33 @@ describe('text helpers', () => {
     expect(joinLines([])).toBe('');
     expect(joinLines(['aaaa', 'bbbb', 'cccc'], 9)).toBe('aaaa\nbbbb');
     expect(joinLines(['aaaa', 'bb', 'cccccc'], 7)).toBe('aaaa\nbb');
-    expect(joinLines(['x'.repeat(10)], FIELD_VALUE_LIMIT)).toBe('x'.repeat(10));
+    expect(joinLines(['x'.repeat(10)])).toBe('x'.repeat(10));
     // An over-long first line is cut rather than dropped, so the field is never empty.
     expect(joinLines(['x'.repeat(10), 'y'], 5)).toBe('xxxx…');
   });
 
-  it('builds a reply that mentions nobody and clears earlier content', () => {
-    const embed = new EmbedBuilder();
-    expect(dbReply([embed])).toEqual({
+  it('builds a V2 reply that mentions nobody and clears earlier content', () => {
+    const container = new ContainerBuilder();
+    expect(dbReply(container)).toEqual({
       content: '',
-      embeds: [embed],
-      components: [],
+      embeds: [],
+      components: [container],
+      flags: MessageFlags.IsComponentsV2,
       files: [],
       allowedMentions: { parse: [] },
     });
     const file = new AttachmentBuilder(Buffer.from('x'), { name: 'a.txt' });
-    expect(dbReply([embed], { files: [file] }).files).toEqual([file]);
+    expect(dbReply(container, [file]).files).toEqual([file]);
+  });
+
+  it('shows an attachment through a File component that references it', () => {
+    const file = new AttachmentBuilder(Buffer.from('x'), { name: 'a.txt' });
+    expect(showFile(new ContainerBuilder(), file).toJSON().components).toEqual([
+      expect.objectContaining({
+        type: ComponentType.File,
+        file: { url: 'attachment://a.txt' },
+      }),
+    ]);
   });
 });
 

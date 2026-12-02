@@ -3,7 +3,7 @@
  * interaction's acknowledgement state, which Discord errors it tolerates,
  * and when it logs.
  */
-import { MessageFlags } from 'discord.js';
+import { DiscordAPIError, MessageFlags } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DbInspectError, DomainError } from '../../../../src/core/errors';
@@ -25,6 +25,25 @@ class UnlistedError extends DomainError<'UNLISTED'> {
     });
   }
 }
+
+/** Discord's refusal to put `content` on a Components V2 message. */
+const legacyFieldsOnV2Error = (): DiscordAPIError =>
+  new DiscordAPIError(
+    {
+      code: 50035,
+      message: 'Invalid Form Body',
+      errors: {
+        content: {
+          _errors: [{ code: 'MESSAGE_CANNOT_USE_LEGACY_FIELDS_WITH_COMPONENTS_V2', message: 'v2' }],
+        },
+      },
+    },
+    50035,
+    400,
+    'PATCH',
+    '/webhooks/1/token/messages/@original',
+    { files: undefined, body: {} },
+  );
 
 const FAILED = /^\[replies:db_inspect\.failed\]\{"traceId":"[0-9a-f]{8}"\}$/;
 const EPHEMERAL = MessageFlags.Ephemeral;
@@ -49,20 +68,25 @@ describe('dbFailure reply channel', () => {
     expect(sink.followUps).toEqual([]);
   });
 
-  it('edits the deferred reply and clears its panel', async () => {
+  it('follows up privately when the deferred reply is already a V2 panel', async () => {
+    const { sink, interaction, bot } = setup();
+    await interaction.deferReply();
+    vi.spyOn(interaction, 'editReply').mockRejectedValueOnce(legacyFieldsOnV2Error());
+
+    await dbFailure(interaction, bot, new DbInspectError('DB_INSPECT_SESSION_EXPIRED'));
+
+    expect(sink.followUps).toEqual([
+      { content: '[replies:db_inspect.session_expired]', flags: EPHEMERAL },
+    ]);
+  });
+
+  it('edits the deferred reply with the message', async () => {
     const { sink, interaction, bot } = setup();
     await interaction.deferReply();
 
     await dbFailure(interaction, bot, new DbInspectError('DB_INSPECT_SESSION_EXPIRED'));
 
-    expect(sink.editReplies).toEqual([
-      {
-        content: '[replies:db_inspect.session_expired]',
-        embeds: [],
-        components: [],
-        files: [],
-      },
-    ]);
+    expect(sink.editReplies).toEqual([{ content: '[replies:db_inspect.session_expired]' }]);
     expect(sink.replies).toEqual([]);
   });
 

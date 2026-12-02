@@ -1,39 +1,51 @@
 /**
- * A single document: indented JSON, attached when long. Archived messages
- * show author, channel, time and content; their full JSON is attached.
+ * A single document in one container: indented JSON, attached when it does not
+ * fit. Archived messages show author, channel, time and content; their full
+ * JSON is attached.
  */
-import { AttachmentBuilder, EmbedBuilder, escapeMarkdown } from 'discord.js';
+import { AttachmentBuilder, ContainerBuilder, escapeMarkdown } from 'discord.js';
 
 import { idString, toJson, valueAt } from '../../../application/db-inspect/display';
 import type { DocumentView } from '../../../application/db-inspect/service';
 import type { BoundTranslate } from '../../../core/i18n';
 import { EMBED_COLORS } from '../../../infra/discord/presentation-colors';
+import { divider, textBlock } from '../../../infra/discord/v2';
 
 import {
-  EMBED_DESCRIPTION_LIMIT,
-  FIELD_VALUE_LIMIT,
-  INLINE_JSON_LIMIT,
+  REPLY_TEXT_LIMIT,
   codeBlock,
   dbReply,
   joinLines,
   safeFileName,
+  showFile,
   truncate,
   type DbReply,
 } from './text';
 import { discordTime, timeOf } from './values';
 
-const namesField = (names: ReadonlyMap<string, string>, t: BoundTranslate) =>
+/** The names block may take at most this much of the reply's text. */
+const NAMES_LIMIT = 1000;
+/** Attachment URLs of a message may take at most this much. */
+const URLS_LIMIT = 1000;
+
+const namesBlock = (names: ReadonlyMap<string, string>, t: BoundTranslate): string | undefined =>
   names.size === 0
     ? undefined
-    : {
-        name: t('replies:db_inspect.document.names'),
-        value: joinLines(
-          [...names].map(([id, name]) => `\`${id}\` ${escapeMarkdown(name)}`),
-          FIELD_VALUE_LIMIT,
-        ),
-      };
+    : joinLines(
+        [
+          `**${t('replies:db_inspect.document.names')}**`,
+          ...[...names].map(([id, name]) => `\`${id}\` ${escapeMarkdown(name)}`),
+        ],
+        NAMES_LIMIT,
+      );
 
-const messageEmbed = (view: DocumentView, t: BoundTranslate): EmbedBuilder => {
+const labelled = (label: string, value: string): string => `**${label}** ${value}`;
+
+/** Author, channel, time, deletion and attachment URLs of an archived message. */
+const messageDetails = (
+  view: DocumentView,
+  t: BoundTranslate,
+): { readonly lines: string; readonly content: string | undefined; readonly deleted: boolean } => {
   const { document, names } = view;
   const text = (path: string): string | undefined => {
     const value = valueAt(document, path);
@@ -50,50 +62,29 @@ const messageEmbed = (view: DocumentView, t: BoundTranslate): EmbedBuilder => {
   const author = [text('author.username'), authorId === undefined ? undefined : `(${authorId})`]
     .filter((part) => part !== undefined)
     .join(' ');
-  const embed = new EmbedBuilder()
-    .setColor(deleted === undefined ? EMBED_COLORS.info : EMBED_COLORS.neutral)
-    .setTitle(
-      t('replies:db_inspect.document.title', {
-        collection: view.collection,
-        id: idString(document),
-      }),
-    )
-    .setDescription(
-      truncate(
-        text('content') ?? t('replies:db_inspect.message.no_content'),
-        EMBED_DESCRIPTION_LIMIT,
-      ),
-    )
-    .addFields(
-      {
-        name: t('replies:db_inspect.message.author'),
-        value: author.length === 0 ? '—' : escapeMarkdown(author),
-        inline: true,
-      },
-      {
-        name: t('replies:db_inspect.message.channel'),
-        value:
-          channelId === undefined
-            ? '—'
-            : `<#${channelId}> ${escapeMarkdown(names.get(channelId) ?? '')}`.trim(),
-        inline: true,
-      },
-      {
-        name: t('replies:db_inspect.message.time'),
-        value: created === undefined ? '—' : discordTime(created),
-        inline: true,
-      },
-    );
-  if (deleted !== undefined) {
-    embed.addFields({ name: t('replies:db_inspect.message.deleted'), value: discordTime(deleted) });
-  }
-  if (urls.length > 0) {
-    embed.addFields({
-      name: t('replies:db_inspect.message.attachments'),
-      value: joinLines(urls, FIELD_VALUE_LIMIT),
-    });
-  }
-  return embed;
+  const lines = [
+    labelled(
+      t('replies:db_inspect.message.author'),
+      author.length === 0 ? '—' : escapeMarkdown(author),
+    ),
+    labelled(
+      t('replies:db_inspect.message.channel'),
+      channelId === undefined
+        ? '—'
+        : `<#${channelId}> ${escapeMarkdown(names.get(channelId) ?? '')}`.trim(),
+    ),
+    labelled(
+      t('replies:db_inspect.message.time'),
+      created === undefined ? '—' : discordTime(created),
+    ),
+    ...(deleted === undefined
+      ? []
+      : [labelled(t('replies:db_inspect.message.deleted'), discordTime(deleted))]),
+    ...(urls.length === 0
+      ? []
+      : [joinLines([`**${t('replies:db_inspect.message.attachments')}**`, ...urls], URLS_LIMIT)]),
+  ].join('\n');
+  return { lines, content: text('content'), deleted: deleted !== undefined };
 };
 
 export const buildDocumentReply = (
@@ -104,24 +95,40 @@ export const buildDocumentReply = (
   const json = toJson(view.document);
   const id = idString(view.document);
   const isMessage = view.collection === 'messages';
-  const attach = isMessage || json.length > INLINE_JSON_LIMIT;
-  const embed = isMessage
-    ? messageEmbed(view, t)
-    : new EmbedBuilder()
-        .setColor(EMBED_COLORS.info)
-        .setTitle(t('replies:db_inspect.document.title', { collection: view.collection, id }))
-        .setDescription(
-          attach ? t('replies:db_inspect.document.attached') : codeBlock('json', json),
-        );
-  embed.setFooter({ text: truncate(guild, 200) });
-  const names = namesField(view.names, t);
-  if (names !== undefined) embed.addFields(names);
-  const files = attach
-    ? [
-        new AttachmentBuilder(Buffer.from(json, 'utf8'), {
-          name: safeFileName('json', view.collection, id),
-        }),
-      ]
-    : [];
-  return dbReply([embed], { files });
+  const title = `## ${escapeMarkdown(
+    truncate(t('replies:db_inspect.document.title', { collection: view.collection, id }), 200),
+  )}`;
+  const footer = `-# ${escapeMarkdown(truncate(guild, 200))}`;
+  const names = namesBlock(view.names, t);
+  const message = isMessage ? messageDetails(view, t) : undefined;
+  // What the fixed parts leave of the text limit goes to the content or JSON.
+  const room =
+    REPLY_TEXT_LIMIT -
+    [title, footer, names, message?.lines].reduce((sum, part) => sum + (part?.length ?? 0), 0);
+  const inline = codeBlock('json', json);
+  const attach = isMessage || inline.length > room;
+  const file = attach
+    ? new AttachmentBuilder(Buffer.from(json, 'utf8'), {
+        name: safeFileName('json', view.collection, id),
+      })
+    : undefined;
+  const container = new ContainerBuilder()
+    .setAccentColor(message?.deleted === true ? EMBED_COLORS.neutral : EMBED_COLORS.info)
+    .addTextDisplayComponents(textBlock(title));
+  if (message !== undefined) {
+    container.addTextDisplayComponents(
+      textBlock(
+        truncate(message.content ?? t('replies:db_inspect.message.no_content'), Math.max(1, room)),
+      ),
+      textBlock(message.lines),
+    );
+  } else {
+    container.addTextDisplayComponents(
+      textBlock(attach ? t('replies:db_inspect.document.attached') : inline),
+    );
+  }
+  if (names !== undefined) container.addTextDisplayComponents(textBlock(names));
+  if (file !== undefined) showFile(container.addSeparatorComponents(divider()), file);
+  container.addTextDisplayComponents(textBlock(footer));
+  return dbReply(container, file === undefined ? [] : [file]);
 };

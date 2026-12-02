@@ -1,11 +1,12 @@
 /** The `/db stats` reply. */
-import { EmbedBuilder, escapeMarkdown } from 'discord.js';
+import { ContainerBuilder, escapeMarkdown } from 'discord.js';
 
 import type { CollectionStatsEntry } from '../../../application/db-inspect/service';
 import type { BoundTranslate } from '../../../core/i18n';
 import { EMBED_COLORS } from '../../../infra/discord/presentation-colors';
+import { joinWithinLimit, textBlock } from '../../../infra/discord/v2';
 
-import { dbReply, formatBytes, formatCount, joinLines, type DbReply } from './text';
+import { REPLY_TEXT_LIMIT, dbReply, formatBytes, formatCount, type DbReply } from './text';
 
 export const buildStatsReply = (
   entries: readonly CollectionStatsEntry[],
@@ -22,19 +23,24 @@ export const buildStatsReply = (
     }),
   );
   const totalSize = entries.reduce((sum, entry) => sum + entry.storageSize + entry.indexSize, 0);
-  const embed = new EmbedBuilder()
-    .setColor(EMBED_COLORS.info)
-    .setTitle(t('replies:db_inspect.stats.title'))
-    .setDescription(
-      joinLines([
-        t('replies:db_inspect.guild', { guild: escapeMarkdown(guild) }),
-        t('replies:db_inspect.stats.total', {
-          collections: entries.length,
-          size: formatBytes(totalSize),
-        }),
-        '',
-        ...(lines.length === 0 ? [t('replies:db_inspect.stats.empty')] : lines),
-      ]),
-    );
-  return dbReply([embed]);
+  const top = [
+    `## ${t('replies:db_inspect.stats.title')}`,
+    t('replies:db_inspect.guild', { guild: escapeMarkdown(guild) }),
+    t('replies:db_inspect.stats.total', {
+      collections: entries.length,
+      size: formatBytes(totalSize),
+    }),
+  ].join('\n');
+  const body =
+    lines.length === 0
+      ? t('replies:db_inspect.stats.empty')
+      : joinWithinLimit(lines, {
+          maxLength: REPLY_TEXT_LIMIT - top.length,
+          more: (hidden) => `-# ${t('replies:db_inspect.stats.more', { count: hidden })}`,
+        });
+  return dbReply(
+    new ContainerBuilder()
+      .setAccentColor(EMBED_COLORS.info)
+      .addTextDisplayComponents(textBlock(top), textBlock(body)),
+  );
 };
