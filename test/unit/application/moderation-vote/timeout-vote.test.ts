@@ -29,6 +29,7 @@ import type { ModerationVote } from '../../../../src/persistence/repositories/mo
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { v2Accent, v2Buttons, v2Text } from '../../../fixtures/v2-card';
+import { batchAwareMemberFetch } from '../../../fixtures/discord/member-builder';
 
 const GUILD = 'g1';
 const NOW = 10_000_000;
@@ -90,16 +91,18 @@ const harness = (options: HarnessOptions = {}) => {
   });
   const channel = { id: 'c1', isSendable: () => true, send, messages: { fetch: fetchMessage } };
   const members = {
-    fetch: vi.fn(async ({ user }: { user: string }) => {
-      if (user === TARGET) return target;
-      if ((options.departed ?? []).includes(user))
-        throw Object.assign(new Error('Unknown Member'), { code: 10007 });
-      return {
-        id: user,
-        user: { id: user, bot: (options.bots ?? []).includes(user) },
-        roles: { cache: new Map((options.roles?.[user] ?? []).map((id) => [id, {}])) },
-      };
-    }),
+    fetch: vi.fn(
+      batchAwareMemberFetch(async (user: string) => {
+        if (user === TARGET) return target;
+        if ((options.departed ?? []).includes(user))
+          throw Object.assign(new Error('Unknown Member'), { code: 10007 });
+        return {
+          id: user,
+          user: { id: user, bot: (options.bots ?? []).includes(user) },
+          roles: { cache: new Map((options.roles?.[user] ?? []).map((id) => [id, {}])) },
+        };
+      }),
+    ),
   };
   const guild = { id: GUILD, channels: { cache: new Map() }, members };
   const enabled = vi.fn(() => options.enabled ?? true);
@@ -257,10 +260,12 @@ describe('button /ban_user judgement', () => {
 
   it('cancels when the target left the server', async () => {
     const h = harness();
-    h.members.fetch.mockImplementation(async ({ user }: { user: string }) => {
-      if (user === TARGET) throw Object.assign(new Error('Unknown Member'), { code: 10007 });
-      return { id: user, user: { id: user, bot: false }, roles: { cache: new Map() } };
-    });
+    h.members.fetch.mockImplementation(
+      batchAwareMemberFetch(async (user: string) => {
+        if (user === TARGET) throw Object.assign(new Error('Unknown Member'), { code: 10007 });
+        return { id: user, user: { id: user, bot: false }, roles: { cache: new Map() } };
+      }),
+    );
     h.repo.seed(vote());
     await settleModerationVote(h.deps, GUILD, ID);
     expect(h.repo.votes.get(ID)?.status).toBe('cancelled');

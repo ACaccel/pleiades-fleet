@@ -13,6 +13,7 @@ import type { ModerationVote } from '../../../../src/persistence/repositories/mo
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { v2Buttons, v2Text } from '../../../fixtures/v2-card';
+import { batchAwareMemberFetch } from '../../../fixtures/discord/member-builder';
 
 const GUILD = '100000000000000001';
 const THREAD = '100000000000000002';
@@ -82,15 +83,17 @@ const harness = (options: HarnessOptions = {}) => {
   };
   const members = {
     me: { id: 'bot-1' },
-    fetch: vi.fn(async ({ user }: { user: string }) => {
-      if ((options.departed ?? []).includes(user))
-        throw Object.assign(new Error(), { code: 10007 });
-      return {
-        id: user,
-        user: { id: user, bot: (options.bots ?? []).includes(user) },
-        roles: { cache: new Map((options.roles?.[user] ?? []).map((id) => [id, {}])) },
-      };
-    }),
+    fetch: vi.fn(
+      batchAwareMemberFetch(async (user: string) => {
+        if ((options.departed ?? []).includes(user))
+          throw Object.assign(new Error(), { code: 10007 });
+        return {
+          id: user,
+          user: { id: user, bot: (options.bots ?? []).includes(user) },
+          roles: { cache: new Map((options.roles?.[user] ?? []).map((id) => [id, {}])) },
+        };
+      }),
+    ),
   };
   const edit = vi.fn(async () => undefined);
   const send = vi.fn(async (_view: unknown) => undefined);

@@ -56,3 +56,28 @@ export const buildGuildMember = (input: BuildGuildMemberInput = {}): GuildMember
     },
   } as unknown as GuildMember;
 };
+
+const isUnknownMember = (error: unknown): boolean =>
+  typeof error === 'object' && error !== null && 'code' in error && error.code === 10007;
+
+/**
+ * A `guild.members.fetch` implementation built from a one-member lookup
+ * that throws Unknown Member (10007) for users who left. A single
+ * `{ user }` resolves the member or throws; a `{ user: [...] }` batch
+ * resolves a map of the members found and omits the rest, as the gateway
+ * does. Other lookup failures reject the batch.
+ */
+export const batchAwareMemberFetch =
+  <M>(fetchOne: (userId: string) => Promise<M>) =>
+  async ({ user }: { user: string | readonly string[] }): Promise<M | Map<string, M>> => {
+    if (typeof user === 'string') return fetchOne(user);
+    const found = new Map<string, M>();
+    for (const userId of user) {
+      try {
+        found.set(userId, await fetchOne(userId));
+      } catch (error: unknown) {
+        if (!isUnknownMember(error)) throw error;
+      }
+    }
+    return found;
+  };

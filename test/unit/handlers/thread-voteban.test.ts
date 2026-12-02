@@ -32,6 +32,7 @@ import {
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
 import { FakeModerationVoteRepo } from '../../fixtures/moderation-vote-repo';
+import { batchAwareMemberFetch } from '../../fixtures/discord/member-builder';
 
 const GUILD = '100000000000000001';
 const THREAD = '100000000000000002';
@@ -77,11 +78,13 @@ const harness = (options: Options = {}) => {
   };
   const guild = buildGuild({ id: GUILD });
   Object.assign(guild.members, {
-    fetch: vi.fn(async ({ user }: { user: string }) => {
-      if ((options.departed ?? []).includes(user))
-        throw Object.assign(new Error(), { code: 10007 });
-      return { id: user, user: { id: user, bot: false }, roles: { cache: new Map() } };
-    }),
+    fetch: vi.fn(
+      batchAwareMemberFetch(async (user: string) => {
+        if ((options.departed ?? []).includes(user))
+          throw Object.assign(new Error(), { code: 10007 });
+        return { id: user, user: { id: user, bot: false }, roles: { cache: new Map() } };
+      }),
+    ),
     fetchMe: vi.fn(async () => ({ id: 'me' })),
   });
   const card = { id: 'card' };

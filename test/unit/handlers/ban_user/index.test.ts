@@ -34,7 +34,7 @@ import {
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
-import { buildGuildMember } from '../../../fixtures/discord/member-builder';
+import { batchAwareMemberFetch, buildGuildMember } from '../../../fixtures/discord/member-builder';
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { err } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
@@ -145,8 +145,10 @@ const build = (fixture: Fixture) => {
   if (fixture.settings) {
     interaction.guild!.members.fetch = vi
       .fn()
-      .mockImplementation(async ({ user }: { user: string }) =>
-        user === TARGET_ID ? member : buildGuildMember({ id: user, roleIds: ['voter-role'] }),
+      .mockImplementation(
+        batchAwareMemberFetch(async (user: string) =>
+          user === TARGET_ID ? member : buildGuildMember({ id: user, roleIds: ['voter-role'] }),
+        ),
       );
   }
   return {

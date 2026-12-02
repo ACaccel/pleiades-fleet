@@ -50,19 +50,63 @@ export const rawTally = (vote: Pick<ModerationVote, 'ballots'>): VoteTally => {
   };
 };
 
+/** Discord returns at most 100 members per request by user ID. */
+const MEMBER_BATCH_SIZE = 100;
+
+/**
+ * Fresh members for `userIds`, at most 100 per gateway request; users who
+ * left the guild are absent. A batch the gateway refuses (for example a
+ * rate limit) is fetched one member at a time instead, so a recount fails
+ * only when Discord cannot answer at all.
+ */
+const fetchCurrentMembers = async (
+  guild: Pick<Guild, 'members'>,
+  userIds: readonly string[],
+): Promise<Map<string, GuildMember>> => {
+  const members = new Map<string, GuildMember>();
+  for (let start = 0; start < userIds.length; start += MEMBER_BATCH_SIZE) {
+    const batch = userIds.slice(start, start + MEMBER_BATCH_SIZE);
+    let fetched: ReadonlyMap<string, GuildMember> | undefined;
+    try {
+      fetched = await guild.members.fetch({ user: batch });
+    } catch {
+      fetched = undefined;
+    }
+    if (fetched !== undefined) {
+      for (const userId of batch) {
+        const member = fetched.get(userId);
+        if (member) members.set(userId, member);
+      }
+      continue;
+    }
+    for (const userId of batch) {
+      const member = await fetchCurrentMember(guild, userId);
+      if (member) members.set(userId, member);
+    }
+  }
+  return members;
+};
+
 /**
  * Recount ballots from voters who are still members and still eligible
  * under the vote's frozen voter roles; `blocked` voters do not count.
+ * Voters are fetched fresh in batches; a voter the guild no longer has
+ * counts as having left.
  */
 export const countValidBallots = async (
   guild: Pick<Guild, 'members'>,
   vote: Pick<ModerationVote, 'targetId' | 'voterRoleIds' | 'ballots'>,
   blocked: ReadonlySet<string> = new Set(),
 ): Promise<VoteTally> => {
+  const ballots = Object.entries(vote.ballots ?? {});
+  const members = await fetchCurrentMembers(
+    guild,
+    ballots.map(([userId]) => userId),
+  );
   let yes = 0;
   let no = 0;
-  for (const [userId, choice] of Object.entries(vote.ballots ?? {})) {
-    const member = await fetchCurrentMember(guild, userId);
+  for (const [userId, choice] of ballots) {
+    const member = members.get(userId);
     if (
       !member ||
       !isEligibleVoter(vote, userId, member.user.bot, [...member.roles.cache.keys()], blocked)

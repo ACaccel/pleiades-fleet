@@ -355,8 +355,10 @@ switches and withdraws it, and refuses `reaction` votes), while `reaction`
 marks a `/ban_user` poll started before buttons existed, judged from its 👍
 reactions. A record without the field predates it: `reaction` for `timeout`,
 `button` for `thread_ban`. Both kinds of button vote recount ballots at
-judgement against current membership and the frozen voter roles, and show the
-result on their card. Thread votes hold an `open_lock` flag while undecided: two
+judgement against current membership and the frozen voter roles, fetching
+voters fresh, 100 per gateway request (one by one if the gateway refuses a
+batch), and treating a voter not returned as having left; they show the result
+on their card. Thread votes hold an `open_lock` flag while undecided: two
 partial unique indexes on it allow one undecided vote per target and per
 initiator in a thread. The
 `moderation-vote` plugin reschedules open records on ready and after guild
