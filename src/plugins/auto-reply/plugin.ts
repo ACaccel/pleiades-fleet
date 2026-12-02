@@ -2,8 +2,8 @@
  * AutoReplyPlugin — Discord `messageCreate` subscriber that drives the
  * auto-reply behaviour as a self-contained plugin.
  *
- * Behaviours:
- *   - Hard-coded reaction to the "肥貓晚安" line (fires even for bots).
+ * Behaviours (bot authors are ignored so two bots running this plugin
+ * never feedback-loop each other):
  *   - DB-backed reply lookup via `ReplyRepo.findByInput`; random pick
  *     when multiple replies match the same input.
  *   - Random DB-backed "[*]" replies at the configured probability.
@@ -34,9 +34,6 @@ const LONG_HAIR_REGEX = /長髮男(?=\s|$)/;
 const DICE_REGEX = /^(\d+)d(\d+)$/;
 const DICE_MAX_COUNT = 100;
 const DICE_MAX_SIDES = 2 ** 30;
-
-// i18n-ignore: trigger-matching keyword, not a user-facing reply.
-const GOODNIGHT_LINE = '該睡覺了，肥貓跟你說晚安';
 
 /** Roll dice; `null` when the input is not a dice expression. */
 export const rollDice = (msg: string): string | null => {
@@ -122,7 +119,7 @@ export const createAutoReplyPlugin = (
 
     events: {
       messageCreate: async (ctx, message): Promise<void> => {
-        if (areAutoRepliesSuppressed(message)) return;
+        if (message.author.bot || areAutoRepliesSuppressed(message)) return;
         const registry = registryOf();
         // Logger is already bound to `{ plugin: 'auto-reply' }` by the host.
         const logger = ctx.logger;
@@ -162,44 +159,36 @@ export const createAutoReplyPlugin = (
         };
 
         try {
-          if ((preferences?.reactions ?? true) && message.content.includes(GOODNIGHT_LINE)) {
-            await send(() => message.reply(t.t('replies:auto_reply.goodnight_reply')));
+          // Stored replies are member-authored, so they never ping anyone.
+          const reply =
+            preferences?.keywords === false
+              ? null
+              : await safeLookup(registry, guildId, message.content, logger, 'direct');
+          if (reply !== null) {
+            await send(() =>
+              message.channel.send({ content: reply, allowedMentions: { parse: [] } }),
+            );
           }
 
-          // The remaining behaviours all skip bot authors so two bots
-          // running this plugin do not feedback-loop each other.
-          if (!message.author.bot) {
-            // Stored replies are member-authored, so they never ping anyone.
-            const reply =
-              preferences?.keywords === false
-                ? null
-                : await safeLookup(registry, guildId, message.content, logger, 'direct');
-            if (reply !== null) {
+          if (
+            (preferences?.random ?? true) &&
+            Math.random() < (preferences?.probability ?? config.globalLuckyProbability)
+          ) {
+            const randomReply = await safeLookup(registry, guildId, '[*]', logger, 'random');
+            if (randomReply !== null) {
               await send(() =>
-                message.channel.send({ content: reply, allowedMentions: { parse: [] } }),
+                message.channel.send({ content: randomReply, allowedMentions: { parse: [] } }),
               );
             }
+          }
 
-            if (
-              (preferences?.random ?? true) &&
-              Math.random() < (preferences?.probability ?? config.globalLuckyProbability)
-            ) {
-              const randomReply = await safeLookup(registry, guildId, '[*]', logger, 'random');
-              if (randomReply !== null) {
-                await send(() =>
-                  message.channel.send({ content: randomReply, allowedMentions: { parse: [] } }),
-                );
-              }
-            }
+          if ((preferences?.reactions ?? true) && LONG_HAIR_REGEX.test(message.content)) {
+            await send(() => message.channel.send(t.t('replies:auto_reply.long_hair_line')));
+          }
 
-            if ((preferences?.reactions ?? true) && LONG_HAIR_REGEX.test(message.content)) {
-              await send(() => message.channel.send(t.t('replies:auto_reply.long_hair_line')));
-            }
-
-            const diceResult = preferences?.dice === false ? null : rollDice(message.content);
-            if (diceResult !== null) {
-              await send(() => message.channel.send(diceResult));
-            }
+          const diceResult = preferences?.dice === false ? null : rollDice(message.content);
+          if (diceResult !== null) {
+            await send(() => message.channel.send(diceResult));
           }
         } finally {
           release?.();

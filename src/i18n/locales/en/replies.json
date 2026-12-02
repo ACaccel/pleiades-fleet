@@ -54,7 +54,6 @@
     "failed": "I couldn't delete that message. Please try again later. (error code: {{traceId}})"
   },
   "auto_reply": {
-    "goodnight_reply": "Not good for your health! <:ave_mortis_bad_for_health:1333052644368846878>",
     "long_hair_line": "Go to the spa"
   },
   "gay": {

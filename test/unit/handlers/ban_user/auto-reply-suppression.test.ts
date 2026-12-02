@@ -71,7 +71,7 @@ const build = async () => {
 afterEach(() => vi.useRealTimers());
 
 describe('ban_user fallback auto-reply suppression', () => {
-  it.each(['2d6', '長髮男', '該睡覺了，肥貓跟你說晚安', '<@bot> hello'])(
+  it.each(['2d6', '長髮男', '<@bot> hello'])(
     'blocks all reply paths before deletion finishes: %s',
     async (content) => {
       const f = await build();

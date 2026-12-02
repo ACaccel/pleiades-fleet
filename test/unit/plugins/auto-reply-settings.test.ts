@@ -73,22 +73,28 @@ const setup = async (settings: GuildSettingsRuntime, raw: unknown = {}) => {
 
 afterEach(() => vi.useRealTimers());
 describe('guild-scoped automatic replies', () => {
-  it('fails closed on unknown guilds and disables every branch, including bot goodnight', async () => {
+  it('fails closed on unknown guilds and disables every branch', async () => {
     const { deliver, find } = await setup(runtime([snapshot()], false), {
       globalLuckyProbability: 1,
     });
-    for (const content of ['hello', '1d6', '長髮男', '該睡覺了，肥貓跟你說晚安']) {
+    for (const content of ['hello', '1d6', '長髮男']) {
       const result = await deliver(content);
       expect(result.send).not.toHaveBeenCalled();
       expect(result.reply).not.toHaveBeenCalled();
     }
-    const bot = await deliver('該睡覺了，肥貓跟你說晚安', guildA, {
-      author: { id: userId, bot: true },
-    });
-    expect(bot.reply).not.toHaveBeenCalled();
     expect(find).not.toHaveBeenCalled();
     const missing = await setup(runtime([]));
     expect((await missing.deliver('hello')).send).not.toHaveBeenCalled();
+  });
+
+  it('ignores bot authors even when every branch is enabled', async () => {
+    const { deliver, find } = await setup(runtime([snapshot()]), { globalLuckyProbability: 1 });
+    for (const content of ['hello', '1d6', '長髮男']) {
+      const result = await deliver(content, guildA, { author: { id: userId, bot: true } });
+      expect(result.send).not.toHaveBeenCalled();
+      expect(result.reply).not.toHaveBeenCalled();
+    }
+    expect(find).not.toHaveBeenCalled();
   });
 
   it('uses each guild preference and forwards thread/category ancestry', async () => {
@@ -122,7 +128,7 @@ describe('guild-scoped automatic replies', () => {
       cooldownSeconds: 0,
     };
     const { deliver, find } = await setup(runtime([value]));
-    for (const content of ['hello', '1d6', '長髮男', '該睡覺了，肥貓跟你說晚安']) {
+    for (const content of ['hello', '1d6', '長髮男']) {
       const result = await deliver(content);
       expect(result.send).not.toHaveBeenCalled();
       expect(result.reply).not.toHaveBeenCalled();

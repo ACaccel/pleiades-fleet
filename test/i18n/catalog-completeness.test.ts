@@ -10,6 +10,9 @@ import { describe, expect, it } from 'vitest';
  * - Each namespace's leaf-key set must match across locales.
  * - Each leaf value's ICU placeholders (i18next {{...}} syntax) must match
  *   across locales.
+ * - No leaf value embeds a server-specific custom emoji (`<:name:id>` or
+ *   `<a:name:id>`): it renders as plain text wherever the bot lacks the
+ *   Use External Emojis permission or is not in the emoji's server.
  *
  * Parity checks run across whichever locales are present, locking in the
  * schema and catching a malformed JSON file or an empty/missing namespace.
@@ -66,6 +69,25 @@ const collectPlaceholders = (
   }
 };
 
+const collectStrings = (
+  root: Record<string, unknown>,
+  acc: Map<string, ReadonlyArray<string>>,
+  prefix = '',
+): void => {
+  for (const [k, v] of Object.entries(root)) {
+    const full = prefix.length === 0 ? k : `${prefix}.${k}`;
+    if (typeof v === 'string') acc.set(full, [v]);
+    else if (Array.isArray(v))
+      acc.set(
+        full,
+        v.filter((x): x is string => typeof x === 'string'),
+      );
+    else if (v !== null && typeof v === 'object') {
+      collectStrings(v as Record<string, unknown>, acc, full);
+    }
+  }
+};
+
 describe('locale catalog completeness', () => {
   const locales = fs
     .readdirSync(LOCALES_DIR, { withFileTypes: true })
@@ -90,6 +112,18 @@ describe('locale catalog completeness', () => {
     for (const locale of locales.slice(1)) {
       const ns = [...readLocale(locale).namespaces.keys()].sort();
       expect(ns).toEqual(refNs);
+    }
+  });
+
+  it('no locale string embeds a server-specific custom emoji', () => {
+    const customEmoji = /<a?:\w+:\d+>/;
+    for (const locale of locales) {
+      for (const [ns, root] of readLocale(locale).namespaces) {
+        const values = new Map<string, ReadonlyArray<string>>();
+        collectStrings(root, values);
+        const offenders = [...values].filter(([, v]) => v.some((s) => customEmoji.test(s)));
+        expect(offenders.map(([key]) => `${locale}/${ns}:${key}`)).toEqual([]);
+      }
     }
   });
 
