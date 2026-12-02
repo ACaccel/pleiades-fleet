@@ -1,0 +1,29 @@
+name: Docs drift check
+
+# Report-only: prints budget headroom, owner docs that lag the code they
+# own, and upgrade notes that outlived their release. It fails only when
+# the `docs:check` gate itself fails, so a weekly red run means broken
+# documentation, never mere drift. Findings are read from the run log.
+on:
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drift-check:
+    runs-on: ubuntu-24.04
+    steps:
+      # Full history and tags: owner-doc drift and release comparisons read git log.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: ./.github/actions/npm-install
+      - run: npm run docs:drift
