@@ -31,14 +31,22 @@ interface NormalisedUpstreamError {
   type: string | undefined;
   /** Free-form error message text the SDK threw. */
   message: string;
+  /** Error class name (e.g. `APIConnectionTimeoutError`, `AbortError`). */
+  name: string | undefined;
 }
 
 const normalise = (err: unknown): NormalisedUpstreamError => {
   if (err === null || err === undefined) {
-    return { status: undefined, code: undefined, type: undefined, message: 'unknown' };
+    return {
+      status: undefined,
+      code: undefined,
+      type: undefined,
+      message: 'unknown',
+      name: undefined,
+    };
   }
   if (typeof err === 'string') {
-    return { status: undefined, code: undefined, type: undefined, message: err };
+    return { status: undefined, code: undefined, type: undefined, message: err, name: undefined };
   }
   const anyErr = err as {
     status?: number;
@@ -72,6 +80,7 @@ const normalise = (err: unknown): NormalisedUpstreamError => {
     code: typeof nestedCode === 'string' ? nestedCode : undefined,
     type: typeof nestedType === 'string' ? nestedType : undefined,
     message,
+    name: typeof anyErr.name === 'string' ? anyErr.name : undefined,
   };
 };
 
@@ -113,9 +122,21 @@ const codeFor = (n: NormalisedUpstreamError): LlmProviderErrorCode => {
   if (typeof n.status === 'number' && n.status >= 500) {
     return 'LLM_UPSTREAM_5XX';
   }
-  // Network-layer / timeout errors land here too; the operation-level
-  // code is still meaningful (LLM_UNKNOWN) and the cause preserves
-  // the original stack.
+  // The OpenAI and Anthropic SDKs throw APIConnectionTimeoutError; the
+  // Gemini SDK aborts the attempt. Requests carry no caller abort signal,
+  // so an abort is the request timeout.
+  if (
+    n.status === undefined &&
+    (n.name === 'APIConnectionTimeoutError' ||
+      n.name === 'TimeoutError' ||
+      n.name === 'AbortError' ||
+      /timed out/i.test(n.message))
+  ) {
+    return 'LLM_TIMEOUT';
+  }
+  // Other network-layer errors land here; the operation-level code is
+  // still meaningful (LLM_UNKNOWN) and the cause preserves the original
+  // stack.
   return 'LLM_UNKNOWN';
 };
 

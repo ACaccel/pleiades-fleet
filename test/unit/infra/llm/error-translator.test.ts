@@ -92,4 +92,24 @@ describe('translateProviderError', () => {
     });
     expect(translateProviderError('anthropic', 'AnthropicProvider.chat', empty)).toBe(empty);
   });
+
+  it.each([
+    [
+      'an SDK request timeout',
+      { name: 'APIConnectionTimeoutError', message: 'Request timed out.' },
+    ],
+    ['an aborted Gemini attempt', new DOMException('This operation was aborted', 'AbortError')],
+    ['a timeout signal', new DOMException('signal timed out', 'TimeoutError')],
+  ])('classifies %s as LLM_TIMEOUT', (_label, error) => {
+    const err = translateProviderError('gemini', 'X.chat', error);
+    expect(err.code).toBe('LLM_TIMEOUT');
+    expect(err.messageKey).toBe('errors:llm.timeout');
+  });
+
+  it('keeps a timeout-worded HTTP error classified by its status', () => {
+    expect(
+      translateProviderError('openai', 'X.chat', { status: 504, message: 'Gateway timed out' })
+        .code,
+    ).toBe('LLM_UPSTREAM_5XX');
+  });
 });
