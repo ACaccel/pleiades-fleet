@@ -1,0 +1,79 @@
+# Handlers
+
+Commands, context menus, buttons, modals and select menus. Build messages with
+[`src/infra/discord/AGENTS.md`](../infra/discord/AGENTS.md).
+
+## Adding a command
+
+1. Create `commands/<snake_case_name>/index.ts` extending `Command` from `@cmd`; use
+   `setConfig` with a category from [`command.ts`](commands/command.ts).
+2. Keep input, authorization, translation and replies in the handler; defer before
+   slow work. Add `en` and `zh-TW` keys (`commands.json`, `replies.json`,
+   `errors.json`); `replyForError` fallbacks need `{{traceId}}`.
+3. Run `npm run handlers:gen`, commit its output, and follow
+   [config-field](../../docs/playbooks/config-field.md) for `config.example.json`.
+4. Test happy and failure paths with [Discord fixtures](../../test/fixtures/discord/README.md);
+   MongoDB tests use `withFreshConnection` (never a fixed database name); port-binding
+   tests without MongoDB go in `integration-nodb`.
+
+Bound `integer`/`float` options with `min`/`max` and text with `minLength`/`maxLength`;
+read them through [typed helpers](../infra/discord/options.ts). `guildOnly` and
+`defaultMemberPermissions` only shape registration: recheck scope and permissions at
+execution.
+
+## Grouped commands
+
+Related actions share a root through `GroupedCommand`; routes are
+`{ name, command }` or `{ group, name, command }`. Only the root has `index.ts`;
+actions use `action.ts` and localize under `commands:<root>.subcommands.<action>` or
+`commands:<root>.groups.<group>.subcommands.<action>`.
+
+- Each action keeps its own authorization; never gate a mixed-access root as admin-only.
+- `adminOnly` hides a route from `/help`; `isAvailable(botConfig)` keeps it out of
+  registration (it still answers stale registrations); `validateBotConfig` fails startup.
+- Custom IDs stay independent of command names; group renderers live in `<group>-shared/`.
+
+## Size cap and autocomplete
+
+ESLint caps `<type>/<name>/index.ts` at 150 lines. Extract pure logic into sibling
+kebab-case files with named exports; move code to `src/application/` only when a
+plugin also needs it. Autocomplete answers from database or cache only (three-second
+deadline), returns `[]` for unusable states and applies the command's visibility checks.
+
+## Mention safety
+
+Every message that re-posts member-authored text sets explicit `allowedMentions`.
+
+- Cards never ping. A needed ping is a plain-text line allowing only the intended
+  users or roles, sent before the card; if the card fails, delete the line
+  (earthquake warnings excepted).
+- Auto-replies, event mirrors, feed posts, relayed notifications and `/reply list`
+  ping nobody. `/talk` may ping members and roles, never `@everyone`/`@here`.
+- Giveaway winners and roll calls ping at most 50 users (Discord's 100-mention and
+  2000-character limits).
+- A non-mentionable role pings only when both the bot and the actor hold Mention
+  Everyone; otherwise refuse.
+
+## Privacy-aware data commands
+
+Aggregates (`/traffic`, archive-aware `/gay`) use
+[`resolveVisibleChannelIds`](commands/traffic-shared/visibility-filter.ts) and must:
+
+1. Count only channels passing the invoker's `ViewChannel` and rank ceiling.
+2. Cap public replies at `min(userRank, commandChannelRank)`, private ones at
+   `userRank`; a public reply also needs every reader of the command channel to see
+   the source. Unknown membership fails closed; private threads never count publicly.
+3. Judge threads through their parent; count a deleted channel only when its last
+   record says `@everyone` could view it.
+4. Filter before aggregating, use one permitted set for every statistic, and answer a
+   hidden channel like a missing one. Emoji and sticker counts are the exception.
+
+Optional archive inputs degrade to the basic reply. `/db` is exempt: admins only, private.
+
+## MEE6 dependency
+
+`/level_detail` and `/role sync` use MEE6's undocumented leaderboard through
+`mee6-levels-api`, cached five minutes per guild
+([`leaderboard.ts`](commands/mee6-shared/leaderboard.ts)). MEE6 bans clients that
+poll too often and may break it without notice; never bypass the cache. The owner
+keeps this dependency as-is.
