@@ -118,6 +118,10 @@ above are the single-service form.
   for rollback. A rollback restores code and dependencies, not configuration,
   database writes or external actions. Slash commands are registered separately
   with `npm run register -t <bot>` ([local setup](local-setup.md#registering-slash-commands)).
+- **New commands.** A command added to `config.example.json` stays hidden until it is
+  also added to the instance's `config.json` `commands`, the instance restarts, and
+  `npm run register -t <bot>` runs from a checkout whose `src/bot/<bot>/config.json`
+  lists the same commands and whose `.env` holds the same `CLIENT_ID`.
 - **Restart and logs.** Restart an instance through LCM or `systemctl restart
 <service>@<instance>`; read its journal with `journalctl -u <service>@<instance>`.
   Configuration changes (for example the
