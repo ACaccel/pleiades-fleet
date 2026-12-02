@@ -28,7 +28,7 @@
  * but never exits: many libraries reject fire-and-forget promises benignly
  * during teardown.
  */
-import { isTransientNetworkError } from '../errors';
+import { isTransientNetworkError, toError } from '../errors';
 
 import { writeFatalToStderr } from './fatal-report';
 import { flushFileSinks } from './file-router-transport';
@@ -132,7 +132,7 @@ export const installProcessHandlers = (input: InstallProcessHandlersInput): void
       .catch((shutdownErr: unknown) => {
         input.logger.fatal(
           {
-            err: shutdownErr instanceof Error ? shutdownErr : new Error(String(shutdownErr)),
+            err: toError(shutdownErr),
             event,
           },
           'graceful shutdown threw; forcing exit',
@@ -155,7 +155,7 @@ export const installProcessHandlers = (input: InstallProcessHandlersInput): void
     unhandledRejectionCount += 1;
     input.logger.error(
       {
-        err: reason instanceof Error ? reason : new Error(String(reason)),
+        err: toError(reason),
         promise: String(promise),
         unhandledRejectionCount,
       },

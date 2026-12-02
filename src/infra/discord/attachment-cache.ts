@@ -41,6 +41,7 @@ import {
   sanitizeFileName,
   PARTIAL_SUFFIX,
 } from './attachment-io';
+import { toError } from '../../core/errors';
 
 /** Root of the cache tree under the data directory (`data/` is gitignored). */
 const defaultCacheRoot = (): string => path.join(readDataDirectory(), 'attachment_cache');
@@ -230,7 +231,7 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
     } catch (e) {
       enterState('unverifiable', () => {
         logger?.warn(
-          { err: e instanceof Error ? e : new Error(String(e)), cacheRoot, minFreeBytes },
+          { err: toError(e), cacheRoot, minFreeBytes },
           'attachmentCache: could not read free space; caching continues unchecked',
         );
       });
@@ -318,7 +319,7 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
       });
     } catch (e) {
       logger?.warn(
-        { err: e instanceof Error ? e : new Error(String(e)), guildId, messageId },
+        { err: toError(e), guildId, messageId },
         'attachmentCache: caching a message failed',
       );
     }
@@ -358,7 +359,7 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
       // the caller still tries the network rather than losing the file
       // to a silent "nothing cached".
       logger?.warn(
-        { err: e instanceof Error ? e : new Error(String(e)), guildId, messageId },
+        { err: toError(e), guildId, messageId },
         'attachmentCache: could not read a cache entry',
       );
       return [];
@@ -371,7 +372,7 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
         moved.push(await moveIntoArchive(guildId, messageId, path.join(dir, entry), entry));
       } catch (e) {
         logger?.warn(
-          { err: e instanceof Error ? e : new Error(String(e)), guildId, messageId, entry },
+          { err: toError(e), guildId, messageId, entry },
           'attachmentCache: could not move a cached attachment into the archive',
         );
       }
@@ -399,7 +400,7 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
           removed += 1;
         } catch (e) {
           logger?.warn(
-            { err: e instanceof Error ? e : new Error(String(e)), guildId, messageId },
+            { err: toError(e), guildId, messageId },
             'attachmentCache: could not sweep an expired cache entry',
           );
         }

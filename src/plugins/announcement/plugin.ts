@@ -8,6 +8,7 @@ import type { GuildSettingsRuntime } from '../../core/guild-settings';
 import type { Plugin, PluginRuntimeContext } from '../../core/plugin';
 import type { AnnouncementDeps } from '../../application/announcement/deps';
 import { rebootAnnouncements } from '../../application/announcement/service';
+import { toError } from '../../core/errors';
 
 const PLUGIN_ID = 'announcement';
 const PLUGIN_VERSION = '1.0.0';
@@ -34,7 +35,7 @@ export const createAnnouncementPlugin = (options: AnnouncementPluginOptions): Pl
       await rebootAnnouncements(deps, guildId);
     } catch (err: unknown) {
       ctx.logger.error(
-        { err: err instanceof Error ? err : new Error(String(err)) },
+        { err: toError(err) },
         'announcement: reboot failed; scheduled announcements may be missing',
       );
     }

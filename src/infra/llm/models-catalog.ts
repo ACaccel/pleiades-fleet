@@ -22,6 +22,7 @@ import { GoogleGenAI } from '@google/genai';
 import type { Logger } from '../../core/logger';
 import { type LLMProviderName } from './types';
 import type { LlmProviderApiKeys } from './registry';
+import { toError } from '../../core/errors';
 
 /** TTL for cached model lists. */
 const CACHE_TTL_MS = 15 * 60 * 1000;
@@ -142,7 +143,7 @@ export class ModelCatalog {
         // is an operator problem (bad key, blocked egress), so it is
         // recorded rather than swallowed.
         this.logger?.warn(
-          { err: err instanceof Error ? err : new Error(String(err)), provider },
+          { err: toError(err), provider },
           'ModelCatalog: background model-list fetch failed',
         );
       })

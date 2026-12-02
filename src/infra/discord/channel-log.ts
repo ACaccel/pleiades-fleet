@@ -2,6 +2,7 @@
 import type { Channel, MessageCreateOptions } from 'discord.js';
 
 import type { Logger } from '../../core/logger';
+import { toError } from '../../core/errors';
 
 /**
  * Send one log message to a guild channel. The structured `logger`
@@ -17,9 +18,6 @@ export const sendChannelLog = async (
     if (!channel?.isSendable()) return;
     await channel.send(message);
   } catch (e) {
-    logger?.error(
-      { err: e instanceof Error ? e : new Error(String(e)) },
-      'sendChannelLog: send failed',
-    );
+    logger?.error({ err: toError(e) }, 'sendChannelLog: send failed');
   }
 };

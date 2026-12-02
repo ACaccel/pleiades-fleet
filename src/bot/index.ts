@@ -32,7 +32,7 @@ import type { SSMHandler, SelectMenuInteraction } from '@select-menu';
 import { registerSSMs } from '@select-menu';
 
 import { createBootstrapLogger, loadEnv, type Env } from '../core/config';
-import { ConfigurationError } from '../core/errors';
+import { ConfigurationError, toError } from '../core/errors';
 import type { GuildRegistry } from './guild-registry';
 import type { Translator } from '../core/i18n';
 import {
@@ -390,10 +390,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   /** Backing store for {@link cardRefresher}; bound as `TOKENS.CardRefresher`. */
   readonly #cards = new CardRefreshCoalescer({
     onError: (error, key) =>
-      this.logger?.warn(
-        { err: error instanceof Error ? error : new Error(String(error)), card: key },
-        'card refresh failed',
-      ),
+      this.logger?.warn({ err: toError(error), card: key }, 'card refresh failed'),
   });
 
   /**
@@ -853,7 +850,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
         await this.pluginHost.shutdownAll();
       } catch (e: unknown) {
         log?.warn(
-          { err: e instanceof Error ? e : new Error(String(e)) },
+          { err: toError(e) },
           'shutdown: pluginHost.shutdownAll threw; continuing teardown',
         );
       }
@@ -861,18 +858,12 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     try {
       this.clientEventBridge.detach();
     } catch (e: unknown) {
-      log?.warn(
-        { err: e instanceof Error ? e : new Error(String(e)) },
-        'shutdown: clientEventBridge.detach threw',
-      );
+      log?.warn({ err: toError(e) }, 'shutdown: clientEventBridge.detach threw');
     }
     try {
       this.client.destroy();
     } catch (e: unknown) {
-      log?.warn(
-        { err: e instanceof Error ? e : new Error(String(e)) },
-        'shutdown: client.destroy threw',
-      );
+      log?.warn({ err: toError(e) }, 'shutdown: client.destroy threw');
     }
     // A database-free bot leaves the token unbound, so `tryResolve`
     // yields `undefined` and there is nothing to close.
@@ -880,10 +871,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
       const cm = this.container.tryResolve<ConnectionManager>(TOKENS.ConnectionManager);
       await cm?.closeAll();
     } catch (e: unknown) {
-      log?.warn(
-        { err: e instanceof Error ? e : new Error(String(e)) },
-        'shutdown: connection manager closeAll threw',
-      );
+      log?.warn({ err: toError(e) }, 'shutdown: connection manager closeAll threw');
     }
   };
 
@@ -972,7 +960,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
       this.env = env;
     } catch (envErr: unknown) {
       rootLogger.warn(
-        { err: envErr instanceof Error ? envErr : new Error(String(envErr)) },
+        { err: toError(envErr) },
         'BaseBot.run: typed Env load failed; TOKENS.Env will be unbound. Plugins requiring it (e.g. LlmChatPlugin) will fail at init.',
       );
     }

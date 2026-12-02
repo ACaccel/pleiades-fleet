@@ -22,6 +22,7 @@ import type {
   PluginId,
   PluginRuntimeServices,
 } from './types';
+import { toError } from '../errors';
 
 interface Subscription<K extends keyof ClientEvents> {
   readonly pluginId: PluginId;
@@ -109,8 +110,7 @@ export class EventDispatcher {
             {
               event,
               plugin: sub.pluginId,
-              err:
-                result.reason instanceof Error ? result.reason : new Error(String(result.reason)),
+              err: toError(result.reason),
             },
             'event subscription threw; remaining subscribers were not affected',
           );

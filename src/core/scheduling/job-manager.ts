@@ -3,6 +3,7 @@ import schedule from 'node-schedule';
 
 import type { Logger } from '../logger';
 import { bindGuildContext } from '../i18n';
+import { toError } from '../errors';
 
 /**
  * Keyed wrapper around `node-schedule` that owns the lifecycle of a set
@@ -74,10 +75,7 @@ export class JobManager {
   }
 
   private report(key: string, err: unknown): void {
-    this.logger?.error(
-      { err: err instanceof Error ? err : new Error(String(err)), job: key },
-      'scheduled job failed',
-    );
+    this.logger?.error({ err: toError(err), job: key }, 'scheduled job failed');
   }
 
   /**

@@ -28,6 +28,7 @@ import { pipeline } from 'node:stream/promises';
 import { readDataDirectory } from '../../core/config/paths';
 import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from '../../core/config/file-modes';
 import { formatFileStamp } from '../../core/time';
+import { toError } from '../../core/errors';
 
 /**
  * Root of the forensic archive tree under the data directory (`data/` is
@@ -84,9 +85,6 @@ interface DownloadFailure {
   /** HTTP status when the failure carried one; `undefined` otherwise. */
   readonly status: number | undefined;
 }
-
-const toError = (value: unknown): Error =>
-  value instanceof Error ? value : new Error(String(value));
 
 /**
  * Read an HTTP status off a rejected request structurally rather than

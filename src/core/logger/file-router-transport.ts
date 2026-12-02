@@ -31,6 +31,7 @@ import type { StreamEntry } from 'pino';
 
 import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from '../config/file-modes';
 import { startLogRetention, type LogRetention } from './log-retention';
+import { toError } from '../errors';
 
 interface FileRouterOptions {
   /** Root directory under which `<botId>[/<guildId>]/<date>.log` lives. */
@@ -341,7 +342,7 @@ export const createFileRouterStream = (options: FileRouterOptions): Writable => 
         // JSON) through the Writable `error` event so downstream
         // observers can react without the throw bubbling out of pino's
         // sync write path and crashing the process.
-        cb(err instanceof Error ? err : new Error(String(err)));
+        cb(toError(err));
         return;
       }
       cb();
@@ -369,7 +370,7 @@ export const createFileRouterStream = (options: FileRouterOptions): Writable => 
           cb();
         })
         .catch((err: unknown) => {
-          cb(err instanceof Error ? err : new Error(String(err)));
+          cb(toError(err));
         });
     },
   });
