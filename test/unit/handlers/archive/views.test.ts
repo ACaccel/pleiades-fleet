@@ -8,6 +8,7 @@ import {
   archiveStatusView,
 } from '../../../../src/handlers/commands/archive-shared/views';
 import { archiveBot } from './fixtures';
+import { panelButtonIds, panelHeading, panelText } from '../../../helpers/archive-panel';
 
 const actor = { userId: '11', channelId: '22', messageId: '33' };
 const job = (overrides: Partial<ArchiveFullBackupJob> = {}): ArchiveFullBackupJob => ({
@@ -31,10 +32,8 @@ const control = {
   recentRecords: vi.fn(),
 } satisfies Partial<ArchiveControl>;
 const access = { guildId: '1', guildName: 'Guild', control } as unknown as ArchiveAccess;
-const buttons = (panel: Awaited<ReturnType<typeof archiveBackupEntry>>) =>
-  panel.components.flatMap((row) => row.components.map((button) => button.custom_id));
-const titleOf = (panel: Awaited<ReturnType<typeof archiveBackupEntry>>) =>
-  panel.embeds[0]?.title ?? '';
+const buttons = panelButtonIds;
+const titleOf = panelHeading;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -109,14 +108,14 @@ describe('/archive status views', () => {
     control.archiveBytes.mockRejectedValue(new Error('not authorized on collStats'));
     const { bot, logger } = archiveBot();
     const panel = await archiveStatusView(bot, access);
-    expect(panel.embeds[0]?.description).toContain('replies:archive.value_unknown');
+    expect(panelText(panel)).toContain('replies:archive.value_unknown');
     expect(logger.warn).toHaveBeenCalledOnce();
   });
 
   it('lists recent records with a way back', async () => {
     control.recentRecords.mockResolvedValue([]);
     const panel = await archiveRecordsView(archiveBot().bot, access);
-    expect(panel.embeds[0]?.description).toBe('replies:archive.records_none');
+    expect(panelText(panel)).toContain('replies:archive.records_none');
     expect(buttons(panel)).toEqual(['archive|status']);
   });
 });

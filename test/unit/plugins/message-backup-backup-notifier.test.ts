@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Client, SendableChannels } from 'discord.js';
+import { MessageFlags, type Client, type SendableChannels } from 'discord.js';
 import type { Translator } from '../../../src/core/i18n';
 import { archiveJobProgress } from '../../../src/core/archive/progress';
 import type { ArchiveFullBackupJob } from '../../../src/core/archive/types';
@@ -16,6 +16,7 @@ import type {
   ArchiveScheduleNotice,
 } from '../../../src/core/archive/schedule';
 import type { ArchiveScheduleRepo } from '../../../src/persistence/repositories/archive-schedule.repo';
+import { expectV2Payload, texts, topLevel } from '../../helpers/v2-message';
 
 const translator = { t: (key: string) => key } as Translator;
 const NOW = 1_000_000;
@@ -50,10 +51,11 @@ describe('periodic health notices', () => {
     expect(
       await deliverArchiveScheduleNotice(target.schedule, channel(send), translator, NOW),
     ).toEqual({ kind: 'sent' });
-    expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({ allowedMentions: { parse: [], users: [] } }),
-    );
-    expect(send.mock.calls[0]?.[0]).not.toHaveProperty('content');
+    // Without mentions the card goes out alone and pings no one.
+    expect(send).toHaveBeenCalledOnce();
+    const card = send.mock.calls[0]?.[0] as Parameters<typeof expectV2Payload>[0];
+    expect(card).toMatchObject({ allowedMentions: { parse: [] } });
+    expect(texts(expectV2Payload(card))[0]).toContain('replies:archive.notice_failing_title');
     expect(target.markNoticeDelivered).toHaveBeenCalledWith(7, 'schedule');
   });
 
@@ -67,12 +69,35 @@ describe('periodic health notices', () => {
       'schedule',
       ['42', '43'],
     );
-    expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({
-        content: '<@42> <@43>',
+    // The line carries the mentions and the title a push shows; the card pings no one.
+    expect(send.mock.calls.map(([options]) => options as unknown)).toEqual([
+      {
+        content: '<@42> <@43> replies:archive.notice_failing_title',
         allowedMentions: { parse: [], users: ['42', '43'] },
-      }),
-    );
+      },
+      expect.objectContaining({ allowedMentions: { parse: [] } }),
+    ]);
+  });
+
+  it('deletes the mention line when the card cannot be sent, and defers', async () => {
+    const remove = vi.fn().mockResolvedValue(undefined);
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ delete: remove })
+      .mockRejectedValueOnce(new Error('socket hang up'));
+    const target = store(failing());
+    expect(
+      await deliverArchiveScheduleNotice(
+        target.schedule,
+        channel(send),
+        translator,
+        NOW,
+        'schedule',
+        ['42'],
+      ),
+    ).toMatchObject({ kind: 'deferred' });
+    expect(remove).toHaveBeenCalledOnce();
+    expect(target.markNoticeDelivered).not.toHaveBeenCalled();
   });
 
   it('defers a failed send with a capped, growing backoff', async () => {
@@ -171,6 +196,17 @@ describe('full-backup panel publisher', () => {
     const { notifiers, patch, jobs } = publisher(backup({ status: 'complete' }));
     expect(await notifiers.publish(JOB, snapshot)).toBe('delivered');
     expect(patch).toHaveBeenCalledOnce();
+    // The edit converts a panel posted as an embed before the V2 redesign.
+    const { body } = patch.mock.calls[0]?.[1] as {
+      body: { content: string; embeds: unknown[]; flags: number; allowed_mentions: unknown };
+    };
+    expect(body).toMatchObject({
+      content: '',
+      embeds: [],
+      flags: MessageFlags.IsComponentsV2,
+      allowed_mentions: { parse: [] },
+    });
+    expect(texts(topLevel(body as never)).join('\n')).toContain('🟢 replies:archive.backup_title');
     expect(jobs.markPanelDelivered).toHaveBeenCalledWith(JOB, '33', 'complete');
   });
 
@@ -243,8 +279,14 @@ describe('periodic pass summary', () => {
       ).toEqual({ kind: 'edited' });
     }
     expect(rest.patch).toHaveBeenCalledTimes(4);
+    // Every edit is a V2 body that converts a summary posted as an embed.
     expect(rest.patch).toHaveBeenLastCalledWith('/channels/10/messages/61', {
-      body: expect.objectContaining({ allowed_mentions: { parse: [] } }),
+      body: expect.objectContaining({
+        content: '',
+        embeds: [],
+        flags: MessageFlags.IsComponentsV2,
+        allowed_mentions: { parse: [] },
+      }),
     });
     expect(send).not.toHaveBeenCalled();
     expect(rest.delete).not.toHaveBeenCalled();

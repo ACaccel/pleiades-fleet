@@ -1,7 +1,7 @@
 import type { ChatInputCommandInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { Command } from '../command';
-import type { ArchivePanel } from '../../../application/archive/panel';
+import { archivePanelEdit, type ArchivePanel } from '../../../application/archive/panel';
 import { withArchivePublicMessageLock } from '../../../application/archive/public-message';
 import { ArchiveInputError } from '../../../core/errors';
 import { archiveConfig, requireArchiveAccess } from '../archive-shared/access';
@@ -35,7 +35,7 @@ export default class archive extends Command {
       // Panels are public in the debug channel; access was checked first.
       await interaction.deferReply();
       const show = async (panel: ArchivePanel): Promise<void> => {
-        await interaction.editReply({ content: '', ...panel, allowedMentions: { parse: [] } });
+        await interaction.editReply(archivePanelEdit(panel));
       };
       switch (action) {
         case 'backup': {

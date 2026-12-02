@@ -5,7 +5,14 @@ import type { ArchiveControlRepo } from '../../../persistence/repositories/archi
 import type { ArchiveScheduleRepo } from '../../../persistence/repositories/archive-schedule.repo';
 import type { ArchiveText } from '../../../application/archive/panel-format';
 import type { ArchiveNoticeSlot, ArchivePeriodicSummary } from '../../../core/archive/schedule';
+import type {
+  ArchiveInvalidRequestNotice,
+  ArchiveScheduleNotice,
+} from '../../../core/archive/schedule';
 import {
+  archiveNoticeLine,
+  archivePanelMessage,
+  archivePanelRestEdit,
   renderArchiveBackupPanel,
   renderArchiveInvalidRequestNotice,
   renderArchivePeriodicSummary,
@@ -91,13 +98,9 @@ class ArchiveBackupNotifier implements ArchiveBackupPanelPublisher {
           latest: true,
         });
         try {
+          // Clearing content and embeds converts a panel posted before the V2 redesign.
           await client.rest.patch(Routes.channelMessage(current.channelId, messageId), {
-            body: {
-              content: '',
-              embeds: rendered.embeds,
-              components: rendered.components,
-              allowed_mentions: { parse: [] },
-            },
+            body: archivePanelRestEdit(rendered),
           });
         } catch (error) {
           if (!isPermanentDiscordFailure(error)) throw error;
@@ -125,24 +128,15 @@ export type ArchiveNoticeDelivery =
   | { readonly kind: 'deferred'; readonly error: unknown; readonly retryAt: number }
   | { readonly kind: 'abandoned'; readonly error: unknown };
 
+/** A stored debug-channel notice of either slot. */
+type ArchiveNotice = ArchiveScheduleNotice | ArchiveInvalidRequestNotice;
+
 /** The stored notice of a slot and how it renders. */
 const pendingNotice = async (
   schedule: ArchiveScheduleRepo,
   slot: ArchiveNoticeSlot,
   translator: ArchiveText,
-): Promise<
-  | {
-      readonly notice: {
-        readonly createdAt: number;
-        readonly deliveredAt?: number;
-        readonly abandonedAt?: number;
-        readonly attempts?: number;
-        readonly retryAt?: number;
-      };
-      readonly render: () => ArchivePanel;
-    }
-  | undefined
-> => {
+): Promise<{ readonly notice: ArchiveNotice; readonly render: () => ArchivePanel } | undefined> => {
   if (slot === 'schedule') {
     const current = await schedule.read();
     const notice = current.notice;
@@ -160,8 +154,35 @@ const pendingNotice = async (
 };
 
 /**
+ * A notice that mentions people goes out as a plain line holding the mentions and
+ * its title, the only text a mobile push shows, followed by the card, which pings
+ * no one. The line is deleted when the card cannot be sent, so a retry does not
+ * leave a dangling ping.
+ */
+const sendNotice = async (
+  channel: SendableChannels,
+  translator: ArchiveText,
+  pending: { readonly notice: ArchiveNotice; readonly render: () => ArchivePanel },
+  mentions: readonly string[],
+): Promise<void> => {
+  const line =
+    mentions.length === 0
+      ? undefined
+      : await channel.send({
+          content: archiveNoticeLine(translator, pending.notice, mentions),
+          allowedMentions: { parse: [], users: [...mentions] },
+        });
+  try {
+    await channel.send(archivePanelMessage(pending.render()));
+  } catch (error) {
+    await line?.delete().catch(() => undefined);
+    throw error;
+  }
+};
+
+/**
  * Sends a slot's pending notice (periodic health by default) to the debug channel,
- * mentioning `mentions` (the bot's admins). Delivery is at least once: a crash
+ * mentioning `mentions` (the bot's admins) in a line before the card. Delivery is at least once: a crash
  * between the send and its record can repeat it. A failed send waits with a capped
  * backoff; a permanent refusal is recorded and never retried.
  */
@@ -184,13 +205,8 @@ export const deliverArchiveScheduleNotice = async (
     channel === undefined
   )
     return { kind: 'none' };
-  const panel = pending.render();
   try {
-    await channel.send({
-      ...(mentions.length === 0 ? {} : { content: mentions.map((id) => `<@${id}>`).join(' ') }),
-      embeds: panel.embeds,
-      allowedMentions: { parse: [], users: [...mentions] },
-    });
+    await sendNotice(channel, translator, pending, mentions);
   } catch (error) {
     if (isPermanentDiscordFailure(error)) {
       await schedule.abandonNotice(notice.createdAt, slot);
@@ -230,7 +246,8 @@ export const publishArchivePeriodicSummary = async (
   if (current?.startedAt === summary.startedAt) {
     try {
       await rest.patch(Routes.channelMessage(current.channelId, current.messageId), {
-        body: { embeds: panel.embeds, allowed_mentions: { parse: [] } },
+        // Clearing content and embeds converts a summary posted before the V2 redesign.
+        body: archivePanelRestEdit(panel),
       });
       return { kind: 'edited' };
     } catch (error) {
@@ -238,7 +255,7 @@ export const publishArchivePeriodicSummary = async (
       if ((error as { code?: unknown } | null)?.code !== 10008) throw error;
     }
   }
-  const sent = await channel.send({ embeds: panel.embeds, allowedMentions: { parse: [] } });
+  const sent = await channel.send(archivePanelMessage(panel));
   const previous = await schedule.replaceSummary({
     channelId: sent.channelId,
     messageId: sent.id,

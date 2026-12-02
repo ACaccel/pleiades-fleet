@@ -1,5 +1,4 @@
 import { mongo } from 'mongoose';
-import type { APIEmbed } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ArchiveProgressSnapshot } from '../../../src/core/archive/progress';
@@ -15,6 +14,7 @@ import {
   stubArchiveInventory,
   type StoredMessage,
 } from '../../helpers/archive-worker-fixture';
+import { cardSummary, cardText } from '../../helpers/archive-panel';
 
 vi.mock('../../../src/plugins/message-backup/internal/collect-channels', () => ({
   collectChannels: vi.fn(),
@@ -62,17 +62,15 @@ function fixture(manager: StaticConnectionManager, debug = false) {
   const debugChannel = {
     id: '10',
     isSendable: () => true,
-    send: vi.fn(async (options: { content: string; embeds: APIEmbed[] }) => {
-      messages.push(JSON.stringify(options.embeds));
+    send: vi.fn(async (options: { components: unknown[] }) => {
+      messages.push(cardText(options));
       return message;
     }),
   };
-  const patch = vi.fn(
-    async (_route: string, options: { body: { content: string; embeds: APIEmbed[] } }) => {
-      messages.push(JSON.stringify(options.body.embeds));
-      return {};
-    },
-  );
+  const patch = vi.fn(async (_route: string, options: { body: { components: unknown[] } }) => {
+    messages.push(cardText(options.body));
+    return {};
+  });
   const { worker, rest } = buildArchiveWorker({
     connections: manager,
     get: async (route, options) =>
@@ -819,24 +817,12 @@ describe('reaction identity and job progress integration', () => {
       try {
         await f.worker.periodic('1');
         expect(f.debugChannel.send).toHaveBeenCalledTimes(1);
-        expect(f.debugChannel.send).toHaveBeenCalledWith(
-          expect.objectContaining({
-            embeds: [
-              expect.objectContaining({ title: expect.stringContaining('summary_title_running') }),
-            ],
-          }),
+        expect(cardSummary(f.debugChannel.send.mock.calls[0]?.[0] as unknown).title).toContain(
+          'summary_title_running',
         );
-        expect(f.patch).toHaveBeenLastCalledWith(
-          '/channels/10/messages/100',
-          expect.objectContaining({
-            body: expect.objectContaining({
-              embeds: [
-                expect.objectContaining({
-                  title: expect.stringContaining('summary_title_complete'),
-                }),
-              ],
-            }),
-          }),
+        expect(f.patch.mock.lastCall?.[0]).toBe('/channels/10/messages/100');
+        expect(cardSummary(f.patch.mock.lastCall?.[1].body).title).toContain(
+          'summary_title_complete',
         );
         expect(f.patch.mock.calls.every(([route]) => route === '/channels/10/messages/100')).toBe(
           true,

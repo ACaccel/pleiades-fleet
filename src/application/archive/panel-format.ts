@@ -72,3 +72,13 @@ export const ARCHIVE_COLORS = {
   stopped: EMBED_COLORS.neutral,
   failed: EMBED_COLORS.error,
 } as const;
+
+/** Status marks shared by the archive panels. */
+export const ARCHIVE_MARKS = {
+  running: '🔵',
+  ok: '🟢',
+  warning: '🟡',
+  off: '⚪',
+  failed: '🔴',
+} as const;
+export type ArchiveMark = keyof typeof ARCHIVE_MARKS;

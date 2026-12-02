@@ -7,7 +7,11 @@ import { createConnection } from 'mongoose';
 
 import { createDefaultTranslator } from '../../src/core/i18n';
 import type { ArchiveJob } from '../../src/core/archive/types';
-import { renderArchiveBackupPanel } from '../../src/application/archive/panel';
+import {
+  archivePanelRestEdit,
+  renderArchiveBackupPanel,
+} from '../../src/application/archive/panel';
+import { V2_MAX_TEXT_LENGTH, v2TextLength } from '../../src/infra/discord/v2';
 import { ProgressNotifier, ProgressTracker } from '../../src/plugins/message-backup/flow/progress';
 import { createCpuBatch, processCpuBatch } from './cpu';
 import { summarize } from './metrics';
@@ -65,11 +69,10 @@ export async function benchmarkNotifications(output: string): Promise<void> {
               now,
               latest: true,
             });
-            if ((panel.embeds[0]?.description?.length ?? 0) > 4096)
-              throw new Error('Notification exceeds the Discord embed budget');
-            bytes += Buffer.byteLength(
-              JSON.stringify({ ...panel, allowedMentions: { parse: [] } }),
-            );
+            const body = archivePanelRestEdit(panel);
+            if (v2TextLength(body.components) > V2_MAX_TEXT_LENGTH)
+              throw new Error('Notification exceeds the Discord V2 text budget');
+            bytes += Buffer.byteLength(JSON.stringify(body));
             delivered += 1;
           },
           5000,

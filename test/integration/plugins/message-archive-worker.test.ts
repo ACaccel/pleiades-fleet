@@ -36,6 +36,7 @@ import {
   type StoredMessage,
 } from '../../helpers/archive-worker-fixture';
 import { collectChannels } from '../../../src/plugins/message-backup/internal/collect-channels';
+import { cardHeadings, cardSummary, lastCardEdit } from '../../helpers/archive-panel';
 
 vi.mock('../../../src/plugins/message-backup/internal/collect-channels', () => ({
   collectChannels: vi.fn(),
@@ -328,24 +329,27 @@ describe('msg-archive worker integration', () => {
         connection
           .collection<{ _id: string }>('archive_schedule')
           .updateOne({ _id: 'current' }, { $set: { nextRunAt: 0 } });
-      type Sent = { content?: string; embeds: { title: string }[]; allowedMentions: unknown };
-      // Pass summaries share the debug channel; only notices matter here.
-      const notices = () =>
-        notifications.send.mock.calls
-          .map((call) => (call as unknown as [Sent])[0])
-          .filter((sent) => sent.embeds[0]?.title.startsWith('replies:archive.notice_'));
-      const titles = () => notices().map((sent) => sent.embeds[0]?.title);
+      type Sent = { content?: string; allowedMentions: unknown };
+      const sent = () =>
+        notifications.send.mock.calls.map((call) => (call as unknown as [Sent])[0]);
+      // Pass summaries share the debug channel; only notice cards matter here.
+      const titles = () =>
+        cardHeadings(sent()).filter((title) => title.startsWith('replies:archive.notice_'));
+      const lines = () => sent().filter((message) => message.content !== undefined);
       try {
         for (let pass = 0; pass < 4; pass += 1) {
           await first.worker.scheduledPeriodic('1', 60_000);
           await due();
-          if (pass === 1) expect(notices()).toEqual([]);
+          if (pass === 1) expect(titles()).toEqual([]);
         }
         expect(titles()).toEqual(['replies:archive.notice_failing_title']);
-        expect(notices()[0]).toMatchObject({
-          content: '<@42>',
-          allowedMentions: { parse: [], users: ['42'] },
-        });
+        // The mention line precedes the card and is the only message that pings.
+        expect(lines()).toEqual([
+          {
+            content: '<@42> replies:archive.notice_failing_title',
+            allowedMentions: { parse: [], users: ['42'] },
+          },
+        ]);
       } finally {
         await first.worker.stop();
       }
@@ -360,7 +364,7 @@ describe('msg-archive worker integration', () => {
         ]);
         await due();
         await second.worker.scheduledPeriodic('1', 60_000);
-        expect(notices()).toHaveLength(2);
+        expect(titles()).toHaveLength(2);
       } finally {
         await second.worker.stop();
       }
@@ -383,20 +387,10 @@ describe('msg-archive worker integration', () => {
       const store = new MongoArchiveScheduleRepo(connection, 60_000);
       await store.update({ enabled: true });
       const summaries = () =>
-        notifications.send.mock.calls.map(
-          (call) =>
-            (call as unknown as [{ embeds: { title: string; description: string }[] }])[0]
-              .embeds[0],
-        );
+        notifications.send.mock.calls.map((call) => cardSummary((call as unknown[])[0]));
       const edits = () =>
-        notifications.patch.mock.calls.map(
-          (call) =>
-            (
-              call as unknown as [
-                string,
-                { body: { embeds: { title: string; description: string }[] } },
-              ]
-            )[1].body.embeds[0],
+        notifications.patch.mock.calls.map((call) =>
+          cardSummary(((call as unknown[])[1] as { body: unknown }).body),
         );
       let release!: () => void;
       let enter!: () => void;
@@ -499,16 +493,10 @@ describe('msg-archive worker integration', () => {
         const paused = await runs(connection).findOne({});
         expect(paused).toMatchObject({ status: 'partial' });
         expect(notifications.send).toHaveBeenCalledTimes(1);
-        expect(notifications.patch).toHaveBeenLastCalledWith(
-          '/channels/10/messages/81',
-          expect.objectContaining({
-            body: expect.objectContaining({
-              embeds: [
-                expect.objectContaining({ title: 'replies:archive.summary_title_cancelled' }),
-              ],
-            }),
-          }),
-        );
+        expect(lastCardEdit(notifications.patch)).toEqual({
+          route: '/channels/10/messages/81',
+          title: 'replies:archive.summary_title_cancelled',
+        });
         expect((await store.read()).summary).toEqual({
           channelId: '10',
           messageId: '81',
@@ -530,16 +518,10 @@ describe('msg-archive worker integration', () => {
         expect(resumed?.passStartedAt).toBeGreaterThan(paused!.passStartedAt!);
         expect(notifications.send).toHaveBeenCalledTimes(2);
         expect(notifications.delete).toHaveBeenCalledExactlyOnceWith('/channels/10/messages/81');
-        expect(notifications.patch).toHaveBeenLastCalledWith(
-          '/channels/10/messages/82',
-          expect.objectContaining({
-            body: expect.objectContaining({
-              embeds: [
-                expect.objectContaining({ title: 'replies:archive.summary_title_complete' }),
-              ],
-            }),
-          }),
-        );
+        expect(lastCardEdit(notifications.patch)).toEqual({
+          route: '/channels/10/messages/82',
+          title: 'replies:archive.summary_title_complete',
+        });
         expect((await store.read()).summary).toEqual({
           channelId: '10',
           messageId: '82',
@@ -596,16 +578,10 @@ describe('msg-archive worker integration', () => {
         expect(await runs(connection).findOne({})).toMatchObject({ status: 'complete' });
         expect(notifications.send).toHaveBeenCalledTimes(2);
         expect(notifications.delete).not.toHaveBeenCalled();
-        expect(notifications.patch).toHaveBeenLastCalledWith(
-          '/channels/10/messages/81',
-          expect.objectContaining({
-            body: expect.objectContaining({
-              embeds: [
-                expect.objectContaining({ title: 'replies:archive.summary_title_complete' }),
-              ],
-            }),
-          }),
-        );
+        expect(lastCardEdit(notifications.patch)).toEqual({
+          route: '/channels/10/messages/81',
+          title: 'replies:archive.summary_title_complete',
+        });
       } finally {
         release();
         await passing;

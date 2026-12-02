@@ -1,4 +1,4 @@
-import { MessageFlags } from 'discord.js';
+import { ComponentType, MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ArchiveButton from '../../../../src/handlers/buttons/archive';
 import type { ArchiveControl } from '../../../../src/application/archive/control';
@@ -11,6 +11,7 @@ import {
 } from '../../../fixtures/discord/interaction-builder';
 import { buildMessage } from '../../../fixtures/discord/message-builder';
 import { ADMIN_ID, DEBUG_ID, archiveBot, archiveGuild } from '../archive/fixtures';
+import { ofType, texts, topLevel } from '../../../helpers/v2-message';
 
 // The control service reaches the handler through the injected factory.
 const control = {
@@ -63,8 +64,25 @@ const press = async (
   await new ArchiveButton().execute(interaction, bot);
   return { sink, logger, createControl };
 };
-const titleOf = (sink: ReturnType<typeof newInteractionSink>) =>
-  JSON.stringify((sink.editReplies.at(-1) as { embeds?: unknown } | undefined)?.embeds);
+/**
+ * The text of the last edit, which must be a V2 body that converts a legacy
+ * panel (empty content and embeds) and pings no one.
+ */
+const titleOf = (sink: ReturnType<typeof newInteractionSink>): string => {
+  const edit = sink.editReplies.at(-1) as Parameters<typeof topLevel>[0] & {
+    content?: unknown;
+    embeds?: unknown;
+    flags?: unknown;
+    allowedMentions?: unknown;
+  };
+  expect(edit).toMatchObject({
+    content: '',
+    embeds: [],
+    flags: MessageFlags.IsComponentsV2,
+    allowedMentions: { parse: [] },
+  });
+  return texts(topLevel(edit)).join('\n');
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -175,8 +193,8 @@ describe('archive panel buttons', () => {
       channelId: DEBUG_ID,
       messageId: '700',
     });
-    expect(sink.editReplies.at(-1)).toMatchObject({ components: [] });
     expect(titleOf(sink)).toContain('replies:archive.confirm_cancelled');
+    expect(ofType(topLevel(sink.editReplies.at(-1) as never), ComponentType.Button)).toEqual([]);
   });
 
   it('refreshes status even when the archive size is unavailable, and opens records', async () => {

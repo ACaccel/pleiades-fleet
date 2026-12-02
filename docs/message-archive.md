@@ -121,8 +121,12 @@ host operations.
 | `/archive schedule [enabled:<true/false>] [minutes:<1–10080>]` | Show the periodic schedule; with options, change only those |
 
 Panels are public messages in the debug channel, including channel names, gap
-details and recent records. Buttons update the message they belong to, with at most
-five per page. Routine views omit internal IDs, hashes and message content.
+details and recent records. Each panel is one Components V2 container whose heading
+or lines carry a status mark (🔵 running, 🟢 healthy, 🟡 needs a look, ⚪ off or not
+yet measured, 🔴 failed). Each button sits beside the part it acts on and updates the
+message it belongs to; panels never ping. A panel posted as an embed before the V2
+redesign converts on its next edit. Routine views omit internal IDs, hashes and
+message content.
 
 ### Access and confirmations
 
@@ -161,50 +165,55 @@ gaps remain yellow.
   and gaps found by the last discovery (or that discovery happens at start) and the
   effect: periodic backup pauses meanwhile, live capture continues, and the backup
   can be stopped and resumed. **Start backup** turns the same message into the
-  progress panel; **Cancel** closes it.
+  progress panel; **Cancel** closes it in place.
 - **A backup is queued or running:** its progress panel. The panel moves to this
   message; the old message stops updating.
 - **The newest backup is stopped or failed:** its final panel with **Resume**,
-  **Start over** and **Gap details**. **Start over** opens a confirmation that keeps
-  the already backed-up data but uses a new cutoff.
+  **Start over** and **Gap details**. **Start over** sits beside its explanation and
+  turns the message into a confirmation that keeps the already backed-up data but
+  uses a new cutoff.
 
-The progress panel updates every ten seconds and at once when the state changes. It
-shows the current activity (channel and page, and whether it is fetching, writing or
-reading reactions), channels done out of discovered with the gap count, messages
-scanned, written and unchanged, messages whose reaction lists were completed or left
-incomplete, the recent speed, the cutoff, the run time and the last update. Its
-title is the state:
+The progress panel updates in place every ten seconds and at once when the state
+changes. Its progress section shows the current activity (channel and page, and
+whether it is fetching, writing or reading reactions), channels done out of
+discovered, messages scanned, written and unchanged, messages whose reaction lists
+were completed or left incomplete, the recent speed, the cutoff, the run time and the
+last update, with **Stop** or **Resume** beside it. Below a divider, the gap count
+sits beside **Gap details**. The heading is a status mark and the state:
 
-| Title                | Meaning                                              |
-| -------------------- | ---------------------------------------------------- |
-| Waiting to start     | Queued; the worker starts it on its next poll        |
-| Running              | **Stop** and **Gap details** are available           |
-| Stopping             | The stop is waiting for a safe boundary              |
-| Complete             | Every channel finished                               |
-| Complete (with gaps) | Only known gaps remain, such as missing permissions  |
-| Stopped              | Stopped by an administrator; **Resume** is available |
-| Failed               | Shows the reason category; **Resume** is available   |
+| Heading              | Mark | Meaning                                                     |
+| -------------------- | ---- | ----------------------------------------------------------- |
+| Waiting to start     | 🔵   | Queued; the worker starts it on its next poll; **Stop**     |
+| Running              | 🔵   | **Stop** beside the progress                                |
+| Stopping             | 🔵   | The stop is waiting for a safe boundary                     |
+| Complete             | 🟢   | Every channel finished                                      |
+| Complete (with gaps) | 🟡   | Only known gaps remain, such as missing permissions         |
+| Stopped              | ⚪   | Stopped by an administrator; **Resume** beside the progress |
+| Failed               | 🔴   | Shows the reason category; **Resume** beside the progress   |
 
 A finished panel keeps **Gap details**, plus **Resume** while the backup is the newest
 one and stopped or failed. If the panel message is deleted, the result is not posted
 again; `/archive status` still shows it.
 
-**Gap details** lists the channels the bot cannot back up, grouped by reason
-(missing permissions, deleted, unresolved), ten per page, with **Previous**, **Next**
-and **Back**. While it is open on a backup's panel, progress updates leave the page
-alone; **Back** shows the current progress.
+**Gap details** replaces the panel in place with the channels the bot cannot back
+up, grouped by reason (missing permissions, deleted, unresolved), ten per page, with
+**Previous**, a page counter, **Next** and **Back**. While it is open on a backup's
+panel, progress updates leave the page alone; **Back** shows the current progress.
 
 ### Status panel
 
-`/archive status` shows:
+`/archive status` shows one line per area, each with a status mark:
 
-| Field           | Content                                                                                 |
-| --------------- | --------------------------------------------------------------------------------------- |
-| Full backup     | The newest full backup's result and end time, or its progress while it runs             |
-| Periodic backup | Enabled or disabled, interval, last complete pass and next run; progress while one runs |
-| Coverage        | Channels readable at the last discovery and gaps by reason                              |
-| Live capture    | Time since capture was last possibly lossy, events awaiting write, abandoned events     |
-| Capacity        | Message backup size and the host total against its budget                               |
+| Field           | Content                                                                                 | Mark                                         |
+| --------------- | --------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Full backup     | The newest full backup's result and end time, or its progress while it runs             | Its state, as on the full-backup panel       |
+| Periodic backup | Enabled or disabled, interval, last complete pass and next run; progress while one runs | 🔵 running, 🟢 enabled, ⚪ disabled          |
+| Coverage        | Channels readable at the last discovery and gaps by reason                              | 🟡 with gaps, 🟢 none, ⚪ no discovery yet   |
+| Live capture    | Time since capture was last possibly lossy, events awaiting write, abandoned events     | 🟡 abandoned events, ⚪ unknown continuity   |
+| Capacity        | Message backup size and the host total against its budget                               | 🟡 at 90% of the budget, ⚪ not measured yet |
+
+**Recent records** sits beside the two backup lines, **Gap details** beside
+coverage, and **Refresh** beside the time the panel was rendered.
 
 - **Live capture.** Gateway events wait in `archive_inbox` until written. The
   continuous time restarts at the last point events may have been missed: a restart
@@ -267,12 +276,13 @@ immediately. A disabled running pass preserves checkpoints; enabling resumes tha
 pass before starting a fresh one. In-flight requests may finish before a pause is
 observed. Schedule changes never stop a full backup or live capture.
 
-Each pass posts an embed to the debug channel when its run begins and deletes the
-previous pass's embed. The same message refreshes every ten seconds and on phase
-changes with the current stage, active sources, channel and message counts, known
-gaps and elapsed time. Completion, failure or interruption edits that message with
-the result, checked range, counts, duration and next run; it stays until the next
-pass starts. A resumed pass posts a fresh embed. Skipped passes post nothing.
+Each pass posts a card (a Components V2 container with a status mark) to the debug
+channel when its run begins and deletes the previous pass's card. The same message
+refreshes every ten seconds and on phase changes with the current stage, active
+sources, channel and message counts, known gaps and elapsed time. Completion,
+failure or interruption edits that message with the result, checked range, counts,
+duration and next run; it stays until the next pass starts. A resumed pass posts a fresh card. Skipped passes post nothing. A
+summary posted as an embed before the V2 redesign converts on its next edit.
 
 The checked range starts at the previous coverage end (the later of the last
 complete pass's and the newest complete full backup's cutoff, or the restart
@@ -280,9 +290,9 @@ rescan bound when earlier) minus `overlap_minutes`; every message after it was
 reread. A full reconciliation shows its cutoff instead.
 
 Delivery is best effort and never fails the backup. A failed send preserves the
-previous embed; later progress updates retry. Transient edit failures retry on a
+previous card; later progress updates retry. Transient edit failures retry on a
 later update, and a manually deleted message is recreated. A transient failure to
-delete the previous embed leaves it in place (`Archive previous pass summary not
+delete the previous card leaves it in place (`Archive previous pass summary not
 deleted`). The message ID and pass start time are kept in `archive_schedule`, so
 replacement works across restarts. A crash between posting and recording can
 leave an extra message. Final edits are best effort; the durable result remains
@@ -293,8 +303,11 @@ error, or skipped because the guild is in capture-only mode), the debug channel 
 one notice with the failure count, the latest reason category and the next retry
 time. Further failures send nothing until a pass completes, which sends one
 recovered notice. _Complete with gaps_ is not a failure; interrupted passes neither
-count nor reset the streak. Notices mention every msg-archive `admin` ID and are
-never deleted.
+count nor reset the streak. A notice is two messages: a plain line that mentions
+every msg-archive `admin` ID with the notice title (the only text a mobile push
+shows), then the card with the details, which pings no one. Notices are never
+deleted, except that the line is removed when its card cannot be sent and the
+notice is retried.
 
 The streak and the pending notice live in `archive_schedule`, so a restart does
 not lose a notice. Delivery is at least once: a crash between sending and recording

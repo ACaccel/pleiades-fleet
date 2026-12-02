@@ -12,6 +12,7 @@ import {
 } from '../../../core/errors';
 import { bindTranslator } from '../../../core/i18n';
 import { isExpiredInteractionError } from '../../../infra/discord/expired-interaction';
+import { sendFailureText } from '../../../infra/discord/v2';
 
 type ArchiveReply = { key: string; params?: Readonly<Record<string, string | number>> };
 const isExpectedRejection = (error: unknown): error is AnyDomainError =>
@@ -31,7 +32,7 @@ const expectedReply = (error: unknown): ArchiveReply | undefined =>
 
 /**
  * Replies privately so a rejected button never changes the shared panel; a command
- * replaces its deferred reply. An unexpected error is logged with the trace ID the
+ * replaces its deferred reply, or follows up privately once that reply is a V2 panel. An unexpected error is logged with the trace ID the
  * operator sees.
  */
 export const archiveFailure = async (
@@ -52,11 +53,11 @@ export const archiveFailure = async (
     expected?.params ?? { traceId },
   );
   try {
-    if (!interaction.deferred && !interaction.replied)
-      await interaction.reply({ content, flags: MessageFlags.Ephemeral });
-    else if (interaction.isButton())
+    // A press acknowledged with `deferUpdate` must not edit the shared panel,
+    // whether it is still a legacy embed or already a V2 message.
+    if (interaction.isButton() && (interaction.deferred || interaction.replied))
       await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
-    else await interaction.editReply({ content, embeds: [], components: [] });
+    else await sendFailureText(interaction, content);
   } catch (replyError) {
     if (!isExpiredInteractionError(replyError)) throw replyError;
     bot.logger?.warn({ guildId: interaction.guildId, traceId }, 'Archive failure reply expired');

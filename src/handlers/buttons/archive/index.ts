@@ -6,6 +6,7 @@ import { requireArchiveAccess } from '../../commands/archive-shared/access';
 import { archiveFailure } from '../../commands/archive-shared/failure';
 import { parseArchivePanelId } from '../../../application/archive/panel-ids';
 import { withArchivePublicMessageLock } from '../../../application/archive/public-message';
+import { archivePanelEdit } from '../../../application/archive/panel';
 import { applyArchiveAction } from './actions';
 
 /** `/archive` panel buttons; access is checked again on every press. */
@@ -21,7 +22,8 @@ export default class archive extends ButtonHandler {
         interaction.message.id,
         async () => {
           const panel = await applyArchiveAction(interaction, bot, access, action);
-          await interaction.editReply({ content: '', ...panel, allowedMentions: { parse: [] } });
+          // The edit converts a legacy embed panel in place.
+          await interaction.editReply(archivePanelEdit(panel));
         },
       );
     } catch (error) {

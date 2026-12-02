@@ -8,6 +8,7 @@ import { NotificationRecovery } from '../../../src/plugins/message-backup/runtim
 import { withFreshConnection } from '../helpers/mongo';
 import { silentLogger } from '../../fixtures/runtime';
 import { keyWithParamsTranslator } from '../../helpers/archive-worker-fixture';
+import { cardHeadings } from '../../helpers/archive-panel';
 
 const { warning, critical, windowMs } = ARCHIVE_INVALID_REQUESTS;
 
@@ -55,7 +56,7 @@ const workerProcess = (connection: Connection, send: ReturnType<typeof vi.fn>, s
 };
 
 const titles = (send: ReturnType<typeof vi.fn>) =>
-  send.mock.calls.map(([message]) => (message as { embeds: { title: string }[] }).embeds[0]!.title);
+  cardHeadings(send.mock.calls.map(([message]) => message as unknown));
 
 describe('invalid-request protection', () => {
   it('warns once per episode across restarts, slows background reads and recovers', async () =>

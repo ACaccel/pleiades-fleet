@@ -5,6 +5,7 @@ import type { ArchiveControl } from '../../../../src/application/archive/control
 import { executeArchiveSchedule } from '../../../../src/handlers/commands/archive/schedule';
 import { buildChatInputInteraction } from '../../../fixtures/discord/interaction-builder';
 import { archiveBot } from './fixtures';
+import { panelText } from '../../../helpers/archive-panel';
 
 const saved = {
   enabled: false,
@@ -41,8 +42,7 @@ const command = (options: { enabled?: boolean; minutes?: number }): ChatInputCom
     },
   });
 };
-const describeOf = (panel: Awaited<ReturnType<typeof executeArchiveSchedule>>) =>
-  panel.embeds[0]?.description ?? '';
+const describeOf = panelText;
 
 describe('/archive schedule', () => {
   it('shows the schedule without changing it when no option is given', async () => {

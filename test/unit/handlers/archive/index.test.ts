@@ -12,6 +12,7 @@ import {
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
 import { ADMIN_ID, DEBUG_ID, archiveBot, archiveGuild } from './fixtures';
+import { texts, topLevel } from '../../../helpers/v2-message';
 
 const SCHEDULE = {
   enabled: false,
@@ -58,8 +59,25 @@ const run = async (
   await new Archive().execute(interaction, bot);
   return { sink, logger };
 };
-const titleOf = (sink: ReturnType<typeof newInteractionSink>) =>
-  JSON.stringify((sink.editReplies.at(-1) as { embeds?: unknown } | undefined)?.embeds);
+/**
+ * The text of the last edit, which must be a V2 body that converts a legacy
+ * panel (empty content and embeds) and pings no one.
+ */
+const titleOf = (sink: ReturnType<typeof newInteractionSink>): string => {
+  const edit = sink.editReplies.at(-1) as Parameters<typeof topLevel>[0] & {
+    content?: unknown;
+    embeds?: unknown;
+    flags?: unknown;
+    allowedMentions?: unknown;
+  };
+  expect(edit).toMatchObject({
+    content: '',
+    embeds: [],
+    flags: MessageFlags.IsComponentsV2,
+    allowedMentions: { parse: [] },
+  });
+  return texts(topLevel(edit)).join('\n');
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -156,6 +174,35 @@ describe('/archive', () => {
     expect(sink.editReplies.at(-1)?.content).toBe(
       `replies:archive.failed:${JSON.stringify({ traceId })}`,
     );
+  });
+
+  it('follows up privately when the failed reply is already a V2 panel', async () => {
+    control.status.mockRejectedValueOnce(new Error('database offline'));
+    const legacyFields = new DiscordAPIError(
+      {
+        code: 50035,
+        message: 'Invalid Form Body',
+        errors: {
+          content: {
+            _errors: [
+              { code: 'MESSAGE_CANNOT_USE_LEGACY_FIELDS_WITH_COMPONENTS_V2', message: 'v2' },
+            ],
+          },
+        },
+      },
+      50035,
+      400,
+      'PATCH',
+      '/webhooks/1/token/messages/@original',
+      { files: undefined, body: {} },
+    );
+    const { sink } = await run('status', { editReply: vi.fn().mockRejectedValue(legacyFields) });
+    expect(sink.followUps).toEqual([
+      expect.objectContaining({
+        content: expect.stringContaining('replies:archive.failed'),
+        flags: MessageFlags.Ephemeral,
+      }),
+    ]);
   });
 
   it('logs an expired failure reply and rethrows any other reply error', async () => {
