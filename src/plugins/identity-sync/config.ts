@@ -48,7 +48,7 @@ const ConfigSchema = z
     // fast at composition time rather than logging a fetch error every day.
     if (value.enabled && value.syncWithSource && value.sourceUserId.trim().length === 0) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['sourceUserId'],
         message: 'sourceUserId is required when syncWithSource is true',
       });

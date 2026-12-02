@@ -56,7 +56,7 @@ const PolicySchema = z
       .strict()
       .optional(),
   })
-  .passthrough();
+  .loose();
 
 interface ModelRef {
   readonly provider: Provider;

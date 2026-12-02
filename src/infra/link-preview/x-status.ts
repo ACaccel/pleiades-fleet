@@ -30,34 +30,34 @@ const AuthorSchema = z
   .object({
     name: z.string(),
     screen_name: z.string().min(1),
-    url: z.string().url().optional().catch(undefined),
-    avatar_url: z.string().url().optional().catch(undefined),
+    url: z.url().optional().catch(undefined),
+    avatar_url: z.url().optional().catch(undefined),
   })
-  .passthrough();
+  .loose();
 
 const FormatsSchema = z
   .array(
     z
       .object({
-        url: z.string().url(),
+        url: z.url(),
         container: z.string().optional(),
         bitrate: z.number().optional(),
       })
-      .passthrough(),
+      .loose(),
   )
   .catch([]);
 
-const PhotoSchema = z.object({ url: z.string().url() }).passthrough();
+const PhotoSchema = z.object({ url: z.url() }).loose();
 
 const ClipSchema = z
   .object({
     /** Older API responses list videos without a type; an unknown type drops the item. */
     type: z.enum(['video', 'gif']).optional(),
-    thumbnail_url: z.string().url().optional().catch(undefined),
+    thumbnail_url: z.url().optional().catch(undefined),
     duration: z.number().nonnegative().catch(0),
     formats: FormatsSchema,
   })
-  .passthrough();
+  .loose();
 
 /**
  * Items are kept as unknown so one malformed entry is dropped on its own
@@ -72,19 +72,19 @@ const MediaSchema = z
     photos: MediaListSchema,
     videos: MediaListSchema,
   })
-  .passthrough();
+  .loose();
 
 const QuoteSchema = z
   .object({
-    url: z.string().url(),
+    url: z.url(),
     text: z.string().catch(''),
     author: AuthorSchema,
   })
-  .passthrough();
+  .loose();
 
 const StatusSchema = z
   .object({
-    url: z.string().url(),
+    url: z.url(),
     text: z.string().catch(''),
     created_timestamp: z.number(),
     author: AuthorSchema,
@@ -96,9 +96,9 @@ const StatusSchema = z
     media: MediaSchema.optional().catch(undefined),
     quote: QuoteSchema.optional().catch(undefined),
   })
-  .passthrough();
+  .loose();
 
-const EnvelopeSchema = z.object({ status: StatusSchema }).passthrough();
+const EnvelopeSchema = z.object({ status: StatusSchema }).loose();
 
 type Status = z.infer<typeof StatusSchema>;
 

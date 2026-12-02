@@ -28,7 +28,7 @@ interface SettingsConfig extends Config {
 
 const operatorSchema = z
   .object({
-    maxRandomProbability: z.number().finite().min(0).max(1).default(1),
+    maxRandomProbability: z.number().min(0).max(1).default(1),
     minCooldownSeconds: z.number().int().min(0).max(86400).default(0),
   })
   .strict();

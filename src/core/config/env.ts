@@ -152,7 +152,7 @@ const envShape = {
       const days = parseLogRetentionDays(raw);
       if (days === undefined) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: 'LOG_RETENTION_DAYS must be a whole number of days (0 disables pruning)',
         });
         return z.NEVER;
@@ -192,21 +192,17 @@ export const NOTIFY_API_KEY_MIN_LENGTH = 32;
 /** Shortest accepted earthquake alert key, for the same reason. */
 export const EARTHQUAKE_ALERT_KEY_MIN_LENGTH = 32;
 
-const envSchema = z
-  .object(envShape)
-  // Allow unknown env vars (Node, OS, shell tooling all add their own) but
-  // only the typed keys above are returned to callers.
-  .passthrough();
+// A plain object schema strips the unknown variables Node, the OS and shell
+// tooling add, so only the typed keys above reach callers.
+const envSchema = z.object(envShape);
 
-export type Env = Readonly<z.infer<z.ZodObject<typeof envShape>>>;
+export type Env = Readonly<z.infer<typeof envSchema>>;
 
 /**
- * Every typed key {@link loadEnv} carries through to its result.
+ * Every typed key {@link loadEnv} can carry through to its result.
  *
- * This is the projection `loadEnv` applies to strip the unknown keys
- * `.passthrough()` admits. Exported so the env contract test can assert
- * the closure at runtime, complementing the compile-time guarantee
- * `Env` gets from the same shape.
+ * Exported so the env contract tests can assert the closure at runtime,
+ * complementing the compile-time guarantee `Env` gets from the same shape.
  */
 export const ENV_KEYS: readonly (keyof Env)[] = Object.freeze(
   Object.keys(envShape) as (keyof Env)[],
@@ -217,9 +213,9 @@ export const ENV_KEYS: readonly (keyof Env)[] = Object.freeze(
  * environment, so a single failure prints all problems at once.
  */
 export class EnvLoadError extends Error {
-  public readonly issues: readonly z.ZodIssue[];
+  public readonly issues: readonly z.core.$ZodIssue[];
 
-  public constructor(issues: readonly z.ZodIssue[]) {
+  public constructor(issues: readonly z.core.$ZodIssue[]) {
     const summary = issues
       .map((i) => `  - ${i.path.join('.') || '(root)'}: ${i.message}`)
       .join('\n');
@@ -262,7 +258,7 @@ export const loadEnv = (options: LoadEnvOptions = {}): Env => {
       return handleFailure(
         [
           {
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             path: ['envFile'],
             message: `Failed to load env file at ${resolved}: ${(error as Error).message}`,
           },
@@ -275,7 +271,7 @@ export const loadEnv = (options: LoadEnvOptions = {}): Env => {
   const schema = envSchema.superRefine((value, ctx) => {
     if (requireDb && value.MONGO_URI === undefined) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['MONGO_URI'],
         message: 'MONGO_URI is required for this bot',
       });
@@ -286,7 +282,7 @@ export const loadEnv = (options: LoadEnvOptions = {}): Env => {
         value.NOTIFY_API_KEY.length < NOTIFY_API_KEY_MIN_LENGTH)
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['NOTIFY_API_KEY'],
         message: `NOTIFY_API_KEY of at least ${NOTIFY_API_KEY_MIN_LENGTH} characters is required when NOTIFY_API_PORT is set`,
       });
@@ -297,7 +293,7 @@ export const loadEnv = (options: LoadEnvOptions = {}): Env => {
         value.EARTHQUAKE_ALERT_KEY.length < EARTHQUAKE_ALERT_KEY_MIN_LENGTH)
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['EARTHQUAKE_ALERT_KEY'],
         message: `EARTHQUAKE_ALERT_KEY of at least ${EARTHQUAKE_ALERT_KEY_MIN_LENGTH} characters is required when EARTHQUAKE_ALERT_PORT is set`,
       });
@@ -309,19 +305,11 @@ export const loadEnv = (options: LoadEnvOptions = {}): Env => {
     return handleFailure(parseResult.error.issues, exitOnFailure);
   }
 
-  // Project onto the schema's own keys — this filters out the unknown
-  // keys `.passthrough()` let into parseResult.data and keeps the
-  // returned object narrow. (Do not "simplify" by spreading
-  // parseResult.data; that would defeat the strip-unknown-keys guarantee
-  // asserted in env.test.ts.) Absent optionals are omitted rather than
-  // set to `undefined`, so `'KEY' in env` stays a meaningful test.
-  const parsed = parseResult.data as Record<string, unknown>;
-  const projected: Record<string, unknown> = {};
-  for (const key of ENV_KEYS) {
-    const value = parsed[key];
-    if (value !== undefined) projected[key] = value;
-  }
-  const env = Object.freeze(projected) as Env;
+  // A blank optional value parses to `undefined`; omit it like an absent
+  // one, so `'KEY' in env` stays a meaningful test.
+  const env = Object.freeze(
+    Object.fromEntries(Object.entries(parseResult.data).filter(([, value]) => value !== undefined)),
+  ) as Env;
 
   if (env.NODE_ENV === 'production' && env.LOG_LEVEL === 'debug') {
     process.stderr.write(
@@ -359,7 +347,7 @@ export const readNpmConfigFlags = <const K extends string>(
   return Object.freeze(out);
 };
 
-const handleFailure = (issues: readonly z.ZodIssue[], exitOnFailure: boolean): never => {
+const handleFailure = (issues: readonly z.core.$ZodIssue[], exitOnFailure: boolean): never => {
   const error = new EnvLoadError(issues);
   const payload = {
     issues: issues.map((i) => ({

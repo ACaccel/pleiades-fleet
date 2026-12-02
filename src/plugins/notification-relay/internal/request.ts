@@ -14,9 +14,8 @@ export type StageState = (typeof STAGE_STATES)[number];
 export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
 
 const httpUrl = z
-  .string()
-  .max(500)
   .url()
+  .max(500)
   .refine((value) => /^https?:$/.test(new URL(value).protocol), 'must be an http(s) URL');
 
 /** Bounds keep each part within Discord's limits; the renderer fits the description to the message total. */
@@ -35,7 +34,7 @@ export const NotificationSchema = z
      * update keeps its original time. The card shows it instead of the delivery
      * time, and an update delivered long after it is marked as late.
      */
-    occurredAt: z.string().datetime().optional(),
+    occurredAt: z.iso.datetime().optional(),
   })
   .strict();
 
@@ -59,7 +58,7 @@ export const parseNotificationRequest = (
       Date.parse(notification.occurredAt) - now.getTime() > OCCURRED_AT_MAX_SKEW_MS
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['occurredAt'],
         message: 'must not be in the future',
       });

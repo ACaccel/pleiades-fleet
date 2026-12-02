@@ -75,7 +75,6 @@ const toEpochMs = (raw: string): number => {
  * report.
  */
 const optionalWebUrl = z
-  .string()
   .url()
   .refine((v) => v.startsWith('https://') || v.startsWith('http://'))
   .optional()

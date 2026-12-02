@@ -51,7 +51,7 @@ const ConfigSchema = z
      */
     maxConcurrent: z.number().int().positive().max(MAX_CONCURRENT_CEILING).default(2),
     /** Self-hosted LLM chat endpoint URL. */
-    endpoint: z.string().url().default(DEFAULT_ENDPOINT),
+    endpoint: z.url().default(DEFAULT_ENDPOINT),
     /** Per-request HTTP timeout in milliseconds. */
     timeoutMs: z.number().int().positive().max(MAX_TIMEOUT_MS).default(10_000),
   })

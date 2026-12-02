@@ -15,7 +15,7 @@ const ConfigSchema = z
       .strict()
       .optional(),
   })
-  .passthrough();
+  .loose();
 
 /** The per-member cap; throws on a malformed block so startup reports it. */
 export const parseTempRoleConfig = (botConfig: unknown): { maxActivePerMember: number } => ({

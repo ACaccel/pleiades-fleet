@@ -17,7 +17,7 @@ const MAX_TIMEOUT_MS = 30_000;
 const XPlatformConfigSchema = z
   .object({
     /** API origin. Point this at a self-hosted instance to avoid the public host. */
-    apiBaseUrl: z.string().url().default(DEFAULT_X_API_BASE_URL),
+    apiBaseUrl: z.url().default(DEFAULT_X_API_BASE_URL),
     /** Per-request timeout, in milliseconds. */
     timeoutMs: z.number().int().positive().max(MAX_TIMEOUT_MS).default(8_000),
     /**
@@ -31,12 +31,7 @@ const XPlatformConfigSchema = z
      * service is opted into explicitly.
      */
     gifBaseUrls: z
-      .array(
-        z
-          .string()
-          .url()
-          .refine((value) => value.startsWith('https://'), 'gifBaseUrls must use https'),
-      )
+      .array(z.url().refine((value) => value.startsWith('https://'), 'gifBaseUrls must use https'))
       .nonempty('gifBaseUrls must list at least one conversion base when set')
       .optional(),
   })
@@ -45,7 +40,6 @@ const XPlatformConfigSchema = z
 const BahamutPlatformConfigSchema = z
   .object({
     baseUrl: z
-      .string()
       .url()
       .refine((raw) => {
         if (!URL.canParse(raw)) return false;
@@ -85,7 +79,7 @@ export type FeedPlatformsConfig = z.infer<typeof FeedPlatformsSchema>;
 /**
  * The `platforms` sub-block only, defaulted and validated.
  *
- * `.passthrough()` on the envelope is deliberate: validating the whole
+ * `.loose()` on the envelope is deliberate: validating the whole
  * `social_feed` block against `.strict()` is the plugin's job, and this
  * parser runs on the same raw object. Rejecting it here for carrying
  * `enabled` would make the two validations fight.
@@ -96,5 +90,5 @@ export type FeedPlatformsConfig = z.infer<typeof FeedPlatformsSchema>;
 export const parseFeedPlatformsConfig = (rawSocialFeedBlock: unknown): FeedPlatformsConfig =>
   z
     .object({ platforms: FeedPlatformsSchema.prefault({}) })
-    .passthrough()
+    .loose()
     .parse(rawSocialFeedBlock ?? {}).platforms;
