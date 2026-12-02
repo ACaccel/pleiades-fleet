@@ -69,7 +69,7 @@ export const installClientSafetyListeners = (input: InstallClientSafetyListeners
 
   client.on(Events.ShardDisconnect, (closeEvent, shardId) => {
     logger.warn(
-      { shardId, code: closeEvent.code, reason: closeEvent.reason },
+      { shardId, code: closeEvent.code },
       'discord shard disconnected (discord.js will attempt to reconnect)',
     );
   });

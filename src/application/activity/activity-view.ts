@@ -56,13 +56,13 @@ const detailLines = (view: ActivityView, status: ActivityStatus, t: BoundTransla
   const lines: string[] = [];
   if (typeof view.starts_at === 'number') {
     lines.push(
-      t(`${K}.line_start`, { time: time(unix(view.starts_at), TimestampStyles.LongDateTime) }),
+      t(`${K}.line_start`, { time: time(unix(view.starts_at), TimestampStyles.FullDateShortTime) }),
     );
   }
   lines.push(
     status === 'open'
       ? t(`${K}.line_deadline`, {
-          time: `${time(unix(view.expired_at), TimestampStyles.ShortDateTime)} (${time(unix(view.expired_at), TimestampStyles.RelativeTime)})`,
+          time: `${time(unix(view.expired_at), TimestampStyles.LongDateShortTime)} (${time(unix(view.expired_at), TimestampStyles.RelativeTime)})`,
         })
       : t(`${K}.line_deadline`, { time: t(`${K}.deadline_passed`) }),
   );

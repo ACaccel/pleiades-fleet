@@ -55,12 +55,12 @@ describe('EventDispatcher', () => {
     const dispatcher = new EventDispatcher(silent);
     let observedEventName: string | undefined;
     dispatcher.subscribe('p', services(), {
-      ready: async (ctx) => {
+      clientReady: async (ctx) => {
         observedEventName = ctx.eventName;
       },
     });
-    await dispatcher.emit('ready', {} as never);
-    expect(observedEventName).toBe('ready');
+    await dispatcher.emit('clientReady', {} as never);
+    expect(observedEventName).toBe('clientReady');
   });
 
   it('unsubscribeAll removes every subscription owned by the plugin', async () => {
@@ -86,13 +86,13 @@ describe('EventDispatcher', () => {
     expect(dispatcher.subscribedEvents()).toEqual([]);
     dispatcher.subscribe('p1', services(), {
       messageCreate: async () => undefined,
-      ready: async () => undefined,
+      clientReady: async () => undefined,
     });
     dispatcher.subscribe('p2', services(), { messageCreate: async () => undefined });
     const events = [...dispatcher.subscribedEvents()].sort();
-    expect(events).toEqual(['messageCreate', 'ready']);
+    expect(events).toEqual(['clientReady', 'messageCreate']);
     dispatcher.unsubscribeAll('p1');
-    // p2 still owns messageCreate; ready has no subscribers and drops out.
+    // p2 still owns messageCreate; clientReady has no subscribers and drops out.
     expect([...dispatcher.subscribedEvents()].sort()).toEqual(['messageCreate']);
   });
 });

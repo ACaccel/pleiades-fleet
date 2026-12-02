@@ -1,6 +1,5 @@
 import type { Message } from 'discord.js';
-import { ButtonStyle } from 'discord.js';
-import { ActionRowBuilder, ButtonBuilder } from '@discordjs/builders';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import schedule from 'node-schedule';
 import type { Job } from 'node-schedule';
 import type { Logger } from '@core/logger';

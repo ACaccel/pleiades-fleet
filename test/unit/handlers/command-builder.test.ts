@@ -3,6 +3,7 @@ import {
   ApplicationCommandOptionType,
   ApplicationCommandType,
   ChannelType,
+  InteractionContextType,
   PermissionFlagsBits,
 } from 'discord.js';
 
@@ -88,7 +89,7 @@ describe('buildCommandJsonBody', () => {
       ],
     });
     expect(json).toMatchObject({
-      dm_permission: false,
+      contexts: [InteractionContextType.Guild],
       default_member_permissions: PermissionFlagsBits.ManageGuild.toString(),
       options: [
         {

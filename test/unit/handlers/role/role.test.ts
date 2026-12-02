@@ -1,4 +1,4 @@
-import { ApplicationCommandOptionType, MessageFlags } from 'discord.js';
+import { ApplicationCommandOptionType, InteractionContextType, MessageFlags } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Role from '../../../../src/handlers/commands/role';
 import RolePanelAction from '../../../../src/handlers/commands/role_message/action';
@@ -35,7 +35,7 @@ describe('/role', () => {
       buildCommandJsonBody(localizeCommandConfig(new Role().config, bot.translator)),
     );
     expect(body.name).toBe('role');
-    expect(body.dm_permission).toBe(false);
+    expect(body.contexts).toEqual([InteractionContextType.Guild]);
     expect(body.default_member_permissions ?? null).toBeNull();
     expect(body.options?.map(({ name, type }) => [name, type])).toEqual([
       ['temp', ApplicationCommandOptionType.SubcommandGroup],
