@@ -68,13 +68,15 @@ export const buildSettingsModal = (
     .setValue(current.system_prompt ?? '')
     .setPlaceholder(t('replies:ai_settings.system_prompt_placeholder'));
 
-  // Some Claude models reject sampling parameters, so the provider drops the
-  // value for them; which model applies is chosen in this same form.
+  // Claude models and OpenAI's reasoning models reject the value, so the
+  // provider drops it for them; the model is chosen in this same form.
   const temperatureLabel = new LabelBuilder()
     .setLabel(t('replies:ai_settings.label_temperature'))
     .setTextInputComponent(temperatureInput);
   if (provider === 'anthropic') {
     temperatureLabel.setDescription(t('replies:ai_settings.temperature_anthropic_hint'));
+  } else if (provider === 'openai') {
+    temperatureLabel.setDescription(t('replies:ai_settings.temperature_openai_hint'));
   }
 
   return new ModalBuilder()
