@@ -6,7 +6,7 @@
  * registry and a fake Message that records replies and suppression calls.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { DiscordAPIError } from 'discord.js';
+import { DiscordAPIError, MessageFlags } from 'discord.js';
 
 import { runSocialLinkPreview } from '../../../../src/plugins/social-link-preview/internal/orchestrator';
 import type {
@@ -308,6 +308,11 @@ describe('runSocialLinkPreview gallery links', () => {
     expect(reader.loadPage).toHaveBeenCalledWith('nhentai', '1', 1);
     expect(replies).toHaveLength(1);
     expect((replies[0] as { files: unknown[] }).files).toHaveLength(1);
+    // A V2 reader carries no content or embeds and never mentions anyone.
+    const sent = replies[0] as { flags: number; allowedMentions: unknown; embeds?: unknown };
+    expect(sent.flags).toBe(MessageFlags.IsComponentsV2);
+    expect(sent.embeds).toBeUndefined();
+    expect(sent.allowedMentions).toEqual({ parse: [] });
     expect(calls.suppress).toBe(1);
   });
 

@@ -674,7 +674,8 @@
     "age_restricted": "nhentai 與 wnacg 預覽只能在年齡限制頻道使用。",
     "not_found": "這本已經下架或不存在。",
     "unavailable": "這一頁暫時載入失敗，請稍後再試。",
-    "failed": "翻頁失敗 (錯誤代碼:{{traceId}})"
+    "failed": "翻頁失敗 (錯誤代碼:{{traceId}})",
+    "more_tags": "…還有 {{count}} 組標籤"
   },
   "feed": {
     "post": "**@{{author}}** 在 {{platform}} 發布了新貼文\n{{url}}",

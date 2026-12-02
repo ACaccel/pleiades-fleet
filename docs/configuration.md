@@ -353,7 +353,8 @@ nhentai gallery links (`nhentai.net/g/<id>/`, optionally `/<page>/`) and wnacg
 album links (`photos-index`, `-slist`, `-gallery` or `-slide` pages on any
 `wnacg.com` or `wnacg.org` host) become a paged reader, but only in
 age-restricted channels; a thread follows its parent. Elsewhere the link is
-ignored without contacting the site. The reader is one public message: the
+ignored without contacting the site. The reader is one public message, a single
+container with the page image, the title, the footer and the buttons: the
 first page lists tags, page count and favourites, and any member can turn
 pages with first, previous, next and last buttons, or jump through the form
 behind the `page / total` button. Presses on one message are applied in order.

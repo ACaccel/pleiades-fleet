@@ -5,7 +5,7 @@
  * a staged page, a page that fails to load, and jump-form validation.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { MessageFlags, type Message } from 'discord.js';
+import { ComponentType, MessageFlags, type Message } from 'discord.js';
 
 import gallery_page from '../../../src/handlers/buttons/gallery_page';
 import gallery_page_modal from '../../../src/handlers/modals/gallery_page';
@@ -17,6 +17,8 @@ import {
   buildModalSubmitInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
+import { expectV2Edit } from '../../helpers/v2-edit';
+import { ofType, texts } from '../../helpers/v2-message';
 
 const gallery: Gallery = {
   source: 'nhentai',
@@ -52,6 +54,9 @@ const stagedOutcome: GalleryPageOutcome = {
 
 const channel = (nsfw: boolean) => ({ id: 'c-1', isThread: () => false, nsfw });
 const message = { id: 'm-1' } as unknown as Message;
+
+const mediaUrl = (components: ReturnType<typeof expectV2Edit>): string | undefined =>
+  ofType(components, ComponentType.MediaGallery)[0]?.items?.[0]?.media.url;
 
 const press = async (
   customId: string,
@@ -101,6 +106,8 @@ describe('gallery_page button handler', () => {
     const edit = sink.editReplies[0] as { attachments: unknown[]; files: unknown[] };
     expect(edit.attachments).toEqual([]);
     expect(edit.files).toHaveLength(1);
+    // The page is an attachment the container's gallery refers to.
+    expect(mediaUrl(expectV2Edit(sink.editReplies[0] ?? {}))).toMatch(/^attachment:\/\//);
   });
 
   it('answers a staged page in one update under the lock, without deferring', async () => {
@@ -111,14 +118,10 @@ describe('gallery_page button handler', () => {
     expect(reader.loadPage).not.toHaveBeenCalled();
     expect(sink.deferUpdates).toHaveLength(0);
     expect(sink.editReplies).toHaveLength(0);
-    const update = sink.updates[0] as {
-      attachments: unknown[];
-      files: unknown[];
-      embeds: Array<{ toJSON(): { image?: { url: string } } }>;
-    };
+    const update = sink.updates[0] as { attachments: unknown[]; files: unknown[] };
     expect(update.files).toEqual([]);
     expect(update.attachments).toEqual([]);
-    expect(update.embeds[0]?.toJSON().image?.url).toBe(
+    expect(mediaUrl(expectV2Edit(sink.updates[0] ?? {}))).toBe(
       'https://cdn.discordapp.com/attachments/1/2/p.webp',
     );
   });
@@ -135,16 +138,20 @@ describe('gallery_page button handler', () => {
   it('shows a staged page by URL without uploading and drops the old attachment', async () => {
     const reader = fakeReader(stagedOutcome);
     const { sink } = await press('gallery_page|nhentai|1|2|n', { reader });
-    const edit = sink.editReplies[0] as {
-      attachments: unknown[];
-      files: unknown[];
-      embeds: Array<{ toJSON(): { image?: { url: string } } }>;
-    };
+    const edit = sink.editReplies[0] as { attachments: unknown[]; files: unknown[] };
     expect(edit.files).toEqual([]);
     expect(edit.attachments).toEqual([]);
-    expect(edit.embeds[0]?.toJSON().image?.url).toBe(
+    expect(mediaUrl(expectV2Edit(sink.editReplies[0] ?? {}))).toBe(
       'https://cdn.discordapp.com/attachments/1/2/p.webp',
     );
+  });
+
+  it('converts a reader still posted as an embed by clearing its content and embeds', async () => {
+    const reader = fakeReader(loaded(2), { staged: stagedOutcome });
+    const { sink } = await press('gallery_page|nhentai|1|2|n', { reader });
+
+    expect(sink.updates[0]).toMatchObject({ content: '', embeds: [] });
+    expect(texts(expectV2Edit(sink.updates[0] ?? {})).join('\n')).toContain('## [Title]');
   });
 
   it('keeps the page and tells only the presser when it cannot be loaded', async () => {

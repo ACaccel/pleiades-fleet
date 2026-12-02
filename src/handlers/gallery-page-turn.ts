@@ -16,7 +16,7 @@ import {
 } from 'discord.js';
 
 import type { GalleryReaderService } from '../application/gallery-reader/service';
-import { buildGalleryMessage } from '../application/gallery-reader/view';
+import { buildGalleryEdit } from '../application/gallery-reader/view';
 import type { BoundTranslate } from '../core/i18n';
 import { isAgeRestrictedChannel } from '../infra/discord';
 import type { GallerySourceName } from '../infra/link-preview';
@@ -64,10 +64,7 @@ export const turnGalleryPage = async (
     : reader.stagedPage(target.source, target.id, page);
   if (staged?.status === 'ok') {
     await reader.serialize(lockKey, () =>
-      interaction.update({
-        ...buildGalleryMessage(staged.gallery, staged.page, staged.media, t),
-        attachments: [],
-      }),
+      interaction.update(buildGalleryEdit(staged.gallery, staged.page, staged.media, t)),
     );
     return;
   }
@@ -82,10 +79,7 @@ export const turnGalleryPage = async (
       });
       return;
     }
-    await interaction.editReply({
-      ...buildGalleryMessage(outcome.gallery, outcome.page, outcome.media, t),
-      // Replace the previous page's upload rather than accumulating files.
-      attachments: [],
-    });
+    // The edit replaces the previous page's upload rather than accumulating files.
+    await interaction.editReply(buildGalleryEdit(outcome.gallery, outcome.page, outcome.media, t));
   });
 };

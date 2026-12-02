@@ -236,6 +236,12 @@ still on screen converts on its next press (`v2Edit`).
   member card is a container with the avatar and progress. Paging edits the
   message in place; an emptied board becomes a notice, never an edit with
   `content`. Leaderboards posted as embeds convert on their next press.
+- Gallery reader (public): the page image, title, tags, position and paging buttons
+  are one container built by [`buildGalleryMessage`](../src/application/gallery-reader/view.ts).
+  A page turn, from a button or the jump form, edits the same message in place
+  and replaces the previous upload (`attachments: []`); a staged page is a URL in
+  the container's media gallery, an unstaged one an `attachment://` reference to
+  the upload. Readers posted as embeds convert on their first turn.
 - `/feed` (ephemeral): one message holds either the subscription list or the filter
   editor, switched in place with `update`. The list is a section per
   subscription (eight per page) with **Remove**, a menu that opens a row in the
@@ -456,7 +462,7 @@ dominates its latency, so with a staging channel the reader uploads prefetched
 pages ahead through a `GalleryStagingPort`, implemented by
 [`DiscordGalleryStaging`](../src/infra/discord/gallery-staging.ts), warms
 Discord's media proxy for each in the background, and turns to a staged page by
-swapping the embed URL in the interaction's single response (deferring first
+swapping the gallery image URL in the interaction's single response (deferring first
 only when another turn holds the message lock); unstaged pages are attached to
 the edit. The adapter validates the channel
 at use time and deletes its own messages after a day.

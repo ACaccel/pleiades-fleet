@@ -674,7 +674,8 @@
     "age_restricted": "nhentai and wnacg previews only work in age-restricted channels.",
     "not_found": "This gallery is no longer available.",
     "unavailable": "That page could not be loaded right now. Try again in a moment.",
-    "failed": "Could not turn the page. (error code: {{traceId}})"
+    "failed": "Could not turn the page. (error code: {{traceId}})",
+    "more_tags": "…and {{count}} more tag groups"
   },
   "feed": {
     "post": "**@{{author}}** has a new post on {{platform}}\n{{url}}",
