@@ -28,6 +28,7 @@ import type { Logger } from '../../core/logger';
 
 import {
   archiveFilePath,
+  defaultArchiveRoot,
   downloadToFile,
   publishFile,
   runBounded,
@@ -67,6 +68,23 @@ interface AttachmentCacheOptions {
   readonly statfs?: StatfsProbe;
 }
 
+/**
+ * One cached attachment moved into the archive. Exposes a reader instead
+ * of letting callers open paths themselves, so only files this cache
+ * published inside the archive tree can be read back.
+ */
+export interface ArchivedFile {
+  /** Discord attachment id parsed from the cache entry; `undefined` for a foreign entry name. */
+  readonly attachmentId: string | undefined;
+  /** The uploaded name, without the cache's id prefix. */
+  readonly name: string;
+  readonly size: number;
+  /** Where the file now lives; for logs, not for opening. */
+  readonly path: string;
+  /** Read the whole archived file. Rejects when it has since gone. */
+  read(): Promise<Buffer>;
+}
+
 export interface AttachmentCache {
   /**
    * Download and cache one message's attachments. Does nothing while
@@ -75,15 +93,15 @@ export interface AttachmentCache {
   store(guildId: string, messageId: string, attachments: Iterable<Attachment>): Promise<void>;
   /**
    * Move a message's cached attachments into the forensic archive and
-   * drop its cache entry. Returns how many files were archived — `0`
-   * means a cache miss and tells the caller to try the network.
+   * drop its cache entry. Returns the files that were archived — an
+   * empty list means a cache miss and tells the caller to try the network.
    *
    * Waits for an in-flight {@link store} of the same message first: a
    * deletion can land mid-download, and reading the directory early
    * would archive a prefix of the attachments and report it as a full
    * hit. Never rejects.
    */
-  archiveCached(guildId: string, messageId: string): Promise<number>;
+  archiveCached(guildId: string, messageId: string): Promise<readonly ArchivedFile[]>;
   /** Delete cache entries older than the TTL. Returns how many were removed. */
   sweepExpired(nowMs: number): Promise<number>;
 }
@@ -95,8 +113,17 @@ export interface AttachmentCache {
  * that does not match keeps its whole name — a clumsy archive file
  * beats a lost one.
  */
-const CACHE_ENTRY_PATTERN = /^\d+-(.+)$/;
-const originalNameOf = (entry: string): string => CACHE_ENTRY_PATTERN.exec(entry)?.[1] ?? entry;
+const CACHE_ENTRY_PATTERN = /^(\d+)-(.+)$/;
+const parseEntry = (entry: string): { attachmentId: string | undefined; name: string } => {
+  const match = CACHE_ENTRY_PATTERN.exec(entry);
+  return { attachmentId: match?.[1], name: match?.[2] ?? entry };
+};
+
+/** Whether `file` sits inside `root`; the guard before a path is handed out for reading. */
+const isInside = (root: string, file: string): boolean => {
+  const relative = path.relative(path.resolve(root), path.resolve(file));
+  return relative.length > 0 && !relative.startsWith('..') && !path.isAbsolute(relative);
+};
 
 /**
  * Directory listing that reports an absent directory as empty — the
@@ -230,11 +257,25 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
     guildId: string,
     messageId: string,
     source: string,
-    name: string,
-  ): Promise<void> => {
+    entry: string,
+  ): Promise<ArchivedFile> => {
+    const { attachmentId, name } = parseEntry(entry);
+    const { size } = await fs.promises.stat(source);
     const destination = archiveFilePath(guildId, messageId, name, archiveRoot);
     await fs.promises.mkdir(path.dirname(destination), { recursive: true });
-    await publishFile(source, destination);
+    const published = await publishFile(source, destination);
+    // The archive layout makes this hold by construction; checked anyway
+    // because the result is what callers are allowed to read back.
+    if (!isInside(archiveRoot ?? defaultArchiveRoot(), published)) {
+      throw new Error(`archived file escaped the archive root: ${published}`);
+    }
+    return {
+      attachmentId,
+      name,
+      size,
+      path: published,
+      read: () => fs.promises.readFile(published),
+    };
   };
 
   const download = async (
@@ -291,7 +332,10 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
     }
   };
 
-  const archiveCached = async (guildId: string, messageId: string): Promise<number> => {
+  const archiveCached = async (
+    guildId: string,
+    messageId: string,
+  ): Promise<readonly ArchivedFile[]> => {
     const inFlight = pending.get(`${guildId}/${messageId}`);
     // `download` swallows its own failures, so this cannot reject.
     if (inFlight !== undefined) await inFlight;
@@ -308,15 +352,14 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
         { err: e instanceof Error ? e : new Error(String(e)), guildId, messageId },
         'attachmentCache: could not read a cache entry',
       );
-      return 0;
+      return [];
     }
-    if (entries.length === 0) return 0;
+    if (entries.length === 0) return [];
 
-    let moved = 0;
+    const moved: ArchivedFile[] = [];
     for (const entry of entries) {
       try {
-        await moveIntoArchive(guildId, messageId, path.join(dir, entry), originalNameOf(entry));
-        moved += 1;
+        moved.push(await moveIntoArchive(guildId, messageId, path.join(dir, entry), entry));
       } catch (e) {
         logger?.warn(
           { err: e instanceof Error ? e : new Error(String(e)), guildId, messageId, entry },
@@ -327,7 +370,7 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
 
     // Drop the entry only once every file made it out; a leftover is
     // better than a deletion, and the TTL sweep collects it either way.
-    if (moved === entries.length) {
+    if (moved.length === entries.length) {
       await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
     }
     return moved;

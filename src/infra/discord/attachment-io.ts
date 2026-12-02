@@ -32,7 +32,8 @@ import { formatFileStamp } from '../../core/time';
  * Root of the forensic archive tree under the data directory (`data/` is
  * gitignored; `PLEIADES_DATA_DIR` relocates it).
  */
-const defaultArchiveRoot = (): string => path.join(readDataDirectory(), 'deleted_attachments');
+export const defaultArchiveRoot = (): string =>
+  path.join(readDataDirectory(), 'deleted_attachments');
 
 /**
  * Longest silence tolerated inside one CDN download: connecting, waiting
@@ -216,15 +217,17 @@ const claimName = async (source: string, candidate: string): Promise<boolean> =>
 
 /**
  * Publish `source` at `destination`, appending an ordinal when that
- * name is taken. Never overwrites an existing file.
+ * name is taken. Never overwrites an existing file. Resolves to the
+ * path the file ended up at, which differs from `destination` after a
+ * collision.
  *
  * @throws when the filesystem refuses the move, or when every candidate
  *   name up to {@link MAX_PUBLISH_ATTEMPTS} is already taken.
  */
-export const publishFile = async (source: string, destination: string): Promise<void> => {
+export const publishFile = async (source: string, destination: string): Promise<string> => {
   for (let attempt = 1; attempt <= MAX_PUBLISH_ATTEMPTS; attempt += 1) {
     const candidate = attempt === 1 ? destination : withOrdinal(destination, attempt);
-    if (await claimName(source, candidate)) return;
+    if (await claimName(source, candidate)) return candidate;
   }
   throw new Error(`publishFile: every candidate name for ${destination} is taken`);
 };

@@ -51,6 +51,12 @@ const deleteInput = {
   at: AT,
 };
 
+const [pngA, jpgB, notesTxt] = [
+  { name: 'a.png', url: 'https://cdn.test/a.png', contentType: 'image/png' },
+  { name: 'b.jpg', url: 'https://cdn.test/b.jpg', contentType: 'image/jpeg' },
+  { name: 'notes.txt', url: 'https://cdn.test/notes.txt', contentType: 'text/plain' },
+];
+
 const roleInput = { member: actor, added: ['r1', 'r2'], removed: [], at: AT };
 
 const container = (payload: EventPayload) => {
@@ -148,6 +154,75 @@ describe('guild-events cards', () => {
     expect(lines).toContain(
       '**replies:guild_events.message_delete.files**\n- [notes.txt](https://cdn.test/notes.txt)\n- [blob](https://cdn.test/blob)',
     );
+  });
+
+  it('points uploaded copies at attachment:// and attaches non-images as file components', () => {
+    const components = container(
+      messageDeleteView(
+        {
+          ...deleteInput,
+          attachments: [
+            { ...pngA, uploadName: '1_a.png' },
+            { ...notesTxt, uploadName: '2_notes.txt' },
+          ],
+        },
+        t,
+      ),
+    );
+    const [gallery] = ofType(components, ComponentType.MediaGallery);
+    expect(gallery?.items?.map((item) => item.media.url)).toEqual(['attachment://1_a.png']);
+    expect(ofType(components, ComponentType.File)).toEqual([
+      expect.objectContaining({ file: { url: 'attachment://2_notes.txt' } }),
+    ]);
+    const lines = texts(components);
+    expect(lines).toContain('-# a.png');
+    // The original name stays readable; the uploaded copy has no CDN link.
+    expect(lines).toContain('**replies:guild_events.message_delete.files**\n- notes.txt');
+    expect(JSON.stringify(components)).not.toContain('cdn.test/notes.txt');
+    expect(lines.join('\n')).not.toContain('links_may_expire');
+  });
+
+  it('puts uploaded images ahead of linked ones and flags the links as perishable', () => {
+    const components = container(
+      messageDeleteView(
+        {
+          ...deleteInput,
+          attachments: [pngA, { ...jpgB, uploadName: '1_b.jpg' }],
+        },
+        t,
+      ),
+    );
+    const [gallery] = ofType(components, ComponentType.MediaGallery);
+    expect(gallery?.items?.map((item) => item.media.url)).toEqual([
+      'attachment://1_b.jpg',
+      'https://cdn.test/a.png',
+    ]);
+    expect(texts(components)).toContain('-# replies:guild_events.message_delete.links_may_expire');
+  });
+
+  it('lists a file only the archive knows by its bare name', () => {
+    const components = container(
+      messageDeleteView(
+        {
+          ...deleteInput,
+          attachments: [{ name: 'orphan.bin', url: undefined, contentType: null }],
+        },
+        t,
+      ),
+    );
+    expect(texts(components)).toContain(
+      '**replies:guild_events.message_delete.files**\n- orphan.bin',
+    );
+  });
+
+  it('stays inside the V2 limits with ten uploaded images and long names', () => {
+    const attachments = Array.from({ length: 10 }, (_, i) => ({
+      name: `${'n'.repeat(200)}${String(i)}.png`,
+      url: undefined,
+      contentType: 'image/png',
+      uploadName: `${String(i + 1)}_n.png`,
+    }));
+    container(messageDeleteView({ ...deleteInput, content: 'x\n'.repeat(2000), attachments }, t));
   });
 
   it('caps the gallery at ten images', () => {

@@ -843,6 +843,22 @@ independent of msg-archive, which stores attachment metadata rather than files. 
 `guild_events.attachment_cache.enabled` attempts downloads only on deletion,
 when the source may already be unavailable.
 
+### Deletion log cards
+
+A `message_delete` card in the `event` channel uploads the archived copies of the
+message's cached attachments instead of linking Discord's CDN, which drops them soon
+after the deletion. Images appear in the card's gallery through `attachment://`
+references and other files as file components; the original names stay in the card
+text, while the uploaded names are ASCII-safe and indexed (`1_photo.png`). The upload
+keeps to Discord's limits for the guild's boost tier: 10 files per message and, per
+file, 10 MiB (50 MiB at tier 2, 100 MiB at tier 3), within 25 MiB in total at the
+lower tiers. Anything that does not fit, was never cached (cache disabled, free-space
+pause, a download that failed) or cannot be read back keeps its Discord link, and the
+card adds a note that such links may stop working. If Discord rejects the upload (for
+example HTTP 413, or the bot lacks Attach Files in the `event` channel) the card is
+sent again once without files. Archive layout, cache retention and the rank gate are
+unchanged: a rank-suppressed channel is archived but posts nothing.
+
 There is no total-size cap; each file is limited to 100 MB. New cache writes pause
 below `minFreeDiskMb` (default `5120`), but archiving cached files and delete-time
 downloads continue. Allow extra headroom for in-flight downloads.

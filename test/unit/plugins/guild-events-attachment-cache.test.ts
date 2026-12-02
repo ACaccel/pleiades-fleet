@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
       async (_guildId: string, _messageId: string, _attachments: Iterable<{ id: string }>) =>
         undefined,
     ),
-    archiveCached: vi.fn(async () => 0),
+    archiveCached: vi.fn(async (_guildId: string, _messageId: string): Promise<unknown[]> => []),
     sweepExpired: vi.fn(async () => 0),
   },
 }));
@@ -92,6 +92,16 @@ const attachment = (id: string): AttachmentStub => ({
   contentType: 'image/png',
 });
 
+/** `count` archived files, as the cache reports them. */
+const archived = (count: number): unknown[] =>
+  Array.from({ length: count }, (_, index) => ({
+    attachmentId: `a${String(index + 1)}`,
+    name: `a${String(index + 1)}.png`,
+    size: 1,
+    path: `/archive/a${String(index + 1)}.png`,
+    read: async () => Buffer.from('x'),
+  }));
+
 const message = (
   overrides: {
     id?: string;
@@ -118,7 +128,7 @@ const message = (
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.cache.archiveCached.mockResolvedValue(0);
+  mocks.cache.archiveCached.mockResolvedValue([]);
   mocks.cache.sweepExpired.mockResolvedValue(0);
 });
 
@@ -161,7 +171,7 @@ describe('guild-events messageDelete archival source', () => {
   };
 
   it('archives from the cache and never touches the network on a hit', async () => {
-    mocks.cache.archiveCached.mockResolvedValue(2);
+    mocks.cache.archiveCached.mockResolvedValue(archived(2));
 
     await fireDelete(message({ attachments: [attachment('a1'), attachment('a2')] }));
 
@@ -172,7 +182,7 @@ describe('guild-events messageDelete archival source', () => {
   });
 
   it('falls back to the download when the cache never saw the message', async () => {
-    mocks.cache.archiveCached.mockResolvedValue(0);
+    mocks.cache.archiveCached.mockResolvedValue([]);
 
     await fireDelete(message({ attachments: [attachment('a1')] }));
 
@@ -183,7 +193,7 @@ describe('guild-events messageDelete archival source', () => {
   });
 
   it('still downloads when the cache held only part of the message', async () => {
-    mocks.cache.archiveCached.mockResolvedValue(1);
+    mocks.cache.archiveCached.mockResolvedValue(archived(1));
 
     await fireDelete(message({ attachments: [attachment('a1'), attachment('a2')] }));
 
@@ -206,7 +216,7 @@ describe('guild-events messageDelete archival source', () => {
     const order: string[] = [];
     mocks.cache.archiveCached.mockImplementation(async () => {
       order.push('cache');
-      return 0;
+      return [];
     });
     vi.mocked(archiveDeletedAttachments).mockImplementation(async () => {
       order.push('network');
@@ -248,7 +258,7 @@ describe('guild-events messageDeleteBulk', () => {
 
   it('records one audit line per rescued message, so the archive is reconcilable', async () => {
     const { plugin, ctx } = await initedPlugin();
-    mocks.cache.archiveCached.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
+    mocks.cache.archiveCached.mockResolvedValueOnce(archived(2)).mockResolvedValueOnce([]);
     const batch = new Map<string, Message | PartialMessage>([
       ['m1', message({ id: 'm1' })],
       ['m2', message({ id: 'm2' })],

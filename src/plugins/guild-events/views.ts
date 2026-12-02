@@ -33,6 +33,8 @@ const MAX_GALLERY_ITEMS = 10;
 const MAX_QUOTED_TEXT = 1600;
 /** Role mention lists and the file list, each well inside the message limit. */
 const MAX_LIST_TEXT = 1200;
+/** Names of the uploaded images under the gallery. */
+const MAX_IMAGE_NAMES_TEXT = 600;
 
 export interface EventActor {
   readonly id: string;
@@ -40,10 +42,14 @@ export interface EventActor {
   readonly avatarUrl: string;
 }
 
-interface EventAttachment {
+export interface EventAttachment {
+  /** The original file name, shown in the card's text. */
   readonly name: string;
-  readonly url: string;
+  /** Discord CDN link, gone soon after deletion; `undefined` when only the archive knows the file. */
+  readonly url: string | undefined;
   readonly contentType: string | null;
+  /** Name of the archived copy sent with the card; the card references it as `attachment://<name>`. */
+  readonly uploadName?: string;
 }
 
 /** A send payload for the event channel. */
@@ -204,6 +210,18 @@ export interface MessageDeleteInput {
 const isImage = (attachment: EventAttachment): boolean =>
   attachment.contentType?.startsWith('image/') === true;
 
+/** Where the card loads an image from: the uploaded copy, else the (expiring) CDN link. */
+const mediaUrlOf = (attachment: EventAttachment): string | undefined =>
+  attachment.uploadName === undefined ? attachment.url : `attachment://${attachment.uploadName}`;
+
+/** One bullet of the file list: a link while the CDN URL is known, the bare name otherwise. */
+const fileLine = (file: EventAttachment): string => {
+  const name = escapeMarkdown(file.name);
+  return file.uploadName === undefined && file.url !== undefined
+    ? `- [${name}](${file.url})`
+    : `- ${name}`;
+};
+
 export const messageDeleteView = (input: MessageDeleteInput, t: T): EventPayload => {
   const container = new ContainerBuilder()
     .setAccentColor(EMBED_COLORS.neutral)
@@ -224,25 +242,57 @@ export const messageDeleteView = (input: MessageDeleteInput, t: T): EventPayload
       ),
     );
 
-  const images = input.attachments.filter(isImage).slice(0, MAX_GALLERY_ITEMS);
-  if (images.length > 0) {
+  // Uploaded copies first: they are the ones that still load tomorrow, and the
+  // gallery cannot hold more than ten.
+  const gallery = input.attachments
+    .filter((attachment) => isImage(attachment) && mediaUrlOf(attachment) !== undefined)
+    .sort((a, b) => Number(b.uploadName !== undefined) - Number(a.uploadName !== undefined))
+    .slice(0, MAX_GALLERY_ITEMS);
+  if (gallery.length > 0) {
     container.addMediaGalleryComponents(
       new MediaGalleryBuilder().addItems(
-        images.map(
-          (image) => (item) => item.setURL(image.url).setDescription(clip(image.name, 1024)),
+        gallery.map(
+          (image) => (item) =>
+            item.setURL(mediaUrlOf(image) ?? '').setDescription(clip(image.name, 1024)),
         ),
       ),
     );
+    const uploadedImages = gallery.filter((image) => image.uploadName !== undefined);
+    if (uploadedImages.length > 0) {
+      container.addTextDisplayComponents(
+        text(
+          `-# ${joinWithin(
+            uploadedImages.map((image) => escapeMarkdown(image.name)),
+            t(`${K}.list_separator`),
+            MAX_IMAGE_NAMES_TEXT,
+            (count) => t(`${K}.more`, { count }),
+          )}`,
+        ),
+      );
+    }
   }
-  const files = input.attachments.filter((attachment) => !isImage(attachment));
+  const inGallery = new Set(gallery);
+  const files = input.attachments.filter((attachment) => !inGallery.has(attachment));
   if (files.length > 0) {
     const list = joinWithin(
-      files.map((file) => `- [${escapeMarkdown(file.name)}](${file.url})`),
+      files.map(fileLine),
       '\n',
       MAX_LIST_TEXT,
       (count) => `-# ${t(`${K}.more`, { count })}`,
     );
     container.addTextDisplayComponents(text(`**${t(`${K}.message_delete.files`)}**\n${list}`));
+    // A V2 message shows an uploaded file only through a file component.
+    const uploadedFiles = files.filter((file) => file.uploadName !== undefined);
+    if (uploadedFiles.length > 0) {
+      container.addFileComponents(
+        uploadedFiles.map(
+          (file) => (component) => component.setURL(`attachment://${file.uploadName ?? ''}`),
+        ),
+      );
+    }
+  }
+  if (input.attachments.some((attachment) => attachment.uploadName === undefined)) {
+    container.addTextDisplayComponents(text(`-# ${t(`${K}.message_delete.links_may_expire`)}`));
   }
   return payload(container.addTextDisplayComponents(footer(input.at)));
 };

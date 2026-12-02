@@ -1830,7 +1830,8 @@
     "message_delete": {
       "title": "Message deleted",
       "content": "Content",
-      "files": "Files"
+      "files": "Files",
+      "links_may_expire": "Items without an archived copy link to Discord, which may no longer load them."
     }
   }
 }

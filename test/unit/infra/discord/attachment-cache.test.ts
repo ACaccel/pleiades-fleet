@@ -153,7 +153,7 @@ describe('createAttachmentCache', () => {
 
       const moved = await cache.archiveCached('g-1', 'm-1');
 
-      expect(moved).toBe(1);
+      expect(moved).toHaveLength(1);
       // The whole point of the cache: archiving is a rename, not a fetch.
       expect((axios.get as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
         callsAfterStore,
@@ -169,21 +169,42 @@ describe('createAttachmentCache', () => {
       expect(archived[0]).not.toContain(A1);
     });
 
+    it('describes each archived file and reads it back from the archive tree', async () => {
+      const cache = cacheWith();
+      await cache.store('g-1', 'm-1', [attachment(A1, 'pic-1.png')]);
+
+      const [file] = await cache.archiveCached('g-1', 'm-1');
+
+      expect(file).toMatchObject({ attachmentId: A1, name: 'pic-1.png', size: 5 });
+      expect(file?.path.startsWith(path.join(archiveRoot, 'g-1', 'm-1'))).toBe(true);
+      expect((await file?.read())?.toString()).toBe('bytes');
+    });
+
+    it('reports the real path of a file that needed a collision ordinal', async () => {
+      const cache = cacheWith();
+      await cache.store('g-1', 'm-1', [attachment(A1, 'pic.png'), attachment(A2, 'pic.png')]);
+
+      const files = await cache.archiveCached('g-1', 'm-1');
+
+      expect(new Set(files.map((file) => file.path)).size).toBe(2);
+      for (const file of files) expect(fs.existsSync(file.path)).toBe(true);
+    });
+
     it('drops the message cache entry once every file is archived', async () => {
       const cache = cacheWith();
       await cache.store('g-1', 'm-1', [attachment(A1, 'pic.png'), attachment(A2, 'n.txt')]);
 
-      expect(await cache.archiveCached('g-1', 'm-1')).toBe(2);
+      expect(await cache.archiveCached('g-1', 'm-1')).toHaveLength(2);
       expect(fs.existsSync(messageDir('g-1', 'm-1'))).toBe(false);
     });
 
-    it('reports 0 for a message it never cached, so the caller falls back to the network', async () => {
-      expect(await cacheWith().archiveCached('g-1', 'never-seen')).toBe(0);
+    it('reports nothing for a message it never cached, so the caller falls back to the network', async () => {
+      expect(await cacheWith().archiveCached('g-1', 'never-seen')).toEqual([]);
     });
 
-    it('reports 0 for an empty cache entry rather than claiming a hit', async () => {
+    it('reports nothing for an empty cache entry rather than claiming a hit', async () => {
       fs.mkdirSync(messageDir('g-1', 'm-1'), { recursive: true });
-      expect(await cacheWith().archiveCached('g-1', 'm-1')).toBe(0);
+      expect(await cacheWith().archiveCached('g-1', 'm-1')).toEqual([]);
     });
 
     it('waits for an in-flight store instead of archiving a prefix of it', async () => {
@@ -217,7 +238,7 @@ describe('createAttachmentCache', () => {
       });
       await storing;
 
-      expect(await archiving).toBe(2);
+      expect(await archiving).toHaveLength(2);
       expect(archivedFiles('g-1', 'm-1')).toHaveLength(2);
     });
 
@@ -229,7 +250,7 @@ describe('createAttachmentCache', () => {
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, `${A1}-half.png.part`), 'half');
 
-      expect(await cacheWith().archiveCached('g-1', 'm-1')).toBe(0);
+      expect(await cacheWith().archiveCached('g-1', 'm-1')).toEqual([]);
       expect(listOrEmpty(path.join(archiveRoot, 'g-1'))).toEqual([]);
     });
 
@@ -238,8 +259,8 @@ describe('createAttachmentCache', () => {
       await cache.store('g-1', 'm-1', [attachment(A1, 'same.png')]);
       await cache.store('g-1', 'm-2', [attachment(A2, 'same.png')]);
 
-      expect(await cache.archiveCached('g-1', 'm-1')).toBe(1);
-      expect(await cache.archiveCached('g-1', 'm-2')).toBe(1);
+      expect(await cache.archiveCached('g-1', 'm-1')).toHaveLength(1);
+      expect(await cache.archiveCached('g-1', 'm-2')).toHaveLength(1);
 
       expect(archivedFiles('g-1', 'm-1')).toHaveLength(1);
       expect(archivedFiles('g-1', 'm-2')).toHaveLength(1);
@@ -255,7 +276,7 @@ describe('createAttachmentCache', () => {
         const cache = cacheWith();
         await cache.store('g-1', 'm-1', [attachment(A1, 'same.png'), attachment(A2, 'same.png')]);
 
-        expect(await cache.archiveCached('g-1', 'm-1')).toBe(2);
+        expect(await cache.archiveCached('g-1', 'm-1')).toHaveLength(2);
 
         const archived = archivedFiles('g-1', 'm-1').sort();
         expect(archived).toHaveLength(2);
@@ -285,7 +306,7 @@ describe('createAttachmentCache', () => {
       // Deleting the directory here would destroy bytes that never
       // reached the archive; leaving it lets the TTL sweep collect them
       // and a later retry still find them.
-      expect(await cache.archiveCached('g-1', 'm-1')).toBe(1);
+      expect(await cache.archiveCached('g-1', 'm-1')).toHaveLength(1);
       expect(fs.existsSync(messageDir('g-1', 'm-1'))).toBe(true);
       expect(warnCalls(logger).length).toBe(1);
       vi.restoreAllMocks();
@@ -299,9 +320,9 @@ describe('createAttachmentCache', () => {
 
       const moved = await makeCache({ logger }).archiveCached('g-1', 'm-1');
 
-      // 0 so the caller still tries the network — but logged, because an
+      // Empty so the caller still tries the network — but logged, because an
       // unreadable cache is a fault and a miss is not.
-      expect(moved).toBe(0);
+      expect(moved).toEqual([]);
       expect(warnCalls(logger).length).toBe(1);
       vi.restoreAllMocks();
     });
@@ -503,7 +524,7 @@ describe('createAttachmentCache', () => {
       await cache.store('g-1', 'm-1', [attachment(A1, 'pic.png')]);
       free = 0;
 
-      expect(await cache.archiveCached('g-1', 'm-1')).toBe(1);
+      expect(await cache.archiveCached('g-1', 'm-1')).toHaveLength(1);
       expect(archivedFiles('g-1', 'm-1')).toHaveLength(1);
     });
   });

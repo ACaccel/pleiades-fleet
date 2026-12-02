@@ -7,7 +7,8 @@
  *     message is deleted, so downloading at `messageDelete` usually 404s.
  *   - `messageUpdate` / `messageDelete`: when content changed (or on delete),
  *     record the event locally and mirror a card; a delete also archives
- *     every attachment, from the cache when possible, else by download.
+ *     every attachment, from the cache when possible, else by download, and
+ *     uploads the archived copies with the card (they outlive the CDN links).
  *   - `messageDeleteBulk`: carries no hydrated content, so it mirrors nothing;
  *     it rescues cached attachments and records one audit line per rescued
  *     message before the cache expires them.
@@ -46,9 +47,11 @@ import {
   archiveDeletedAttachments,
   ancestorChannelIdsOf,
   createAttachmentCache,
+  type ArchivedFile,
   type AttachmentCache,
 } from '../../infra/discord';
 import { parseGuildEventsConfig } from './config';
+import { prepareDeletionFiles, uploadLimitsFor } from './deletion-files';
 import {
   messageDeleteView,
   messageUpdateView,
@@ -469,7 +472,7 @@ const handleMessageDeleteBulk = async (
     // Isolated per message: a batch can carry a hundred, and one bad
     // entry must not abandon the rest of them.
     try {
-      const archived = await cache.archiveCached(guildId, message.id);
+      const archived = (await cache.archiveCached(guildId, message.id)).length;
       if (archived === 0) continue;
       logGuildEvent(
         logger,
@@ -520,27 +523,6 @@ const handleMessageDelete = async (
       ancestorChannelIdsOf(message.channel, message.guild?.channels.cache),
     );
 
-  if (!suppressed) {
-    const eventChannel = resolveEventChannel(registry, message.guildId);
-    if (eventChannel !== undefined) {
-      const view = messageDeleteView(
-        {
-          author: actorOf(message.author),
-          channelId: message.channel.id,
-          content: message.content ?? '',
-          attachments: message.attachments.map((attachment) => ({
-            name: attachment.name,
-            url: attachment.url,
-            contentType: attachment.contentType,
-          })),
-          at: ctx.clock.now(),
-        },
-        ctx.translator.t.bind(ctx.translator),
-      );
-      await safeSend(eventChannel, view, logger, message.guildId, 'message_delete');
-    }
-  }
-
   // Local audit record — unconditional, regardless of rank or event-channel
   // presence, so deletions are traceable even for private channels and when
   // the mirror is offline. Stable ids correlate the line independently.
@@ -562,12 +544,98 @@ const handleMessageDelete = async (
   }
   logGuildEvent(logger, message.guildId, 'message_delete', details, message.guild.name);
 
-  await archiveDeletedMessageAttachments(cache, logger, message);
+  // Archived before the card is sent, because the card uploads the archived
+  // copies instead of linking CDN URLs Discord is about to purge.
+  const archived = await archiveDeletedMessageAttachments(cache, logger, message);
+
+  if (!suppressed) {
+    const eventChannel = resolveEventChannel(registry, message.guildId);
+    if (eventChannel !== undefined) {
+      await sendMessageDeleteCard(
+        eventChannel,
+        { message, author: message.author, guildId: message.guildId },
+        archived,
+        ctx,
+        logger,
+      );
+    }
+  }
+};
+
+/** The deleted message with the fields `handleMessageDelete` has already proven present. */
+interface DeletedMessage {
+  readonly message: Message | PartialMessage;
+  readonly author: NonNullable<Message['author']>;
+  readonly guildId: string;
+}
+
+/**
+ * Mirror a deletion with the archived copies of its attachments uploaded
+ * alongside the card. Anything that does not fit Discord's upload limits keeps
+ * its CDN link; if the upload itself is rejected (413, a permission gap) the
+ * card is sent once more without files, so the log is never lost.
+ */
+const sendMessageDeleteCard = async (
+  channel: TextChannel,
+  { message, author, guildId }: DeletedMessage,
+  archived: readonly ArchivedFile[],
+  ctx: Pick<PluginEventContext, 'translator' | 'clock'>,
+  logger: Logger,
+): Promise<void> => {
+  const t = ctx.translator.t.bind(ctx.translator);
+  const linked = message.attachments.map((attachment) => ({
+    id: attachment.id,
+    name: attachment.name,
+    url: attachment.url,
+    contentType: attachment.contentType,
+  }));
+  const base = {
+    author: actorOf(author),
+    channelId: message.channel.id,
+    content: message.content ?? '',
+    at: ctx.clock.now(),
+  };
+  const linksOnly = messageDeleteView({ ...base, attachments: linked }, t);
+  if (archived.length === 0) {
+    await safeSend(channel, linksOnly, logger, guildId, 'message_delete');
+    return;
+  }
+
+  let prepared: Awaited<ReturnType<typeof prepareDeletionFiles>>;
+  try {
+    prepared = await prepareDeletionFiles(
+      linked,
+      archived,
+      uploadLimitsFor(message.guild?.premiumTier),
+    );
+  } catch (err: unknown) {
+    logError(logger, guildId, err);
+    await safeSend(channel, linksOnly, logger, guildId, 'message_delete');
+    return;
+  }
+  const view = messageDeleteView({ ...base, attachments: prepared.attachments }, t);
+  if (prepared.files.length === 0) {
+    await safeSend(channel, view, logger, guildId, 'message_delete');
+    return;
+  }
+  try {
+    await channel.send({ ...view, files: [...prepared.files] });
+  } catch (err: unknown) {
+    logError(
+      logger,
+      guildId,
+      new Error(
+        `guild-events: sending message_delete card with files failed, retrying without: ${String(err)}`,
+      ),
+    );
+    await safeSend(channel, linksOnly, logger, guildId, 'message_delete');
+  }
 };
 
 /**
  * Archive a deleted message's attachments — unconditional, regardless of rank,
  * and for every attachment including images the card separately previews.
+ * Resolves to the files the cache moved into the archive, which the card uploads.
  *
  * The cache comes first and without a network call: Discord purges the CDN
  * object nearly synchronously with the deletion, so a download started here
@@ -583,20 +651,21 @@ const archiveDeletedMessageAttachments = async (
   cache: AttachmentCache | undefined,
   logger: Logger | undefined,
   message: Message | PartialMessage,
-): Promise<void> => {
+): Promise<readonly ArchivedFile[]> => {
   const guildId = message.guildId;
-  if (guildId === null) return;
-  let archivedFromCache = 0;
+  if (guildId === null) return [];
+  let archivedFromCache: readonly ArchivedFile[] = [];
   try {
-    archivedFromCache = cache === undefined ? 0 : await cache.archiveCached(guildId, message.id);
+    archivedFromCache = cache === undefined ? [] : await cache.archiveCached(guildId, message.id);
   } catch (err: unknown) {
     logError(logger, guildId, err);
   }
-  if (archivedFromCache < message.attachments.size) {
+  if (archivedFromCache.length < message.attachments.size) {
     // Fire-and-forget: the helper bounds its own concurrency and has its own
     // try/catch per file.
     void archiveDeletedAttachments(logger, guildId, message.id, message.attachments.values());
   }
+  return archivedFromCache;
 };
 
 /**

@@ -1830,7 +1830,8 @@
     "message_delete": {
       "title": "訊息已刪除",
       "content": "內容",
-      "files": "檔案"
+      "files": "檔案",
+      "links_may_expire": "沒有備份檔案的項目只附上 Discord 連結，可能已無法開啟。"
     }
   }
 }

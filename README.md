@@ -22,9 +22,10 @@ shared `BaseBot` and registers its own plugins and services.
 | `msg-archive` | `npm run msg-archive` | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | The only [message archive](docs/message-archive.md) writer: live capture, periodic and full backups, and archive control; it exposes exactly `/archive`                                                                                                                                                    |
 
 Event mirroring posts message edits, deletions and role changes to a guild's event
-channel as cards in the guild's language that ping nobody (a deletion shows every
-image it carried), and keeps deleted attachments through an attachment cache. LLM providers
-and Nijika/Tomori's [earthquake feeds](docs/configuration.md#earthquake-alerts-and-reports)
+channel as cards in the guild's language that ping nobody (a deletion shows the
+images it carried, uploaded from the bot's archived copies so they still load after
+Discord purges the originals), and keeps deleted attachments through an attachment
+cache. LLM providers and Nijika/Tomori's [earthquake feeds](docs/configuration.md#earthquake-alerts-and-reports)
 need their own keys; see
 [environment variables](docs/configuration.md#environment-variables).
 
