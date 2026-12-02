@@ -102,9 +102,10 @@ Every bot shares the framework capabilities:
 - **Earthquake early warnings.** Nijika and Tomori's optional loopback
   [HTTP API](docs/configuration.md#early-warning-api) receives alerts from the
   地牛Wake Up! desktop app through a [Windows caller script](tools/earthquake-alert/windows/README.md)
-  and posts one embed per quake, edited as the CWA updates it; the guild's role is
-  pinged from a configurable local intensity (default 4). Tomori delivery requires
-  per-server opt-in in `/settings`; CWA reports never mention anyone.
+  and posts one plain-text line and one card per quake, both edited as the CWA
+  updates it; the line pings the guild's role from a configurable local intensity
+  (default 4). Tomori delivery requires per-server opt-in in `/settings`; CWA
+  reports are cards that never mention anyone.
 - **Notification relay.** Konata's optional loopback
   [HTTP API](docs/configuration.md#notification-relay-api) lets a local service,
   such as a deployment controller, post a progress embed and keep editing it.

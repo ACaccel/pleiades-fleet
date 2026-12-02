@@ -49,7 +49,7 @@ Nijika's unauthenticated webhook is retired: `GET /discord/` and
 `POST /discord/earthquake` no longer exist, and nijika no longer reads `PORT` or
 requires it at startup. Early warnings now arrive on the
 bearer-protected, loopback-only [`POST /alerts`](configuration.md#early-warning-api)
-with the alert's values, which nijika renders as an embed.
+with the alert's values, which nijika renders as an alert message.
 
 1. Replace the old caller: whatever called `/discord/earthquake` must be switched to
    the [Windows caller script](../tools/earthquake-alert/windows/README.md); a request

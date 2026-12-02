@@ -1,11 +1,13 @@
 /**
- * Renders an early-warning alert: a headline (with the role mention when the
- * alert pings) and one embed. Edits for a later alert of the same quake reuse
- * the same renderer with the `updated` footer.
+ * Renders an early-warning alert as the notification rule's pair: a
+ * plain-text line (the only part that pings, and the text a mobile push
+ * shows) and a Components V2 card with the details. Edits for a later alert
+ * of the same quake reuse the same renderers with the `updated` footer.
  */
-import { roleMention, type APIEmbed } from 'discord.js';
+import { ContainerBuilder, roleMention } from 'discord.js';
 
 import type { Translator } from '../../../core/i18n';
+import { textBlock } from '../../../infra/discord/v2';
 import { EARTHQUAKE_REPORT_COLORS } from '../../../infra/discord/presentation-colors';
 import { intensityAtLeast, type EarthquakeAlert, type Intensity } from './alert-request';
 
@@ -46,19 +48,31 @@ const mapUrl = (lat: number, lon: number): string =>
 /** One decimal at most, so `10` stays `10` and `10.25` reads `10.3`. */
 const oneDecimal = (value: number): string => String(Math.round(value * 10) / 10);
 
-/** The message content: the headline, prefixed by the role mention when pinging. */
-export const renderAlertContent = (
+/**
+ * The plain-text line: intensity, arrival and epicenter, prefixed by the role
+ * mention when pinging. The arrival is counted in seconds from `nowMs`
+ * rather than written as timestamp markup, which a push notification may not
+ * render; the card keeps the live countdown.
+ */
+export const renderAlertLine = (
   alert: EarthquakeAlert,
   translator: T,
   mentionRoleId: string | undefined,
+  nowMs: number,
 ): string => {
+  const seconds = Math.ceil(alert.arrivalTime - nowMs / 1000);
   const headline = translator.t('replies:earthquake.alert.headline', {
     intensity: intensityLabel(alert.localIntensity, translator),
+    arrival:
+      seconds > 0
+        ? translator.t('replies:earthquake.alert.arrival_in', { seconds })
+        : translator.t('replies:earthquake.alert.arrived'),
+    epicenter: formatCoordinates(alert.epicenterLat, alert.epicenterLon),
   });
   return mentionRoleId === undefined ? headline : `${roleMention(mentionRoleId)} ${headline}`;
 };
 
-/** The follow-up that pings the role once an update first reaches the threshold. */
+/** The follow-up line that pings the role once an update first reaches the threshold. */
 export const renderUpgradeContent = (
   alert: EarthquakeAlert,
   translator: T,
@@ -69,10 +83,11 @@ export const renderUpgradeContent = (
   })}`;
 
 /**
- * Six inline fields, read as two rows of three on desktop clients. Red at or
- * above the ping threshold, amber below.
+ * The card under the line: one labelled value per row, red at or above the
+ * ping threshold and amber below. It never pings; the sender sets
+ * `allowedMentions: { parse: [] }`.
  */
-export const renderAlertEmbed = (
+export const renderAlertCard = (
   alert: EarthquakeAlert,
   translator: T,
   options: {
@@ -80,54 +95,30 @@ export const renderAlertEmbed = (
     readonly updated: boolean;
     readonly timestamp: Date;
   },
-): APIEmbed => {
+): ContainerBuilder => {
   const { epicenterLat: lat, epicenterLon: lon, arrivalTime } = alert;
-  return {
-    title: translator.t('replies:earthquake.alert.title'),
-    color: isPingWorthy(alert, options.pingThreshold)
-      ? EARTHQUAKE_REPORT_COLORS.red
-      : EARTHQUAKE_REPORT_COLORS.orange,
-    fields: [
-      {
-        name: translator.t('replies:earthquake.alert.magnitude'),
-        value: `M${alert.magnitude.toFixed(1)}`,
-        inline: true,
-      },
-      {
-        name: translator.t('replies:earthquake.alert.depth'),
-        value: translator.t('replies:earthquake.alert.depth_value', {
+  const label = (key: string): string => `**${translator.t(`replies:earthquake.alert.${key}`)}**`;
+  const footer = translator.t(
+    options.updated ? 'replies:earthquake.alert.footer_updated' : 'replies:earthquake.alert.footer',
+  );
+  return new ContainerBuilder()
+    .setAccentColor(
+      isPingWorthy(alert, options.pingThreshold)
+        ? EARTHQUAKE_REPORT_COLORS.red
+        : EARTHQUAKE_REPORT_COLORS.orange,
+    )
+    .addTextDisplayComponents(
+      textBlock(
+        `## ${translator.t('replies:earthquake.alert.title')}`,
+        `${label('magnitude')} M${alert.magnitude.toFixed(1)}`,
+        `${label('depth')} ${translator.t('replies:earthquake.alert.depth_value', {
           depth: oneDecimal(alert.depthKm),
-        }),
-        inline: true,
-      },
-      {
-        name: translator.t('replies:earthquake.alert.max_intensity'),
-        value: intensityLabel(alert.maxIntensity, translator),
-        inline: true,
-      },
-      {
-        name: translator.t('replies:earthquake.alert.local_intensity'),
-        value: intensityLabel(alert.localIntensity, translator),
-        inline: true,
-      },
-      {
-        name: translator.t('replies:earthquake.alert.arrival'),
-        value: `<t:${arrivalTime}:R> (<t:${arrivalTime}:T>)`,
-        inline: true,
-      },
-      {
-        name: translator.t('replies:earthquake.alert.epicenter'),
-        value: `[${formatCoordinates(lat, lon)}](${mapUrl(lat, lon)})`,
-        inline: true,
-      },
-    ],
-    footer: {
-      text: translator.t(
-        options.updated
-          ? 'replies:earthquake.alert.footer_updated'
-          : 'replies:earthquake.alert.footer',
+        })}`,
+        `${label('max_intensity')} ${intensityLabel(alert.maxIntensity, translator)}`,
+        `${label('local_intensity')} ${intensityLabel(alert.localIntensity, translator)}`,
+        `${label('arrival')} <t:${arrivalTime}:R> (<t:${arrivalTime}:T>)`,
+        `${label('epicenter')} [${formatCoordinates(lat, lon)}](${mapUrl(lat, lon)})`,
       ),
-    },
-    timestamp: options.timestamp.toISOString(),
-  };
+      textBlock(`-# ${footer} · <t:${Math.floor(options.timestamp.getTime() / 1000)}:T>`),
+    );
 };

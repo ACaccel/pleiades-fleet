@@ -62,6 +62,7 @@ const buildChannel = (id: string) => {
   const messages: Array<{
     edit: ReturnType<typeof vi.fn>;
     reply: ReturnType<typeof vi.fn>;
+    delete: ReturnType<typeof vi.fn>;
   }> = [];
   const permissions = { has: vi.fn(() => true) };
   return {
@@ -73,7 +74,11 @@ const buildChannel = (id: string) => {
     permissions,
     messages,
     send: vi.fn(async () => {
-      const message = { edit: vi.fn(async () => ({})), reply: vi.fn(async () => ({})) };
+      const message = {
+        edit: vi.fn(async () => ({})),
+        reply: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+      };
       messages.push(message);
       return message;
     }),
@@ -159,6 +164,13 @@ const setup = (preference: Partial<GuildSettings['earthquake']> = {}) => {
 const payload = (mock: ReturnType<typeof vi.fn>): Record<string, unknown> =>
   mock.mock.calls.at(-1)?.[0] as Record<string, unknown>;
 
+/** The plain-text line of an alert pair: the first message an alert sends. */
+const linePayload = (mock: ReturnType<typeof vi.fn>): Record<string, unknown> =>
+  mock.mock.calls[0]?.[0] as Record<string, unknown>;
+
+/** An alert posts a line and a card per guild. */
+const ALERT_PAIR = 2;
+
 const expectNoOutput = (h: ReturnType<typeof setup>) => {
   expect(h.a.send).not.toHaveBeenCalled();
   expect(h.b.send).not.toHaveBeenCalled();
@@ -194,7 +206,7 @@ describe('server earthquake destinations', () => {
     expect((await h.resolve()) !== undefined).toBe(preference.alertsEnabled);
     expect((await h.resolve('reports')) !== undefined).toBe(preference.reportsEnabled);
     await h.dispatcher.dispatch(ALERT);
-    expect(h.a.send).toHaveBeenCalledTimes(preference.alertsEnabled ? 1 : 0);
+    expect(h.a.send).toHaveBeenCalledTimes(preference.alertsEnabled ? ALERT_PAIR : 0);
     h.a.send.mockClear();
     await h.broadcast();
     expect(h.a.send).toHaveBeenCalledTimes(preference.reportsEnabled ? 1 : 0);
@@ -205,8 +217,9 @@ describe('server earthquake destinations', () => {
     const h = setup({ alertsEnabled: true, channelId: CHANNEL_A });
     expect(await h.resolve()).toMatchObject({ channel: h.a, roleId: undefined });
     await h.dispatcher.dispatch({ ...ALERT, localIntensity: '4' });
+    expect(linePayload(h.a.send)['allowedMentions']).toEqual({ parse: [] });
+    expect(String(linePayload(h.a.send)['content'])).not.toContain('<@&');
     expect(payload(h.a.send)['allowedMentions']).toEqual({ parse: [] });
-    expect(String(payload(h.a.send)['content'])).not.toContain('<@&');
     expect(h.fetchRole).not.toHaveBeenCalled();
   });
 
@@ -262,8 +275,8 @@ describe('server earthquake destinations', () => {
       if (state === 'foreign') h.role.guild.id = OTHER_GUILD_ID;
       expect(await h.resolve()).toMatchObject({ channel: h.a, roleId: undefined });
       await h.dispatcher.dispatch({ ...ALERT, localIntensity: '4' });
-      expect(payload(h.a.send)['allowedMentions']).toEqual({ parse: [] });
-      expect(String(payload(h.a.send)['content'])).not.toContain('<@&');
+      expect(linePayload(h.a.send)['allowedMentions']).toEqual({ parse: [] });
+      expect(String(linePayload(h.a.send)['content'])).not.toContain('<@&');
     },
   );
 
@@ -288,10 +301,12 @@ describe('earthquake event updates after server settings change', () => {
     await h.dispatcher.dispatch(ALERT);
     h.setPreferences({ channelId: CHANNEL_B });
     await h.dispatcher.dispatch(ALERT);
-    expect(h.a.send).toHaveBeenCalledOnce();
-    expect(h.b.send).toHaveBeenCalledOnce();
-    expect(h.a.messages[0]?.edit).not.toHaveBeenCalled();
-    expect(h.a.messages[0]?.reply).not.toHaveBeenCalled();
+    expect(h.a.send).toHaveBeenCalledTimes(ALERT_PAIR);
+    expect(h.b.send).toHaveBeenCalledTimes(ALERT_PAIR);
+    for (const message of h.a.messages) {
+      expect(message.edit).not.toHaveBeenCalled();
+      expect(message.reply).not.toHaveBeenCalled();
+    }
   });
 
   it('neither edits nor replies when alerts are disabled during an event', async () => {
@@ -299,9 +314,11 @@ describe('earthquake event updates after server settings change', () => {
     await h.dispatcher.dispatch(ALERT);
     h.setPreferences({ alertsEnabled: false });
     await h.dispatcher.dispatch({ ...ALERT, localIntensity: '4' });
-    expect(h.a.send).toHaveBeenCalledOnce();
-    expect(h.a.messages[0]?.edit).not.toHaveBeenCalled();
-    expect(h.a.messages[0]?.reply).not.toHaveBeenCalled();
+    expect(h.a.send).toHaveBeenCalledTimes(ALERT_PAIR);
+    for (const message of h.a.messages) {
+      expect(message.edit).not.toHaveBeenCalled();
+      expect(message.reply).not.toHaveBeenCalled();
+    }
   });
 
   it('does not ping a removed role when a later alert reaches the threshold', async () => {
@@ -335,7 +352,7 @@ describe('earthquake event updates after server settings change', () => {
   it('removes a stale role mention from updates after a previous ping', async () => {
     const h = setup({ alertsEnabled: true, channelId: CHANNEL_A, roleId: ROLE_ID });
     await h.dispatcher.dispatch({ ...ALERT, localIntensity: '4' });
-    expect(payload(h.a.send)['allowedMentions']).toEqual({ roles: [ROLE_ID] });
+    expect(linePayload(h.a.send)['allowedMentions']).toEqual({ roles: [ROLE_ID] });
     h.setPreferences({ roleId: null });
     await h.dispatcher.dispatch({ ...ALERT, localIntensity: '5-' });
     const message = h.a.messages[0]!;

@@ -55,7 +55,7 @@ afterEach(async () => {
 
 const start = async (options: { ready?: boolean; broken?: boolean } = {}): Promise<Harness> => {
   const edit = vi.fn(async () => ({}));
-  const send = vi.fn(async () => ({ edit, reply: vi.fn(async () => ({})) }));
+  const send = vi.fn(async () => ({ edit, reply: vi.fn(async () => ({})), delete: vi.fn() }));
   const channel = { isSendable: () => true, send } as unknown as Channel;
   const client = {
     isReady: () => options.ready ?? true,
@@ -119,8 +119,9 @@ describe('earthquake alert HTTP API', () => {
     const second = await post(h, { ...BODY, magnitude: 7.1, remainingSeconds: 15 });
     expect(second.status).toBe(200);
     expect(await second.json()).toEqual({ result: 'updated', pinged: false, guilds: 1 });
-    expect(h.send).toHaveBeenCalledOnce();
-    expect(h.edit).toHaveBeenCalledOnce();
+    // A line and a card were posted, then both edited.
+    expect(h.send).toHaveBeenCalledTimes(2);
+    expect(h.edit).toHaveBeenCalledTimes(2);
     expect(h.logLines()).toContain('"result":"updated"');
   });
 
@@ -142,7 +143,7 @@ describe('earthquake alert HTTP API', () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ result: 'created' });
-    expect(h.send).toHaveBeenCalledOnce();
+    expect(h.send).toHaveBeenCalledTimes(2);
   });
 
   it('acknowledges an alert that arrived over 10 minutes ago as a replay without posting', async () => {
@@ -161,7 +162,8 @@ describe('earthquake alert HTTP API', () => {
 
     expect((await post(h, { ...BODY, arrivalTime: NOW_SECONDS - 600 })).status).toBe(200);
     expect((await post(h, { ...BODY, arrivalTime: NOW_SECONDS + 600 })).status).toBe(200);
-    expect(h.send).toHaveBeenCalledOnce();
+    // One event: its line and card, posted once.
+    expect(h.send).toHaveBeenCalledTimes(2);
   });
 
   it('rejects an arrival time more than 10 minutes ahead', async () => {

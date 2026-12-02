@@ -2,11 +2,12 @@
  * EarthquakePlugin — owns the two earthquake feeds for a guild's
  * `earthquake` channel:
  *   - early warnings: `POST /alerts` on a loopback HTTP API that the
- *     owner's warning app reaches through a caller script, posting an embed
- *     that pings the guild's `earthquake` role from the configured local
- *     intensity (`earthquake_alert.ping_min_local_intensity`, default 4);
+ *     owner's warning app reaches through a caller script, posting a
+ *     plain-text line that pings the guild's `earthquake` role from the
+ *     configured local intensity (`earthquake_alert.ping_min_local_intensity`,
+ *     default 4), followed by a Components V2 card with the details;
  *   - the CWA significant earthquake report, polled from the open-data
- *     API once a minute and posted as an embed that pings nobody.
+ *     API once a minute and posted as a card that pings nobody.
  *
  * Assembled by Nijika and Tomori. Each feed is optional: without an alert port
  * the API stays off, and without a CWA key the poller does. `start` binds

@@ -70,7 +70,7 @@ const toEpochMs = (raw: string): number => {
 };
 
 /**
- * Discord accepts only http(s) URLs for embed links and images; anything
+ * Discord accepts only http(s) URLs for links and gallery images; anything
  * else becomes `undefined` so a bad link drops the decoration, not the
  * report.
  */

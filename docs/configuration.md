@@ -656,15 +656,24 @@ counts down from `arrivalTime`.
   without a ping.
 - **Updates.** An alert within 3 minutes of the open event's latest alert, with an
   epicenter within 100 km (haversine) of that alert's epicenter, updates the event:
-  each guild's message is edited, which never pings. When an update is the event's
-  first alert at or above the ping threshold, each guild with the role also gets a
-  short reply that pings it. A deleted message is posted anew. Alerts are processed one at
-  a time; event state is in memory, so after a restart the next alert posts anew.
-- **Message.** The content line holds the headline, prefixed by the role mention when
-  pinging. The embed shows magnitude, depth, maximum and local intensity (`5-` as
-  5弱, 5 Weak), the arrival as a relative and absolute Discord timestamp, and the
-  epicenter (`23.85°N, 120.82°E`, linked to a map). It is red at or above the ping
-  threshold, amber below, and its footer credits the source and marks edits.
+  each guild's line and card are edited, which never pings. When an update is the
+  event's first alert at or above the ping threshold, each guild with the role also
+  gets a short reply line that pings it, sent before the card is edited. A deleted
+  line replaces the pair (the old card is deleted); a deleted card is sent again.
+  Alerts are processed one at a time; event state is in memory, so after a restart
+  the next alert posts a new pair.
+- **Message.** Each alert is a pair, following the
+  [mention rules](architecture.md#mention-and-role-safety): a plain-text line, then a
+  Components V2 card (the same pattern as [`/announce`](announcements.md)). The line holds the local intensity (`5-` as 5弱, 5 Weak), the
+  seconds until the S-wave arrives (or that it has arrived, after an update) and
+  the epicenter, prefixed by the role mention when pinging; it is the only message
+  that pings and the text a mobile push shows. The card never pings and shows
+  magnitude, depth, maximum and local intensity, the arrival as a relative and
+  absolute Discord timestamp, and the epicenter (`23.85°N, 120.82°E`, linked to a
+  map). It is red at or above the ping threshold, amber below, and its last line
+  credits the source and marks edits. The line goes out first; when the card
+  cannot be sent the line stays, unlike other pairs, because it still warns, and
+  the next update sends the card again.
 - **Responses.** `200 {"result": "created" | "updated", "pinged", "guilds"}` (`guilds`
   counts guilds whose message was posted or edited); `200 {"result": "test"}`; `400`
   invalid body (with up to five `fields` paths) or arrival out of range; `401` missing
@@ -683,9 +692,11 @@ counts down from `arrivalTime`.
 - A failed poll (network, rejected key, malformed response) is logged when it
   starts and when it clears, then retried on the next poll. A malformed report is
   skipped and logged.
-- The embed shows the report text, origin time, magnitude, depth, epicenter and
-  each county's maximum intensity, links the CWA report page, shows the report
-  image and credits the CWA. Its color follows the CWA report color.
+- Each report is one Components V2 card with no plain-text line, since it never
+  pings. It shows the report text, origin time, magnitude, depth, epicenter and
+  each county's maximum intensity (up to the 4000-character message limit, then
+  an "N more" line), links the CWA report page from its title, shows the report
+  image in a gallery and credits the CWA. Its accent follows the CWA report color.
 
 ### Notification relay API
 

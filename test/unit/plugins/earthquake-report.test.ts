@@ -1,12 +1,12 @@
 /**
  * Unit tests for the CWA significant-earthquake-report path: payload
  * parsing against a trimmed real response, the HTTP request shape, the
- * embed, the per-guild fan-out, and the poller's cursor, ordering and
+ * V2 card, the per-guild fan-out, and the poller's cursor, ordering and
  * error tolerance. The plugin's lifecycle wiring is covered in
  * `earthquake-plugin.test.ts`.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Channel, Client, EmbedBuilder } from 'discord.js';
+import { MessageFlags, type Channel, type Client } from 'discord.js';
 
 import fixture from '../../fixtures/earthquake/cwa-e-a0015-001.json';
 import type { GuildRegistry } from '../../../src/bot/guild-registry';
@@ -17,6 +17,12 @@ import {
   EARTHQUAKE_REPORT_COLORS,
   EMBED_COLORS,
 } from '../../../src/infra/discord/presentation-colors';
+import {
+  V2_MAX_COMPONENTS,
+  V2_MAX_TEXT_LENGTH,
+  countV2Components,
+  v2TextLength,
+} from '../../../src/infra/discord/v2';
 import {
   broadcastEarthquakeReport,
   createReportPoller,
@@ -29,10 +35,10 @@ import {
   type CwaReport,
 } from '../../../src/plugins/earthquake/internal/cwa-report';
 import {
-  buildReportEmbed,
+  buildReportCard,
   intensityRank,
   summariseCountyIntensities,
-} from '../../../src/plugins/earthquake/internal/report-embed';
+} from '../../../src/plugins/earthquake/internal/report-card';
 
 let translator: Translator;
 
@@ -223,70 +229,83 @@ describe('intensity summary', () => {
   });
 });
 
-describe('buildReportEmbed', () => {
-  const fieldValue = (embed: EmbedBuilder, name: string): string | undefined =>
-    embed.data.fields?.find((f) => f.name === name)?.value;
+describe('buildReportCard', () => {
+  interface CardJson {
+    readonly type: number;
+    readonly accent_color?: number | null;
+    readonly components: readonly {
+      readonly type: number;
+      readonly content?: string;
+      readonly items?: readonly { readonly media: { readonly url: string } }[];
+    }[];
+  }
+  const render = (input: CwaReport): { json: CardJson; text: string } => {
+    const json = buildReportCard(input, translator).toJSON() as unknown as CardJson;
+    const text = json.components.map((component) => component.content ?? '').join('\n');
+    return { json, text };
+  };
+  const gallery = (json: CardJson) => json.components.find((component) => component.items);
+  const intensityList = (text: string): string[] => {
+    const lines = text.split('\n');
+    const start = lines.indexOf('**Maximum intensity by county**');
+    return start < 0 ? [] : lines.slice(start + 1, -1);
+  };
 
   it('renders the report with translated labels and upstream data', () => {
     const [parsed] = parseReportPayload(fixture).reports;
-    const embed = buildReportEmbed(parsed as CwaReport, translator);
-    const { data } = embed;
+    const { json, text } = render(parsed as CwaReport);
 
-    expect(data.title).toBe('Earthquake report No. 115064');
-    expect(data.description).toBe(parsed?.content);
-    expect(data.url).toBe(parsed?.webUrl);
-    expect(data.image?.url).toBe(parsed?.imageUrl);
-    expect(data.color).toBe(EARTHQUAKE_REPORT_COLORS.green);
-    expect(data.footer?.text).toMatch(/Central Weather Administration/);
-    expect(fieldValue(embed, 'Origin time')).toBe(
-      `<t:${Math.floor(Date.parse('2026-09-22T05:16:13+08:00') / 1000)}:F>`,
+    expect(text).toContain(`## [Earthquake report No. 115064](${String(parsed?.webUrl)})`);
+    expect(text).toContain(String(parsed?.content));
+    expect(gallery(json)?.items?.[0]?.media.url).toBe(parsed?.imageUrl);
+    expect(json.accent_color).toBe(EARTHQUAKE_REPORT_COLORS.green);
+    expect(text).toMatch(/-# .*Central Weather Administration/);
+    expect(text).toContain(
+      `**Origin time** <t:${Math.floor(Date.parse('2026-09-22T05:16:13+08:00') / 1000)}:F>`,
     );
-    expect(fieldValue(embed, 'Magnitude (ML)')).toBe('4.2');
-    expect(fieldValue(embed, 'Depth')).toBe('7.5 km');
+    expect(text).toContain('**Magnitude (ML)** 4.2');
+    expect(text).toContain('**Depth** 7.5 km');
     // Runs of padding spaces in the upstream location are collapsed.
-    expect(fieldValue(embed, 'Epicenter')).not.toMatch(/ {2}/);
-    expect(fieldValue(embed, 'Maximum intensity by county')?.split('\n')[0]).toBe('臺南市 4級');
+    expect(text.split('\n').find((line) => line.startsWith('**Epicenter**'))).not.toMatch(/ {2}/);
+    expect(intensityList(text)[0]).toBe('臺南市 4級');
   });
 
   it('falls back to the info colour and omits optional parts', () => {
-    const embed = buildReportEmbed(report(1, { color: 'purple' }), translator);
+    const { json, text } = render(report(1, { color: 'purple' }));
 
-    expect(embed.data.color).toBe(EMBED_COLORS.info);
-    expect(embed.data.url).toBeUndefined();
-    expect(embed.data.image).toBeUndefined();
-    expect(fieldValue(embed, 'Maximum intensity by county')).toBeUndefined();
+    expect(json.accent_color).toBe(EMBED_COLORS.info);
+    expect(text).toContain('## Earthquake report No. 1\n');
+    expect(gallery(json)).toBeUndefined();
+    expect(intensityList(text)).toEqual([]);
   });
 
-  it('caps a long intensity list within the field limit and counts the rest', () => {
-    const areas = Array.from({ length: 200 }, (_, i) => ({
+  it('lists counties beyond the old 1024-character field limit and counts the rest', () => {
+    const areas = Array.from({ length: 400 }, (_, i) => ({
       county: `County number ${i}`,
       intensity: '1級',
     }));
-    const embed = buildReportEmbed(report(1, { areas }), translator);
-    const value = fieldValue(embed, 'Maximum intensity by county') ?? '';
-
-    expect(value.length).toBeLessThanOrEqual(1024);
-    const lines = value.split('\n');
+    const { json, text } = render(report(1, { areas }));
+    const lines = intensityList(text);
     const listed = lines.length - 1;
-    expect(lines.at(-1)).toBe(`...and ${200 - listed} more`);
+
+    expect(lines.join('\n').length).toBeGreaterThan(1024);
+    expect(lines.at(-1)).toBe(`...and ${400 - listed} more`);
+    expect(v2TextLength([json])).toBeLessThanOrEqual(V2_MAX_TEXT_LENGTH);
   });
 
-  it('keeps an oversized report within the embed total', () => {
-    const embed = buildReportEmbed(
-      report(1, { content: 'x'.repeat(10_000), epicenter: 'y'.repeat(5_000) }),
-      translator,
+  it('keeps an oversized report within the V2 limits', () => {
+    const areas = Array.from({ length: 50 }, (_, i) => ({ county: `C${i}`, intensity: '2級' }));
+    const { json } = render(
+      report(1, {
+        content: 'x'.repeat(10_000),
+        epicenter: 'y'.repeat(5_000),
+        imageUrl: 'https://example.com/map.png',
+        areas,
+      }),
     );
 
-    const { data } = embed;
-    // Discord counts title, description, field names and values, and footer.
-    const total =
-      (data.title?.length ?? 0) +
-      (data.description?.length ?? 0) +
-      (data.footer?.text.length ?? 0) +
-      (data.fields ?? []).reduce((sum, f) => sum + f.name.length + f.value.length, 0);
-    expect(data.description?.length).toBeLessThanOrEqual(4096);
-    expect(data.fields?.every((f) => f.value.length <= 1024)).toBe(true);
-    expect(total).toBeLessThanOrEqual(6000);
+    expect(v2TextLength([json])).toBeLessThanOrEqual(V2_MAX_TEXT_LENGTH);
+    expect(countV2Components([json])).toBeLessThanOrEqual(V2_MAX_COMPONENTS);
   });
 });
 
@@ -311,10 +330,13 @@ describe('broadcastEarthquakeReport', () => {
       logger,
     );
 
+    // One card per guild and no plain-text line: a report never pings.
     expect(send).toHaveBeenCalledTimes(2);
-    expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({ allowedMentions: { parse: [] }, embeds: [expect.anything()] }),
-    );
+    expect(send).toHaveBeenCalledWith({
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+      components: [expect.anything()],
+    });
   });
 
   it('isolates a per-guild failure', async () => {

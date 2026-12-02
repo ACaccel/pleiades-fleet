@@ -594,7 +594,9 @@
   "earthquake": {
     "alert": {
       "title": "Earthquake early warning",
-      "headline": "**Earthquake early warning**: local intensity {{intensity}}",
+      "headline": "**Earthquake early warning**: local intensity {{intensity}}, {{arrival}}; epicenter {{epicenter}}",
+      "arrival_in": "arriving in about {{seconds}} s",
+      "arrived": "the S-wave has arrived",
       "upgraded": "Local intensity raised to {{intensity}}",
       "magnitude": "Magnitude",
       "depth": "Depth",

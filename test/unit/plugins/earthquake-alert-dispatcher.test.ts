@@ -1,13 +1,14 @@
 /**
- * Early-warning delivery: a new quake posts to every guild with an
- * `earthquake` channel, pinging the role only from the configured local
- * intensity (default 4); updates
- * for the same quake edit those messages, and the first update to reach the
- * threshold pings once through a reply. Racing alerts are serialized, a
- * deleted message is posted anew, and per-guild failures stay isolated.
+ * Early-warning delivery: a new quake posts a plain-text line and a V2 card
+ * to every guild with an `earthquake` channel, pinging the role only from
+ * the line and only from the configured local intensity (default 4); updates
+ * for the same quake edit both messages, and the first update to reach the
+ * threshold pings once through a reply line. Racing alerts are serialized, a
+ * deleted line replaces the pair, a missing card is sent again, and per-guild
+ * failures stay isolated.
  */
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import { RESTJSONErrorCodes, type Channel, type Client } from 'discord.js';
+import { MessageFlags, RESTJSONErrorCodes, type Channel, type Client } from 'discord.js';
 
 import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import { createFakeClock } from '../../../src/core/time';
@@ -38,23 +39,43 @@ const ALERT: EarthquakeAlert = {
 interface FakeMessage {
   readonly edit: Mock;
   readonly reply: Mock;
+  readonly delete: Mock;
 }
 
 interface FakeGuild {
   readonly send: Mock;
+  /** Every message sent, lines and cards alike, in order. */
   readonly messages: FakeMessage[];
+  /** Messages sent as plain-text lines. */
+  readonly lines: () => FakeMessage[];
+  /** Messages sent as V2 cards. */
+  readonly cards: () => FakeMessage[];
 }
+
+const isCardPayload = (payload: unknown): boolean =>
+  (payload as { flags?: unknown }).flags === MessageFlags.IsComponentsV2;
 
 const buildGuildChannel = (): { channel: Channel; guild: FakeGuild } => {
   const messages: FakeMessage[] = [];
-  const send = vi.fn(async () => {
-    const message = { edit: vi.fn(async () => ({})), reply: vi.fn(async () => ({})) };
+  const kinds: boolean[] = [];
+  const send = vi.fn(async (payload: unknown) => {
+    const message = {
+      edit: vi.fn(async () => ({})),
+      reply: vi.fn(async () => ({})),
+      delete: vi.fn(async () => ({})),
+    };
     messages.push(message);
+    kinds.push(isCardPayload(payload));
     return message;
   });
   return {
     channel: { isSendable: () => true, send } as unknown as Channel,
-    guild: { send, messages },
+    guild: {
+      send,
+      messages,
+      lines: () => messages.filter((_, i) => kinds[i] === false),
+      cards: () => messages.filter((_, i) => kinds[i] === true),
+    },
   };
 };
 
@@ -75,7 +96,7 @@ const setup = (pingThreshold: Intensity = '4'): Harness => {
     getChannel: (guildId) => channels[guildId],
     getRole: (guildId) => (guildId === 'a' ? ({ id: 'role-a' } as never) : undefined),
   };
-  const clock = createFakeClock(1_800_000_000_000);
+  const clock = createFakeClock(1_800_000_000_000 - 20_000);
   const logger = spyLogger();
   const state = { ready: true };
   const client = {
@@ -96,6 +117,12 @@ const setup = (pingThreshold: Intensity = '4'): Harness => {
 const lastPayload = (mock: Mock): Record<string, unknown> =>
   mock.mock.calls.at(-1)?.[0] as Record<string, unknown>;
 
+const payloads = (mock: Mock): Record<string, unknown>[] =>
+  mock.mock.calls.map((call) => call[0] as Record<string, unknown>);
+
+const unknownMessage = (): Error =>
+  Object.assign(new Error('Unknown Message'), { code: RESTJSONErrorCodes.UnknownMessage });
+
 describe('distanceKm', () => {
   it('measures great-circle distance', () => {
     expect(distanceKm({ lat: 0, lon: 0 }, { lat: 0, lon: 0 })).toBe(0);
@@ -106,33 +133,44 @@ describe('distanceKm', () => {
 });
 
 describe('alert dispatcher', () => {
-  it('posts a new quake to every guild with the channel and pings nobody below 4', async () => {
+  it('posts a line then a card to every guild with the channel, pinging nobody below 4', async () => {
     const h = setup();
 
     const outcome = await h.dispatcher.dispatch(ALERT);
 
     expect(outcome).toEqual({ kind: 'delivered', created: true, pinged: false, guilds: 2 });
     for (const guild of Object.values(h.guilds)) {
-      const payload = lastPayload(guild.send);
-      expect(payload['allowedMentions']).toEqual({ parse: [] });
-      expect(String(payload['content'])).not.toContain('<@&');
-      expect(payload['embeds']).toHaveLength(1);
+      const [line, card] = payloads(guild.send);
+      expect(guild.send).toHaveBeenCalledTimes(2);
+      expect(line).toEqual({
+        content: expect.stringContaining('replies:earthquake.alert.headline'),
+        allowedMentions: { parse: [] },
+      });
+      expect(String(line?.['content'])).toContain('"arrival":"replies:earthquake.alert.arrival_in');
+      expect(card).toMatchObject({
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+      expect(card).not.toHaveProperty('content');
+      expect(card?.['components']).toHaveLength(1);
     }
   });
 
-  it('pings only the role of guilds that configure one from local intensity 4', async () => {
+  it('pings only the role of guilds that configure one, and only from the line', async () => {
     const h = setup();
 
     const outcome = await h.dispatcher.dispatch({ ...ALERT, localIntensity: '4' });
 
     expect(outcome).toEqual({ kind: 'delivered', created: true, pinged: true, guilds: 2 });
-    const a = lastPayload(h.guilds['a']!.send);
-    expect(a['allowedMentions']).toEqual({ roles: ['role-a'] });
-    expect(String(a['content'])).toMatch(/^<@&role-a> /);
-    expect(lastPayload(h.guilds['b']!.send)['allowedMentions']).toEqual({ parse: [] });
+    const [line, card] = payloads(h.guilds['a']!.send);
+    expect(line?.['allowedMentions']).toEqual({ roles: ['role-a'] });
+    expect(String(line?.['content'])).toMatch(/^<@&role-a> /);
+    expect(card?.['allowedMentions']).toEqual({ parse: [] });
+    expect(JSON.stringify(card?.['components'])).not.toContain('<@&');
+    expect(payloads(h.guilds['b']!.send)[0]?.['allowedMentions']).toEqual({ parse: [] });
   });
 
-  it('edits the same messages for an update of the same quake, without pinging', async () => {
+  it('edits both messages for an update of the same quake, without pinging', async () => {
     const h = setup();
     await h.dispatcher.dispatch({ ...ALERT, localIntensity: '5-' });
     h.clock.advance(30_000);
@@ -145,16 +183,28 @@ describe('alert dispatcher', () => {
 
     expect(outcome).toEqual({ kind: 'delivered', created: false, pinged: false, guilds: 2 });
     const a = h.guilds['a']!;
-    expect(a.send).toHaveBeenCalledOnce();
-    const edit = lastPayload(a.messages[0]!.edit);
-    expect(edit['allowedMentions']).toEqual({ parse: [] });
-    // The role stays in the text of a message that pinged, but the edit cannot ping.
-    expect(String(edit['content'])).toMatch(/^<@&role-a> /);
-    expect(JSON.stringify(edit['embeds'])).toContain('footer_updated');
-    expect(a.messages[0]!.reply).not.toHaveBeenCalled();
+    expect(a.send).toHaveBeenCalledTimes(2);
+    const [line] = a.lines();
+    const [card] = a.cards();
+    const lineEdit = lastPayload(line!.edit);
+    expect(lineEdit['allowedMentions']).toEqual({ parse: [] });
+    expect(lineEdit).not.toHaveProperty('embeds');
+    // The role stays in the text of a line that pinged, but the edit cannot ping.
+    expect(String(lineEdit['content'])).toMatch(/^<@&role-a> /);
+    // The arrival has passed by now, so the line says so instead of a countdown.
+    expect(String(lineEdit['content'])).toContain('replies:earthquake.alert.arrived');
+    const cardEdit = lastPayload(card!.edit);
+    expect(cardEdit).toMatchObject({
+      content: '',
+      embeds: [],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    expect(JSON.stringify(cardEdit['components'])).toContain('footer_updated');
+    expect(line!.reply).not.toHaveBeenCalled();
   });
 
-  it('pings once by reply when an update first reaches the threshold', async () => {
+  it('pings once by reply line when an update first reaches the threshold', async () => {
     const h = setup();
     await h.dispatcher.dispatch(ALERT);
     h.clock.advance(10_000);
@@ -165,15 +215,47 @@ describe('alert dispatcher', () => {
 
     expect(first).toEqual({ kind: 'delivered', created: false, pinged: true, guilds: 2 });
     expect(second).toEqual({ kind: 'delivered', created: false, pinged: false, guilds: 2 });
-    const message = h.guilds['a']!.messages[0]!;
-    expect(message.reply).toHaveBeenCalledOnce();
-    expect(lastPayload(message.reply)['allowedMentions']).toEqual({
-      roles: ['role-a'],
-      repliedUser: false,
+    const line = h.guilds['a']!.lines()[0]!;
+    expect(line.reply).toHaveBeenCalledOnce();
+    expect(lastPayload(line.reply)).toEqual({
+      content: expect.stringMatching(/^<@&role-a> .*upgraded/),
+      allowedMentions: { roles: ['role-a'], repliedUser: false },
     });
-    expect(String(lastPayload(message.reply)['content'])).toMatch(/^<@&role-a> .*upgraded/);
+    // The card is still edited for the update, and the edits never ping.
+    expect(h.guilds['a']!.cards()[0]!.edit).toHaveBeenCalledTimes(2);
+    expect(lastPayload(line.edit)['allowedMentions']).toEqual({ parse: [] });
     // The guild without a role is never pinged.
-    expect(h.guilds['b']!.messages[0]!.reply).not.toHaveBeenCalled();
+    expect(h.guilds['b']!.lines()[0]!.reply).not.toHaveBeenCalled();
+  });
+
+  it('sends the upgrade ping before the card edit, which it does not wait for', async () => {
+    const h = setup();
+    await h.dispatcher.dispatch(ALERT);
+    const line = h.guilds['a']!.lines()[0]!;
+    const card = h.guilds['a']!.cards()[0]!;
+    card.edit.mockRejectedValueOnce(new Error('Missing Access'));
+
+    const outcome = await h.dispatcher.dispatch({ ...ALERT, localIntensity: '4' });
+
+    expect(outcome).toEqual({ kind: 'delivered', created: false, pinged: true, guilds: 2 });
+    expect(line.reply.mock.invocationCallOrder[0]).toBeLessThan(
+      card.edit.mock.invocationCallOrder[0]!,
+    );
+    expect(h.logger.error).toHaveBeenCalled();
+    // A card edit refused for another reason does not post a second card.
+    expect(h.guilds['a']!.send).toHaveBeenCalledTimes(2);
+  });
+
+  it('still edits the card when the upgrade ping fails', async () => {
+    const h = setup();
+    await h.dispatcher.dispatch(ALERT);
+    h.guilds['a']!.lines()[0]!.reply.mockRejectedValueOnce(new Error('Missing Permissions'));
+
+    const outcome = await h.dispatcher.dispatch({ ...ALERT, localIntensity: '4' });
+
+    expect(outcome).toMatchObject({ pinged: false });
+    expect(h.guilds['a']!.cards()[0]!.edit).toHaveBeenCalledOnce();
+    expect(h.logger.error).toHaveBeenCalled();
   });
 
   it.each([
@@ -187,7 +269,8 @@ describe('alert dispatcher', () => {
     const outcome = await h.dispatcher.dispatch({ ...ALERT, epicenterLat: lat });
 
     expect(outcome).toMatchObject({ created: true });
-    expect(h.guilds['a']!.send).toHaveBeenCalledTimes(2);
+    expect(h.guilds['a']!.lines()).toHaveLength(2);
+    expect(h.guilds['a']!.cards()).toHaveLength(2);
   });
 
   it('measures the window from the latest alert of the event', async () => {
@@ -197,7 +280,7 @@ describe('alert dispatcher', () => {
       h.clock.advance(EVENT_WINDOW_MS - 1_000);
       await h.dispatcher.dispatch(ALERT);
     }
-    expect(h.guilds['a']!.send).toHaveBeenCalledOnce();
+    expect(h.guilds['a']!.send).toHaveBeenCalledTimes(2);
   });
 
   it('serializes racing alerts so one quake posts once', async () => {
@@ -209,40 +292,81 @@ describe('alert dispatcher', () => {
     ]);
 
     expect(outcomes.map((o) => o.kind === 'delivered' && o.created)).toEqual([true, false]);
-    expect(h.guilds['a']!.send).toHaveBeenCalledOnce();
-    expect(h.guilds['a']!.messages[0]!.reply).toHaveBeenCalledOnce();
+    expect(h.guilds['a']!.send).toHaveBeenCalledTimes(2);
+    expect(h.guilds['a']!.lines()[0]!.reply).toHaveBeenCalledOnce();
   });
 
-  it('posts anew for a guild whose alert message was deleted', async () => {
+  it('replaces the pair for a guild whose line was deleted', async () => {
     const h = setup();
     await h.dispatcher.dispatch(ALERT);
-    h.guilds['a']!.messages[0]!.edit.mockRejectedValueOnce(
-      Object.assign(new Error('Unknown Message'), { code: RESTJSONErrorCodes.UnknownMessage }),
-    );
+    const [oldLine] = h.guilds['a']!.lines();
+    const [oldCard] = h.guilds['a']!.cards();
+    oldLine!.edit.mockRejectedValueOnce(unknownMessage());
 
     const outcome = await h.dispatcher.dispatch({ ...ALERT, localIntensity: '4' });
 
     expect(outcome).toEqual({ kind: 'delivered', created: false, pinged: true, guilds: 2 });
-    // The new post carries the ping itself instead of a reply.
-    expect(h.guilds['a']!.send).toHaveBeenCalledTimes(2);
-    expect(lastPayload(h.guilds['a']!.send)['allowedMentions']).toEqual({ roles: ['role-a'] });
-    expect(h.guilds['a']!.messages[0]!.reply).not.toHaveBeenCalled();
+    // The old card goes with its line; the new line carries the ping itself.
+    expect(oldCard!.delete).toHaveBeenCalledOnce();
+    expect(oldCard!.edit).not.toHaveBeenCalled();
+    expect(h.guilds['a']!.send).toHaveBeenCalledTimes(4);
+    expect(payloads(h.guilds['a']!.send)[2]?.['allowedMentions']).toEqual({ roles: ['role-a'] });
+    expect(oldLine!.reply).not.toHaveBeenCalled();
 
-    // Later updates edit the replacement.
+    // Later updates edit the replacements.
     await h.dispatcher.dispatch(ALERT);
-    expect(h.guilds['a']!.messages[1]!.edit).toHaveBeenCalledOnce();
+    expect(h.guilds['a']!.lines()[1]!.edit).toHaveBeenCalledOnce();
+    expect(h.guilds['a']!.cards()[1]!.edit).toHaveBeenCalledOnce();
   });
 
-  it('does not repost when an edit fails for another reason', async () => {
+  it('does not repost when a line edit fails for another reason', async () => {
     const h = setup();
     await h.dispatcher.dispatch(ALERT);
-    h.guilds['a']!.messages[0]!.edit.mockRejectedValueOnce(new Error('Missing Access'));
+    h.guilds['a']!.lines()[0]!.edit.mockRejectedValueOnce(new Error('Missing Access'));
 
     const outcome = await h.dispatcher.dispatch(ALERT);
 
     expect(outcome).toMatchObject({ guilds: 1 });
-    expect(h.guilds['a']!.send).toHaveBeenCalledOnce();
+    expect(h.guilds['a']!.send).toHaveBeenCalledTimes(2);
     expect(h.logger.error).toHaveBeenCalled();
+  });
+
+  it('keeps the line when the card cannot be sent, and sends the card on the next update', async () => {
+    const h = setup();
+    const a = h.guilds['a']!;
+    a.send.mockImplementationOnce(async () => ({
+      edit: vi.fn(async () => ({})),
+      reply: vi.fn(async () => ({})),
+      delete: vi.fn(async () => ({})),
+    }));
+    a.send.mockRejectedValueOnce(new Error('Missing Permissions'));
+
+    const outcome = await h.dispatcher.dispatch({ ...ALERT, localIntensity: '4' });
+
+    // The line went out and pinged; only the card is missing.
+    expect(outcome).toEqual({ kind: 'delivered', created: true, pinged: true, guilds: 2 });
+    expect(a.send).toHaveBeenCalledTimes(2);
+    expect(h.logger.error).toHaveBeenCalled();
+
+    h.clock.advance(5_000);
+    await h.dispatcher.dispatch({ ...ALERT, localIntensity: '4' });
+
+    expect(a.send).toHaveBeenCalledTimes(3);
+    expect(lastPayload(a.send)).toMatchObject({
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+  });
+
+  it('sends a new card when the stored card was deleted', async () => {
+    const h = setup();
+    await h.dispatcher.dispatch(ALERT);
+    h.guilds['a']!.cards()[0]!.edit.mockRejectedValueOnce(unknownMessage());
+
+    await h.dispatcher.dispatch(ALERT);
+
+    expect(h.guilds['a']!.lines()).toHaveLength(1);
+    expect(h.guilds['a']!.cards()).toHaveLength(2);
   });
 
   it('isolates a guild that cannot be posted to', async () => {
@@ -252,11 +376,13 @@ describe('alert dispatcher', () => {
     const outcome = await h.dispatcher.dispatch(ALERT);
 
     expect(outcome).toEqual({ kind: 'delivered', created: true, pinged: false, guilds: 1 });
-    expect(h.guilds['b']!.send).toHaveBeenCalledOnce();
+    expect(h.guilds['b']!.send).toHaveBeenCalledTimes(2);
+    // Without its line, guild a gets no card either.
+    expect(h.guilds['a']!.send).toHaveBeenCalledOnce();
 
     // The next update posts the guild that missed the first alert.
     await h.dispatcher.dispatch(ALERT);
-    expect(h.guilds['a']!.send).toHaveBeenCalledTimes(2);
+    expect(h.guilds['a']!.send).toHaveBeenCalledTimes(3);
   });
 
   it('pings, colours and upgrades from a configured threshold of 5-', async () => {
@@ -264,20 +390,19 @@ describe('alert dispatcher', () => {
 
     const first = await h.dispatcher.dispatch({ ...ALERT, localIntensity: '4' });
     expect(first).toEqual({ kind: 'delivered', created: true, pinged: false, guilds: 2 });
-    const posted = lastPayload(h.guilds['a']!.send);
-    expect(posted['allowedMentions']).toEqual({ parse: [] });
-    expect(JSON.stringify(posted['embeds'])).toContain(
-      `"color":${EARTHQUAKE_REPORT_COLORS.orange}`,
+    const [line, card] = payloads(h.guilds['a']!.send);
+    expect(line?.['allowedMentions']).toEqual({ parse: [] });
+    expect(JSON.stringify(card?.['components'])).toContain(
+      `"accent_color":${EARTHQUAKE_REPORT_COLORS.orange}`,
     );
 
     h.clock.advance(10_000);
     const upgraded = await h.dispatcher.dispatch({ ...ALERT, localIntensity: '5-' });
 
     expect(upgraded).toEqual({ kind: 'delivered', created: false, pinged: true, guilds: 2 });
-    const message = h.guilds['a']!.messages[0]!;
-    expect(message.reply).toHaveBeenCalledOnce();
-    expect(JSON.stringify(lastPayload(message.edit)['embeds'])).toContain(
-      `"color":${EARTHQUAKE_REPORT_COLORS.red}`,
+    expect(h.guilds['a']!.lines()[0]!.reply).toHaveBeenCalledOnce();
+    expect(JSON.stringify(lastPayload(h.guilds['a']!.cards()[0]!.edit)['components'])).toContain(
+      `"accent_color":${EARTHQUAKE_REPORT_COLORS.red}`,
     );
   });
 

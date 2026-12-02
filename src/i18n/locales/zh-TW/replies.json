@@ -594,7 +594,9 @@
   "earthquake": {
     "alert": {
       "title": "強震即時警報",
-      "headline": "**強震即時警報**:本地震度 {{intensity}}",
+      "headline": "**強震即時警報**:本地震度 {{intensity}},{{arrival}};震央 {{epicenter}}",
+      "arrival_in": "約 {{seconds}} 秒後抵達",
+      "arrived": "主震波已抵達",
       "upgraded": "本地震度上修為 {{intensity}}",
       "magnitude": "規模",
       "depth": "深度",

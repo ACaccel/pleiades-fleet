@@ -133,7 +133,10 @@ alert whose arrival time is over 10 minutes old is acknowledged as a test withou
 posting, which also blocks replays. Alerts are serialized through one in-memory
 queue; an alert close in time and place to the open event edits that event's
 messages instead of posting, and only the event's first alert at the configured
-local intensity (`earthquake_alert.ping_min_local_intensity`, default 4) pings the guild's `earthquake` role. Event state is not persisted. See the
+local intensity (`earthquake_alert.ping_min_local_intensity`, default 4) pings the guild's `earthquake` role.
+Each alert is a plain-text line, which alone pings, followed by a Components V2
+card that allows no mentions. Unlike an `/announce` pair, a line whose card fails
+stays, because the warning is time-critical. Event state is not persisted. See the
 [API contract](configuration.md#early-warning-api).
 
 Activities and roll calls are button-driven and persisted per guild. The activity
@@ -185,9 +188,9 @@ Social cards retain source identity through `SOCIAL_COLORS` (X `#1D9BF0`, Facebo
 `#1877F2`) as Components V2 accents; generic previews use `info`.
 Relayed notifications show a running thread as `info`, success as `success`, failure
 as `error` and cancellation as `neutral`.
-CWA earthquake report embeds use `EARTHQUAKE_REPORT_COLORS` to mirror the agency's
+CWA earthquake report cards use `EARTHQUAKE_REPORT_COLORS` to mirror the agency's
 own report color (green, yellow, orange, red) as a severity cue; an unknown color
-falls back to `info`. Early-warning embeds reuse its red at or above the configured ping threshold and
+falls back to `info`. Early-warning cards reuse its red at or above the configured ping threshold and
 its orange below. Shared `replyForError` replies remain localized
 plain text and never edit a Components V2 message (see below).
 
