@@ -21,6 +21,7 @@ import {
 } from 'discord.js';
 
 import { EMBED_COLORS } from '../../../infra/discord/presentation-colors';
+import { V2_MAX_COMPONENTS, V2_MAX_TEXT_LENGTH } from '../../../infra/discord/v2';
 
 import type { HotMessages } from './hot-messages';
 import type { TrafficOutcome } from './run';
@@ -29,8 +30,6 @@ import type { TFn } from './types';
 const DASHBOARD_FILE = 'traffic-dashboard.png';
 const DETAILS_FILE = 'traffic-details.png';
 const TITLE_LIMIT = 256;
-const MAX_COMPONENTS = 40;
-const MAX_TEXT = 4000;
 /** Components a top-message section adds: the section, its text and its button. */
 const SECTION_COMPONENTS = 3;
 /** Kept free for the "N more" line. */
@@ -71,8 +70,8 @@ const addHotMessages = (
   const jump = t('replies:traffic.hot.jump');
   for (const [index, entry] of hot.entries.entries()) {
     const fits =
-      components + SECTION_COMPONENTS <= MAX_COMPONENTS - MORE_RESERVE.components &&
-      length + entry.text.length <= MAX_TEXT - MORE_RESERVE.text;
+      components + SECTION_COMPONENTS <= V2_MAX_COMPONENTS - MORE_RESERVE.components &&
+      length + entry.text.length <= V2_MAX_TEXT_LENGTH - MORE_RESERVE.text;
     if (!fits) {
       container.addTextDisplayComponents(
         text(`-# ${t('replies:traffic.hot.more', { count: hot.entries.length - index })}`),
