@@ -91,6 +91,23 @@ their existing controls; feed and earthquake background posts still use the
 deployment language. See [server settings](tomori-settings.md) for migration,
 permissions and recovery details.
 
+## Announcements (server settings schema version 8)
+
+Deploying Tomori or Nijika upgrades stored server settings to version 8 on read,
+adding the `announcements` feature switch, on for every stored server, and an empty
+[publisher role list](tomori-settings.md#announcement-preferences) without changing
+other choices, revisions or history. Add `announce` to the bot's `commands` list
+(the examples include it) and run `npm run register -t <bot>` to publish
+[`/announce`](announcements.md). Posts are stored in each guild database's new
+`announcements` collection, created on first use with a TTL index; the deployment
+account needs the write access it already has to guild databases.
+
+An earlier release refuses version-8 records, so rolling back stops server settings
+from loading until this release is restored or the database is restored from a
+backup taken before the upgrade. It also ignores the `announcements` collection, so
+posts scheduled before the rollback are not published; they become `missed` (or
+publish late within 24 hours) once this release returns.
+
 ## Timed thread vote bans (server settings schema version 7)
 
 A passing `/thread voteban` now bans for a set length instead of permanently;

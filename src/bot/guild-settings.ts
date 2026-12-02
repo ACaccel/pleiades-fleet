@@ -70,6 +70,7 @@ const capabilitiesOf = (
     moderation_vote: commands.has('ban_user'),
     talk: commands.has('talk'),
     roll_call: commands.has('roll_call') || commands.has('activity'),
+    announcements: commands.has('announce'),
   });
   return {
     features,
@@ -158,6 +159,7 @@ const validateResources = async (
     ['access.roleIds', settings.access.roleIds],
     ['moderationVote.voterRoleIds', settings.moderationVote.voterRoleIds],
     ['threadVote.voterRoleIds', settings.threadVote.voterRoleIds],
+    ['announcements.publisherRoleIds', settings.announcements.publisherRoleIds],
     ['earthquake.roleId', settings.earthquake.roleId ? [settings.earthquake.roleId] : []],
   ] as const) {
     if (

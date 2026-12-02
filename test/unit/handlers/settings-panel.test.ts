@@ -88,7 +88,7 @@ const actualFields = (
     id: 0,
     label: customId,
     component: {
-      type: ['roles', 'voter_roles', 'earthquake_role'].includes(customId)
+      type: ['roles', 'voter_roles', 'earthquake_role', 'publisher_roles'].includes(customId)
         ? ComponentType.RoleSelect
         : ['allowed', 'excluded', 'debug', 'event', 'giveaway', 'earthquake_channel'].includes(
               customId,
@@ -635,7 +635,7 @@ describe('delegated channel scope resource preservation', () => {
 });
 
 describe('v2 settings modal contracts', () => {
-  it.each(['general', 'moderation', 'thread_vote', 'entertainment'] as const)(
+  it.each(['general', 'moderation', 'thread_vote', 'announcements', 'entertainment'] as const)(
     'keeps %s overview within Discord limits',
     (category) => {
       expect(
@@ -651,6 +651,7 @@ describe('v2 settings modal contracts', () => {
     'moderation_roles',
     'thread_vote',
     'thread_vote_roles',
+    'announcements',
     'scope_auto_reply',
     'entertainment_menu_author_avatar',
   ] as const)('serializes %s with an exact context and optional native selectors', (context) => {
@@ -868,6 +869,23 @@ describe('v2 settings modal contracts', () => {
     expect(JSON.stringify(modal.components)).toContain('"ban_duration"');
     expect(JSON.stringify(modal.components)).not.toContain('"voter_roles"');
   });
+  it('edits announcement publisher roles on a manager-only page', () => {
+    const settings = session().draft;
+    applyPanelModal(
+      settings,
+      { fields: actualFields({ publisher_roles: ['555555555555555555'] }) },
+      'announcements',
+      true,
+      caps,
+    );
+    expect(settings.announcements.publisherRoleIds).toEqual(['555555555555555555']);
+    const translate = vi.fn(t);
+    const panel = renderSettingsPanel(session(), actor, caps, translate, 'announcements');
+    expect(translate).toHaveBeenCalledWith('parameter.publisherRoleIds');
+    expect(JSON.stringify(panel.components)).toContain('announcements');
+    const modal = buildPanelModal(session(), 'announcements', 'nonce', true, caps, t).toJSON();
+    expect(JSON.stringify(modal.components)).toContain('"publisher_roles"');
+  });
   it('edits moderation voter roles in their own modal', () => {
     const settings = session().draft;
     applyPanelModal(
@@ -888,6 +906,7 @@ describe('v2 settings modal contracts', () => {
     'moderation_roles',
     'thread_vote',
     'thread_vote_roles',
+    'announcements',
   ] as const)('denies delegated writes to %s before reading fields', (context) => {
     expect(() =>
       applyPanelModal(session().draft, { fields: actualFields() }, context, false, caps),

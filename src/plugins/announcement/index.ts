@@ -1,0 +1,1 @@
+export { createAnnouncementPlugin } from './plugin';

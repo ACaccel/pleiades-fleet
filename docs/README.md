@@ -10,6 +10,7 @@
 | Understand the design            | [Architecture](architecture.md)                                                           |
 | Back up messages                 | [Message archive](message-archive.md)                                                     |
 | Moderate a thread on Nijika      | [Thread moderation](thread-moderation.md)                                                 |
+| Publish server announcements     | [Announcements](announcements.md)                                                         |
 | Build, deploy and operate        | [LCM release](contributing/lcm-release.md)                                                |
 | Operate bots and migrate hosts   | [Operations](contributing/operations.md)                                                  |
 | Upgrade an existing installation | [Upgrade notes](upgrading.md)                                                             |

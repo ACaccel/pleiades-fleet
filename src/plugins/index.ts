@@ -10,6 +10,7 @@ export { createAutoReplyPlugin } from './auto-reply';
 export { createGuildEventsPlugin } from './guild-events';
 export { createGiveawayPlugin } from './giveaway';
 export { createModerationVotePlugin } from './moderation-vote';
+export { createAnnouncementPlugin } from './announcement';
 export { createTempRolePlugin } from './temp-role';
 export { createActivityPlugin } from './activity';
 export { createMessageBackupPlugin } from './message-backup';

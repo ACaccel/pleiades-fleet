@@ -17,6 +17,11 @@ Start with [local setup](docs/contributing/local-setup.md) and the
 installation, the fonts-only Conda environment, and runtime selection; deployment
 is covered by [LCM release](docs/contributing/lcm-release.md).
 
+Changes to `/announce` must preserve the [announcement contract](docs/announcements.md):
+authority and channel permissions rechecked at publish time, one atomic claim per
+publish, mentions limited to the chosen role, and stored image bytes removed after
+publishing or cancelling.
+
 Changes to `/gay` must preserve the [daily fun reading contract](docs/fun-readings.md),
 including optional archive inputs, permission-scoped snapshots and query budgets.
 

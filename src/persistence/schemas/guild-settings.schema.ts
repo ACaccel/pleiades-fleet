@@ -117,6 +117,11 @@ const settingsSchema = new Schema(
         voterRoleIds: [],
       }),
     },
+    announcements: {
+      type: new Schema({ publisherRoleIds: { type: [String], required: true } }, nestedOptions),
+      required: true,
+      default: () => ({ publisherRoleIds: [] }),
+    },
     features: {
       type: new Schema(
         Object.fromEntries(

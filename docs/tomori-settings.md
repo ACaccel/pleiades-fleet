@@ -27,8 +27,8 @@ preview message deletion and preview-count ceilings. Delegation covers automatic
 replies, social-preview preferences, and activity/giveaway/temporary-role/
 entertainment/report feature switches and scopes. Actual feature use retains its
 existing Discord, creator and operator authority checks. Entertainment has a master feature switch plus individual command switches and
-per-member cooldowns. General language/time-zone and moderation-vote parameters
-remain manager-only.
+per-member cooldowns. General language/time-zone, moderation-vote parameters and
+announcement publisher roles remain manager-only.
 
 Role removal and category revocation invalidate permission to save existing
 drafts. Deleted editor roles never open access to everyone. Managers can repair
@@ -42,6 +42,7 @@ them. Access changes require a separate save from preference changes.
 | Entertainment     | Individual command switches and per-member cooldowns                                                                       |
 | Moderation votes  | Threshold mode and values, window and default timeout in one form, voter roles in another; managers only                   |
 | Thread votes      | `/thread voteban` threshold mode and values, window and ban length in one form, voter roles in another; managers only      |
+| Announcements     | Roles whose members may use [`/announce`](announcements.md); managers only                                                 |
 | Access            | Form for audience, editor roles and delegated categories; managers only                                                    |
 | Features          | Inline master switches; a scope form selects all/selected channels and exclusions                                          |
 | Channels          | One form for command-log, event-mirror and default giveaway destinations; managers only                                    |
@@ -93,7 +94,9 @@ can be disabled while existing participation, closure, drawing, expiry and
 cleanup continue. Thread disable preserves existing blocked-member enforcement
 and unblock/rejection paths; it prevents new claims, bans, manager grants and
 approval of pending claims. Thread vote disable prevents new votes; running
-votes still accept ballots and are judged, but a pass is not enforced. Reports disabled also block leaderboard pagination.
+votes still accept ballots and are judged, but a pass is not enforced. Announcement
+disable prevents new posts in the scoped channels, including scheduled posts that
+come due there; managing, editing and deleting existing posts continues. Reports disabled also block leaderboard pagination.
 Signed `/talk` and configured giveaway creation must pass the actual destination
 scope as well as the invoking channel scope.
 
@@ -195,6 +198,14 @@ existed. Only managers may configure:
 
 A vote keeps the settings it started with; later changes do not affect it.
 
+## Announcement preferences
+
+The `announcements` feature switch starts on for every server, including servers
+saved before it existed. Managers choose up to 25 **publisher roles** in a separate
+form; their members may publish, schedule, edit and delete
+[announcements](announcements.md). Members with Manage Server and the bot's `admin`
+IDs can always publish; an empty list leaves only them.
+
 ## Defaults, migration and recovery
 
 At first startup, persist a fixed inventory of already joined servers. These
@@ -223,8 +234,9 @@ history: version 3 adds the nhentai and wnacg providers once to every record
 saved under an earlier version (later removals stay), version 5 gives
 existing moderation-vote preferences the fixed threshold mode and a 30% active
 share, so current behavior is unchanged, version 6 turns the `thread_vote`
-switch on with default thread vote preferences, and version 7 adds the 24-hour
-thread vote ban length to records that lack it.
+switch on with default thread vote preferences, version 7 adds the 24-hour
+thread vote ban length to records that lack it, and version 8 turns the
+`announcements` switch on with an empty publisher role list.
 Operator capability changes still restrict effective behavior. A missing
 database/settings snapshot stops policy-dependent outputs rather than reverting
 to permissive defaults. Failed loads and pending writes retry using

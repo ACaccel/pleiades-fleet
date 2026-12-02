@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const GUILD_SETTINGS_SCHEMA_VERSION = 7;
+export const GUILD_SETTINGS_SCHEMA_VERSION = 8;
 
 /**
  * Older stored versions the repository upgrades on read. Version 2 added
@@ -8,9 +8,9 @@ export const GUILD_SETTINGS_SCHEMA_VERSION = 7;
  * opt-in earthquake destinations and removes targeted-user replies;
  * version 5 adds the moderation vote threshold mode; version 6 adds thread
  * votes, enabled for every stored server; version 7 adds the thread vote ban
- * duration.
+ * duration; version 8 adds announcements, enabled for every stored server.
  */
-export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6];
+export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
 
 /** How a vote's pass threshold is chosen when the vote starts. */
 export const VOTE_THRESHOLD_MODES = ['fixed', 'dynamic'] as const;
@@ -21,6 +21,9 @@ const MODERATION_VOTE_V5_DEFAULTS = { thresholdMode: 'fixed', activeRatioPercent
 
 /** Thread vote fields version 7 adds; a passing thread vote bans for this many hours. */
 const THREAD_VOTE_V7_DEFAULTS = { banDurationHours: 24 } as const;
+
+/** Announcement preferences version 8 adds; only managers and bot admins publish by default. */
+const ANNOUNCEMENTS_V8_DEFAULTS = { publisherRoleIds: [] as string[] };
 
 /**
  * Preview providers version 3 adds to every stored server once, so the
@@ -45,6 +48,7 @@ export const FEATURES = [
   'role_panels',
   'talk',
   'roll_call',
+  'announcements',
 ] as const;
 export type GuildFeature = (typeof FEATURES)[number];
 export const CATEGORIES = [
@@ -173,6 +177,13 @@ export const guildSettingsDraftSchema = z
         ...THREAD_VOTE_V7_DEFAULTS,
         voterRoleIds: [],
       }),
+    announcements: z
+      .object({
+        /** Roles whose members may publish and manage `/announce` posts. */
+        publisherRoleIds: ids,
+      })
+      .strict()
+      .prefault({ publisherRoleIds: [] }),
     features: z.object(featureShape).strict(),
     access: guildSettingsAccessDraftSchema,
     channels: z
@@ -256,11 +267,28 @@ const addVersion7Fields = (value: unknown): unknown => {
   return { ...value, threadVote: { ...THREAD_VOTE_V7_DEFAULTS, ...value.threadVote } };
 };
 
+/** Version 8 opens announcements everywhere and adds an empty publisher role list. */
+const addVersion8Fields = (value: unknown): unknown => {
+  if (!isRecord(value)) return value;
+  const features =
+    isRecord(value.features) && !('announcements' in value.features)
+      ? {
+          ...value.features,
+          announcements: { enabled: true, mode: 'all', channelIds: [], excludedChannelIds: [] },
+        }
+      : value.features;
+  const announcements = isRecord(value.announcements)
+    ? { ...ANNOUNCEMENTS_V8_DEFAULTS, ...value.announcements }
+    : { ...ANNOUNCEMENTS_V8_DEFAULTS };
+  return { ...value, features, announcements };
+};
+
 /** Bring settings stored under `fromVersion` to the current schema version. */
 export const upgradeGuildSettings = (fromVersion: number, value: unknown): GuildSettings => {
   const v5 = fromVersion < 5 ? addVersion5Fields(value) : value;
   const v6 = fromVersion < 6 ? addVersion6Fields(v5) : v5;
-  const settings = normalizeGuildSettings(fromVersion < 7 ? addVersion7Fields(v6) : v6);
+  const v7 = fromVersion < 7 ? addVersion7Fields(v6) : v6;
+  const settings = normalizeGuildSettings(fromVersion < 8 ? addVersion8Fields(v7) : v7);
   if (fromVersion >= 3) return settings;
   const providers = settings.socialPreview.providers;
   return normalizeGuildSettings({
@@ -342,6 +370,7 @@ export const defaultGuildSettings = (capabilities: OperatorCapabilities): GuildS
   entertainment: entertainmentSettingsSchema.parse(undefined),
   moderationVote: guildSettingsSchema.shape.moderationVote.parse(undefined),
   threadVote: guildSettingsSchema.shape.threadVote.parse(undefined),
+  announcements: guildSettingsSchema.shape.announcements.parse(undefined),
   features: guildSettingsSchema.shape.features.parse(
     Object.fromEntries(
       FEATURES.map((feature) => [

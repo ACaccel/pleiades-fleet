@@ -198,6 +198,29 @@ describe('MongoGuildSettingsRepo', () => {
       ).toBe(GUILD_SETTINGS_SCHEMA_VERSION);
     });
   });
+  it('adds announcements to a v7 record without touching its other choices', async () => {
+    await withFreshConnection(async (connection) => {
+      const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));
+      const repo = new MongoGuildSettingsRepo(guild);
+      unwrap(await repo.seed(seed()));
+      await guild.models.GuildSettings.collection.updateOne(
+        { botId, guildId },
+        {
+          $set: { schemaVersion: 7, revision: 6, 'settings.threadVote.banDurationHours': 72 },
+          $unset: { 'settings.announcements': '', 'settings.features.announcements': '' },
+        },
+      );
+
+      const upgraded = unwrap(await repo.find(botId, guildId));
+      expect(upgraded?.schemaVersion).toBe(GUILD_SETTINGS_SCHEMA_VERSION);
+      expect(upgraded?.revision).toBe(6);
+      expect(upgraded?.settings.announcements).toEqual({ publisherRoleIds: [] });
+      expect(upgraded?.settings.features.announcements.enabled).toBe(true);
+      expect(upgraded?.settings.threadVote.banDurationHours).toBe(72);
+      const restarted = new MongoGuildSettingsRepo(guild);
+      expect(unwrap(await restarted.find(botId, guildId))).toEqual(upgraded);
+    });
+  });
   it('opens the gallery previews once on a v2 record and keeps a later opt-out', async () => {
     await withFreshConnection(async (connection) => {
       const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));

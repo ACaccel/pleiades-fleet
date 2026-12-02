@@ -262,6 +262,7 @@ const pathForContext = (context: PanelModalContext): string =>
             moderation_roles: 'moderationVote.voterRoleIds',
             thread_vote: 'threadVote.thresholdMode',
             thread_vote_roles: 'threadVote.voterRoleIds',
+            announcements: 'announcements.publisherRoleIds',
             earthquake: 'earthquake.alertsEnabled',
           } as Record<string, string>
         )[context] ?? '');
@@ -467,6 +468,8 @@ export const handleSettingsInteraction = async (
         await validateRoles(interaction, draft.moderationVote.voterRoleIds, false);
       else if (context === 'thread_vote_roles')
         await validateRoles(interaction, draft.threadVote.voterRoleIds, false);
+      else if (context === 'announcements')
+        await validateRoles(interaction, draft.announcements.publisherRoleIds, false);
       else if (context.startsWith('entertainment_'))
         entertainmentCommand = context.slice(14) as EntertainmentCommand;
       await service.stage(session.id, actor, draft);

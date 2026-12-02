@@ -12,6 +12,7 @@ import { MongoGuildSettingsRepo, type GuildSettingsRepo } from './guild-settings
 import type { GuildConnection } from '../connection';
 
 import { MongoActivityRepo, type ActivityRepo } from './activity.repo';
+import { MongoAnnouncementRepo, type AnnouncementRepo } from './announcement.repo';
 import { MongoAiUsageRepo, type AiUsageRepo } from './ai-usage.repo';
 import { MongoArchiveStatsRepo } from './archive-stats.repo';
 import type { ArchiveStatsRepo } from './archive-stats.types';
@@ -33,6 +34,11 @@ export {
 } from './archive.repo';
 
 export { MongoActivityRepo, type ActivityRepo, type ActivityInput } from './activity.repo';
+export {
+  MongoAnnouncementRepo,
+  type Announcement,
+  type AnnouncementRepo,
+} from './announcement.repo';
 export { MongoAiUsageRepo, type AiUsageRepo, type UsageWindow } from './ai-usage.repo';
 export { MongoArchiveStatsRepo } from './archive-stats.repo';
 export type {
@@ -92,6 +98,7 @@ export { MongoGuildSettingsRepo, type GuildSettingsRepo } from './guild-settings
 export interface Repos {
   readonly guildSettings: GuildSettingsRepo;
   readonly activity: ActivityRepo;
+  readonly announcement: AnnouncementRepo;
   readonly aiUsage: AiUsageRepo;
   /** Read-only archive statistics; every bot may read through its reader connection. */
   readonly archiveStats: ArchiveStatsRepo;
@@ -116,6 +123,7 @@ export interface Repos {
 export const buildRepos = (conn: GuildConnection): Repos => ({
   guildSettings: new MongoGuildSettingsRepo(conn),
   activity: new MongoActivityRepo(conn),
+  announcement: new MongoAnnouncementRepo(conn),
   aiUsage: new MongoAiUsageRepo(conn),
   archiveStats: new MongoArchiveStatsRepo(conn),
   giveaway: new MongoGiveawayRepo(conn),

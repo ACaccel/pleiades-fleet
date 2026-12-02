@@ -30,6 +30,7 @@ export type PanelCategory =
   | 'entertainment'
   | 'moderation'
   | 'thread_vote'
+  | 'announcements'
   | 'earthquake'
   | 'status'
   | 'history';
@@ -59,7 +60,7 @@ export const panelCategories = (
   capabilities?: OperatorCapabilities,
 ): PanelCategory[] => {
   const categories: PanelCategory[] = actor.manager
-    ? ['general', 'access', 'features', 'channels', 'moderation', 'thread_vote']
+    ? ['general', 'access', 'features', 'channels', 'moderation', 'thread_vote', 'announcements']
     : ['features'];
   if (actor.manager && capabilities?.earthquake) categories.push('earthquake');
   if (canEditPanelPath(actor, committed, 'autoReply.probability')) categories.push('auto_reply');
@@ -341,6 +342,23 @@ export const renderSettingsPanel = (
         button(session, 'edit', t('button.edit_roles'), 'thread_vote_roles'),
       ),
     );
+  } else if (category === 'announcements') {
+    const roleIds = session.draft.announcements.publisherRoleIds;
+    embed.addFields(
+      {
+        name: t('parameter.publisherRoleIds'),
+        value: roleIds.length
+          ? summarizeSettingsList(
+              roleIds.map((id) =>
+                (availableRoleIds?.has(id) ?? true) ? `<@&${id}>` : t('hidden_resource'),
+              ),
+              t,
+            )
+          : t('not_set'),
+      },
+      { name: t('announcements_note_title'), value: t('announcements_note') },
+    );
+    edit('announcements');
   } else if (category === 'auto_reply' || category === 'social') {
     const fields =
       category === 'auto_reply' ? session.draft.autoReply : session.draft.socialPreview;

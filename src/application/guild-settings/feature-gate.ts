@@ -34,6 +34,7 @@ export const featureForInteraction = (
       return undefined;
     }
     if (command === 'giveaway') return action === 'create' ? 'giveaways' : undefined;
+    if (command === 'announce') return action === 'create' ? 'announcements' : undefined;
     if (command === 'role') {
       if (group === 'temp') return action === 'create' ? 'temp_roles' : undefined;
       return action === 'panel' ? 'role_panels' : undefined;

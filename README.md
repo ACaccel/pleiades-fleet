@@ -58,6 +58,11 @@ Every bot shares the framework capabilities:
   [thread moderation](docs/thread-moderation.md) with paginated ban lists,
   member-initiated vote bans that expire after a set length, delegated
   management approved by DM and deletion of attributable bot replies.
+- **Announcements.** Tomori and Nijika's [`/announce`](docs/announcements.md) lets
+  staff and configured publisher roles write a Components V2 announcement with an
+  optional image and role ping, preview it privately, publish it now or schedule it
+  up to 30 days ahead, and edit, reschedule or delete it later. Scheduled posts
+  survive restarts.
 - **Community tools.** Giveaways, activities, temporary notification roles,
   role-claim messages, level roles and restaurant picks. `/give_score` (also a
   message menu) and `/gay` give daily readings in the bot's configured time zone, with member and
@@ -153,15 +158,15 @@ actions are grouped under one root. `/help` shows a private root-command overvie
 with a category selector, whose first entry returns to the overview; `/help command:<name>`
 lists that command's paths and options. Admin-only paths are hidden from non-admins.
 
-| Area              | Commands                                                                                                    |
-| ----------------- | ----------------------------------------------------------------------------------------------------------- |
-| Grouped roots     | `/activity`, `/ai`, `/feed`, `/giveaway`, `/reply`, `/role`, `/thread`, `/traffic`, `/archive`, `/settings` |
-| Activity reports  | `/traffic overview`, `channel`, `me`, `user`, `apps`, `emoji`, `sticker`                                    |
-| Server and roles  | `/role`, `/level_detail`, `/roll_call`, `/ban_user`                                                         |
-| Bot persona       | `/talk`, `/change_avatar`                                                                                   |
-| Utilities and fun | `/help`, `/bug_report`, `/random_restaurant`, `/give_score`, `/gay`                                         |
-| Administration    | `/db stats`, `schema`, `list`, `get` (nijika only)                                                          |
-| Context menus     | Get avatar (from a member or a message author), get sticker, score a message, delete a bot message          |
+| Area              | Commands                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Grouped roots     | `/activity`, `/ai`, `/announce`, `/feed`, `/giveaway`, `/reply`, `/role`, `/thread`, `/traffic`, `/archive`, `/settings` |
+| Activity reports  | `/traffic overview`, `channel`, `me`, `user`, `apps`, `emoji`, `sticker`                                                 |
+| Server and roles  | `/role`, `/level_detail`, `/roll_call`, `/ban_user`                                                                      |
+| Bot persona       | `/talk`, `/change_avatar`                                                                                                |
+| Utilities and fun | `/help`, `/bug_report`, `/random_restaurant`, `/give_score`, `/gay`                                                      |
+| Administration    | `/db stats`, `schema`, `list`, `get` (nijika only)                                                                       |
+| Context menus     | Get avatar (from a member or a message author), get sticker, score a message, delete a bot message                       |
 
 Upgrading from standalone commands such as `/feed_subscribe`, or from the removed
 `/emoji_frequency`, `/sticker_frequency` and `/db_list_message`? See
@@ -209,6 +214,7 @@ The [documentation index](docs/README.md) lists the guides under `docs/`.
 | Understand the system                      | [Architecture](docs/architecture.md)                    |
 | Operate the message archive and `/traffic` | [Message archive](docs/message-archive.md)              |
 | Moderate threads                           | [Thread moderation](docs/thread-moderation.md)          |
+| Publish and schedule announcements         | [Announcements](docs/announcements.md)                  |
 | Build, deploy and operate the LCM release  | [LCM release](docs/contributing/lcm-release.md)         |
 | Diagnose database or connectivity problems | [Operations](docs/contributing/operations.md)           |
 | Upgrade an existing installation           | [Upgrade notes](docs/upgrading.md)                      |

@@ -733,5 +733,21 @@
   },
   "settings": {
     "description": "Configure bot preferences for this server"
+  },
+  "announce": {
+    "description": "Publish or manage server announcements",
+    "subcommands": {
+      "create": {
+        "description": "Write an announcement, preview it, then publish now or schedule it",
+        "options": {
+          "image": {
+            "description": "Announcement image (PNG, JPEG, GIF or WebP, up to 8 MB)"
+          }
+        }
+      },
+      "manage": {
+        "description": "Review scheduled announcements and those published in the last 30 days"
+      }
+    }
   }
 }

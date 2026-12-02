@@ -21,6 +21,7 @@ import type { ArchiveInboxDocument, ArchiveJob, ArchiveChannel } from '../../cor
  * does not invite drive-by edits to the others.
  */
 import { activitySchema, type ActivityDoc } from './activity.schema';
+import { announcementSchema, type AnnouncementDoc } from './announcement.schema';
 import { aiUsageSchema, type AiUsageDoc } from './ai-usage.schema';
 import { bugTicketSchema, type BugTicketDoc } from './bug-ticket.schema';
 import { feedSubscriptionSchema, type FeedSubscriptionDoc } from './feed-subscription.schema';
@@ -48,6 +49,7 @@ export {
 } from './guild-settings.schema';
 
 export { activitySchema, type ActivityDoc } from './activity.schema';
+export { announcementSchema, type AnnouncementDoc } from './announcement.schema';
 export { aiUsageSchema, type AiUsageDoc } from './ai-usage.schema';
 export { bugTicketSchema, type BugTicketDoc } from './bug-ticket.schema';
 export {
@@ -99,6 +101,7 @@ export const SCHEMAS = {
   BugTicket: bugTicketSchema,
   NotificationThread: notificationThreadSchema,
   ModerationVote: moderationVoteSchema,
+  Announcement: announcementSchema,
 } as const;
 
 export type SchemaName = keyof typeof SCHEMAS;
@@ -131,4 +134,5 @@ export interface DocByName {
   BugTicket: BugTicketDoc;
   NotificationThread: NotificationThreadDoc;
   ModerationVote: ModerationVoteDoc;
+  Announcement: AnnouncementDoc;
 }

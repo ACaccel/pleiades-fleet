@@ -13,6 +13,7 @@ import {
   createEarthquakePlugin,
   createGiveawayPlugin,
   createModerationVotePlugin,
+  createAnnouncementPlugin,
   createGuildEventsPlugin,
   createSocialFeedPlugin,
   createSocialLinkPreviewPlugin,
@@ -115,6 +116,14 @@ export class Tomori extends BaseBot<TomoriConfig> {
         personaName: () => this.personaName,
         isAdmin: (userId) => this.isAdmin(userId),
         threadModerationEnabled: this.threadModerationEnabled,
+      }),
+    );
+    // Scheduled `/announce` posts are rescheduled after restarts.
+    this.use(
+      createAnnouncementPlugin({
+        botId: clientId,
+        settings: this.guildSettings,
+        isAdmin: (userId) => this.isAdmin(userId),
       }),
     );
     this.use(createActivityPlugin());

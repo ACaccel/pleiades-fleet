@@ -60,6 +60,7 @@ const SCHEMALESS_COLLECTIONS: readonly string[] = [
 
 const SUMMARY_FIELDS: Readonly<Record<string, readonly string[]>> = {
   activities: ['title', 'status', 'starts_at'],
+  announcements: ['title', 'status', 'publish_at'],
   aiusages: ['user_id', 'at'],
   archive_channels: ['name', 'access', 'observedAt'],
   archive_inbox: ['kind', 'state', 'observedAt'],

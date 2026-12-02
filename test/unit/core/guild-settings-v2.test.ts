@@ -281,3 +281,48 @@ describe('guild settings v7 upgrade', () => {
     expect(() => normalizeGuildSettings(version6(storedThreadVote))).toThrow();
   });
 });
+
+describe('guild settings v8 upgrade', () => {
+  const version7 = () => {
+    const { announcements: _announcements, ...stored } = defaultGuildSettings(capabilities);
+    const { announcements: _feature, ...features } = stored.features;
+    return { ...stored, features };
+  };
+  it.each([1, 2, 3, 4, 5, 6, 7])(
+    'opens announcements with no publisher roles for version %s',
+    (version) => {
+      const upgraded = upgradeGuildSettings(version, version === 1 ? legacySettings() : version7());
+      expect(upgraded.features.announcements).toEqual({
+        enabled: true,
+        mode: 'all',
+        channelIds: [],
+        excludedChannelIds: [],
+      });
+      expect(upgraded.announcements).toEqual({ publisherRoleIds: [] });
+    },
+  );
+  it('keeps a stored announcement switch and publisher roles', () => {
+    const stored = defaultGuildSettings(capabilities);
+    stored.features.announcements.enabled = false;
+    stored.announcements.publisherRoleIds = ['400000000000000001'];
+    const upgraded = upgradeGuildSettings(7, stored);
+    expect(upgraded.features.announcements.enabled).toBe(false);
+    expect(upgraded.announcements.publisherRoleIds).toEqual(['400000000000000001']);
+  });
+  it('keeps the rest of a version 7 record unchanged', () => {
+    const stored = version7();
+    stored.threadVote.banDurationHours = 72;
+    stored.features.thread_vote.enabled = false;
+    const upgraded = upgradeGuildSettings(7, stored);
+    expect(upgraded.threadVote.banDurationHours).toBe(72);
+    expect(upgraded.features.thread_vote.enabled).toBe(false);
+  });
+  it('rejects a version 7 record read as current and bounds publisher roles', () => {
+    expect(() => normalizeGuildSettings(version7())).toThrow();
+    const settings = defaultGuildSettings(capabilities);
+    for (const publisherRoleIds of [['foreign'], Array(26).fill('400000000000000001')])
+      expect(
+        guildSettingsSchema.safeParse({ ...settings, announcements: { publisherRoleIds } }).success,
+      ).toBe(false);
+  });
+});

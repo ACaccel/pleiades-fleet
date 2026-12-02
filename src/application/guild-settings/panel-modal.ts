@@ -50,6 +50,7 @@ export type PanelModalContext =
   | 'moderation_roles'
   | 'thread_vote'
   | 'thread_vote_roles'
+  | 'announcements'
   | 'earthquake'
   | `scope_${GuildFeature}`
   | `entertainment_${EntertainmentCommand}`;
@@ -65,6 +66,7 @@ export const parseModalContext = (value: string): PanelModalContext | undefined 
       'moderation_roles',
       'thread_vote',
       'thread_vote_roles',
+      'announcements',
       'earthquake',
     ].includes(value)
   )
@@ -374,6 +376,15 @@ export const buildPanelModal = (
         resources,
       ).setDescription(t('voter_roles_hint')),
     );
+  } else if (context === 'announcements') {
+    labels.push(
+      roles(
+        'publisher_roles',
+        t('parameter.publisherRoleIds'),
+        setting.announcements.publisherRoleIds,
+        resources,
+      ).setDescription(t('publisher_roles_hint')),
+    );
   } else if (context === 'moderation_roles') {
     labels.push(
       roles(
@@ -464,6 +475,7 @@ export const applyPanelModal = (
       'moderation_roles',
       'thread_vote',
       'thread_vote_roles',
+      'announcements',
       'earthquake',
     ].includes(context) &&
     !manager
@@ -568,6 +580,12 @@ export const applyPanelModal = (
     draft.threadVote.voterRoleIds = modalResourceValues(
       interaction,
       'voter_roles',
+      ComponentType.RoleSelect,
+    );
+  } else if (context === 'announcements') {
+    draft.announcements.publisherRoleIds = modalResourceValues(
+      interaction,
+      'publisher_roles',
       ComponentType.RoleSelect,
     );
   } else if (context === 'moderation_roles') {

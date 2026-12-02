@@ -246,7 +246,8 @@
       "thread": "`ban`/`allow`/`list` run inside a thread for its owner, delegates and bot admins; `voteban` lets any member who can see the thread start a vote to ban one member there; `claim` requests delegated management; `manager` is for bot admins.",
       "traffic": "Counts activity in channels you can see; `user` is private by default, the others public, and `visibility` changes either.",
       "db": "Bot admins only, on Nijika. A read-only view of every guild database: statistics, fields, browsing with filters, and single documents. Every option offers a list to pick from, and it works in DMs.",
-      "settings": "Open the private server settings panel. Managers can delegate selected preferences to roles or all members; access and protected settings remain manager-only. Changes apply after saving."
+      "settings": "Open the private server settings panel. Managers can delegate selected preferences to roles or all members; access and protected settings remain manager-only. Changes apply after saving.",
+      "announce": "`create` opens a form to write an announcement (optionally with an image), previews it, then publishes it now or schedules it up to 30 days ahead; `manage` lists, edits, reschedules or deletes scheduled posts and those published in the last 30 days. Limited to Manage Server, bot admins and the announcement roles in server settings."
     }
   },
   "level_detail": {
@@ -1245,6 +1246,7 @@
       "gay_readings": "Daily /gay readings",
       "giveaways": "Giveaways",
       "messages": "Archived messages",
+      "announcements": "Announcements",
       "moderation_votes": "Moderation votes",
       "notificationthreads": "Relayed notification messages",
       "replies": "Auto-replies",
@@ -1275,7 +1277,8 @@
       "entertainment": "Entertainment",
       "moderation": "Moderation votes",
       "thread_vote": "Thread votes",
-      "earthquake": "Earthquake notifications"
+      "earthquake": "Earthquake notifications",
+      "announcements": "Announcements"
     },
     "button": {
       "save": "Save",
@@ -1373,7 +1376,8 @@
       "moderation_vote": "Moderation Vote",
       "role_panels": "Role Panels",
       "talk": "Talk",
-      "roll_call": "Roll Call"
+      "roll_call": "Roll Call",
+      "announcements": "Announcements"
     },
     "provider": {
       "facebook": "Facebook",
@@ -1442,7 +1446,8 @@
       "alertsEnabled": "Early warnings",
       "reportsEnabled": "CWA reports",
       "earthquakeChannelId": "Notification channel",
-      "earthquakeRoleId": "Early-warning role (optional)"
+      "earthquakeRoleId": "Early-warning role (optional)",
+      "publisherRoleIds": "Announcement publisher roles"
     },
     "destination_unavailable": "{{destination}}: destination missing or the bot lacks permission.",
     "hidden_resource": "Hidden or unavailable resource",
@@ -1495,6 +1500,157 @@
     "threshold_mode": {
       "fixed": "Fixed",
       "dynamic": "Dynamic"
+    },
+    "modal_announcements": "Announcement publishers",
+    "publisher_roles_hint": "Members with Manage Server and bot admins can always publish",
+    "announcements_note_title": "About",
+    "announcements_note": "Members of these roles can publish, schedule, edit and delete announcements with /announce. Members with Manage Server and bot admins always can."
+  },
+  "announce": {
+    "footer": "Posted by {{user}}",
+    "time_format": "{{weekday}} {{month}}/{{day}} {{time}}",
+    "weekday": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
+    },
+    "summary_separator": " · ",
+    "list_separator": ", ",
+    "unavailable": "Announcements are not available in this server right now (server settings or the database are not ready). Try again later.",
+    "forbidden": "Only members with Manage Server, bot admins, or members of the announcement roles in the server settings can publish and manage announcements.",
+    "expired": "This form or draft has expired or was already used. Open it again.",
+    "busy": "Still working on the previous action. Try again in a moment.",
+    "invalid": "This action was not recognised. Open the panel again.",
+    "failed": "The announcement action failed. Try again later. (Trace ID: {{traceId}})",
+    "modal": {
+      "create_title": "Write an announcement",
+      "edit_title": "Edit announcement",
+      "more_title": "More options",
+      "time_title": "Change publish time",
+      "channel": "Channel",
+      "title": "Title (optional)",
+      "body": "Message",
+      "role": "Role to notify (optional)",
+      "role_hint": "This role is mentioned and notified when the post goes out",
+      "time": "Publish time (optional)",
+      "time_hint": "YYYY-MM-DD HH:mm ({{zone}}); blank publishes now; at most 30 days ahead",
+      "time_required_hint": "YYYY-MM-DD HH:mm ({{zone}}); at most 30 days ahead",
+      "accent": "Colour",
+      "show_author": "Show the publisher",
+      "show_author_on": "Show \"Posted by …\"",
+      "show_author_off": "Hide the publisher"
+    },
+    "accent": {
+      "info": "Blue",
+      "success": "Green",
+      "warning": "Yellow",
+      "error": "Red",
+      "celebration": "Purple",
+      "neutral": "Grey"
+    },
+    "preview": {
+      "channel": "Posting to {{channel}}",
+      "no_channel": "No channel chosen",
+      "role": "notifying {{role}}",
+      "no_role": "no role notified",
+      "at": "scheduled for {{time}}",
+      "now": "publishing now",
+      "problems": "**Cannot publish yet:**"
+    },
+    "button": {
+      "publish_now": "Publish now",
+      "schedule": "Schedule",
+      "edit": "Edit content",
+      "more": "More options",
+      "cancel": "Cancel",
+      "open": "Go to announcement",
+      "edit_stored": "Edit content",
+      "reschedule": "Change time",
+      "cancel_schedule": "Cancel / delete",
+      "delete": "Delete",
+      "confirm_delete": "Delete it",
+      "confirm_cancel": "Cancel it",
+      "back": "Back",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "problem": {
+      "no_channel": "Choose a channel.",
+      "body_empty": "The message cannot be empty.",
+      "body_too_long": "The message can be at most 3000 characters.",
+      "title_too_long": "The title can be at most 100 characters.",
+      "time_invalid": "Use YYYY-MM-DD HH:mm ({{zone}}) for the publish time, for example 2026-12-05 20:00.",
+      "time_past": "That publish time has passed. Choose a future time, or leave it blank to publish now.",
+      "time_too_far": "Announcements can be scheduled at most 30 days ahead.",
+      "image_unsupported": "Only PNG, JPEG, GIF or WebP images are accepted.",
+      "image_too_large": "The image is too large; the limit is {{megabytes}} MB.",
+      "image_failed": "The image could not be downloaded. Upload it again and retry."
+    },
+    "failure": {
+      "interrupted": "The bot restarted while posting, so it is unknown whether the post went out. Check the channel before publishing again.",
+      "feature_disabled": "Server settings turn announcements off in {{channel}}.",
+      "channel_unavailable": "The channel is missing or is not a text or announcement channel.",
+      "bot_permissions": "The bot is missing permissions in {{channel}}: {{permissions}}.",
+      "publisher_unavailable": "The publisher is no longer in the server.",
+      "publisher_unauthorized": "The publisher may no longer publish announcements.",
+      "publisher_permissions": "The publisher is missing permissions in {{channel}}: {{permissions}}.",
+      "role_unavailable": "The role to notify is missing (@everyone cannot be chosen).",
+      "role_not_mentionable_bot": "{{role}} cannot be mentioned by everyone; the bot needs \"Mention @everyone, @here and All Roles\" in {{channel}} to notify it.",
+      "role_not_mentionable_publisher": "{{role}} cannot be mentioned by everyone; you need \"Mention @everyone, @here and All Roles\" in {{channel}} to notify it.",
+      "image_unavailable": "The stored image is missing. Cancel and create the announcement again.",
+      "send_failed": "Discord refused the post. Try again later."
+    },
+    "permission": {
+      "view": "View Channel",
+      "send": "Send Messages",
+      "attach": "Attach Files",
+      "mention_everyone": "Mention @everyone, @here and All Roles"
+    },
+    "status": {
+      "scheduled": "Scheduled",
+      "publishing": "Publishing",
+      "published": "Published",
+      "failed": "Failed",
+      "missed": "Missed",
+      "cancelled": "Cancelled",
+      "deleted": "Deleted"
+    },
+    "card": {
+      "channel": "Channel: {{channel}}",
+      "time": "Time: {{time}} ({{relative}})",
+      "role": "Notifies: {{role}}",
+      "no_role": "Notifies: nobody",
+      "author": "Written by: {{user}}",
+      "failure": "Reason: {{reason}}",
+      "missed": "The bot came back more than 24 hours after the scheduled time, so it was not posted. Change the time or publish it now."
+    },
+    "notice": {
+      "published": "The announcement is published.",
+      "scheduled": "The announcement is scheduled.",
+      "not_published": "The announcement was not published; see the reason below.",
+      "edited": "The announcement was updated.",
+      "rescheduled": "The publish time was updated.",
+      "cancelled": "The schedule was cancelled.",
+      "deleted": "The announcement was deleted.",
+      "conflict": "Someone else just changed this announcement. Open it again before editing.",
+      "not_pending": "This announcement changed state, so the action cannot run.",
+      "gone": "This announcement no longer exists; it may have been purged.",
+      "discarded": "The draft was discarded."
+    },
+    "confirm": {
+      "delete": "Delete this published announcement? Its message in the channel is deleted too.",
+      "cancel": "Cancel this announcement? It will not be posted."
+    },
+    "manage": {
+      "title": "## Announcements",
+      "subtitle": "Page {{page}}/{{pages}}, {{total}} in total · scheduled and unpublished posts plus those published in the last 30 days",
+      "empty": "No scheduled or recent announcements.",
+      "pick": "Choose an announcement",
+      "line": "`{{index}}.` {{status}} · {{time}} · {{channel}} · {{title}} · {{author}}"
     }
   }
 }

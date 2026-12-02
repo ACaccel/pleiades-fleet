@@ -10,6 +10,7 @@ describe('guild feature creation gates', () => {
   it.each([
     ['activity', 'create', undefined, 'activities'],
     ['giveaway', 'create', undefined, 'giveaways'],
+    ['announce', 'create', undefined, 'announcements'],
     ['role', 'create', 'temp', 'temp_roles'],
     ['role', 'panel', undefined, 'role_panels'],
     ['thread', 'ban', undefined, 'thread_management'],
@@ -29,6 +30,7 @@ describe('guild feature creation gates', () => {
     ['activity', 'close', undefined],
     ['activity', 'cancel', undefined],
     ['giveaway', 'delete', undefined],
+    ['announce', 'manage', undefined],
     ['role', 'delete', 'temp'],
     ['thread', 'allow', undefined],
     ['thread', 'remove', 'manager'],

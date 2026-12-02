@@ -58,6 +58,13 @@ clicks cannot exceed a capacity or count twice. Both expire seven days after
 closing through a TTL index on `purge_at`; earlier activity rows without the new
 fields read as open activities with no creator.
 
+`Announcement` stores each [`/announce`](../announcements.md) post's content,
+destination, status and revision in the guild's database, keyed by a random ID and
+scoped by bot ID. Status changes and edits are conditional updates; an image's
+bytes stay in `image.data` only until the post is published or cancelled, and reads
+other than the publishing claim leave them out. A TTL index on `purge_at` removes
+records 30 to 90 days after they end.
+
 `BugTicket` stores ticket metadata (number per bot, reporter, source, forum post,
 status) in the configured hub guild's database; the conversation stays in Discord.
 Handlers reach it through `hubTicketStore`, not `buildRepos`.

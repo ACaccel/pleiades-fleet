@@ -137,8 +137,9 @@ The former caps the saved random-reply probability; the latter is a minimum
 cooldown, so increasing it restricts message frequency. Social capability,
 providers and URL-count ceilings come from `social_link_preview`.
 Per-server public language/time zone inherit `language`/`timeZone` until changed
-in the panel. Entertainment cooldowns and moderation-vote parameters live only in
-the per-guild database; see [editable preferences](tomori-settings.md).
+in the panel. Entertainment cooldowns, moderation-vote parameters and
+[announcement](announcements.md) publisher roles live only in the per-guild
+database; see [editable preferences](tomori-settings.md).
 
 Automatic replies support keyword matching, random `[*]` replies, dice and special
 reactions. Per-user targeted replies are retired; remove `auto_reply.luckyReplies`
@@ -912,7 +913,7 @@ remains disabled; see the [measurement report](contributing/archive-performance-
 ### Grouped command configuration
 
 Enable related actions with a single root ID in `commands`: `feed`, `reply`,
-`activity`, `giveaway`, `ai`, `thread`, or `traffic`. Do not list subcommand paths
+`activity`, `announce`, `giveaway`, `ai`, `thread`, or `traffic`. Do not list subcommand paths
 or retired standalone IDs. Enabling a root exposes all its subcommands, with
 unchanged per-action permission checks. See the [migration table](upgrading.md#grouped-slash-commands)
 for the exact old-to-new mapping and command registration steps.

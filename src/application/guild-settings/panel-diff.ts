@@ -78,6 +78,8 @@ export const settingsFieldLabel = (path: string, t: SettingsDiffTranslate): stri
     ].includes(name ?? '')
   )
     return `${t('category.thread_vote')} · ${t(`parameter.${name}`)}`;
+  if (section === 'announcements' && name === 'publisherRoleIds')
+    return t('parameter.publisherRoleIds');
   if (section === 'access')
     return name === 'mode'
       ? t('audience')
@@ -137,7 +139,8 @@ const fieldValue = (
         if (
           path === 'access.roleIds' ||
           path === 'moderationVote.voterRoleIds' ||
-          path === 'threadVote.voterRoleIds'
+          path === 'threadVote.voterRoleIds' ||
+          path === 'announcements.publisherRoleIds'
         )
           return resources.manager && resources.availableRoleIds.has(entry)
             ? `<@&${entry}>`

@@ -190,6 +190,7 @@ describe('Nijika composition', () => {
         'social-link-preview',
         'giveaway',
         'moderation-vote',
+        'announcement',
         'temp-role',
         'bug-report',
         'activity',

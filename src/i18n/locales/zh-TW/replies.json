@@ -246,7 +246,8 @@
       "thread": "`ban`/`allow`/`list` 在討論串內由擁有者、代理管理者或 bot 管理員使用;`voteban` 讓看得到討論串的成員發起投票，禁止一位成員在此發言;`claim` 申請成為代理管理者;`manager` 僅 bot 管理員。",
       "traffic": "統計看得到的頻道活動;`user` 預設只有你看得到,其他子命令預設公開,可用 `visibility` 調整。",
       "db": "僅限 bot 管理員使用，只在 Nijika 提供。唯讀查看所有伺服器的資料庫：統計、欄位、瀏覽與篩選、單筆內容；每個選項都有選單可選，也可以在 DM 中使用。",
-      "settings": "開啟私人伺服器設定面板。管理者可將指定偏好授權給身分組或所有成員；權限與受保護設定仍只由管理者修改。變更儲存後才會生效。"
+      "settings": "開啟私人伺服器設定面板。管理者可將指定偏好授權給身分組或所有成員；權限與受保護設定仍只由管理者修改。變更儲存後才會生效。",
+      "announce": "`create` 開啟表單撰寫公告（可附圖片），預覽後立刻發布或排程到 30 天內；`manage` 查看、編輯、改時間或刪除排程中與近 30 天發布的公告。限「管理伺服器」、機器人管理員與伺服器設定指定的公告身分組。"
     }
   },
   "level_detail": {
@@ -1245,6 +1246,7 @@
       "gay_readings": "每日 /gay 結果",
       "giveaways": "抽獎",
       "messages": "備份的訊息",
+      "announcements": "公告",
       "moderation_votes": "管理投票",
       "notificationthreads": "轉發通知訊息",
       "replies": "自動回覆",
@@ -1275,7 +1277,8 @@
       "entertainment": "娛樂功能",
       "moderation": "投票禁言",
       "thread_vote": "討論串投票禁言",
-      "earthquake": "地震通知"
+      "earthquake": "地震通知",
+      "announcements": "公告"
     },
     "button": {
       "save": "儲存",
@@ -1373,7 +1376,8 @@
       "moderation_vote": "投票禁言",
       "role_panels": "自助身分組",
       "talk": "對話",
-      "roll_call": "點名"
+      "roll_call": "點名",
+      "announcements": "公告"
     },
     "provider": {
       "facebook": "Facebook",
@@ -1442,7 +1446,8 @@
       "alertsEnabled": "地震即時速報",
       "reportsEnabled": "CWA 地震報告",
       "earthquakeChannelId": "通知頻道",
-      "earthquakeRoleId": "速報通知身分組（選填）"
+      "earthquakeRoleId": "速報通知身分組（選填）",
+      "publisherRoleIds": "可發布公告的身分組"
     },
     "destination_unavailable": "{{destination}}：頻道不存在或機器人權限不足。",
     "hidden_resource": "隱藏或無法使用的資源",
@@ -1495,6 +1500,157 @@
     "threshold_mode": {
       "fixed": "固定",
       "dynamic": "動態"
+    },
+    "modal_announcements": "公告權限",
+    "publisher_roles_hint": "擁有「管理伺服器」的成員與機器人管理員一律可以發布",
+    "announcements_note_title": "說明",
+    "announcements_note": "這些身分組的成員可以用 /announce 發布、排程、編輯與刪除公告。擁有「管理伺服器」權限的成員與機器人管理員一律可以。"
+  },
+  "announce": {
+    "footer": "由 {{user}} 發布",
+    "time_format": "{{month}}/{{day}}（{{weekday}}）{{time}}",
+    "weekday": {
+      "0": "日",
+      "1": "一",
+      "2": "二",
+      "3": "三",
+      "4": "四",
+      "5": "五",
+      "6": "六"
+    },
+    "summary_separator": "・",
+    "list_separator": "、",
+    "unavailable": "這個機器人在此伺服器無法使用公告功能（伺服器設定或資料庫尚未就緒），請稍後再試。",
+    "forbidden": "只有擁有「管理伺服器」權限的成員、機器人管理員，或伺服器設定中指定的公告身分組成員可以發布與管理公告。",
+    "expired": "這份表單或草稿已過期或已使用過，請重新開啟。",
+    "busy": "正在處理上一個操作，請稍候再試。",
+    "invalid": "無法辨識這個操作，請重新開啟面板。",
+    "failed": "公告操作失敗，請稍後再試。（追蹤碼：{{traceId}}）",
+    "modal": {
+      "create_title": "撰寫公告",
+      "edit_title": "修改公告",
+      "more_title": "更多選項",
+      "time_title": "改發布時間",
+      "channel": "發布頻道",
+      "title": "標題（選填）",
+      "body": "內文",
+      "role": "通知身分組（選填）",
+      "role_hint": "發布時會提及並通知這個身分組",
+      "time": "發布時間（選填）",
+      "time_hint": "格式 YYYY-MM-DD HH:mm（{{zone}}），留空立刻發布，最多 30 天後",
+      "time_required_hint": "格式 YYYY-MM-DD HH:mm（{{zone}}），最多 30 天後",
+      "accent": "顏色",
+      "show_author": "顯示發布者",
+      "show_author_on": "顯示「由 … 發布」",
+      "show_author_off": "不顯示發布者"
+    },
+    "accent": {
+      "info": "藍色",
+      "success": "綠色",
+      "warning": "黃色",
+      "error": "紅色",
+      "celebration": "紫色",
+      "neutral": "灰色"
+    },
+    "preview": {
+      "channel": "發布到 {{channel}}",
+      "no_channel": "尚未選擇頻道",
+      "role": "通知 {{role}}",
+      "no_role": "不通知身分組",
+      "at": "排程 {{time}}",
+      "now": "立刻發布",
+      "problems": "**目前無法發布：**"
+    },
+    "button": {
+      "publish_now": "立刻發布",
+      "schedule": "排程發布",
+      "edit": "修改內容",
+      "more": "更多選項",
+      "cancel": "取消",
+      "open": "前往公告",
+      "edit_stored": "編輯內容",
+      "reschedule": "改發布時間",
+      "cancel_schedule": "取消排程／刪除",
+      "delete": "刪除",
+      "confirm_delete": "確認刪除",
+      "confirm_cancel": "確認取消排程",
+      "back": "返回",
+      "previous": "上一頁",
+      "next": "下一頁"
+    },
+    "problem": {
+      "no_channel": "請選擇發布頻道。",
+      "body_empty": "內文不能空白。",
+      "body_too_long": "內文最多 3000 個字元。",
+      "title_too_long": "標題最多 100 個字元。",
+      "time_invalid": "發布時間格式不正確，請用 YYYY-MM-DD HH:mm（{{zone}}），例如 2026-12-05 20:00。",
+      "time_past": "發布時間已經過去，請改成未來的時間，或留空立刻發布。",
+      "time_too_far": "最多只能排程到 30 天後。",
+      "image_unsupported": "圖片只接受 PNG、JPEG、GIF 或 WebP。",
+      "image_too_large": "圖片太大，最大 {{megabytes}} MB。",
+      "image_failed": "無法下載圖片，請重新上傳後再試一次。"
+    },
+    "failure": {
+      "interrupted": "發布途中機器人重新啟動，無法確認是否已送出；請先到頻道確認，再決定是否重新發布。",
+      "feature_disabled": "伺服器設定在 {{channel}} 關閉了公告功能。",
+      "channel_unavailable": "找不到發布頻道，或它不是文字／公告頻道。",
+      "bot_permissions": "機器人在 {{channel}} 缺少權限：{{permissions}}。",
+      "publisher_unavailable": "發布者已不在伺服器中。",
+      "publisher_unauthorized": "發布者已沒有發布公告的權限。",
+      "publisher_permissions": "發布者在 {{channel}} 缺少權限：{{permissions}}。",
+      "role_unavailable": "找不到要通知的身分組（不能選 @everyone）。",
+      "role_not_mentionable_bot": "{{role}} 不允許被提及，機器人需要在 {{channel}} 擁有「提及 @everyone、@here 和所有身分組」權限才能通知它。",
+      "role_not_mentionable_publisher": "{{role}} 不允許被提及，你需要在 {{channel}} 擁有「提及 @everyone、@here 和所有身分組」權限才能通知它。",
+      "image_unavailable": "找不到公告圖片的檔案，請取消後重新建立公告。",
+      "send_failed": "Discord 拒絕送出公告，請稍後再試。"
+    },
+    "permission": {
+      "view": "檢視頻道",
+      "send": "傳送訊息",
+      "attach": "附加檔案",
+      "mention_everyone": "提及 @everyone、@here 和所有身分組"
+    },
+    "status": {
+      "scheduled": "已排程",
+      "publishing": "發布中",
+      "published": "已發布",
+      "failed": "發布失敗",
+      "missed": "已錯過",
+      "cancelled": "已取消",
+      "deleted": "已刪除"
+    },
+    "card": {
+      "channel": "頻道：{{channel}}",
+      "time": "時間：{{time}}（{{relative}}）",
+      "role": "通知：{{role}}",
+      "no_role": "通知：無",
+      "author": "撰寫者：{{user}}",
+      "failure": "原因：{{reason}}",
+      "missed": "機器人在預定時間後超過 24 小時才恢復，因此沒有發布；可以改時間或立刻發布。"
+    },
+    "notice": {
+      "published": "公告已發布。",
+      "scheduled": "公告已排程。",
+      "not_published": "公告沒有發布成功，原因如下。",
+      "edited": "公告已更新。",
+      "rescheduled": "發布時間已更新。",
+      "cancelled": "已取消排程。",
+      "deleted": "公告已刪除。",
+      "conflict": "這則公告剛被其他人修改過，請重新開啟後再編輯。",
+      "not_pending": "這則公告的狀態已經改變，無法執行這個操作。",
+      "gone": "找不到這則公告，可能已經過期清除。",
+      "discarded": "已捨棄這份草稿。"
+    },
+    "confirm": {
+      "delete": "確定要刪除這則已發布的公告嗎？頻道中的訊息會一併刪除。",
+      "cancel": "確定要取消這則公告嗎？取消後不會發布。"
+    },
+    "manage": {
+      "title": "## 公告管理",
+      "subtitle": "第 {{page}}/{{pages}} 頁，共 {{total}} 則・排程與未發布的公告，以及 30 天內發布的公告",
+      "empty": "目前沒有排程中或近期發布的公告。",
+      "pick": "選擇一則公告",
+      "line": "`{{index}}.` {{status}}・{{time}}・{{channel}}・{{title}}・{{author}}"
     }
   }
 }

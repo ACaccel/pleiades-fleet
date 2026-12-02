@@ -58,6 +58,7 @@ describe('modal barrel', () => {
     expect([...bot.modalHandlers.keys()].sort()).toEqual([
       'activity_create',
       'ai_settings',
+      'announce',
       'bug_report',
       'feed_panel',
       'gallery_page',
@@ -106,6 +107,7 @@ describe('select-menu barrel', () => {
     await registerSSMs(bot);
 
     expect([...bot.ssmHandlers.keys()].sort()).toEqual([
+      'announce',
       'bug_ticket_pick',
       'db_view',
       'delete_reply',

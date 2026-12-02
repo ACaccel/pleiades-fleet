@@ -31,7 +31,7 @@ guild's models in handlers, plugins and application) belongs in persistence
 repositories. `src/` cannot import `scripts/`; `tools/` owns operator workflows.
 
 The application layer holds code with more than one consumer: the activity,
-giveaway, moderation-vote and temporary-role services, whose jobs plugins rebuild
+announcement, giveaway, moderation-vote and temporary-role services, whose jobs plugins rebuild
 and commands create, and archive control with the panels that the archive worker and the
 `/archive` handlers both render. Code with a single consumer stays with it; the
 archive panel publisher, storage admission and owner recovery belong to the
@@ -106,6 +106,9 @@ Text that members author and the bot re-posts carries explicit `allowedMentions`
 - Giveaway results ping only the winners and the prize owner; the prize text cannot.
 - Activity announcements ping only their participants, and a roll call only the
   members it calls (at most 50).
+- An [`/announce`](announcements.md) post pings only its chosen role, through a
+  text display above the card; a role that is not mentionable needs Mention
+  Everyone from both the bot and the publisher, or the post is refused.
 
 `/bug_report` tickets live in the hub guild's database, not the reporter's, because
 one forum serves every guild a bot is in. The bug-report plugin relays admin
@@ -225,7 +228,8 @@ the switches, and delivery revalidates current preferences, destinations and rol
 CWA reports never mention anyone. Schema version 4 adds disabled earthquake defaults
 and removes the retired targeted-reply flag while preserving revision/history;
 version 5 adds the moderation-vote threshold mode with fixed-threshold defaults;
-version 6 adds thread votes and version 7 their ban length.
+version 6 adds thread votes, version 7 their ban length and version 8 the
+`announcements` switch with its publisher roles.
 Nijika's earthquake notifications and level-role sync retain deployment controls.
 
 Guild-governed `/ban_user` polls and
@@ -247,6 +251,23 @@ claiming process; recovery reopens `judging` polls claimed by an earlier
 process, so a poll a restart interrupted is judged again instead of keeping its
 lock. A failed thread-vote judgement closes as cancelled and says so on the
 card.
+
+Tomori and Nijika's [announcements](announcements.md) persist in each guild
+database's `announcements` collection through `AnnouncementRepo`, keyed by a random
+ID and isolated by bot ID. A record keeps the channel, author, content, role,
+accent, author-line choice, publish time and status (`scheduled`, `publishing`,
+`published`, `failed`, `missed`, `cancelled`, `deleted`), plus a revision that
+content edits compare. The `announcement` plugin reschedules scheduled posts on
+ready and after guild database recovery through the
+[application service](../src/application/announcement/service.ts), which the
+`/announce` handlers share. Publishing first switches `scheduled` to `publishing`
+with a conditional update recording the claiming process, so a timer, a recovery
+and a staff action publish once; recovery fails posts an earlier process claimed
+instead of posting them twice, publishes posts overdue by at most a day and marks
+older ones missed. An image's bytes are downloaded when staff confirm, stored in
+the record until it is published or cancelled, and uploaded with the message,
+because Discord attachment URLs expire. A `purge_at` TTL removes records 30 to 90
+days after they end. Drafts and edit forms are in-memory, owner-bound and one-use.
 
 [Repositories](../src/persistence/repositories/) form a per-guild bundle and can be
 replaced with test fakes. Operational failures return `Result<T, DatabaseError>`;

@@ -62,6 +62,7 @@
     "settings",
     "help",
     "activity",
+    "announce",
     "ban_user",
     "bug_report",
     "change_avatar",
