@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ChannelType, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { ChannelType, ComponentType, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import Thread from '../../../src/handlers/commands/thread';
 import { ok } from '../../../src/core/result';
 import type { ThreadModerationRepo } from '../../../src/persistence/repositories/thread-moderation.repo';
 import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
+import { ofType, texts, topLevel } from '../../helpers/v2-message';
 import {
   buildChatInputInteraction,
   newInteractionSink,
@@ -114,6 +115,23 @@ const build = (action = 'add', opts: BuildOptions = {}) => {
 const run = async (f: ReturnType<typeof build>): Promise<void> => {
   await new Thread().execute(f.interaction, f.bot);
 };
+
+/** The text displays of the last reply, a private V2 list panel that pings no one. */
+const listText = (f: ReturnType<typeof build>): string[] => {
+  const edit = f.sink.editReplies.at(-1) as Parameters<typeof topLevel>[0] &
+    Record<string, unknown>;
+  expect(edit).toMatchObject({
+    content: '',
+    flags: MessageFlags.IsComponentsV2,
+    allowedMentions: { parse: [] },
+  });
+  return texts(topLevel(edit));
+};
+const listButtons = (f: ReturnType<typeof build>): (string | undefined)[] =>
+  ofType(
+    topLevel(f.sink.editReplies.at(-1) as Parameters<typeof topLevel>[0]),
+    ComponentType.Button,
+  ).map((button) => (button as { custom_id?: string }).custom_id);
 
 const expectReply = (f: ReturnType<typeof build>, key: string): void => {
   expect(f.sink.editReplies.at(-1)).toEqual({
@@ -252,13 +270,19 @@ describe('/thread manager', () => {
       await run(f);
       expect(f.listManagers).toHaveBeenCalledWith(BOT, THREAD);
       expect(f.listGuildManagers).not.toHaveBeenCalled();
-      expect(f.sink.editReplies.at(-1)).toEqual({
-        content: [
-          `replies:thread_moderation.manager_list:${JSON.stringify({ count: 21, page, pages: 2 })}`,
-          ...users.slice((page - 1) * 20, page * 20).map((id) => `<@${id}> (\`${id}\`)`),
-        ].join('\n'),
-        allowedMentions: { parse: [] },
-      });
+      expect(listText(f)).toEqual([
+        `replies:thread_moderation.manager_list:${JSON.stringify({ count: 21, page, pages: 2 })}`,
+        users
+          .slice((page - 1) * 20, page * 20)
+          .map((id) => `<@${id}> (\`${id}\`)`)
+          .join('\n'),
+      ]);
+      // The `page` option picks the first page shown; the buttons page in place.
+      expect(listButtons(f)).toEqual([
+        `thread_managers|${THREAD}|1`,
+        `thread_managers|${THREAD}|0`,
+        `thread_managers|${THREAD}|2`,
+      ]);
       expect(f.fetchMember).not.toHaveBeenCalled();
       expect(f.managers.size).toBe(21);
       expect(f.setManager).not.toHaveBeenCalled();
@@ -284,17 +308,16 @@ describe('/thread manager', () => {
       expect(f.fetchMember).not.toHaveBeenCalled();
       expect(f.listManagers).not.toHaveBeenCalled();
       expect(f.setManager).not.toHaveBeenCalled();
-      expect(f.sink.editReplies).toEqual([
-        {
-          content: [
-            'replies:thread_moderation.manager_guild_list:{"count":3,"page":1,"pages":1}',
-            `<#${THREAD}> — <@${TARGET}> (\`${TARGET}\`)`,
-            `<#${THREAD}> — <@${DELEGATE}> (\`${DELEGATE}\`)`,
-            `<#100000000000000009> — <@${TARGET}> (\`${TARGET}\`)`,
-          ].join('\n'),
-          allowedMentions: { parse: [] },
-        },
+      expect(f.sink.editReplies).toHaveLength(1);
+      expect(listText(f)).toEqual([
+        'replies:thread_moderation.manager_guild_list:{"count":3,"page":1,"pages":1}',
+        [
+          `<#${THREAD}> — <@${TARGET}> (\`${TARGET}\`)`,
+          `<#${THREAD}> — <@${DELEGATE}> (\`${DELEGATE}\`)`,
+          `<#100000000000000009> — <@${TARGET}> (\`${TARGET}\`)`,
+        ].join('\n'),
       ]);
+      expect(listButtons(f)).toEqual([]);
     },
   );
 
@@ -306,20 +329,20 @@ describe('/thread manager', () => {
     }));
     f.listGuildManagers.mockResolvedValue(ok([...assignments].reverse()));
     await run(f);
-    const content = [
+    expect(listText(f)).toEqual([
       `replies:thread_moderation.manager_guild_list:${JSON.stringify({ count: 21, page, pages: 2 })}`,
-      ...assignments
+      assignments
         .slice((page - 1) * 20, page * 20)
-        .map(({ threadId, userId }) => `<#${threadId}> — <@${userId}> (\`${userId}\`)`),
-    ].join('\n');
-    expect(f.sink.editReplies.at(-1)).toEqual({ content, allowedMentions: { parse: [] } });
-    expect(content.length).toBeLessThanOrEqual(2000);
+        .map(({ threadId, userId }) => `<#${threadId}> — <@${userId}> (\`${userId}\`)`)
+        .join('\n'),
+    ]);
+    expect(listButtons(f)[0]).toBe(`thread_managers|all|${Math.max(1, page - 1)}`);
   });
 
   it('explains when the server has no configured managers', async () => {
     const f = build('list', { omitThread: true });
     await run(f);
-    expectReply(f, 'manager_guild_empty');
+    expect(listText(f)).toEqual(['replies:thread_moderation.manager_guild_empty']);
   });
 
   it.each([0, 2, 1.5])('rejects invalid server-wide page %s', async (page) => {
@@ -358,7 +381,7 @@ describe('/thread manager', () => {
   it('explains an empty manager list', async () => {
     const f = build('list');
     await run(f);
-    expectReply(f, 'manager_empty');
+    expect(listText(f)).toEqual(['replies:thread_moderation.manager_empty']);
   });
 
   it.each([0, 2, 1.5])('rejects invalid manager page %s', async (page) => {

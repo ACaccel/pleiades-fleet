@@ -188,8 +188,11 @@ These commands are admin-only; owners and delegates cannot delegate further.
 Removal works after the user leaves and rejects their outstanding requests, so
 old review buttons cannot restore revoked rights. Original owner/admin authority
 is unaffected. Grants clear existing thread bans, and delegates cannot be banned
-until their delegated management is revoked. The manager list is private, with
-20 assignments per page, scoped to this bot and server. The server-wide list
+until their delegated management is revoked. The manager list is a private
+Components V2 panel with 20 assignments per page, scoped to this bot and server.
+Its ◀ / ▶ buttons page the same message in place and re-read the assignments;
+each press rechecks the `admin` list and that the presser opened the panel. The
+optional `page` option only chooses the first page shown. The server-wide list
 shows each configured thread/user pair, sorted by thread ID then user ID, and
 excludes threads with no delegated managers. A user managing multiple threads
 appears once per thread. Specifying `thread` lists only that thread's managers.
