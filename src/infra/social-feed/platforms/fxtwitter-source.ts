@@ -24,7 +24,7 @@
 import axios from 'axios';
 import { z } from 'zod';
 
-import { isRetryableError, retryFetch } from '../../../core/retry';
+import { isRetryableError, retryWithBackoff } from '../../../core/retry';
 import { ok, err, type Result } from '../../../core/result';
 import { invalidResponseError, translateFeedError } from './error-translator';
 import { DEFAULT_X_API_BASE_URL, X_PLATFORM_DISPLAY_NAME, type XTimelineSource } from './x-types';
@@ -49,11 +49,9 @@ const MAX_CONTENT_LENGTH_BYTES = 4 * 1024 * 1024;
 const MAX_REDIRECTS = 2;
 
 /**
- * Attempts per read, including the first.
- *
- * Deliberately smaller than the shared default (5): this runs inside a
- * poll loop that comes back in minutes, so a failure is cheap to defer
- * and a long retry chain only delays the remaining accounts.
+ * Attempts per read, including the first. Kept small: this runs inside a
+ * poll loop that comes back in minutes, so a failure is cheap to defer and
+ * a long retry chain only delays the remaining accounts.
  */
 const RETRY_MAX_ATTEMPTS = 3;
 
@@ -182,10 +180,10 @@ export class FxTwitterTimelineSource implements XTimelineSource {
     const url = `${this.apiBaseUrl}/2/profile/${encodeURIComponent(account)}/statuses`;
     try {
       // A transient blip (502, dropped socket) is worth one more try
-      // rather than leaving the account unread until the next pass;
-      // `retryFetch` reruns only on retryable shapes, so a 404 or 400
+      // rather than leaving the account unread until the next pass; the
+      // predicate reruns only on retryable shapes, so a 404 or 400
       // still fails immediately. Each attempt gets a fresh deadline.
-      const res = await retryFetch(
+      const res = await retryWithBackoff(
         async () =>
           axios.get(url, {
             timeout: this.options.timeoutMs,
@@ -206,9 +204,10 @@ export class FxTwitterTimelineSource implements XTimelineSource {
               status === 200 || status === HTTP_NO_CONTENT,
           }),
         {
-          maxAttempts: RETRY_MAX_ATTEMPTS,
+          attempts: RETRY_MAX_ATTEMPTS,
           initialDelayMs: RETRY_INITIAL_DELAY_MS,
-          shouldRetry: isRetryableUpstreamFailure,
+          isRetryable: isRetryableUpstreamFailure,
+          jitter: true,
         },
       );
       if (res.status === HTTP_NO_CONTENT) return ok([]);

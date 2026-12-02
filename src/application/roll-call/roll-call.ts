@@ -37,7 +37,8 @@ import {
 } from '../../infra/discord/v2';
 import { bindTranslator, withGuildContext, type BoundTranslate } from '../../core/i18n';
 import { logError } from '../../core/logger';
-import { JobManager, retryWithBackoff } from '@core/scheduling';
+import { retryWithBackoff } from '@core/retry';
+import { JobManager } from '@core/scheduling';
 import type { RollCallDoc } from '../../persistence/schemas/roll-call.schema';
 import type { GuildLookup } from '../guild-lookup';
 import { recordAttendance, type ActivityDeps } from '../activity/activity';

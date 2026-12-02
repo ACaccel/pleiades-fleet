@@ -21,7 +21,8 @@ import { v2Edit, v2Message } from '../../infra/discord/v2';
 import type { GiveawayDoc } from '../../persistence/schemas/giveaway.schema';
 import { renderGiveaway, type GiveawayCardState } from './giveaway-view';
 
-import { JobManager, retryWithBackoff, type CardRefresher } from '@core/scheduling';
+import { retryWithBackoff } from '@core/retry';
+import { JobManager, type CardRefresher } from '@core/scheduling';
 import { opsRecoveryFailedMessage } from '../ops/status-notice';
 
 export interface GiveawayDeps {
@@ -417,7 +418,7 @@ export const runGiveawayDraw = async (
 
 const REBOOT_MAX_ATTEMPTS = 3;
 const rebootRetry = <T>(op: () => Promise<T>): Promise<T> =>
-  retryWithBackoff(op, REBOOT_MAX_ATTEMPTS);
+  retryWithBackoff(op, { attempts: REBOOT_MAX_ATTEMPTS });
 
 export const rebootGiveawayJobs = async (
   deps: GiveawayDeps,

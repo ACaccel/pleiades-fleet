@@ -1,1 +1,1 @@
-export { retryFetch, isRetryableError } from './retry';
+export { retryWithBackoff, isRetryableError } from './retry';

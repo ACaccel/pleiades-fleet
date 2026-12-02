@@ -21,7 +21,8 @@ import type { Job } from 'node-schedule';
 import type { GuildLookup } from '../guild-lookup';
 import { bindTranslator, withGuildContext, type Translator } from '../../core/i18n';
 import { logError, type Logger } from '../../core/logger';
-import { JobManager, retryWithBackoff } from '@core/scheduling';
+import { retryWithBackoff } from '@core/retry';
+import { JobManager } from '@core/scheduling';
 import type { Clock } from '../../core/time';
 import type { TempRoleDoc } from '../../persistence/schemas/temp-role.schema';
 import { opsRecoveryFailedMessage } from '../ops/status-notice';
@@ -374,7 +375,7 @@ export const cancelTempRole = async (
 
 const REBOOT_MAX_ATTEMPTS = 3;
 const rebootRetry = <T>(op: () => Promise<T>): Promise<T> =>
-  retryWithBackoff(op, REBOOT_MAX_ATTEMPTS);
+  retryWithBackoff(op, { attempts: REBOOT_MAX_ATTEMPTS });
 
 /**
  * Rebuild every guild's expiry jobs on boot: re-schedule still-pending
