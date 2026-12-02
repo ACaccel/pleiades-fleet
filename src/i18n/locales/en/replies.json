@@ -244,7 +244,9 @@
     "failed": "Change failed. (error code: {{traceId}})",
     "changed": "{{oldName}} is gone; now is the time for {{newName}} to reclaim the throne.",
     "avatar_missing": "This persona's avatar file is missing; ask an admin to add it under data/avatars/.",
-    "rate_limited": "Discord is limiting how often the avatar can change; try again in a few minutes."
+    "rate_limited": "Discord is limiting how often the avatar can change; try again in a few minutes.",
+    "manager_only": "Only bot admins and members with Manage Server can change the bot's persona.",
+    "cooldown": "The avatar was changed recently, and it applies to every server; try again {{at}}."
   },
   "delete_reply": {
     "failed": "Could not delete the auto-reply pair. (error code: {{traceId}})",
@@ -286,7 +288,7 @@
       "archive": "Bot admins only, in the debug channel: manage full and periodic backups.",
       "ban_user": "Tomori and Nijika use this server’s vote settings: a fixed threshold, or a dynamic one from the share of distinct members who posted in this channel during the last 24 hours (at least 2 votes). Only current eligible human voters count, and the vote survives bot restarts; one ending more than 5 minutes before the bot came back is cancelled. Punishments last 1–5 minutes: a Discord timeout when the bot may apply one, otherwise the bot deletes the member’s messages in this server; either way the bot ignores their commands until it ends. Bots and bot admins cannot be voted on. Other personalities retain their existing defaults.",
       "bug_report": "Each report opens a ticket in the bot admins' forum; their replies reach you by DM, and replying to that DM adds details. At most three open reports each, and one new report per ten minutes.",
-      "change_avatar": "Switch the bot's avatar, nickname and colour; Discord limits how often the avatar can change.",
+      "change_avatar": "Switch the bot's avatar, nickname and colour; Discord limits how often the avatar can change. Bot admins and members with Manage Server only; the avatar applies to every server, so changes are spaced ten minutes apart.",
       "feed": "Configure public social, forum and video subscriptions in a private platform-specific editor.",
       "gay": "Just for fun.",
       "give_score": "Just for fun: a random score from 0 to 10.",

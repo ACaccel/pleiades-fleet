@@ -174,7 +174,7 @@ toggle button beside it.
 | Grouped roots     | `/activity`, `/ai`, `/announce`, `/feed`, `/giveaway`, `/reply`, `/role`, `/thread`, `/traffic`, `/archive`, `/settings` |
 | Activity reports  | `/traffic overview`, `channel`, `me`, `user`, `apps`, `emoji`, `sticker`                                                 |
 | Server and roles  | `/role`, `/level_detail`, `/roll_call`, `/ban_user`                                                                      |
-| Bot persona       | `/talk`, `/change_avatar`                                                                                                |
+| Bot persona       | `/talk`, `/change_avatar` (Manage Server)                                                                                |
 | Utilities and fun | `/help`, `/bug_report`, `/random_restaurant`, `/give_score`, `/gay`                                                      |
 | Administration    | `/db stats`, `schema`, `list`, `get` (nijika only)                                                                       |
 | Context menus     | Get avatar (from a member or a message author), get sticker, score a message, delete a bot message                       |

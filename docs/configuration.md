@@ -192,6 +192,9 @@ expire as Discord's do.
 names from [`identity.json`](../src/handlers/commands/change_avatar/identity.json).
 `data/` is shared across releases and kept out of version control, so artwork is
 never published with the source; a missing file is reported and nothing changes.
+The command is limited to bot admins and members with Manage Server, and the
+account avatar changes at most once every ten minutes per bot, because Discord
+limits it and it applies to every server.
 
 ### Roles and posting
 
