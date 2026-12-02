@@ -28,6 +28,7 @@ import type { Attachment } from 'discord.js';
 import fs from 'fs';
 import path from 'path';
 
+import { PRIVATE_DIR_MODE } from '../../core/config/file-modes';
 import { readDataDirectory } from '../../core/config/paths';
 import type { Logger } from '../../core/logger';
 
@@ -267,7 +268,10 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
     const { attachmentId, name } = parseEntry(entry);
     const { size } = await fs.promises.stat(source);
     const destination = archiveFilePath(guildId, messageId, name, archiveRoot);
-    await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+    await fs.promises.mkdir(path.dirname(destination), {
+      recursive: true,
+      mode: PRIVATE_DIR_MODE,
+    });
     const published = await publishFile(source, destination);
     // The archive layout makes this hold by construction; checked anyway
     // because the result is what callers are allowed to read back.

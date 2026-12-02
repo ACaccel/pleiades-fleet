@@ -14,6 +14,12 @@ export interface ReplyRepo {
 
   findByInput(input: string): Promise<Result<readonly ReplyDoc[], DatabaseError>>;
 
+  /** Number of pairs in the guild, for the per-guild cap. */
+  countAll(): Promise<Result<number, DatabaseError>>;
+
+  /** Number of pairs added by `createdBy`, for the per-member cap. */
+  countByCreator(createdBy: string): Promise<Result<number, DatabaseError>>;
+
   /** Every pair in the guild, for the keyword overview. */
   listAll(): Promise<Result<readonly ReplyDoc[], DatabaseError>>;
 
@@ -48,6 +54,27 @@ export class MongoReplyRepo implements ReplyRepo {
     } catch (rawErr: unknown) {
       return err(
         databaseErrorFrom(rawErr, { operation: 'MongoReplyRepo.findByInput', input: { input } }),
+      );
+    }
+  }
+
+  public async countAll(): Promise<Result<number, DatabaseError>> {
+    try {
+      return ok(await this.conn.models.Reply.countDocuments({}).exec());
+    } catch (rawErr: unknown) {
+      return err(databaseErrorFrom(rawErr, { operation: 'MongoReplyRepo.countAll' }));
+    }
+  }
+
+  public async countByCreator(createdBy: string): Promise<Result<number, DatabaseError>> {
+    try {
+      return ok(await this.conn.models.Reply.countDocuments({ created_by: createdBy }).exec());
+    } catch (rawErr: unknown) {
+      return err(
+        databaseErrorFrom(rawErr, {
+          operation: 'MongoReplyRepo.countByCreator',
+          input: { createdBy },
+        }),
       );
     }
   }

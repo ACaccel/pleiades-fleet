@@ -30,6 +30,10 @@
  *     servers, and a few such probes stall every other lookup in the process.
  *     Probes resolve through a c-ares resolver with its own timeout instead
  *     (see {@link createBoundedLookup}).
+ *   - Every resolved address of every hop, the initial request included, is
+ *     screened by the same unsafe-address filter before a socket connects, so
+ *     a hostname that resolves to a private address (DNS rebinding, or a
+ *     redirect to such a name) is refused (see {@link createPublicAddressLookup}).
  */
 import { promises as dnsPromises, type LookupAddress, type LookupOptions } from 'node:dns';
 import http from 'node:http';
@@ -93,6 +97,8 @@ interface OgClientOptions {
   readonly cacheMaxEntries?: number;
   /** Injectable clock for deterministic cache-expiry tests. Default `Date.now`. */
   readonly now?: () => number;
+  /** Injectable DNS resolver for tests. Default: a c-ares resolver with bounded timeouts. */
+  readonly resolver?: AddressResolver;
 }
 
 const DEFAULT_MAX_CONTENT_LENGTH = 512 * 1024;
@@ -229,9 +235,9 @@ const isUnsafeIpv6 = (addr: string): boolean => {
  * numeric IPv4 encodings. Public hostnames and public IPs pass. Exported for
  * unit testing.
  *
- * Note: a public hostname that *resolves* to a private IP (DNS rebinding) is
- * not caught here — full protection needs resolution-time checking; this is
- * the sole accepted residual and matches comparable OG-fetch tooling.
+ * Note: this screens the literal host only. A public hostname that
+ * *resolves* to a private IP (DNS rebinding) is refused at connect time by
+ * {@link createPublicAddressLookup}, which every agent in this module uses.
  */
 export const isUnsafeRedirectHost = (hostname: string): boolean => {
   const host = hostname
@@ -516,6 +522,25 @@ export const createBoundedLookup =
     });
   };
 
+/**
+ * {@link createBoundedLookup} that refuses a name when any resolved address of
+ * a family is private, loopback, link-local, unique-local or otherwise
+ * internal. The check runs on the addresses the socket will actually use, so
+ * it covers the initial host and every redirect hop, including a public name
+ * that resolves to an internal address. Exported for the video and gallery
+ * clients, which share the policy.
+ */
+export const createPublicAddressLookup = (resolver: AddressResolver): LookupFunction => {
+  const check = (addresses: string[]): string[] => {
+    if (addresses.some(isUnsafeRedirectHost)) throw new Error('Unsafe address');
+    return addresses;
+  };
+  return createBoundedLookup({
+    resolve4: async (hostname) => check(await resolver.resolve4(hostname)),
+    resolve6: async (hostname) => check(await resolver.resolve6(hostname)),
+  });
+};
+
 interface CacheEntry {
   readonly value: OpenGraphMeta;
   readonly expiresAt: number;
@@ -539,8 +564,8 @@ export class OgClient {
     this.cacheTtlMs = options.cacheTtlMs ?? 0;
     this.cacheMaxEntries = options.cacheMaxEntries ?? DEFAULT_CACHE_MAX_ENTRIES;
     this.now = options.now ?? Date.now;
-    const lookup = createBoundedLookup(
-      new dnsPromises.Resolver({ timeout: DNS_TIMEOUT_MS, tries: DNS_TRIES }),
+    const lookup = createPublicAddressLookup(
+      options.resolver ?? new dnsPromises.Resolver({ timeout: DNS_TIMEOUT_MS, tries: DNS_TRIES }),
     );
     this.httpAgent = new http.Agent({ keepAlive: true, lookup });
     this.httpsAgent = new https.Agent({ keepAlive: true, lookup });

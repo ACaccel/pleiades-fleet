@@ -1,6 +1,8 @@
 /** Configuration schema and defaults for random DB-backed `[*]` replies. */
 import { z } from 'zod';
 
+import { replyLimitsShape } from '../../core/config/reply-limits';
+
 const ConfigSchema = z
   .object({
     /** Chance that any eligible message triggers the DB-backed `[*]` lookup. */
@@ -9,6 +11,8 @@ const ConfigSchema = z
       .min(0, 'globalLuckyProbability must be between 0 and 1')
       .max(1, 'globalLuckyProbability must be between 0 and 1')
       .default(0.005),
+    /** `/reply add` caps; read by the command, validated here with the block. */
+    ...replyLimitsShape,
   })
   .strict();
 

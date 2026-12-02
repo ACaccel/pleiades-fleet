@@ -105,6 +105,6 @@ describe('bounded preview video download', () => {
     const error = await new Promise<Error | null>((resolve) => {
       lookup('cdn.example.com', { family: 0, all: true }, (failure) => resolve(failure));
     });
-    expect(error?.message).toBe('Unsafe video address');
+    expect(error?.message).toBe('Unsafe address');
   });
 });

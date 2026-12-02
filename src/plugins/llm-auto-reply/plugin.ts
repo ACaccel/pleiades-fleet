@@ -5,7 +5,8 @@
  *
  * Flow per message: cheap guards -> per-channel reply cooldown + in-flight
  * guard (automatic replies only) -> probability gate (rolled BEFORE any
- * network/fetch, unless the message @-mentions the bot) ->
+ * network/fetch, unless the message @-mentions the bot) -> per-user cooldown
+ * (@-mention only) and the plugin-wide concurrency cap (both kinds) ->
  * {@link runLlmAutoReply}, which fetches the recent burst, builds a
  * transcript, calls the LLM, and posts one reply. The channel is marked
  * in-flight before the first await (so a concurrent automatic message in
@@ -24,6 +25,7 @@ import type { Plugin } from '../../core/plugin';
 import { SelfHostedLlmClient } from '../../infra/llm';
 import { parseLlmAutoReplyConfig } from './config';
 import { ReplyCooldown } from './internal/cooldown';
+import { ConcurrencyGate } from './internal/concurrency';
 import { InFlightChannels } from './internal/in-flight';
 import { runLlmAutoReply } from './internal/orchestrator';
 import { mentionsBot } from './internal/trigger';
@@ -65,6 +67,11 @@ export const createLlmAutoReplyPlugin = (
   // overlapping forced attempt does not clear the guard early. Marked before
   // the await, released in `finally`.
   const inFlight = new InFlightChannels();
+  // An @-mention skips the channel cooldown, so it is rate-limited per user
+  // instead, and every attempt counts against one plugin-wide cap. Together
+  // they bound how hard members can drive the self-hosted endpoint.
+  const forcedCooldown = new ReplyCooldown(config.forcedCooldownSeconds * 1000);
+  const gate = new ConcurrencyGate(config.maxConcurrent);
 
   return {
     id: PLUGIN_ID,
@@ -82,14 +89,22 @@ export const createLlmAutoReplyPlugin = (
         // The triggering message's creation time is the cooldown reference.
         const now = message.createdTimestamp;
         const forced = mentionsBot(message, clientId);
-        // An @-mention fires deterministically: it skips the cooldown, the
-        // in-flight guard, and (downstream) the windowSeconds burst check. An
-        // automatic reply must respect the per-channel cooldown, yield to an
-        // in-flight reply for the channel, and pass the probability roll. The
-        // messageCount requirement applies to both.
+        // An @-mention fires deterministically: it skips the channel
+        // cooldown, the in-flight guard, and (downstream) the windowSeconds
+        // burst check, but is rate-limited per user. An automatic reply must
+        // respect the per-channel cooldown, yield to an in-flight reply for
+        // the channel, and pass the probability roll. The messageCount
+        // requirement and the concurrency cap apply to both.
+        const userId = message.author.id;
         if (!forced && !cooldown.isReady(channelId, now)) return;
         if (!forced && inFlight.isActive(channelId)) return;
         if (!forced && random() >= config.probability) return;
+        if (forced && !forcedCooldown.isReady(userId, now)) return;
+        if (!gate.tryAcquire()) return;
+        // Charge the user when the attempt starts, not when a reply is sent:
+        // a failing or no-op attempt still costs a fetch and possibly an LLM
+        // call, so it must not be free to repeat.
+        if (forced) forcedCooldown.record(userId, now);
 
         // Mark the channel busy BEFORE the first await so a concurrent
         // automatic message observes it and bails; release it in `finally`.
@@ -110,6 +125,7 @@ export const createLlmAutoReplyPlugin = (
           logError(ctx.logger, message.guildId, err);
         } finally {
           inFlight.end(channelId);
+          gate.release();
         }
       },
     },

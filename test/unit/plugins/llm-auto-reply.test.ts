@@ -24,6 +24,8 @@ import {
 } from '../../../src/plugins/llm-auto-reply/internal/orchestrator';
 import { mentionsBot, stripBotMention } from '../../../src/plugins/llm-auto-reply/internal/trigger';
 import { ReplyCooldown } from '../../../src/plugins/llm-auto-reply/internal/cooldown';
+import { parseLlmAutoReplyConfig } from '../../../src/plugins/llm-auto-reply/config';
+import { ConcurrencyGate } from '../../../src/plugins/llm-auto-reply/internal/concurrency';
 import { InFlightChannels } from '../../../src/plugins/llm-auto-reply/internal/in-flight';
 import {
   clampReply,
@@ -89,6 +91,7 @@ const makeTriggerMessage = (
   channel: unknown,
   overrides: Partial<{
     authorBot: boolean;
+    authorId: string;
     guildId: string | null;
     channelId: string;
     content: string;
@@ -98,7 +101,11 @@ const makeTriggerMessage = (
   }> = {},
 ) =>
   buildMessage({
-    author: { bot: overrides.authorBot ?? false, displayName: 'Trigger' },
+    author: {
+      bot: overrides.authorBot ?? false,
+      displayName: 'Trigger',
+      id: overrides.authorId ?? 'u-trigger',
+    },
     content: overrides.content ?? '',
     guildId: overrides.guildId === undefined ? 'g-1' : overrides.guildId,
     channelId: overrides.channelId ?? 'c-1',
@@ -221,6 +228,59 @@ describe('ReplyCooldown', () => {
     // from it, not from the regressed 5_000.
     expect(cd.isReady('c-1', 10_000 + 59_000)).toBe(false);
     expect(cd.isReady('c-1', 10_000 + 60_000)).toBe(true);
+  });
+});
+
+describe('ReplyCooldown pruning', () => {
+  it('drops expired keys once the map grows large without affecting live ones', () => {
+    const cd = new ReplyCooldown(1000);
+    for (let i = 0; i < 1100; i++) cd.record(`u-${i}`, 0);
+    cd.record('live', 5000); // triggers a sweep: every u-* is long expired
+    expect(cd.isReady('live', 5500)).toBe(false);
+    expect(cd.isReady('u-3', 5500)).toBe(true);
+  });
+
+  it('records nothing when disabled', () => {
+    const cd = new ReplyCooldown(0);
+    cd.record('c-1', 1000);
+    expect(cd.isReady('c-1', 1000)).toBe(true);
+  });
+});
+
+describe('parseLlmAutoReplyConfig flood limits', () => {
+  it('defaults to a 10s per-user @-mention cooldown and two concurrent attempts', () => {
+    const config = parseLlmAutoReplyConfig({});
+    expect(config.forcedCooldownSeconds).toBe(10);
+    expect(config.maxConcurrent).toBe(2);
+  });
+
+  it.each([{ forcedCooldownSeconds: -1 }, { maxConcurrent: 0 }, { maxConcurrent: 1.5 }])(
+    'rejects %j',
+    (raw) => {
+      expect(() => parseLlmAutoReplyConfig(raw)).toThrow();
+    },
+  );
+
+  it('allows 0 to disable the per-user cooldown', () => {
+    expect(parseLlmAutoReplyConfig({ forcedCooldownSeconds: 0 }).forcedCooldownSeconds).toBe(0);
+  });
+});
+
+describe('ConcurrencyGate', () => {
+  it('hands out at most `limit` slots and frees one on release', () => {
+    const gate = new ConcurrencyGate(2);
+    expect(gate.tryAcquire()).toBe(true);
+    expect(gate.tryAcquire()).toBe(true);
+    expect(gate.tryAcquire()).toBe(false);
+    gate.release();
+    expect(gate.tryAcquire()).toBe(true);
+  });
+
+  it('ignores a release with no slot held', () => {
+    const gate = new ConcurrencyGate(1);
+    gate.release();
+    expect(gate.tryAcquire()).toBe(true);
+    expect(gate.tryAcquire()).toBe(false);
   });
 });
 
@@ -451,7 +511,11 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
 
       await dispatch(plugin, makeTriggerMessage(channel, { mention: true }));
       config.endpoint = 'https://second.invalid/chat';
-      await dispatch(plugin, makeTriggerMessage(channel, { mention: true }));
+      // Past the default per-user @-mention cooldown.
+      await dispatch(
+        plugin,
+        makeTriggerMessage(channel, { mention: true, createdTimestamp: 60_000 }),
+      );
 
       const restarted = createLlmAutoReplyPlugin(config, { clientId: BOT_ID });
       await dispatch(restarted, makeTriggerMessage(channel, { mention: true }));
@@ -686,6 +750,140 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
     expect(b.fetch).not.toHaveBeenCalled();
     const totalSends = a.send.mock.calls.length + b.send.mock.calls.length;
     expect(totalSends).toBe(1);
+  });
+
+  it('rate-limits repeated @-mentions from one user but not other users', async () => {
+    const reply = vi.fn().mockResolvedValue(ok('r'));
+    const plugin = createLlmAutoReplyPlugin(
+      { enabled: true, forcedCooldownSeconds: 10 },
+      { clientId: BOT_ID, random: () => 0, client: { reply } },
+    );
+    const mention = (authorId: string, createdTimestamp: number) => {
+      const c = makeChannel(burst());
+      return {
+        c,
+        message: makeTriggerMessage(c.channel, { mention: true, authorId, createdTimestamp }),
+      };
+    };
+
+    const first = mention('alice', 0);
+    await dispatch(plugin, first.message);
+    expect(first.c.send).toHaveBeenCalledTimes(1);
+
+    // Same user inside the window: dropped before any fetch.
+    const spam = mention('alice', 5_000);
+    await dispatch(plugin, spam.message);
+    expect(spam.c.fetch).not.toHaveBeenCalled();
+    expect(spam.c.send).not.toHaveBeenCalled();
+
+    // A different user is unaffected.
+    const other = mention('bob', 5_000);
+    await dispatch(plugin, other.message);
+    expect(other.c.send).toHaveBeenCalledTimes(1);
+
+    // Once the cooldown elapses the first user can ask again.
+    const later = mention('alice', 10_000);
+    await dispatch(plugin, later.message);
+    expect(later.c.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('charges the per-user cooldown even when the attempt sends nothing', async () => {
+    const reply = vi.fn().mockResolvedValue(
+      err(
+        new ExternalServiceError({
+          code: 'EXTERNAL_SERVICE_FAILURE',
+          messageKey: 'errors:llm.unknown',
+          context: { operation: 'test' },
+        }),
+      ),
+    );
+    const plugin = createLlmAutoReplyPlugin(
+      { enabled: true, forcedCooldownSeconds: 10 },
+      { clientId: BOT_ID, random: () => 0, client: { reply } },
+    );
+    const a = makeChannel(burst());
+    const b = makeChannel(burst());
+    await dispatch(plugin, makeTriggerMessage(a.channel, { mention: true, createdTimestamp: 0 }));
+    await dispatch(
+      plugin,
+      makeTriggerMessage(b.channel, { mention: true, createdTimestamp: 1_000 }),
+    );
+    expect(reply).toHaveBeenCalledTimes(1);
+    expect(b.fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not rate-limit @-mentions when forcedCooldownSeconds is 0', async () => {
+    const reply = vi.fn().mockResolvedValue(ok('r'));
+    const plugin = createLlmAutoReplyPlugin(
+      { enabled: true, forcedCooldownSeconds: 0 },
+      { clientId: BOT_ID, random: () => 0, client: { reply } },
+    );
+    for (const t of [0, 1, 2]) {
+      const c = makeChannel(burst());
+      await dispatch(plugin, makeTriggerMessage(c.channel, { mention: true, createdTimestamp: t }));
+      expect(c.send).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('caps concurrent attempts plugin-wide and frees the slot when one finishes', async () => {
+    const resolvers: Array<(v: unknown) => void> = [];
+    const reply = vi.fn().mockImplementation(
+      () =>
+        new Promise<unknown>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
+    const plugin = createLlmAutoReplyPlugin(
+      { enabled: true, maxConcurrent: 2, forcedCooldownSeconds: 0 },
+      { clientId: BOT_ID, random: () => 0, client: { reply } },
+    );
+    const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+    const attempt = (authorId: string, channelId: string) => {
+      const c = makeChannel(burst());
+      const p = dispatch(
+        plugin,
+        makeTriggerMessage(c.channel, { mention: true, authorId, channelId }),
+      );
+      return { c, p };
+    };
+
+    const one = attempt('u1', 'c-1');
+    const two = attempt('u2', 'c-2');
+    await flush();
+    expect(reply).toHaveBeenCalledTimes(2);
+
+    // Third attempt, any user or channel, is dropped while both slots are busy.
+    const three = attempt('u3', 'c-3');
+    await three.p;
+    expect(three.c.fetch).not.toHaveBeenCalled();
+
+    resolvers[0]!(ok('r1'));
+    await one.p;
+
+    // A slot is free again.
+    const four = attempt('u4', 'c-4');
+    await flush();
+    expect(reply).toHaveBeenCalledTimes(3);
+    resolvers[1]!(ok('r2'));
+    resolvers[2]!(ok('r4'));
+    await Promise.all([two.p, four.p]);
+  });
+
+  it('releases the concurrency slot when an attempt throws', async () => {
+    const plugin = createLlmAutoReplyPlugin(
+      { enabled: true, maxConcurrent: 1, forcedCooldownSeconds: 0 },
+      { clientId: BOT_ID, random: () => 0, client: { reply: vi.fn().mockResolvedValue(ok('r')) } },
+    );
+    const bad = makeChannel(burst());
+    bad.send.mockRejectedValueOnce(new Error('send failed'));
+    await dispatch(plugin, makeTriggerMessage(bad.channel, { mention: true, createdTimestamp: 0 }));
+
+    const good = makeChannel(burst());
+    await dispatch(
+      plugin,
+      makeTriggerMessage(good.channel, { mention: true, createdTimestamp: 1 }),
+    );
+    expect(good.send).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the in-flight guard until the last overlapping attempt finishes (mention overlap)', async () => {

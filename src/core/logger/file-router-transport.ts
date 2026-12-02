@@ -29,6 +29,7 @@ import { Writable } from 'node:stream';
 
 import type { StreamEntry } from 'pino';
 
+import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from '../config/file-modes';
 import { startLogRetention, type LogRetention } from './log-retention';
 
 interface FileRouterOptions {
@@ -115,8 +116,12 @@ const reportRetentionFailure = (path: string, err: unknown, failures: number): v
 };
 
 const openStream = (filePath: string, onError: (err: Error) => void): WriteStream => {
-  mkdirSync(dirname(filePath), { recursive: true });
-  const stream = createWriteStream(filePath, { flags: 'a', encoding: 'utf8' });
+  mkdirSync(dirname(filePath), { recursive: true, mode: PRIVATE_DIR_MODE });
+  const stream = createWriteStream(filePath, {
+    flags: 'a',
+    encoding: 'utf8',
+    mode: PRIVATE_FILE_MODE,
+  });
   stream.on('error', onError);
   return stream;
 };
@@ -415,8 +420,12 @@ export const createFixedPathFileStream = (filePath: string): Writable => {
       'file-router-transport: filePath option is required and must be a non-empty string',
     );
   }
-  mkdirSync(dirname(filePath), { recursive: true });
-  const stream = createWriteStream(filePath, { flags: 'a', encoding: 'utf8' });
+  mkdirSync(dirname(filePath), { recursive: true, mode: PRIVATE_DIR_MODE });
+  const stream = createWriteStream(filePath, {
+    flags: 'a',
+    encoding: 'utf8',
+    mode: PRIVATE_FILE_MODE,
+  });
   // Same degrade policy as the routed sink: report a disk failure on
   // stderr instead of letting the unhandled `'error'` event escalate to
   // a fatal `uncaughtException`.

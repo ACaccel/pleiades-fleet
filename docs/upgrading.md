@@ -22,6 +22,10 @@ v1.2.0 and earlier are in the Git history of this file.
 - **Re-register** every bot after deploying (`npm run register`): commands were added,
   removed and changed (`/change_avatar` now defaults to Manage Server, and
   `/role sync` is hidden on bots without valid `level_roles`).
+- **Flood limits** (optional, with defaults): Gopher `llm_auto_reply` gains
+  `forcedCooldownSeconds` (10) and `maxConcurrent` (2); Nijika and Tomori `auto_reply`
+  gain `maxRepliesPerMember` (50) and `maxRepliesPerGuild` (1000) for `/reply add`.
+  Entries already over a cap stay; only new additions are refused.
 
 ## Server settings schema
 
@@ -52,6 +56,11 @@ taken before the upgrade.
   bot admins; requests pending at the upgrade stay with the bot admins.
 - **Giveaways** use an entry button; running giveaways also count their 🎉 reactions.
 - **`/change_avatar`** is limited to bot admins and Manage Server, once per ten minutes.
+- **Owner-only files.** Data and log files are created `0700`/`0600`. Once after
+  deploying, run `chmod -R go-rwx` on `PLEIADES_DATA_DIR` and `LOG_DIR` as the service
+  user; a log reader running as another user needs the service group.
+- **Link previews** check resolved addresses on every fetch hop; a host resolving to a
+  private address now fails.
 
 ## Runtime
 
