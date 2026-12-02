@@ -8,7 +8,7 @@
  * `toggle_role|<roleId>` is the contract the `toggle_role` button
  * handler parses, so a change on either side silently breaks the panel.
  */
-import { PermissionFlagsBits, type ActionRowBuilder, type ButtonBuilder } from 'discord.js';
+import { ComponentType, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
 import RoleMessage from '../../../../src/handlers/commands/role_message/action';
@@ -19,6 +19,8 @@ import {
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
 import { buildGuildMember } from '../../../fixtures/discord/member-builder';
+import { expectV2Edit, rejectLegacyEdits } from '../../../helpers/v2-edit';
+import { expectV2Payload, ofType, texts } from '../../../helpers/v2-message';
 
 const ROLE_A = '111111111111111111';
 const ROLE_B = '222222222222222222';
@@ -78,21 +80,101 @@ const run = async (input: BuildInput) => {
 };
 
 describe('role_message', () => {
-  it('renders one toggle_role button per mentioned role, keyed by role id', async () => {
+  it('renders a section per mentioned role with its toggle_role button beside it', async () => {
     const sink = await run({ roles: `<@&${ROLE_A}> <@&${ROLE_B}>` });
 
     expect(sink.editReplies).toHaveLength(1);
     const payload = sink.editReplies[0];
-    expect(payload?.content).toBe('replies:role_message.prompt');
-    const rows = (payload?.components ?? []) as ActionRowBuilder<ButtonBuilder>[];
-    const buttons = rows.flatMap((row) =>
-      row.components.map((c) => c.data as { custom_id?: string; label?: string }),
-    );
-    expect(buttons.map((b) => b.custom_id)).toEqual([
-      `toggle_role|${ROLE_A}`,
-      `toggle_role|${ROLE_B}`,
+    const components = expectV2Edit(payload ?? {});
+    expect(payload?.allowedMentions).toEqual({ parse: [] });
+    expect(texts(components)).toEqual([
+      'replies:role_message.prompt',
+      `<@&${ROLE_A}>`,
+      `<@&${ROLE_B}>`,
     ]);
-    expect(buttons.map((b) => b.label)).toEqual(['Alpha', 'Beta']);
+    const sections = ofType(components, ComponentType.Section);
+    expect(sections.map((section) => section.accessory)).toEqual([
+      expect.objectContaining({ custom_id: `toggle_role|${ROLE_A}` }),
+      expect.objectContaining({ custom_id: `toggle_role|${ROLE_B}` }),
+    ]);
+  });
+
+  it('offers a role named twice once', async () => {
+    const sink = await run({ roles: `<@&${ROLE_A}> <@&${ROLE_A}>` });
+
+    expect(ofType(expectV2Edit(sink.editReplies[0] ?? {}), ComponentType.Section)).toHaveLength(1);
+  });
+
+  it('spreads many roles over several messages inside the component limit', async () => {
+    const ids = Array.from({ length: 25 }, (_, index) =>
+      String(100000000000000000n + BigInt(index)),
+    );
+    const sink = await run({
+      roles: ids.map((id) => `<@&${id}>`).join(' '),
+      existingRoles: ids.map((id) => ({ id, name: `Role ${id}` })),
+    });
+
+    expect(sink.editReplies).toHaveLength(1);
+    expect(sink.followUps).toHaveLength(2);
+    const first = expectV2Edit(sink.editReplies[0] ?? {});
+    expect(ofType(first, ComponentType.Section)).toHaveLength(12);
+    for (const followUp of sink.followUps) {
+      const components = expectV2Payload(followUp);
+      expect(followUp.flags).toBe(MessageFlags.IsComponentsV2);
+      expect(followUp.allowedMentions).toEqual({ parse: [] });
+      expect(texts(components).join('')).not.toContain('role_message.prompt');
+    }
+    const buttonIds = [sink.editReplies[0] ?? {}, ...sink.followUps].flatMap((payload) =>
+      ofType(
+        expectV2Payload({ ...payload, content: undefined, embeds: undefined }),
+        ComponentType.Button,
+      ),
+    );
+    expect(buttonIds.map((button) => (button as { custom_id?: string }).custom_id)).toEqual(
+      ids.map((id) => `toggle_role|${id}`),
+    );
+  });
+
+  it('reports a failed follow-up privately instead of editing content onto the panel', async () => {
+    const ids = Array.from({ length: 13 }, (_, index) =>
+      String(100000000000000000n + BigInt(index)),
+    );
+    const { interaction, sink } = build({
+      roles: ids.map((id) => `<@&${id}>`).join(' '),
+      existingRoles: ids.map((id) => ({ id, name: `Role ${id}` })),
+    });
+    rejectLegacyEdits(interaction);
+    let followUps = 0;
+    const deliver = interaction.followUp.bind(interaction);
+    Object.assign(interaction, {
+      followUp: async (payload: Parameters<typeof deliver>[0]) => {
+        followUps += 1;
+        if (followUps === 1) throw new Error('Discord request failed');
+        return deliver(payload);
+      },
+    });
+    const { bot } = buildFakeBot();
+
+    await new RoleMessage().execute(interaction, bot);
+
+    // The panel was posted as V2, so the error text goes out as a separate ephemeral follow-up.
+    expect(sink.editReplies).toHaveLength(1);
+    expect(sink.editReplies[0]?.content).toBe('');
+    expect(sink.followUps).toHaveLength(1);
+    expect(sink.followUps[0]).toMatchObject({
+      content: expect.stringContaining('role_message.failed'),
+      flags: MessageFlags.Ephemeral,
+    });
+  });
+
+  it('refuses more roles than a panel can offer without posting anything', async () => {
+    const ids = Array.from({ length: 26 }, (_, index) =>
+      String(100000000000000000n + BigInt(index)),
+    );
+    const sink = await run({ roles: ids.map((id) => `<@&${id}>`).join(' ') });
+
+    expect(sink.editReplies).toEqual([{ content: 'replies:role_message.too_many' }]);
+    expect(sink.followUps).toEqual([]);
   });
 
   it('refuses a caller without ManageRoles and builds no panel', async () => {

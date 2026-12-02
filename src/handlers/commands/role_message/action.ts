@@ -2,7 +2,8 @@ import type { ChatInputCommandInteraction, GuildMember, Role } from 'discord.js'
 import type { BaseBot } from '@bot';
 import { Command } from '../command';
 import { requireCapture } from '../../../core/regex-capture';
-import { buildButtonRows } from '../discord-helpers';
+import { v2Edit, v2Message } from '../../../infra/discord/v2';
+import { MAX_PANEL_ROLES, buildRolePanels } from './panel-view';
 
 import { canOfferRole, isSelfAssignableRole } from '../../../infra/discord/self-assignable-role';
 import { replyForError } from '../../../infra/discord/reply-for-error';
@@ -54,9 +55,19 @@ export default class role_message extends Command {
         });
         return;
       }
-      const roleIds = Array.from(roles.matchAll(/<@&(\d+)>/g)).map((match) =>
-        requireCapture(match, 1),
-      );
+      // A role named twice would put two buttons with one custom ID in a message.
+      const roleIds = [
+        ...new Set(
+          Array.from(roles.matchAll(/<@&(\d+)>/g)).map((match) => requireCapture(match, 1)),
+        ),
+      ];
+      if (roleIds.length > MAX_PANEL_ROLES) {
+        await interaction.editReply({
+          content:
+            bot.translator?.t('replies:role_message.too_many', { max: MAX_PANEL_ROLES }) ?? '',
+        });
+        return;
+      }
       const validRoles: Role[] = [];
       for (const roleId of roleIds) {
         const role = guild.roles.cache.get(roleId);
@@ -83,17 +94,12 @@ export default class role_message extends Command {
         return;
       }
 
-      // build buttons
-      const button_config = validRoles.map((role) => ({
-        customId: `toggle_role|${role.id}`,
-        label: role.name,
-      }));
-      const rows = buildButtonRows(button_config);
-
-      await interaction.editReply({
-        content: bot.translator?.t('replies:role_message.prompt') ?? '',
-        components: rows,
+      const [first = [], ...rest] = buildRolePanels(validRoles, {
+        prompt: bot.translator?.t('replies:role_message.prompt') ?? '',
+        toggle: bot.translator?.t('replies:role_message.toggle') ?? '',
       });
+      await interaction.editReply(v2Edit(first));
+      for (const panel of rest) await interaction.followUp(v2Message(panel));
     } catch (error) {
       await replyForError(
         interaction,

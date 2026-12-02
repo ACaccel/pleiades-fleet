@@ -312,7 +312,9 @@
     "prompt": "請選擇你要領取的身分組:",
     "failed": "無法發送身分組領取訊息 (錯誤代碼:{{traceId}})",
     "role_not_found": "找不到ID為 {{id}} 的身分組, 請確認ID是否正確",
-    "role_not_assignable": "身分組 <@&{{id}}> 無法放上面板：它必須低於你和機器人的最高身分組，且不能含管理類權限。"
+    "role_not_assignable": "身分組 <@&{{id}}> 無法放上面板：它必須低於你和機器人的最高身分組，且不能含管理類權限。",
+    "toggle": "領取 / 移除",
+    "too_many": "一次最多只能放 {{max}} 個身分組"
   },
   "roll_call": {
     "format_error": "格式錯誤!請用 @ 提及使用者或身分組 (例如 @user1 @role1)",

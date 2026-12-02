@@ -226,6 +226,11 @@ Navigation views edit one message in place with `update`, so their buttons and
 menus are plain custom IDs with no stored state, and a legacy message that is
 still on screen converts on its next press (`v2Edit`).
 
+- `/role panel` (public): a container with one section per role, its mention
+  beside a toggle button that keeps the `toggle_role|<roleId>` custom ID, so
+  panels posted earlier as button rows keep working. At most 25 roles; twelve fit
+  one message (3 components per role), the rest follow in further messages.
+  The panel never pings (`allowedMentions: { parse: [] }`).
 - `/help` (ephemeral): the overview lists every command by category; the
   category menu (`help_category`) and the `help_page` buttons switch between
   the overview, a category page (one section per command with a details

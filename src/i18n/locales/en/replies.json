@@ -312,7 +312,9 @@
     "prompt": "Please choose the roles you want to claim:",
     "failed": "Could not send the role-claim message. (error code: {{traceId}})",
     "role_not_found": "No role found with ID {{id}}. Please verify the ID is correct.",
-    "role_not_assignable": "Role <@&{{id}}> cannot be offered: it must sit below both your highest role and the bot's, and carry no moderation permission."
+    "role_not_assignable": "Role <@&{{id}}> cannot be offered: it must sit below both your highest role and the bot's, and carry no moderation permission.",
+    "toggle": "Claim / remove",
+    "too_many": "A panel offers at most {{max}} roles."
   },
   "roll_call": {
     "format_error": "Format error! Mention users or roles with @ (e.g. @user1 @role1).",

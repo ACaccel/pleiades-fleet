@@ -162,6 +162,8 @@ with a category selector, whose first entry returns to the overview. A category 
 its commands, one section each with a **Details** button that opens that command's paths
 and options with a **Back** button; long categories page in place. `/help command:<name>`
 opens the detail page directly. Admin-only paths are hidden from non-admins.
+`/role panel` posts a public role-claim panel: one section per role (up to 25) with a
+toggle button beside it.
 
 | Area              | Commands                                                                                                                 |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
