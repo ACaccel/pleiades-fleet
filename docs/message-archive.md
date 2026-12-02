@@ -617,16 +617,17 @@ it.
 ## Activity reports
 
 `/traffic` reads the archive through the read-only statistics reader, so any bot can
-enable it; only msg-archive writes. Every subcommand defers its reply and sends an
-embed with a title naming the report and its range (for example "<server> · Server
-activity · Last 7 days") and a dashboard image in two columns. Discord fits an embed
-image into a box of about 4:3 and scales it to the embed width, so a narrower image
+enable it; only msg-archive writes. Every subcommand defers its reply and sends one
+Components V2 message: a container with a title naming the report and its range (for
+example "<server> · Server activity · Last 7 days") and a dashboard image in two
+columns, each image in its own media gallery so it spans the container width. The
+image proportions target Discord's image box of about 4:3, where a narrower image
 displays larger text:
 
-- `overview`, `channel`, `me` and `user` send two embeds, each with one landscape image
-  of the same width at its natural height: a summary (headline numbers and tiles
-  beside the trend and interactions) and an untitled details embed (content types
-  and the heat map beside the two rankings). Split in two, the text is about 20%
+- `overview`, `channel`, `me` and `user` show two landscape images of the same width
+  at their natural height, one above the other: a summary (headline numbers and tiles
+  beside the trend and interactions) and the details (content types and the heat map
+  beside the two rankings). Split in two, the text is about 20%
   larger than in one 4:3 image and the pair stays short.
 - `apps` fills exactly 4:3 (a taller trend uses any spare height); the emoji and
   sticker dashboards are a little wider, where extra height would only add empty
@@ -634,13 +635,15 @@ displays larger text:
   a row, whichever count Discord shows largest, so it grows wider rather than into
   a tall strip.
 
-`overview` and `channel` also list the top 3 messages in the first embed's text,
-under a bold heading; Discord shows that text above the image. The reply has no
-summary line and no footer.
+`overview` and `channel` also list the top 3 messages below the images, under a bold
+heading; each is a section with its preview and a "前往" (Jump) link button to the
+message. The reply has no summary line and no footer, never pings, and stays within
+Discord's 40-component and 4000-character limits, listing messages that would not
+fit as "N more".
 
 | Subcommand                                    | Shows                                                                                                                                                                                                                                                                                                     |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `overview`                                    | Messages with the change against the previous period, daily average, active members and channels, retention, returning and new members, top member share, busiest day, trend, interactions, content types, member and channel rankings, weekday × hour heat map, and the top 3 messages in the embed text |
+| `overview`                                    | Messages with the change against the previous period, daily average, active members and channels, retention, returning and new members, top member share, busiest day, trend, interactions, content types, member and channel rankings, weekday × hour heat map, and the top 3 messages with jump buttons |
 | `channel channel:<channel> [include_threads]` | The same for one channel (text, announcement, forum, media, voice or stage chat, or a thread), with the threads under it by default; the right ranking lists the channel and its threads, or weekday averages when there are none                                                                         |
 | `me`, `user user:<member>`                    | One member: rank, share of visible traffic, active days and longest streak, reactions received and given, commands used, mentions and replies, content, conversation partners, channel distribution and a personal heat map                                                                               |
 | `apps [app]`                                  | Interactions per application split into commands, components and modals, the trend, and the most active members; `app` drills into one bot                                                                                                                                                                |
@@ -685,7 +688,8 @@ explicit source grant before that source can contribute. `/traffic channel` answ
 a channel the invoker may not count, including one a `public` reply excludes, with "not found or
 no permission". Message previews name only channels the reply may count. Only the
 report follows `visibility`: a busy refusal, a notice such as "no data" or "not
-found", and an error always reach only the invoker, even for a `public` report.
+found", and an error always reach only the invoker, even for a `public` report; if
+Discord rejects the report itself, the reply is replaced by a private error.
 
 The top messages are the three live member messages with the most distinct users
 reacting, counted from the stored reaction member lists; ties go to the higher
@@ -694,7 +698,7 @@ partial counts at least its largest single reaction. Each line shows that user c
 beside the top reactions. Each preview shows at most 30 characters of the current
 text with markdown and masked links escaped, mentions and custom emoji as plain
 names, spoilers hidden, and a placeholder such as "(2 images)" for a message without
-text; the jump link is in the embed text.
+text; the jump link is the message's button.
 
 Data limits, not repeated in the replies: reaction counts are the last observed
 values; command use covers only interactions that left a public reply and has no data

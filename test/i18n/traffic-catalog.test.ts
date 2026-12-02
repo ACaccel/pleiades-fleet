@@ -1,17 +1,20 @@
 /**
  * Every `replies:traffic.*` string the `/traffic` subcommands render resolves
- * in both locales with every placeholder filled, and each report is one embed. The handler suites run an
+ * in both locales with every placeholder filled, and each report is one V2
+ * container with a gallery per dashboard image. The handler suites run an
  * echo translator, so a catalog typo or a missing plural form would otherwise
  * reach a member as a raw key.
  */
 import path from 'node:path';
 
+import { ComponentType } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { loadCatalogResources } from '../../src/core/i18n/catalog-loader';
 import { I18NextTranslator } from '../../src/core/i18n/i18next-translator';
 import Traffic from '../../src/handlers/commands/traffic';
 import { fakeBot, fakeInteraction, fakeStatsRepo } from '../unit/handlers/traffic/report-fixtures';
+import { ofType, texts, topLevel } from '../helpers/v2-message';
 
 vi.mock('../../src/infra/graphics/image-loader', () => ({
   createImageLoader: () => ({ load: vi.fn(async () => null) }),
@@ -50,14 +53,18 @@ describe.each(['en', 'zh-TW'] as const)('/traffic catalog in %s', (locale) => {
       // A notice replaces the deleted public placeholder; count the answers only.
       const replies = all.filter((reply) => reply.deleted !== true);
       expect(replies, options.subcommand).toHaveLength(1);
-      if (replies[0]?.embeds === undefined) continue;
-      // Activity reports add an untitled details embed under the titled one.
+      if (replies[0]?.components === undefined) continue;
+      const components = topLevel(replies[0]);
+      // Activity reports add the details image in a second gallery.
       const activity = ['overview', 'channel', 'me', 'user'].includes(options.subcommand);
-      expect(replies[0].embeds, options.subcommand).toHaveLength(activity ? 2 : 1);
-      const embed = replies[0].embeds[0]?.toJSON() as { description?: string } | undefined;
-      // The top-messages text opens with a bold heading line.
-      if (options.subcommand === 'overview')
-        expect(embed?.description?.split('\n')[0]).toMatch(/^\*\*[^*]+\*\*$/);
+      expect(ofType(components, ComponentType.MediaGallery), options.subcommand).toHaveLength(
+        activity ? 2 : 1,
+      );
+      // The top messages open with a bold heading line, and each has a jump button.
+      if (options.subcommand === 'overview') {
+        expect(texts(components)[1]).toMatch(/^\*\*[^*]+\*\*$/);
+        expect(ofType(components, ComponentType.Button).length).toBeGreaterThan(0);
+      }
     }
     for (const options of [{ subcommand: 'overview' }, { subcommand: 'me' }] as const) {
       const { interaction } = fakeInteraction(options);

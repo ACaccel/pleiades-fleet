@@ -8,7 +8,7 @@ import { busiestTile, heatmapOf, retentionTiles } from './activity-sections';
 import { formatCount, formatPercent, renderOverviewDashboard, type StatTile } from './dashboard';
 import { rangeLabel } from './labels';
 import { channelRecordsOf, memberName } from './names';
-import { channelColumn, channelRow, memberColumn, topMessagesText } from './rankings';
+import { channelColumn, channelRow, memberColumn, topMessages } from './rankings';
 import { dashboardReply } from './reply';
 import { failed, type TrafficContext, type TrafficOutcome } from './run';
 import { contentSection, serverInteractions } from './server-sections';
@@ -74,11 +74,14 @@ export const buildOverviewReport = async (context: TrafficContext): Promise<Traf
     ),
     ...(heatmap === undefined ? {} : { heatmap }),
   });
-  const hot = topMessagesText(context, report.topMessages);
-  return dashboardReply({
-    title: t(`${K}.overview.title`, { guild: guild.name, range: rangeLabel(t, period.range) }),
-    image: images.summary,
-    details: images.details,
-    ...(hot === undefined ? {} : { description: hot }),
-  });
+  const hot = topMessages(context, report.topMessages);
+  return dashboardReply(
+    {
+      title: t(`${K}.overview.title`, { guild: guild.name, range: rangeLabel(t, period.range) }),
+      image: images.summary,
+      details: images.details,
+      ...(hot === undefined ? {} : { hot }),
+    },
+    t,
+  );
 };

@@ -121,11 +121,14 @@ export const buildEmojiReport = async (
       items: unusedItems,
     },
   });
-  return dashboardReply({
-    title: t(`${K}.emoji.title`, {
-      range: rangeLabel(t, period.range),
-      order: t(`${K}.order.${filters.order}`),
-    }),
-    image,
-  });
+  return dashboardReply(
+    {
+      title: t(`${K}.emoji.title`, {
+        range: rangeLabel(t, period.range),
+        order: t(`${K}.order.${filters.order}`),
+      }),
+      image,
+    },
+    t,
+  );
 };

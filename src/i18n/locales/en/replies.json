@@ -499,10 +499,13 @@
       "voice_other": "voice messages",
       "empty": "(no text)",
       "carries": "({{items}})",
-      "line": "**{{rank}}.** {{preview}}  [Jump to message]({{url}})",
+      "line": "**{{rank}}.** {{preview}}",
       "reactors_one": "{{count}} person",
       "reactors_other": "{{count}} people",
-      "meta": "-# {{author}} · {{channel}} · {{reactors}} ({{top}})"
+      "meta": "-# {{author}} · {{channel}} · {{reactors}} ({{top}})",
+      "jump": "Jump",
+      "more_one": "{{count}} more message not shown",
+      "more_other": "{{count}} more messages not shown"
     },
     "apps": {
       "title": "App usage · {{range}}",

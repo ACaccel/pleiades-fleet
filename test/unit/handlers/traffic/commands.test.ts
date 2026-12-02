@@ -5,15 +5,17 @@
  * never fails the image.
  *
  * Pinned contracts: the reply is deferred (publicly by default) before any query,
- * and refusals, notices and errors reach only the invoker; the report is one embed with
- * the report title and the dashboard PNG, no summary line and no footer, and
- * only overview and channel put the top messages in the embed text; member
+ * and refusals, notices and errors reach only the invoker; the report is one V2
+ * container with the report title and a gallery per dashboard PNG, no summary
+ * line and no footer, and only overview and channel list the top messages, each
+ * with a jump button; an error after the report was tried never edits text into it; member
  * statistics only count the invoker's visible channels while emoji and stickers
  * count every channel; `/traffic channel` answers a hidden channel exactly like
  * a missing one, and the `public` ceiling applies; a query timeout asks for a
  * smaller range; apps read interaction records only; nothing shows a deleted
  * count.
  */
+import { ButtonStyle, ComponentType, MessageFlags } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DatabaseError } from '../../../../src/core/errors/external-service-error';
@@ -39,6 +41,7 @@ import {
   INVOKER_ID,
   type Reply,
 } from './report-fixtures';
+import { expectV2Payload, ofType, texts, topLevel } from '../../../helpers/v2-message';
 
 vi.mock('../../../../src/infra/graphics/image-loader', () => ({
   createImageLoader: () => ({ load: vi.fn(async () => null) }),
@@ -74,57 +77,56 @@ const run = async (
   return { replies, deferred, order, stats };
 };
 
-const embedText = (reply: Reply | undefined): string =>
-  JSON.stringify((reply?.embeds ?? []).map((embed) => embed.toJSON()));
+/** The whole reply as JSON, for "contains" checks across every text and button. */
+const replyText = (reply: Reply | undefined): string => JSON.stringify(topLevel(reply ?? {}));
 
-interface EmbedShape {
-  readonly title?: string;
-  readonly description?: string;
-  readonly footer?: unknown;
-  readonly image?: { url: string };
-}
-
-const embedOf = (reply: Reply | undefined): EmbedShape | undefined =>
-  reply?.embeds?.[0]?.toJSON() as EmbedShape | undefined;
+/** The report title, without its heading mark. */
+const titleOf = (reply: Reply | undefined): string | undefined =>
+  texts(topLevel(reply ?? {}))[0]?.replace(/^### /, '');
 
 const HOT_HEADING = 'replies:traffic.hot.heading';
 
 /** A notice after a public deferral: the placeholder is deleted, the answer is ephemeral. */
 const privately = (content: string): Reply[] => [{ deleted: true }, { content, flags: 64 }];
 
+const isPng = (file: { attachment: unknown } | undefined): boolean =>
+  (file?.attachment as Buffer).subarray(0, 4).equals(PNG_SIGNATURE);
+
 /**
- * An embed with title, image and no footer, whose text is the top messages when
- * `hot`; with `details` (activity dashboards), a second embed with only its image.
+ * One V2 container with the title and one gallery per PNG (two with `details`),
+ * no footer, nothing that pings; when `hot`, the top messages follow as sections
+ * whose link button jumps to the message.
  */
 const expectDashboard = (reply: Reply | undefined, hot: boolean, details: boolean): void => {
-  expect(reply?.content).toBeUndefined();
-  expect(reply?.embeds).toHaveLength(details ? 2 : 1);
-  const embed = embedOf(reply);
-  const file = reply?.files?.[0];
-  expect(reply?.files).toHaveLength(details ? 2 : 1);
-  if (details) {
-    const second = reply?.embeds?.[1]?.toJSON() as EmbedShape | undefined;
-    const detailsFile = reply?.files?.[1];
-    expect(second?.image?.url).toBe(`attachment://${String(detailsFile?.name)}`);
-    expect(detailsFile?.name).not.toBe(file?.name);
-    expect(second?.title).toBeUndefined();
-    expect(second?.description).toBeUndefined();
-    expect((detailsFile?.attachment as Buffer).subarray(0, 4).equals(PNG_SIGNATURE)).toBe(true);
-  }
-  expect(embed?.image?.url).toBe(`attachment://${String(file?.name)}`);
-  expect(embed?.title).toMatch(/^replies:traffic\.[a-z]+\.title$/);
-  expect(embed?.footer).toBeUndefined();
+  expect(reply?.allowedMentions).toEqual({ parse: [] });
+  const components = expectV2Payload(reply ?? {});
+  expect(components).toHaveLength(1);
+  expect(components[0]?.type).toBe(ComponentType.Container);
+  const files = reply?.files ?? [];
+  expect(files).toHaveLength(details ? 2 : 1);
+  expect(new Set(files.map((file) => file.name)).size).toBe(files.length);
+  for (const file of files) expect(isPng(file)).toBe(true);
+  expect(
+    ofType(components, ComponentType.MediaGallery).map((gallery) =>
+      gallery.items?.map((item) => item.media.url),
+    ),
+  ).toEqual(files.map((file) => [`attachment://${String(file.name)}`]));
+  expect(titleOf(reply)).toMatch(/^replies:traffic\.[a-z]+\.title$/);
+  const sections = ofType(components, ComponentType.Section);
   if (hot) {
-    const [heading, ...lines] = (embed?.description ?? '').split('\n');
-    expect(heading).toBe(HOT_HEADING);
-    expect(lines.length).toBeGreaterThan(0);
+    expect(texts(components)).toContain(HOT_HEADING);
+    expect(sections.length).toBeGreaterThan(0);
+    for (const section of sections)
+      expect(section.accessory).toMatchObject({
+        type: ComponentType.Button,
+        style: ButtonStyle.Link,
+        label: 'replies:traffic.hot.jump',
+        url: expect.stringMatching(/^https:\/\/discord\.com\/channels\/[^/]+\/[^/]+\/[^/]+$/),
+      });
   } else {
-    expect(embed?.description).toBeUndefined();
+    expect(sections).toEqual([]);
+    expect(texts(components)).toHaveLength(1);
   }
-  expect((reply as { allowedMentions?: unknown } | undefined)?.allowedMentions).toEqual({
-    parse: [],
-  });
-  expect((file?.attachment as Buffer).subarray(0, 4).equals(PNG_SIGNATURE)).toBe(true);
 };
 
 describe('/traffic subcommands', () => {
@@ -151,7 +153,7 @@ describe('/traffic subcommands', () => {
       expect(order.length).toBeGreaterThan(1);
       expect(replies).toHaveLength(1);
       expectDashboard(replies[0], hot, details);
-      expect(embedText(replies[0])).not.toMatch(/delet/i);
+      expect(replyText(replies[0])).not.toMatch(/delet/i);
     },
   );
 
@@ -282,6 +284,28 @@ describe('/traffic subcommands', () => {
   });
 
   it.each([
+    ['public', {}],
+    ['ephemeral', { visibility: 'ephemeral' }],
+  ] as const)(
+    'replaces a %s report Discord rejects with a private error instead of editing text into it',
+    async (_, values) => {
+      const { interaction, replies } = fakeInteraction({ subcommand: 'overview', values });
+      const edit = interaction.editReply.bind(interaction);
+      interaction.editReply = (async (payload: Reply) => {
+        await edit(payload as never);
+        if (payload.flags === MessageFlags.IsComponentsV2) throw new Error('rejected');
+      }) as unknown as typeof interaction.editReply;
+      await new Traffic().execute(interaction, fakeBot(fakeStatsRepo()));
+      expect(replies.map((reply) => (reply.deleted === true ? 'deleted' : reply.flags))).toEqual([
+        MessageFlags.IsComponentsV2,
+        'deleted',
+        MessageFlags.Ephemeral,
+      ]);
+      expect(replies.at(-1)?.content).toBe('replies:traffic.failed');
+    },
+  );
+
+  it.each([
     ['overview', 'replies:traffic.no_data'],
     ['channel', 'replies:traffic.no_data'],
     ['me', 'replies:traffic.person_no_data'],
@@ -388,7 +412,7 @@ describe('/traffic subcommands', () => {
     for (const [options, report] of cases) {
       seen.length = 0;
       const { replies } = await run(options, fakeStatsRepo(), t);
-      expect(embedOf(replies[0])?.title).toBe(`replies:traffic.${report}.title`);
+      expect(titleOf(replies[0])).toBe(`replies:traffic.${report}.title`);
       const title = seen.find((call) => call.key === `replies:traffic.${report}.title`);
       expect(title?.params?.range, report).toBe(
         'replies:traffic.range.' + (report === 'emoji' || report === 'sticker' ? '30d' : '7d'),
@@ -408,7 +432,7 @@ describe('/traffic subcommands', () => {
     const t = (key: string, params?: Record<string, unknown>) =>
       key === 'replies:traffic.unknown_channel' ? '??' : `${key}${JSON.stringify(params ?? {})}`;
     const { replies } = await run({ subcommand: 'overview' }, stats, t);
-    const hot = embedText(replies[0]);
+    const hot = replyText(replies[0]);
     expect(hot).toContain('see #?? and #活動公告');
     expect(hot).not.toContain('幹部閒聊');
     expect(hot).toContain('#活動公告');

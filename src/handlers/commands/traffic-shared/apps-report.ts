@@ -110,7 +110,7 @@ export const buildAppsReport = async (
       members,
       ...(appHeatmap === undefined ? {} : { heatmap: appHeatmap }),
     });
-    return dashboardReply({ title: t(`${K}.app.title`, { app: name, range }), image });
+    return dashboardReply({ title: t(`${K}.app.title`, { app: name, range }), image }, t);
   }
 
   const unknown = t(`${K}.unknown_member`);
@@ -129,5 +129,5 @@ export const buildAppsReport = async (
     trend: usageTrend(t, period, usage, before),
     members,
   });
-  return dashboardReply({ title: t(`${K}.apps.title`, { range }), image });
+  return dashboardReply({ title: t(`${K}.apps.title`, { range }), image }, t);
 };

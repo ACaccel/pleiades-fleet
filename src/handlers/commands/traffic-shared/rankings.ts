@@ -11,7 +11,7 @@ import type {
 
 import { restNote } from './activity-sections';
 import type { RankingColumn, RankRow } from './dashboard';
-import { hotMessagesText, type MentionNames } from './hot-messages';
+import { hotMessages, type HotMessages, type MentionNames } from './hot-messages';
 import { channelName, channelRecordsOf, memberName, type ChannelRecords } from './names';
 import type { TrafficContext } from './run';
 
@@ -104,13 +104,13 @@ const mentionNames = (context: TrafficContext, records: ChannelRecords): Mention
   };
 };
 
-export const topMessagesText = (
+export const topMessages = (
   context: TrafficContext,
   messages: readonly TopReactedMessage[],
-): string | undefined => {
+): HotMessages | undefined => {
   const records = channelRecordsOf(context.records);
   const unknown = context.t(`${K}.unknown_member`);
-  return hotMessagesText({
+  return hotMessages({
     messages,
     guildId: context.guild.id,
     names: mentionNames(context, records),

@@ -83,11 +83,14 @@ export const buildStickerReport = async (
       items: unusedItems,
     },
   });
-  return dashboardReply({
-    title: t(`${K}.sticker.title`, {
-      range: rangeLabel(t, period.range),
-      order: t(`${K}.order.${order}`),
-    }),
-    image,
-  });
+  return dashboardReply(
+    {
+      title: t(`${K}.sticker.title`, {
+        range: rangeLabel(t, period.range),
+        order: t(`${K}.order.${order}`),
+      }),
+      image,
+    },
+    t,
+  );
 };

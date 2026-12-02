@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  hotMessagesText,
+  hotMessages,
   messagePreview,
   PREVIEW_LENGTH,
   type MentionNames,
@@ -112,10 +112,10 @@ describe('messagePreview', () => {
   });
 });
 
-describe('hotMessagesText', () => {
+describe('hotMessages', () => {
   it('is omitted when no message has a reaction', () => {
     expect(
-      hotMessagesText({
+      hotMessages({
         messages: [],
         guildId: 'g',
         names,
@@ -125,8 +125,8 @@ describe('hotMessagesText', () => {
     ).toBeUndefined();
   });
 
-  it('lists each message under the heading with its jump link, author, channel, reactor count and top reactions', () => {
-    const text = hotMessagesText({
+  it('lists each message under the heading with its jump URL, author, channel, reactor count and top reactions', () => {
+    const hot = hotMessages({
       messages: [
         message({
           reactions: [
@@ -144,11 +144,15 @@ describe('hotMessagesText', () => {
       author: () => 'Alice_*',
       t,
     });
-    const description = text ?? '';
-    const [heading, line, meta, ...rest] = description.split('\n');
-    expect(heading).toBe('[replies:traffic.hot.heading|{"count":1}]');
+    expect(hot?.heading).toBe('[replies:traffic.hot.heading|{"count":1}]');
+    expect(hot?.entries).toHaveLength(1);
+    const entry = hot?.entries[0];
+    expect(entry?.url).toBe('https://discord.com/channels/g1/222/m1');
+    const description = entry?.text ?? '';
+    const [line, meta, ...rest] = description.split('\n');
     expect(rest).toEqual([]);
-    expect(line).toContain('"url":"https://discord.com/channels/g1/222/m1"');
+    expect(line).toContain('"rank":1');
+    expect(line).not.toContain('url');
     expect(meta).toContain('"author":"Alice\\\\_\\\\*"');
     expect(meta).toContain('"channel":"#general"');
     expect(meta).toContain('"top":"😂 9 · <a:blob:42> 4 · 👍 2"');

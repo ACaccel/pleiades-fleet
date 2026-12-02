@@ -499,10 +499,13 @@
       "voice_other": "語音訊息",
       "empty": "（沒有文字）",
       "carries": "（{{items}}）",
-      "line": "**{{rank}}.** {{preview}}　[前往訊息]({{url}})",
+      "line": "**{{rank}}.** {{preview}}",
       "reactors_one": "{{count}} 人",
       "reactors_other": "{{count}} 人",
-      "meta": "-# {{author}} · {{channel}} · {{reactors}}（{{top}}）"
+      "meta": "-# {{author}} · {{channel}} · {{reactors}}（{{top}}）",
+      "jump": "前往",
+      "more_one": "還有 {{count}} 則未列出",
+      "more_other": "還有 {{count}} 則未列出"
     },
     "apps": {
       "title": "應用程式使用 · {{range}}",

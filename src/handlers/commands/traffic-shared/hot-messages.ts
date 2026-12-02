@@ -1,7 +1,7 @@
 /**
- * The top-messages text of the overview and channel replies: a bold heading
- * and two lines per message, placed in the embed text so the jump links stay
- * clickable and the previews selectable.
+ * The top messages of the overview and channel replies: a bold heading and,
+ * per message, a preview line, a subtext line (author, channel, reactions) and
+ * its jump URL, which the reply shows as a link button beside the text.
  *
  * A preview is the start of the current text, made inert: spoilers are hidden,
  * user, role and channel mentions become plain `@name` / `#name`, custom emoji
@@ -109,29 +109,40 @@ export interface HotMessagesInput {
   readonly t: TFn;
 }
 
-/** The heading and message lines, or `undefined` when no message in range has a reaction. */
-export const hotMessagesText = (input: HotMessagesInput): string | undefined => {
+interface HotMessage {
+  /** The preview line and the subtext line. */
+  readonly text: string;
+  readonly url: string;
+}
+
+export interface HotMessages {
+  readonly heading: string;
+  readonly entries: readonly HotMessage[];
+}
+
+/** The heading and one entry per message, or `undefined` when no message in range has a reaction. */
+export const hotMessages = (input: HotMessagesInput): HotMessages | undefined => {
   const { t } = input;
   if (input.messages.length === 0) return undefined;
-  const lines = input.messages.flatMap((message, i) => {
-    const url = `https://discord.com/channels/${input.guildId}/${message.channelId}/${message.messageId}`;
+  const entries = input.messages.map((message, i) => {
     const top = message.reactions
       .slice(0, TOP_REACTIONS)
       .map((reaction) => `${emojiMarkdown(reaction)} ${formatCount(reaction.count)}`)
       .join(' · ');
-    return [
-      t('replies:traffic.hot.line', {
-        rank: i + 1,
-        preview: messagePreview(message, input.names, t),
-        url,
-      }),
-      t('replies:traffic.hot.meta', {
-        author: escapeMarkdown(input.author(message), ESCAPE_ALL),
-        channel: escapeMarkdown(`#${input.names.channel(message.channelId)}`, ESCAPE_ALL),
-        reactors: t('replies:traffic.hot.reactors', { count: message.reactors }),
-        top,
-      }),
-    ];
+    const line = t('replies:traffic.hot.line', {
+      rank: i + 1,
+      preview: messagePreview(message, input.names, t),
+    });
+    const meta = t('replies:traffic.hot.meta', {
+      author: escapeMarkdown(input.author(message), ESCAPE_ALL),
+      channel: escapeMarkdown(`#${input.names.channel(message.channelId)}`, ESCAPE_ALL),
+      reactors: t('replies:traffic.hot.reactors', { count: message.reactors }),
+      top,
+    });
+    return {
+      text: `${line}\n${meta}`,
+      url: `https://discord.com/channels/${input.guildId}/${message.channelId}/${message.messageId}`,
+    };
   });
-  return [t('replies:traffic.hot.heading', { count: input.messages.length }), ...lines].join('\n');
+  return { heading: t('replies:traffic.hot.heading', { count: input.messages.length }), entries };
 };

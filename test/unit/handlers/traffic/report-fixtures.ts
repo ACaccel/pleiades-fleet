@@ -477,6 +477,8 @@ export interface Reply {
   /** Recorded when the reply is deleted (a public placeholder replaced privately). */
   readonly deleted?: true;
   readonly embeds?: readonly { toJSON(): Record<string, unknown> }[];
+  readonly components?: readonly unknown[];
+  readonly allowedMentions?: unknown;
   readonly files?: readonly { attachment: unknown; name?: string }[];
 }
 

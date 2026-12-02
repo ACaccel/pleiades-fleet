@@ -105,12 +105,15 @@ export const buildPersonReport = async (
     ),
     ...(heatmap === undefined ? {} : { heatmap }),
   });
-  return dashboardReply({
-    title: t(`${K}.person.title`, {
-      user: subject.displayName,
-      range: rangeLabel(t, period.range),
-    }),
-    image: images.summary,
-    details: images.details,
-  });
+  return dashboardReply(
+    {
+      title: t(`${K}.person.title`, {
+        user: subject.displayName,
+        range: rangeLabel(t, period.range),
+      }),
+      image: images.summary,
+      details: images.details,
+    },
+    t,
+  );
 };

@@ -8,14 +8,15 @@
  *
  * Only the report itself follows `visibility`; refusals, notices (no data, channel
  * not found) and errors always reach the invoker alone (see `answerPrivately`).
+ * The report is a Components V2 message, so an error after it was tried is
+ * never edited into it as text: it replaces the reply with a private follow-up.
  */
 import {
   MessageFlags,
-  type AttachmentBuilder,
   type ChatInputCommandInteraction,
-  type EmbedBuilder,
   type Guild,
   type GuildMember,
+  type InteractionEditReplyOptions,
 } from 'discord.js';
 
 import type { BaseBot } from '@bot';
@@ -53,11 +54,8 @@ export interface TrafficContext {
 }
 
 export type TrafficOutcome =
-  | {
-      readonly kind: 'reply';
-      readonly embeds: readonly EmbedBuilder[];
-      readonly files: readonly AttachmentBuilder[];
-    }
+  /** The Components V2 report, sent as it is (see `dashboardReply`). */
+  | { readonly kind: 'reply'; readonly payload: InteractionEditReplyOptions }
   /** A translated one-line answer instead of a report, e.g. no data. */
   | { readonly kind: 'notice'; readonly key: string }
   /** A failed query; answered at the boundary like a thrown error. */
@@ -87,6 +85,7 @@ export const runTrafficAction = async (
     return;
   }
   const isPublic = options.visibility === 'public';
+  let reportTried = false;
   try {
     const guild = interaction.guild;
     if (!guild) {
@@ -134,14 +133,11 @@ export const runTrafficAction = async (
       await answerPrivately(interaction, t(outcome.key), isPublic);
       return;
     }
-    await interaction.editReply({
-      embeds: [...outcome.embeds],
-      files: [...outcome.files],
-      allowedMentions: { parse: [] },
-    });
+    reportTried = true;
+    await interaction.editReply(outcome.payload);
   } catch (error) {
     await replyForError(interaction, bot, error, FAILED_KEY, interaction.guild?.id, {
-      privateAfterPublicReply: isPublic,
+      privateAfterPublicReply: isPublic || reportTried,
     });
   } finally {
     admission.release();

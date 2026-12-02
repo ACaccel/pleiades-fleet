@@ -13,7 +13,7 @@ import { formatCount, renderChannelDashboard, type RankingColumn } from './dashb
 import { rangeLabel, weekdayLabels, weekdayOf } from './labels';
 import { channelName, channelRecordsOf } from './names';
 import type { Period } from './period';
-import { channelColumn, channelRow, memberColumn, topMessagesText } from './rankings';
+import { channelColumn, channelRow, memberColumn, topMessages } from './rankings';
 import { dashboardReply } from './reply';
 import { failed, type TrafficContext, type TrafficOutcome } from './run';
 import { contentSection, serverInteractions } from './server-sections';
@@ -112,15 +112,18 @@ export const buildChannelReport = async (
     breakdown,
     ...(heatmap === undefined ? {} : { heatmap }),
   });
-  const hot = topMessagesText(context, report.topMessages);
-  return dashboardReply({
-    title: t(`${K}.channel.title`, {
-      channel: name,
-      threads: threads.length > 0 ? t(`${K}.channel.with_threads`) : '',
-      range: rangeLabel(t, period.range),
-    }),
-    image: images.summary,
-    details: images.details,
-    ...(hot === undefined ? {} : { description: hot }),
-  });
+  const hot = topMessages(context, report.topMessages);
+  return dashboardReply(
+    {
+      title: t(`${K}.channel.title`, {
+        channel: name,
+        threads: threads.length > 0 ? t(`${K}.channel.with_threads`) : '',
+        range: rangeLabel(t, period.range),
+      }),
+      image: images.summary,
+      details: images.details,
+      ...(hot === undefined ? {} : { hot }),
+    },
+    t,
+  );
 };

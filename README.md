@@ -93,8 +93,8 @@ Every bot shares the framework capabilities:
   default) from the guild's debug channel.
 - **Activity reports.** Any bot can enable the read-only
   [`/traffic` dashboards](docs/message-archive.md#activity-reports) on the archive:
-  dashboard images in embeds (two for the activity reports), public unless requested
-  otherwise.
+  one Components V2 message with the dashboard images (two for the activity reports)
+  and jump buttons for the top messages, public unless requested otherwise.
 - **Database inspection.** Nijika's admins browse any guild database read-only
   with [`/db`](docs/configuration.md#database-inspection): statistics, fields,
   filtered pages and single documents, with every option offered as a list.

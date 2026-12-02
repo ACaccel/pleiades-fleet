@@ -30,18 +30,23 @@ describe('embed presentation', () => {
     );
   });
 
-  it('uses the same information accent on both traffic dashboard pages', () => {
-    const reply = dashboardReply({
-      title: 'Server activity',
-      image: Buffer.from('overview'),
-      details: Buffer.from('details'),
-    });
+  it('uses the information accent on the traffic dashboard with both pages', () => {
+    const reply = dashboardReply(
+      {
+        title: 'Server activity',
+        image: Buffer.from('overview'),
+        details: Buffer.from('details'),
+      },
+      (key) => key,
+    );
     expect(reply.kind).toBe('reply');
     if (reply.kind !== 'reply') throw new Error('Expected dashboard reply');
-    expect(reply.embeds.map((embed) => embed.toJSON().color)).toEqual([0x5865f2, 0x5865f2]);
-    expect(reply.embeds.map((embed) => embed.toJSON().image?.url)).toEqual([
-      'attachment://traffic-dashboard.png',
-      'attachment://traffic-details.png',
-    ]);
+    const components = topLevel(reply.payload);
+    expect(components.map((component) => component.accent_color)).toEqual([0x5865f2]);
+    expect(
+      ofType(components, ComponentType.MediaGallery).map(
+        (gallery) => gallery.items?.[0]?.media.url,
+      ),
+    ).toEqual(['attachment://traffic-dashboard.png', 'attachment://traffic-details.png']);
   });
 });
