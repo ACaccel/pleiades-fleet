@@ -45,7 +45,7 @@ describe('x status API contract', () => {
     nock(PRIMARY, {
       reqheaders: {
         accept: 'application/json',
-        'user-agent': (value) => value.startsWith('Pleiades-link-preview/'),
+        'user-agent': (value) => value?.startsWith('Pleiades-link-preview/') === true,
       },
     })
       .get(PATH)
