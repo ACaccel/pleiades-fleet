@@ -1406,6 +1406,8 @@
     "duration_range": "1–5 minutes.",
     "cooldown_range": "0–86400 seconds; 0 disables the cooldown.",
     "voter_roles_hint": "No selected roles means all eligible members may vote.",
+    "publisher_roles_hint": "Members with Manage Server and bot admins can always publish",
+    "announcements_note": "Members of these roles can publish, schedule, edit and delete announcements with /announce. Members with Manage Server and bot admins always can.",
     "moderation_threshold_note": "Dynamic mode counts distinct human authors in the vote channel over the last 24 hours and requires max(2, ⌈active × share⌉) votes.",
     "thread_vote_threshold_note": "A thread vote passes with at least the threshold of valid votes and more approvals than rejections. Dynamic mode counts distinct human authors in the thread over the last 7 days, excluding the target and banned users, and requires max(2, ⌈active × share⌉) votes.",
     "entertainment_disabled": "This entertainment command is disabled for this server.",
@@ -1456,6 +1458,7 @@
       "threshold": "Threshold",
       "timing": "Timing",
       "voter_roles": "Voter roles",
+      "publisher_roles": "Publisher roles",
       "delivery": "Notifications and channel",
       "alert_role": "Warning role"
     },
@@ -1509,6 +1512,8 @@
       "timeout": "{{minutes}} min timeout",
       "ban_hours": "{{hours}} h ban",
       "voters_all": "Anyone can vote",
+      "publishers": "Publishers: {{roles}}",
+      "publishers_managers": "Only managers and bot admins publish",
       "role_none": "No role mention",
       "grants": "{{count}} categories delegated",
       "time_zone_inherit": "Deployment time zone",
@@ -1523,6 +1528,7 @@
       "no_providers": "No platform is enabled, so nothing is previewed",
       "no_behaviors": "No reply type is enabled, so nothing is sent",
       "voter_roles_missing": "Every voter role was deleted, so nobody can vote",
+      "publisher_roles_missing": "Every publisher role was deleted; only managers and bot admins can publish",
       "editor_roles_missing": "Every editor role was deleted; only managers can edit",
       "more": "{{count}} more need attention",
       "line": "**{{label}}**: {{reason}}"

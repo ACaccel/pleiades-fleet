@@ -94,14 +94,17 @@ const joined =
       .join(ctx.t('summary.separator'));
 const scopeOf = (feature: GuildFeature) => (settings: GuildSettings, ctx: PanelContext) =>
   scopeSummary(settings.features[feature], ctx);
-const missingVoterRoles =
-  (section: 'moderationVote' | 'threadVote') =>
+/** Flags a configured role list whose roles were all deleted. */
+const allRolesDeleted =
+  (roles: (settings: GuildSettings) => readonly string[], reason: string) =>
   (settings: GuildSettings, ctx: PanelContext): string | undefined => {
-    const roles = settings[section].voterRoleIds;
-    return roles.length > 0 && !roles.some((id) => ctx.availableRoleIds.has(id))
-      ? ctx.t('attention.voter_roles_missing')
+    const ids = roles(settings);
+    return ids.length > 0 && !ids.some((id) => ctx.availableRoleIds.has(id))
+      ? ctx.t(reason)
       : undefined;
   };
+const missingVoterRoles = (section: 'moderationVote' | 'threadVote') =>
+  allRolesDeleted((settings) => settings[section].voterRoleIds, 'attention.voter_roles_missing');
 
 export const PANEL_ENTRIES: readonly PanelEntry[] = [
   featureEntry('auto_reply', 'chat', {
@@ -165,7 +168,15 @@ export const PANEL_ENTRIES: readonly PanelEntry[] = [
     notes: (ctx) => [ctx.t('thread_vote_threshold_note')],
     attention: missingVoterRoles('threadVote'),
   }),
-  featureEntry('announcements', 'moderation'),
+  featureEntry('announcements', 'moderation', {
+    forms: ['scope-announcements', 'announcements-roles'],
+    summary: joined(scopeOf('announcements'), formSummary('announcements-roles')),
+    notes: (ctx) => [ctx.t('announcements_note')],
+    attention: allRolesDeleted(
+      (settings) => settings.announcements.publisherRoleIds,
+      'attention.publisher_roles_missing',
+    ),
+  }),
   featureEntry('activities', 'activities', { notes: (ctx) => [ctx.t('lifecycle')] }),
   featureEntry('giveaways', 'activities', { notes: (ctx) => [ctx.t('lifecycle')] }),
   featureEntry('roll_call', 'activities'),

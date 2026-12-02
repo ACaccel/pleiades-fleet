@@ -43,9 +43,9 @@ Every bot shares the framework capabilities:
 - **Tomori and Nijika server settings.** A private [`/settings` panel](docs/tomori-settings.md)
   in tabs, with a status mark per feature, a "needs attention" list, manager/role/everyone
   editing, form-based scope/destination controls, server language/time zone, individual
-  entertainment switches/cooldowns, moderation-vote parameters, automatic replies and social
-  previews. Tomori also has opt-in earthquake warnings/reports, a destination channel and an
-  optional warning role. Each form saves on submit with undo, conflict detection and bounded
+  entertainment switches/cooldowns, moderation-vote parameters, announcement publisher roles,
+  automatic replies and social previews. Tomori also has opt-in earthquake warnings/reports,
+  a destination channel and an optional warning role. Each form saves on submit with undo, conflict detection and bounded
   configuration history; `/settings feature` jumps straight to one feature.
 
 - **Slash commands and components.** Commands, context menus, buttons, modals and

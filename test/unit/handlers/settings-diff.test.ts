@@ -104,6 +104,7 @@ describe.each(['en', 'zh-TW'] as const)('settings differences in %s', (locale) =
     after.socialPreview.providers = ['twitter'];
     after.autoReply.random = false;
     after.channels.debug = oldChannel;
+    after.announcements.publisherRoleIds = [role];
     const result = previewSettingsChanges(
       before,
       after,
@@ -123,6 +124,7 @@ describe.each(['en', 'zh-TW'] as const)('settings differences in %s', (locale) =
       t('provider.twitter'),
       t('disabled'),
       t('destination.debug'),
+      t('parameter.publisherRoleIds'),
     ])
       expect(result).toContain(text);
     expect(result).not.toContain('autoReply.');
@@ -156,9 +158,16 @@ describe.each(['en', 'zh-TW'] as const)('settings differences in %s', (locale) =
       ...FEATURES.flatMap((feature) =>
         Object.keys(settings.features[feature]).map((key) => `features.${feature}.${key}`),
       ),
-      ...['access', 'channels', 'autoReply', 'socialPreview', 'general', 'moderationVote'].flatMap(
-        (section) =>
-          Object.keys(settings[section as keyof typeof settings]).map((key) => `${section}.${key}`),
+      ...[
+        'access',
+        'channels',
+        'autoReply',
+        'socialPreview',
+        'general',
+        'moderationVote',
+        'announcements',
+      ].flatMap((section) =>
+        Object.keys(settings[section as keyof typeof settings]).map((key) => `${section}.${key}`),
       ),
     ];
     fields.push(

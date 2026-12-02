@@ -55,6 +55,7 @@ const broken = (): GuildSettings => {
   value.socialPreview.providers = [];
   value.moderationVote.voterRoleIds = ['888888888888888883'];
   value.threadVote.voterRoleIds = ['888888888888888884'];
+  value.announcements.publisherRoleIds = ['888888888888888887'];
   value.earthquake = {
     alertsEnabled: true,
     reportsEnabled: false,
@@ -170,6 +171,21 @@ describe('settings panel tabs', () => {
       expect(textOf(components)).toContain('attention.more');
     }
   });
+  it('flags announcements only when every publisher role was deleted', () => {
+    const value = settings();
+    value.announcements.publisherRoleIds = ['888888888888888887'];
+    const reasons = (ctx: ReturnType<typeof panelContext>) =>
+      attentionItems(ctx.committed, ctx).map((item) => `${item.entry.id}:${item.reason}`);
+    expect(reasons(panelContext({ settings: value }))).toContain(
+      'announcements:attention.publisher_roles_missing',
+    );
+    value.announcements.publisherRoleIds.push(PANEL_IDS.role);
+    expect(reasons(panelContext({ settings: value }))).not.toContain(
+      'announcements:attention.publisher_roles_missing',
+    );
+    value.announcements.publisherRoleIds = [];
+    expect(reasons(panelContext({ settings: value }))).toEqual([]);
+  });
   it('bounds long channel lists in summaries', () => {
     const value = settings();
     const many = Array.from({ length: 25 }, (_, index) => `9${String(index).padStart(17, '0')}`);
@@ -204,6 +220,8 @@ describe('settings panel tabs', () => {
     expect(server).not.toContain('entry.access');
     const moderation = renderPanel(panelSession(), ctx, { kind: 'tab', tab: 'moderation' });
     expect(textOf(moderation)).not.toContain('feature.moderation_vote');
+    const announcements = PANEL_ENTRIES.find((entry) => entry.id === 'announcements')!;
+    expect(entryVisible(announcements, ctx)).toBe(false);
   });
 });
 

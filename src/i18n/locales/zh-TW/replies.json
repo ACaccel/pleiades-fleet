@@ -1406,6 +1406,8 @@
     "duration_range": "1–5 分鐘。",
     "cooldown_range": "0–86400 秒；0 表示沒有冷卻時間。",
     "voter_roles_hint": "未選擇身分組時，所有符合資格的成員都可投票。",
+    "publisher_roles_hint": "擁有「管理伺服器」的成員與機器人管理員一律可以發布",
+    "announcements_note": "這些身分組的成員可以用 /announce 發布、排程、編輯與刪除公告。擁有「管理伺服器」權限的成員與機器人管理員一律可以。",
     "moderation_threshold_note": "動態模式計算投票頻道近 24 小時內不重複的真人發言者，門檻為 max(2, ⌈活躍人數 × 比例⌉) 票。",
     "thread_vote_threshold_note": "有效票數達門檻且同意票多於反對票才通過。動態模式計算討論串近 7 天內不重複的真人發言者（不含投票對象與被禁止的人），門檻為 max(2, ⌈活躍人數 × 比例⌉) 票。",
     "entertainment_disabled": "此伺服器已停用這個娛樂指令。",
@@ -1456,6 +1458,7 @@
       "threshold": "門檻",
       "timing": "時間",
       "voter_roles": "可投票的身分組",
+      "publisher_roles": "可發布的身分組",
       "delivery": "通知與頻道",
       "alert_role": "速報標記身分組"
     },
@@ -1509,6 +1512,8 @@
       "timeout": "禁言 {{minutes}} 分鐘",
       "ban_hours": "禁止 {{hours}} 小時",
       "voters_all": "所有人可投",
+      "publishers": "發布者：{{roles}}",
+      "publishers_managers": "僅管理者與機器人管理員可發布",
       "role_none": "不標記身分組",
       "grants": "可編輯 {{count}} 個分類",
       "time_zone_inherit": "時區沿用部署者預設值",
@@ -1523,6 +1528,7 @@
       "no_providers": "沒有啟用任何平台，目前不會預覽",
       "no_behaviors": "沒有啟用任何回覆項目，目前不會回覆",
       "voter_roles_missing": "可投票的身分組都已刪除，目前沒有人能投票",
+      "publisher_roles_missing": "可發布公告的身分組都已刪除，目前只有管理者與機器人管理員能發布",
       "editor_roles_missing": "編輯者身分組都已刪除，目前只有管理者能修改",
       "more": "另有 {{count}} 項需要處理",
       "line": "**{{label}}**：{{reason}}"

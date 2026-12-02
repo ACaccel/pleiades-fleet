@@ -55,9 +55,10 @@ cannot work as configured, each with a button that opens its fix: an enabled
 event mirror or command log without a usable channel, an earthquake feed whose
 channel is gone or lacks bot permissions, an unusable default giveaway channel
 while giveaways are on, automatic replies with no reply type, social previews
-with no available platform, votes whose voter roles were all deleted, and
-role-based access whose editor roles were all deleted. Destination checks read
-the bot's cached permissions (View Channel, Send Messages, Embed Links).
+with no available platform, votes whose voter roles were all deleted,
+announcements whose publisher roles were all deleted, and role-based access
+whose editor roles were all deleted. Destination checks read the bot's cached
+permissions (View Channel, Send Messages, Embed Links).
 
 | Row kind                          | **Settings** opens                                           | Forms                                                                                                                                 |
 | --------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,6 +68,7 @@ the bot's cached permissions (View Channel, Send Messages, Embed Links).
 | Entertainment                     | A feature page                                               | Switch and channels; enabled commands; slash-command cooldowns; context-menu cooldowns                                                |
 | Moderation votes                  | A feature page; managers only                                | Switch and channels; threshold mode and values; window and default timeout; voter roles                                               |
 | Thread votes                      | A feature page; managers only                                | Switch and channels; threshold mode and values; window and ban length; voter roles                                                    |
+| Announcements                     | A feature page; managers only                                | Switch and channels; publisher roles                                                                                                  |
 | Earthquake                        | A feature page; Tomori managers only                         | Warning and report switches with the shared channel; optional warning role                                                            |
 | Access, language, output channels | One form; managers only                                      | Audience, editor roles and delegated categories; language and IANA time zone; command-log, event-mirror and default giveaway channels |
 | History                           | A read-only list paged in place                              | Recent revisions with editor, time and changed fields, filtered by editing authority                                                  |
@@ -238,10 +240,14 @@ A vote keeps the settings it started with; later changes do not affect it.
 ## Announcement preferences
 
 The `announcements` feature switch starts on for every server, including servers
-saved before it existed. Managers choose up to 25 **publisher roles** in a separate
-form; their members may publish, schedule, edit and delete
-[announcements](announcements.md). Members with Manage Server and the bot's `admin`
-IDs can always publish; an empty list leaves only them.
+saved before it existed. Managers set it on the **Announcements** page of the
+Moderation tab: **Switch and channels** controls where new posts may go, and
+**Publisher roles** holds up to 25 roles whose members may publish, schedule, edit
+and delete [announcements](announcements.md). Members with Manage Server and the
+bot's `admin` IDs can always publish; an empty list leaves only them. The row
+summary shows the channel scope and the publisher roles, and the row needs
+attention when every configured publisher role was deleted. Both forms are
+manager-only; announcements cannot be delegated.
 
 ## Defaults, migration and recovery
 

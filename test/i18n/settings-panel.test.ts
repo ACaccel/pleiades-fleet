@@ -77,6 +77,7 @@ const variants = (): GuildSettings[] => {
     thresholdMode: 'fixed',
     voterRoleIds: [PANEL_IDS.role],
   };
+  varied.announcements.publisherRoleIds = ['888888888888888887'];
   varied.earthquake = {
     alertsEnabled: true,
     reportsEnabled: false,

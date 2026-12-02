@@ -16,12 +16,13 @@ register commands with `npm run register -t <bot>`.
 | Everyone else                                                                             | No                     |
 
 Every command, button and form fetches the member again and rechecks this; any
-publisher may manage any post. The `announcements` feature switch (on by default)
-gates `/announce create` in the invoking channel and publishing into the
-destination channel, using the usual channel scope. `/announce manage`, edits,
-cancellation and deletion stay available while it is off, so existing posts can
-still be cleaned up; a scheduled post whose destination is off when it comes due
-fails with that reason.
+publisher may manage any post. Managers change the publisher roles and the
+`announcements` feature switch on the **Announcements** page of the `/settings`
+Moderation tab. The switch (on by default) gates `/announce create` in the
+invoking channel and publishing into the destination channel, using the usual
+channel scope. `/announce manage`, edits, cancellation and deletion stay
+available while it is off, so existing posts can still be cleaned up; a scheduled
+post whose destination is off when it comes due fails with that reason.
 
 ## Writing and publishing
 

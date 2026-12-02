@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ChannelType, ComponentType } from 'discord.js';
 import {
+  CATEGORIES,
   GuildSettingsError,
   changedSettingsPaths,
   cloneSettings,
@@ -72,6 +73,7 @@ describe('settings forms', () => {
     settings.channels.event = PANEL_IDS.channel;
     settings.earthquake.channelId = PANEL_IDS.channel;
     settings.moderationVote.voterRoleIds = [PANEL_IDS.role];
+    settings.announcements.publisherRoleIds = [PANEL_IDS.role];
     const ctx = panelContext({ settings });
     const target = form(id);
     const values = target.read(settings, ctx);
@@ -317,6 +319,25 @@ describe('settings form semantics', () => {
     expect(changedSettingsPaths(panelContext().committed, timing)).toHaveLength(2);
     const roles = applied(form(`${prefix}-roles`), { voter_roles: [PANEL_IDS.role] });
     expect(roles[section].voterRoleIds).toEqual([PANEL_IDS.role]);
+  });
+  it('edits announcement publisher roles in their own manager-only form', () => {
+    const target = form('announcements-roles');
+    const draft = applied(target, { publisher_roles: [PANEL_IDS.role] });
+    expect(draft.announcements.publisherRoleIds).toEqual([PANEL_IDS.role]);
+    expect(target.roles).toEqual([{ field: 'publisher_roles', editor: false }]);
+    expect(target.summary(draft, panelContext())).toContain('summary.publishers');
+    expect(applied(target, { publisher_roles: [] }).announcements.publisherRoleIds).toEqual([]);
+    expect(target.summary(panelContext().committed, panelContext())).toBe(
+      'summary.publishers_managers',
+    );
+    const committed = defaultGuildSettings(fullCapabilities);
+    committed.access = { mode: 'everyone', roleIds: [], categories: [...CATEGORIES] };
+    const delegated = panelContext({
+      actor: { ...managerActor, manager: false },
+      settings: committed,
+    });
+    expect(target.available(delegated)).toBe(false);
+    expect(form('scope-announcements').available(delegated)).toBe(false);
   });
   it('requires an earthquake channel while a feed is on and allows no role', () => {
     expect(() =>

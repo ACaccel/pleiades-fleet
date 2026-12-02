@@ -79,6 +79,8 @@ export const settingsFieldLabel = (path: string, t: SettingsDiffTranslate): stri
     ].includes(name ?? '')
   )
     return `${t('feature.thread_vote')} · ${t(`parameter.${name}`)}`;
+  if (section === 'announcements' && name === 'publisherRoleIds')
+    return t('parameter.publisherRoleIds');
   if (section === 'access')
     return name === 'mode'
       ? t('audience')
