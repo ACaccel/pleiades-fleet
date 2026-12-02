@@ -110,13 +110,15 @@ describe('AnthropicProvider contract', () => {
     );
   });
 
-  it('sends temperature to a model that still accepts it', async () => {
-    const body = await sentBody('claude-sonnet-4-6', { temperature: 0.4 });
-    expect(body.temperature).toBe(0.4);
+  it('uses API version 2026-10-21, which rejects sampling parameters on every model', async () => {
+    nock(BASE, { reqheaders: { 'anthropic-version': '2026-10-21' } })
+      .post(MESSAGES_PATH)
+      .reply(200, okReply);
+    await buildProvider().chat(callerMessages, callerSettings);
   });
 
-  it.each(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-unreleased-x'])(
-    'omits temperature for %s, which would reject it with HTTP 400',
+  it.each(['claude-sonnet-4-6', 'claude-haiku-4-5', 'claude-opus-5-5', 'claude-unreleased-x'])(
+    'omits temperature for %s',
     async (model) => {
       const body = await sentBody(model, { temperature: 0.4 });
       expect(body).not.toHaveProperty('temperature');

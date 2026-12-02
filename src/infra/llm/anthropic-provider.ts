@@ -2,8 +2,9 @@
  * Anthropic LLM provider adapter.
  *
  * Uses the official `@anthropic-ai/sdk`. Web search uses the server-side
- * web-search tool in the version the model accepts, and `temperature` is
- * sent only to models that still accept it (see `model-capabilities.ts`).
+ * web-search tool in the version the model accepts. No request carries
+ * `temperature`: the SDK's API version rejects it on every model (see
+ * `model-capabilities.ts`).
  * Errors funnel through
  * {@link translateProviderError} so 401 / 429 / 5xx / context-too-long
  * surface as typed {@link LlmProviderError} sub-codes.
@@ -11,7 +12,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 
 import { emptyResponseError, translateProviderError } from './error-translator';
-import { anthropicAcceptsTemperature, anthropicWebSearchToolType } from './model-capabilities';
+import { anthropicWebSearchToolType } from './model-capabilities';
 import type { LLMMessage, LLMProvider, LLMResult, LLMSettings } from './types';
 
 const OPERATION = 'AnthropicProvider.chat';
@@ -34,9 +35,6 @@ export class AnthropicProvider implements LLMProvider {
       const response = await this.client.messages.create({
         model: settings.model,
         max_tokens: MAX_TOKENS,
-        ...(anthropicAcceptsTemperature(settings.model)
-          ? { temperature: settings.temperature }
-          : {}),
         ...(settings.systemPrompt.length > 0 ? { system: settings.systemPrompt } : {}),
         messages: [...messages],
         ...(tools.length > 0 ? { tools } : {}),

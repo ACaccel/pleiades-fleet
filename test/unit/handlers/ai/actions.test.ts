@@ -163,10 +163,19 @@ describe('/ai status', () => {
     expect(text).toContain('**Temperature:** `0.7`\n-# replies:ai_status.temperature_ignored');
   });
 
-  it('shows no temperature note for a Claude model that applies it', async () => {
+  it('notes the ignored temperature on Claude models that accepted it before', async () => {
     const { text } = await run(AiStatus, {
       userId: 'member',
       stored: { member: setting({ provider: 'anthropic', model: 'claude-sonnet-4-6' }) },
+    });
+
+    expect(text).toContain('replies:ai_status.temperature_ignored');
+  });
+
+  it('shows no temperature note for a model that applies it', async () => {
+    const { text } = await run(AiStatus, {
+      userId: 'member',
+      stored: { member: setting({ provider: 'gemini', model: 'gemini-2.5-flash-lite' }) },
     });
 
     expect(text).not.toContain('temperature_ignored');
