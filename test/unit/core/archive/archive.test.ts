@@ -154,14 +154,14 @@ const policy = ArchivePolicySchema.parse({ guildIds: ['1'] });
 const location = { guildId: '1' };
 
 describe('Archive normalization contract', () => {
-  it('produces documents the stored message schema accepts without dropping a field', () => {
+  it('produces documents the stored message schema accepts without dropping a field', async () => {
     for (const snapshot of [
       normalizeMessage(fullRaw, context),
       normalizeMessage(raw, context),
       normalizeMessage({ id: '3', channel_id: '2' }, context),
     ]) {
       const document = new MessageModel(snapshot);
-      expect(document.validateSync()).toBeUndefined();
+      await expect(document.validate()).resolves.toBeUndefined();
       expect(
         document.toObject({
           flattenMaps: true,
@@ -172,7 +172,7 @@ describe('Archive normalization contract', () => {
       ).toEqual(snapshot);
     }
   });
-  it('round-trips stored documents with history, policy and backup metadata', () => {
+  it('round-trips stored documents with history, policy and backup metadata', async () => {
     const edited = mergeSnapshot(
       mergeSnapshot({}, normalizeMessage(fullRaw, context)),
       normalizeMessage(
@@ -199,7 +199,7 @@ describe('Archive normalization contract', () => {
     expect(documents[0]?.editHistory).toHaveLength(1);
     for (const stored of documents) {
       const document = new MessageModel(stored);
-      expect(document.validateSync()).toBeUndefined();
+      await expect(document.validate()).resolves.toBeUndefined();
       expect(
         document.toObject({
           flattenMaps: true,

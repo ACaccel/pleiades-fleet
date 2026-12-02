@@ -317,7 +317,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
       const doc = await this.conn.models.ThreadModeration.findOneAndUpdate(
         { ...key, manager_ids: { $ne: userId }, blocked_user_ids: { $ne: userId } },
         { $max: { [timedPath(userId)]: until } },
-        { upsert, new: true, runValidators: true, projection: { blocked_until: 1 } },
+        { upsert, returnDocument: 'after', runValidators: true, projection: { blocked_until: 1 } },
       )
         .lean()
         .exec();

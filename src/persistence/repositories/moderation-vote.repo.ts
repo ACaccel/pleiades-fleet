@@ -310,7 +310,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
       const doc = await this.conn.models.ModerationVote.findOneAndUpdate(
         { _id: id, bot_id: botId, status: 'open' },
         { $set: { status: 'judging', judged_by: processId } },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
         .lean<ModerationVoteDoc>()
         .exec();
@@ -356,15 +356,18 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
       const open = {
         _id: id,
         bot_id: botId,
-        $or: [{ ballot_mode: 'button' }, { kind: 'thread_ban', ballot_mode: { $exists: false } }],
-        status: 'open',
+        $or: [
+          { ballot_mode: 'button' as const },
+          { kind: 'thread_ban' as const, ballot_mode: { $exists: false } },
+        ],
+        status: 'open' as const,
         ends_at: { $gt: now },
       };
       const path = `ballots.${userId}`;
       const retracted = await this.conn.models.ModerationVote.findOneAndUpdate(
         { ...open, [path]: choice },
         { $unset: { [path]: '' } },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
         .lean<ModerationVoteDoc>()
         .exec();
@@ -372,7 +375,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
       const cast = await this.conn.models.ModerationVote.findOneAndUpdate(
         open,
         { $set: { [path]: choice } },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
         .lean<ModerationVoteDoc>()
         .exec();

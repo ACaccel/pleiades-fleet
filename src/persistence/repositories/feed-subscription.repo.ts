@@ -335,7 +335,7 @@ export class MongoFeedSubscriptionRepo implements FeedSubscriptionRepo {
       },
       {
         upsert: input.existingId === undefined,
-        new: true,
+        returnDocument: 'after',
         includeResultMetadata: true,
         lean: true,
         runValidators: true,
