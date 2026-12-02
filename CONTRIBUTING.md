@@ -74,8 +74,9 @@ states its dataset, resource scope and remaining measurement limits.
 Thread moderation changes must preserve the
 [event-gating and persistence contract](docs/thread-moderation.md#implementation-contract),
 including bot/thread isolation and suppression when message deletion fails.
-DM review must bind the current admin to the delivered message and atomically
-record the decision with its grant. Pagination must recheck authority; external
+DM review must bind the current reviewer to the delivered message, recheck that
+they are still a reviewer (bot admins only for claims without `review_scope`),
+and atomically record the decision with its grant. Pagination must recheck authority; external
 bot replies require verifiable origin rather than timing or mention heuristics.
 
 Every check below must pass locally before committing. Do not bypass hooks,

@@ -18,6 +18,7 @@ import { assertSettingsAuthority, isGuildManager } from '../application/guild-se
 import { parseAutoReplyConfig } from '../plugins/auto-reply/config';
 import { parseSocialLinkPreviewConfig } from '../plugins/social-link-preview/config';
 import { LINK_PREVIEW_PROVIDER_NAMES } from '../infra/link-preview';
+import { isUnknownMemberError } from '../infra/discord/unknown-member';
 
 interface SettingsConfig extends Config {
   auto_reply?: unknown;
@@ -159,6 +160,7 @@ const validateResources = async (
     ['moderationVote.voterRoleIds', settings.moderationVote.voterRoleIds],
     ['threadVote.voterRoleIds', settings.threadVote.voterRoleIds],
     ['announcements.publisherRoleIds', settings.announcements.publisherRoleIds],
+    ['threadManagement.claimReviewerRoleIds', settings.threadManagement.claimReviewerRoleIds],
     ['earthquake.roleId', settings.earthquake.roleId ? [settings.earthquake.roleId] : []],
   ] as const) {
     if (
@@ -172,6 +174,17 @@ const validateResources = async (
         throw new GuildSettingsError('invalid', 'Editor role is unavailable');
     }
   }
+  if (paths.has('threadManagement.claimReviewerUserIds'))
+    for (const id of settings.threadManagement.claimReviewerUserIds) {
+      const reviewer = await guild.members
+        .fetch({ user: id, force: true })
+        .catch((error: unknown) => {
+          if (isUnknownMemberError(error)) return null;
+          throw error;
+        });
+      if (!reviewer || reviewer.user.bot)
+        throw new GuildSettingsError('invalid', 'Claim reviewer is not a human member');
+    }
 };
 
 export const createGuildSettings = (

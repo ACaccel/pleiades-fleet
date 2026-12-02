@@ -11,7 +11,13 @@ export interface ThreadClaim {
   readonly requested_at: number;
   readonly expires_at: number;
   readonly status: 'pending' | 'approved' | 'rejected' | 'delivery_failed';
+  /** `admin_id` predates server reviewers; it holds each card's recipient. */
   readonly notices: readonly { admin_id: string; channel_id: string; message_id: string }[];
+  /**
+   * `server` once the server's claim reviewers decide; absent on claims
+   * created before them, which only the bot admins who received them decide.
+   */
+  readonly review_scope?: 'server';
   readonly reviewed_by?: string;
   readonly reviewed_at?: number;
   readonly delivery_completed_at?: number;
@@ -584,6 +590,7 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
         expires_at: claim.expires_at,
         status: claim.status,
         notices: claim.notices,
+        ...(claim.review_scope === 'server' ? { review_scope: 'server' as const } : {}),
         ...(typeof claim.reviewed_by === 'string' ? { reviewed_by: claim.reviewed_by } : {}),
         ...(typeof claim.reviewed_at === 'number' ? { reviewed_at: claim.reviewed_at } : {}),
         ...(typeof claim.delivery_completed_at === 'number'

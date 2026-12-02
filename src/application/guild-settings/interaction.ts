@@ -26,6 +26,7 @@ import {
 import {
   cloneSettings,
   GuildSettingsError,
+  type GuildSettings,
   type GuildSettingsActor,
   type GuildSettingsSnapshot,
 } from '../../core/guild-settings';
@@ -33,6 +34,7 @@ import type { Translator } from '../../core/i18n';
 import { logError, type Logger } from '../../core/logger';
 import { getOptionalString } from '../../infra/discord/options';
 import { replyForError } from '../../infra/discord/reply-for-error';
+import { isUnknownMemberError } from '../../infra/discord/unknown-member';
 import { sendFailureText, v2Edit } from '../../infra/discord/v2';
 import { canOpenSettings, isGuildManager } from './authority';
 import { panelTranslate, type PanelContext } from './panel-context';
@@ -183,6 +185,7 @@ const contextFor = (
   revision: snapshot.revision,
   visibleChannelIds: visibleChannels(interaction),
   availableRoleIds: new Set(interaction.guild?.roles.cache.keys() ?? []),
+  memberIds: new Set(interaction.guild?.members.cache.keys() ?? []),
   destinationUsable: (channelId) => destinationUsable(interaction, channelId),
 });
 
@@ -229,15 +232,43 @@ const checkRoles = async (
       throw new GuildSettingsError('invalid');
   }
 };
+/** Selected users must be current human members of this guild. */
+const checkUsers = async (
+  interaction: ComponentInteraction,
+  ids: readonly string[],
+  label: string,
+  hint: string,
+): Promise<void> => {
+  if (!interaction.guild || ids.length > 25 || new Set(ids).size !== ids.length)
+    throw new GuildSettingsError('invalid');
+  for (const id of ids) {
+    if (!/^\d{17,20}$/.test(id)) throw new GuildSettingsError('invalid');
+    const member = await interaction.guild.members
+      .fetch({ user: id, force: true })
+      .catch((error: unknown) => {
+        if (isUnknownMemberError(error)) return null;
+        throw error;
+      });
+    if (!member || member.user.bot) throw new SettingsInputError(label, hint, id);
+  }
+};
 const checkResources = async (
   interaction: ComponentInteraction,
   form: SettingsForm,
   values: SettingsFormValues,
+  ctx: PanelContext,
 ): Promise<void> => {
   for (const { field, destination } of form.channels ?? [])
     await checkChannels(interaction, listOf(values, field), destination);
   for (const { field, editor } of form.roles ?? [])
     await checkRoles(interaction, listOf(values, field), editor);
+  for (const field of form.users ?? [])
+    await checkUsers(
+      interaction,
+      listOf(values, field),
+      ctx.t('field.reviewer_users'),
+      ctx.t('claim_reviewer_users_hint'),
+    );
 };
 
 /** A form is usable only through a row this editor can see on this deployment. */
@@ -263,6 +294,7 @@ const changeLines = (change: GuildSettingsChange, ctx: PanelContext): string =>
   previewSettingsChanges(change.before, change.snapshot.settings, change.paths, ctx.t, {
     visibleChannelIds: ctx.visibleChannelIds,
     availableRoleIds: ctx.availableRoleIds,
+    memberIds: ctx.memberIds,
     manager: ctx.actor.manager,
   });
 const savedNotice = (
@@ -411,7 +443,7 @@ const submitForm = async (
       expectedFieldTypes(form.fields(form.read(session.base, ctx), ctx)),
     );
     session.retry = { form: form.id, values };
-    await checkResources(interaction, form, values);
+    await checkResources(interaction, form, values, ctx);
     const draft = cloneSettings(session.base);
     form.apply(draft, values, ctx);
     const change = await service.commitChange(
@@ -545,6 +577,28 @@ const openEntryModal = async (
   return true;
 };
 
+/**
+ * Panel renders judge listed members from the member cache so navigation
+ * never waits on Discord; opening the panel loads the listed ones first.
+ * Best-effort: a failed lookup only leaves those members shown as gone.
+ */
+const cacheListedMembers = async (
+  interaction: ChatInputCommandInteraction,
+  host: SettingsPanelHost,
+  settings: GuildSettings,
+): Promise<void> => {
+  const guild = interaction.guild;
+  const missing = settings.threadManagement.claimReviewerUserIds.filter(
+    (id) => !guild?.members.cache.has(id),
+  );
+  if (!guild || missing.length === 0) return;
+  try {
+    await guild.members.fetch({ user: missing });
+  } catch (error) {
+    logError(host.logger, interaction.guildId, error);
+  }
+};
+
 export const openSettingsPanel = async (
   interaction: ChatInputCommandInteraction,
   host: SettingsPanelHost,
@@ -561,6 +615,7 @@ export const openSettingsPanel = async (
     const actor = await actorFor(interaction, true);
     const session = await service.open(actor);
     const snapshot = committedFor(service, actor.guildId);
+    await cacheListedMembers(interaction, host, snapshot.settings);
     const ctx = contextFor(interaction, host, actor, snapshot);
     const entry = entryId === undefined ? undefined : panelEntry(entryId);
     const reachable = entry !== undefined && entryVisible(entry, ctx);

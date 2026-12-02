@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const GUILD_SETTINGS_SCHEMA_VERSION = 8;
+export const GUILD_SETTINGS_SCHEMA_VERSION = 9;
 
 /**
  * Older stored versions the repository upgrades on read. Version 2 added
@@ -8,9 +8,10 @@ export const GUILD_SETTINGS_SCHEMA_VERSION = 8;
  * opt-in earthquake destinations and removes targeted-user replies;
  * version 5 adds the moderation vote threshold mode; version 6 adds thread
  * votes, enabled for every stored server; version 7 adds the thread vote ban
- * duration; version 8 adds announcements, enabled for every stored server.
+ * duration; version 8 adds announcements, enabled for every stored server;
+ * version 9 adds empty thread claim reviewer lists.
  */
-export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
+export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
 
 /** How a vote's pass threshold is chosen when the vote starts. */
 export const VOTE_THRESHOLD_MODES = ['fixed', 'dynamic'] as const;
@@ -24,6 +25,12 @@ const THREAD_VOTE_V7_DEFAULTS = { banDurationHours: 24 } as const;
 
 /** Announcement preferences version 8 adds; only managers and bot admins publish by default. */
 const ANNOUNCEMENTS_V8_DEFAULTS = { publisherRoleIds: [] as string[] };
+
+/** Thread management preferences version 9 adds; no reviewer means claims are refused. */
+const THREAD_MANAGEMENT_V9_DEFAULTS = {
+  claimReviewerUserIds: [] as string[],
+  claimReviewerRoleIds: [] as string[],
+};
 
 /**
  * Preview providers version 3 adds to every stored server once, so the
@@ -184,6 +191,15 @@ export const guildSettingsDraftSchema = z
       })
       .strict()
       .prefault({ publisherRoleIds: [] }),
+    threadManagement: z
+      .object({
+        /** Members who receive and may decide `/thread claim` requests. */
+        claimReviewerUserIds: ids,
+        /** Roles whose current members receive and may decide `/thread claim` requests. */
+        claimReviewerRoleIds: ids,
+      })
+      .strict()
+      .prefault({ claimReviewerUserIds: [], claimReviewerRoleIds: [] }),
     features: z.object(featureShape).strict(),
     access: guildSettingsAccessDraftSchema,
     channels: z
@@ -283,12 +299,22 @@ const addVersion8Fields = (value: unknown): unknown => {
   return { ...value, features, announcements };
 };
 
+/** Version 9 adds empty claim reviewer lists; other values stay as stored. */
+const addVersion9Fields = (value: unknown): unknown => {
+  if (!isRecord(value)) return value;
+  const threadManagement = isRecord(value.threadManagement)
+    ? { ...THREAD_MANAGEMENT_V9_DEFAULTS, ...value.threadManagement }
+    : { ...THREAD_MANAGEMENT_V9_DEFAULTS };
+  return { ...value, threadManagement };
+};
+
 /** Bring settings stored under `fromVersion` to the current schema version. */
 export const upgradeGuildSettings = (fromVersion: number, value: unknown): GuildSettings => {
   const v5 = fromVersion < 5 ? addVersion5Fields(value) : value;
   const v6 = fromVersion < 6 ? addVersion6Fields(v5) : v5;
   const v7 = fromVersion < 7 ? addVersion7Fields(v6) : v6;
-  const settings = normalizeGuildSettings(fromVersion < 8 ? addVersion8Fields(v7) : v7);
+  const v8 = fromVersion < 8 ? addVersion8Fields(v7) : v7;
+  const settings = normalizeGuildSettings(fromVersion < 9 ? addVersion9Fields(v8) : v8);
   if (fromVersion >= 3) return settings;
   const providers = settings.socialPreview.providers;
   return normalizeGuildSettings({
@@ -371,6 +397,7 @@ export const defaultGuildSettings = (capabilities: OperatorCapabilities): GuildS
   moderationVote: guildSettingsSchema.shape.moderationVote.parse(undefined),
   threadVote: guildSettingsSchema.shape.threadVote.parse(undefined),
   announcements: guildSettingsSchema.shape.announcements.parse(undefined),
+  threadManagement: guildSettingsSchema.shape.threadManagement.parse(undefined),
   features: guildSettingsSchema.shape.features.parse(
     Object.fromEntries(
       FEATURES.map((feature) => [

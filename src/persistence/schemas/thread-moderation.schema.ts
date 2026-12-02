@@ -22,6 +22,7 @@ const claimSchema = new Schema(
       required: true,
     },
     notices: { type: [claimNoticeSchema], required: true, default: [] },
+    review_scope: { type: String, enum: ['server'] },
     reviewed_by: String,
     reviewed_at: Number,
     delivery_completed_at: Number,

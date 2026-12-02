@@ -38,6 +38,8 @@ export interface PanelEntry {
   enabled?(settings: GuildSettings): boolean;
   /** Why the entry cannot work as configured, or `undefined` when it can. */
   attention?(settings: GuildSettings, ctx: PanelContext): string | undefined;
+  /** The form a needs-attention fix opens directly instead of the entry. */
+  readonly fixForm?: string;
 }
 
 const destinationProblem = (id: string | null, ctx: PanelContext): string | undefined =>
@@ -50,7 +52,7 @@ const destinationProblem = (id: string | null, ctx: PanelContext): string | unde
 const featureEntry = (
   feature: GuildFeature,
   tab: PanelTab,
-  extra: Partial<Pick<PanelEntry, 'forms' | 'notes' | 'attention' | 'summary'>> = {},
+  extra: Partial<Pick<PanelEntry, 'forms' | 'notes' | 'attention' | 'summary' | 'fixForm'>> = {},
 ): PanelEntry => {
   const destination = FEATURE_DESTINATIONS[feature];
   return {
@@ -61,6 +63,7 @@ const featureEntry = (
     forms: extra.forms ?? [`scope-${feature}`],
     deployed: (ctx) => ctx.capabilities.features[feature],
     ...(extra.notes ? { notes: extra.notes } : {}),
+    ...(extra.fixForm ? { fixForm: extra.fixForm } : {}),
     summary:
       extra.summary ??
       ((settings, ctx) =>
@@ -105,6 +108,18 @@ const allRolesDeleted =
   };
 const missingVoterRoles = (section: 'moderationVote' | 'threadVote') =>
   allRolesDeleted((settings) => settings[section].voterRoleIds, 'attention.voter_roles_missing');
+/**
+ * An empty list falls back to the server's managers; a list whose members
+ * all left and whose roles were all deleted leaves claims without reviewers.
+ */
+const missingClaimReviewers = (settings: GuildSettings, ctx: PanelContext): string | undefined => {
+  const { claimReviewerUserIds: users, claimReviewerRoleIds: roles } = settings.threadManagement;
+  if (users.length === 0 && roles.length === 0) return undefined;
+  return users.some((id) => ctx.memberIds.has(id)) ||
+    roles.some((id) => ctx.availableRoleIds.has(id))
+    ? undefined
+    : ctx.t('attention.claim_reviewers_missing');
+};
 
 export const PANEL_ENTRIES: readonly PanelEntry[] = [
   featureEntry('auto_reply', 'chat', {
@@ -156,7 +171,13 @@ export const PANEL_ENTRIES: readonly PanelEntry[] = [
     notes: (ctx) => [ctx.t('moderation_threshold_note')],
     attention: missingVoterRoles('moderationVote'),
   }),
-  featureEntry('thread_management', 'moderation'),
+  featureEntry('thread_management', 'moderation', {
+    forms: ['scope-thread_management', 'thread_management-reviewers'],
+    summary: joined(scopeOf('thread_management'), formSummary('thread_management-reviewers')),
+    notes: (ctx) => [ctx.t('thread_management_note')],
+    attention: missingClaimReviewers,
+    fixForm: 'thread_management-reviewers',
+  }),
   featureEntry('thread_vote', 'moderation', {
     forms: [
       'scope-thread_vote',

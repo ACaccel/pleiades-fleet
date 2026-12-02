@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChannelType, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import {
+  ChannelType,
+  Collection,
+  MessageFlags,
+  PermissionFlagsBits,
+  PermissionsBitField,
+} from 'discord.js';
 import ClaimCommand from '../../../src/handlers/commands/thread_claim/action';
 import ClaimButton from '../../../src/handlers/buttons/thread_claim';
 import { buildThreadClaimCard } from '../../../src/handlers/thread-claim-view';
+import { MAX_CLAIM_RECIPIENTS } from '../../../src/handlers/thread-claim-reviewers';
 import { V2_MAX_TEXT_LENGTH, v2Message } from '../../../src/infra/discord/v2';
 import { v2Accent, v2Buttons, v2Text } from '../../fixtures/v2-card';
 import type { ThreadClaim } from '../../../src/persistence/repositories/thread-moderation.repo';
@@ -29,7 +36,46 @@ const OWNER = '100000000000000004';
 const APPLICANT = '100000000000000005';
 const ADMIN = '100000000000000006';
 const OTHER_ADMIN = '100000000000000007';
+const GUILD_OWNER = '100000000000000008';
+const MANAGER = '100000000000000014';
+const OTHER_MANAGER = '100000000000000015';
+const MODERATOR = '100000000000000016';
+const BOT_MANAGER = '100000000000000017';
 const CLAIM = '0123456789abcdef01234567';
+
+interface FakeMember {
+  readonly id: string;
+  readonly user: { readonly id: string; readonly bot: boolean };
+  readonly roles: { readonly cache: ReadonlySet<string> };
+  readonly permissions: PermissionsBitField;
+}
+const member = (
+  id: string,
+  roles: readonly string[] = [],
+  bot = false,
+  permissions: bigint = 0n,
+): FakeMember => ({
+  id,
+  user: { id, bot },
+  roles: { cache: new Set(roles) },
+  permissions: new PermissionsBitField(permissions),
+});
+/**
+ * The default server: the owner, two members with Manage Server or
+ * Administrator, a moderator without either, a bot with Manage Server and
+ * the bot admins, who hold no server permission.
+ */
+const SERVER_MEMBERS: readonly FakeMember[] = [
+  member(APPLICANT),
+  member(OWNER),
+  member(GUILD_OWNER),
+  member(OTHER_MANAGER, [], false, PermissionFlagsBits.Administrator),
+  member(MANAGER, [], false, PermissionFlagsBits.ManageGuild),
+  member(MODERATOR, [], false, PermissionFlagsBits.ManageMessages),
+  member(BOT_MANAGER, [], true, PermissionFlagsBits.ManageGuild),
+  member(ADMIN),
+  member(OTHER_ADMIN),
+];
 const NOW = Date.UTC(2026, 0, 15, 12);
 
 // Only Date is faked: expiry checks and recorded timestamps read one
@@ -52,7 +98,8 @@ const build = () => {
     expires_at: NOW + 86400_000,
     status: 'pending',
     delivery_completed_at: NOW,
-    notices: [{ admin_id: ADMIN, channel_id: 'dm', message_id: 'message' }],
+    review_scope: 'server',
+    notices: [{ admin_id: MANAGER, channel_id: 'dm', message_id: 'message' }],
   };
   const repo = {
     isManager: vi.fn().mockResolvedValue({ ok: true, value: false }),
@@ -66,12 +113,12 @@ const build = () => {
       return { ok: true, value: true };
     }),
   };
-  const fetchMember = vi.fn().mockResolvedValue({ user: { id: APPLICANT, bot: false } });
+  const fetchMember = vi.fn();
   const has = vi.fn().mockReturnValue(true);
   const membership = vi.fn().mockResolvedValue({ id: APPLICANT });
   const fetchChannel = vi.fn();
   const threadSend = vi.fn().mockResolvedValue(undefined);
-  const guild = buildGuild({ id: GUILD });
+  const guild = buildGuild({ id: GUILD, ownerId: GUILD_OWNER });
   Object.assign(guild.members, { fetch: fetchMember });
   Object.assign(guild.channels, { fetch: fetchChannel });
   const thread = {
@@ -115,7 +162,7 @@ const build = () => {
   const buttonSink = newInteractionSink();
   const button = buildButtonInteraction({
     customId: `thread_claim|approve|${GUILD}|${THREAD}|${CLAIM}`,
-    userId: ADMIN,
+    userId: MANAGER,
     guildId: null,
     sink: buttonSink,
   });
@@ -129,7 +176,7 @@ const build = () => {
       buttonSink.acknowledged.deferred = true;
     },
   });
-  return {
+  const fixture = {
     bot,
     logger,
     repo,
@@ -153,7 +200,23 @@ const build = () => {
     execute: () => new ClaimCommand().execute(command, bot),
     review: () => new ClaimButton().execute(button, bot),
   };
+  withMembers(fixture, SERVER_MEMBERS);
+  return fixture;
 };
+
+/** The guild's member list is exactly `members`; anyone else is an Unknown Member. */
+function withMembers(
+  f: { readonly fetchMember: ReturnType<typeof vi.fn> },
+  members: readonly FakeMember[],
+): void {
+  const byId = new Map(members.map((entry) => [entry.id, entry]));
+  f.fetchMember.mockImplementation(async (query?: { user: string }) => {
+    if (!query) return new Collection(members.map((entry) => [entry.id, entry]));
+    const found = byId.get(query.user);
+    if (!found) throw Object.assign(new Error('Unknown Member'), { code: 10007 });
+    return found;
+  });
+}
 
 const expectReply = (sink: ReturnType<typeof newInteractionSink>, key: string) => {
   expect(sink.editReplies.at(-1)).toEqual({
@@ -212,9 +275,8 @@ describe('thread_claim submission', () => {
     expectReply(f.commandSink, 'claim_submitted');
   });
 
-  it('sends disabled cards to every distinct admin, persists bindings, then enables them', async () => {
+  it('sends disabled cards to the server managers by default, persists bindings, then enables them', async () => {
     const f = build();
-    Object.defineProperty(f.bot, 'adminIds', { value: [ADMIN, OTHER_ADMIN, ADMIN] });
     f.send.mockImplementation(async (card) => {
       expect(card).toMatchObject({
         flags: MessageFlags.IsComponentsV2,
@@ -232,13 +294,15 @@ describe('thread_claim submission', () => {
       expect(v2Buttons(card).every((button) => !button.disabled)).toBe(true);
     });
     f.repo.completeClaimDelivery.mockImplementation(async () => {
-      expect(f.message.edit).toHaveBeenCalledTimes(2);
+      expect(f.message.edit).toHaveBeenCalledTimes(3);
       expect(f.commandSink.editReplies).toEqual([]);
       return { ok: true, value: true };
     });
     await f.execute();
     expect(f.repo.completeClaimDelivery).toHaveBeenCalledWith(BOT, THREAD, expect.any(String), NOW);
-    expect(f.fetchUser.mock.calls.map(([id]) => id)).toEqual([ADMIN, OTHER_ADMIN]);
+    // The owner first, then Manage Server holders by ID; bots, moderators and
+    // bot admins without server permissions receive nothing.
+    expect(f.fetchUser.mock.calls.map(([id]) => id)).toEqual([GUILD_OWNER, MANAGER, OTHER_MANAGER]);
     expect(f.repo.createClaim).toHaveBeenCalledWith(
       BOT,
       THREAD,
@@ -248,11 +312,13 @@ describe('thread_claim submission', () => {
         status: 'pending',
         requested_at: NOW,
         expires_at: NOW + 7 * 86400_000,
+        review_scope: 'server',
       }),
     );
     expect(f.repo.bindClaimNotices).toHaveBeenCalledWith(BOT, THREAD, expect.any(String), [
-      expect.objectContaining({ admin_id: ADMIN }),
-      expect.objectContaining({ admin_id: OTHER_ADMIN }),
+      expect.objectContaining({ admin_id: GUILD_OWNER }),
+      expect.objectContaining({ admin_id: MANAGER }),
+      expect.objectContaining({ admin_id: OTHER_MANAGER }),
     ]);
     expectReply(f.commandSink, 'claim_submitted');
   });
@@ -321,7 +387,7 @@ describe('thread_claim submission', () => {
     'bot',
     'reason',
     'missing-owner',
-    'no-admins',
+    'no-reviewers',
   ])('rejects invalid applicant or context: %s', async (scenario) => {
     const f = build();
     const keys: Record<string, string> = {
@@ -335,7 +401,7 @@ describe('thread_claim submission', () => {
       bot: 'protected_user',
       reason: 'claim_reason_invalid',
       'missing-owner': 'claim_owner_missing',
-      'no-admins': 'claim_no_admins',
+      'no-reviewers': 'claim_no_reviewers',
     };
     if (scenario === 'dm') Object.assign(f.command, { guild: null });
     if (scenario === 'foreign') f.thread.guildId = 'foreign';
@@ -351,7 +417,17 @@ describe('thread_claim submission', () => {
     if (scenario === 'bot') f.fetchMember.mockResolvedValue({ user: { bot: true } });
     if (scenario === 'reason') Object.assign(f.command.options, { getString: () => ' ' });
     if (scenario === 'missing-owner') f.thread.ownerId = null;
-    if (scenario === 'no-admins') Object.defineProperty(f.bot, 'adminIds', { value: [] });
+    if (scenario === 'no-reviewers') {
+      // The applicant owns the server and nobody else may manage it; bot
+      // admins are not a fallback.
+      Object.assign(f.thread.guild, { ownerId: APPLICANT });
+      withMembers(f, [
+        member(APPLICANT),
+        member(MODERATOR, [], false, PermissionFlagsBits.ManageMessages),
+        member(BOT_MANAGER, [], true, PermissionFlagsBits.ManageGuild),
+        member(ADMIN),
+      ]);
+    }
     await f.execute();
     expectReply(f.commandSink, keys[scenario]!);
     expect(f.repo.createClaim).not.toHaveBeenCalled();
@@ -372,7 +448,7 @@ describe('thread_claim submission', () => {
 describe('thread_claim DM review', () => {
   it('blocks a pending approval when thread management is disabled', async () => {
     const f = build();
-    Object.assign(f.bot, { guildSettings: { isEnabled: () => false } });
+    Object.assign(f.bot, { guildSettings: settingsRuntime(NO_REVIEWERS, false) });
     await new ClaimButton().execute(f.button, f.bot);
     expect(f.repo.decideClaim).not.toHaveBeenCalled();
     expect(f.claim.status).toBe('pending');
@@ -381,7 +457,7 @@ describe('thread_claim DM review', () => {
 
   it('keeps rejection available when thread management is disabled', async () => {
     const f = build();
-    Object.assign(f.bot, { guildSettings: { isEnabled: () => false } });
+    Object.assign(f.bot, { guildSettings: settingsRuntime(NO_REVIEWERS, false) });
     Object.assign(f.button, { customId: f.button.customId.replace('approve', 'reject') });
     await new ClaimButton().execute(f.button, f.bot);
     expect(f.claim.status).toBe('rejected');
@@ -393,7 +469,7 @@ describe('thread_claim DM review', () => {
     await f.review();
     expectReply(f.buttonSink, 'claim_delivering');
     expect(f.repo.decideClaim).not.toHaveBeenCalled();
-    expect(f.fetchGuild).not.toHaveBeenCalled();
+    expect(f.fetchChannel).not.toHaveBeenCalled();
     expect(f.send).not.toHaveBeenCalled();
   });
 
@@ -414,7 +490,7 @@ describe('thread_claim DM review', () => {
     expect(text).toContain(
       '**replies:thread_moderation.claim_status** replies:thread_moderation.claim_status_approved',
     );
-    expect(text).toContain(`**replies:thread_moderation.claim_reviewer** <@${ADMIN}>`);
+    expect(text).toContain(`**replies:thread_moderation.claim_reviewer** <@${MANAGER}>`);
     expect(v2Buttons(card).every((button) => button.disabled)).toBe(true);
   });
 
@@ -429,7 +505,7 @@ describe('thread_claim DM review', () => {
       BOT,
       THREAD,
       CLAIM,
-      ADMIN,
+      MANAGER,
       'dm',
       'message',
       true,
@@ -462,12 +538,16 @@ describe('thread_claim DM review', () => {
   ])('rejects unauthorized or stale review: %s', async (scenario) => {
     const f = build();
     const customId = f.button.customId;
-    if (scenario === 'nonadmin') Object.assign(f.button.user, { id: APPLICANT });
+    if (scenario === 'nonadmin') {
+      // A card bound to someone who is no manager still decides nothing.
+      f.claim.notices = [{ admin_id: MODERATOR, channel_id: 'dm', message_id: 'message' }];
+      Object.assign(f.button.user, { id: MODERATOR });
+    }
     if (scenario === 'guild') Object.assign(f.button, { guildId: GUILD });
     if (scenario === 'bot') Object.assign(f.button.message.author, { id: 'foreign-bot' });
     if (scenario === 'message') Object.assign(f.button.message, { id: 'copied-message' });
     if (scenario === 'channel') Object.assign(f.button, { channelId: 'foreign-dm' });
-    if (scenario === 'recipient') Object.assign(f.button.user, { id: OTHER_ADMIN });
+    if (scenario === 'recipient') Object.assign(f.button.user, { id: OTHER_MANAGER });
     if (scenario === 'malformed') Object.assign(f.button, { customId: `${customId}|extra` });
     if (scenario === 'foreign-guild') {
       Object.assign(f.button, { customId: customId.replace(GUILD, OWNER) });
@@ -492,7 +572,7 @@ describe('thread_claim DM review', () => {
     expectReply(
       f.buttonSink,
       scenario === 'nonadmin'
-        ? 'manager_admin_only'
+        ? 'claim_reviewer_only'
         : scenario === 'expired'
           ? 'claim_expired'
           : scenario === 'decided'
@@ -536,14 +616,17 @@ describe('thread_claim DM review', () => {
   it('allows rejection even when the applicant has left the server', async () => {
     const f = build();
     Object.assign(f.button, { customId: f.button.customId.replace('approve', 'reject') });
-    f.fetchMember.mockRejectedValue(new Error('Left guild'));
+    withMembers(
+      f,
+      SERVER_MEMBERS.filter((entry) => entry.id !== APPLICANT),
+    );
     await f.review();
-    expect(f.fetchGuild).not.toHaveBeenCalled();
+    expect(f.fetchChannel).not.toHaveBeenCalled();
     expect(f.repo.decideClaim).toHaveBeenCalledWith(
       BOT,
       THREAD,
       CLAIM,
-      ADMIN,
+      MANAGER,
       'dm',
       'message',
       false,
@@ -605,5 +688,249 @@ describe('thread_claim DM review', () => {
     await f.review();
     expectReply(f.buttonSink, 'claim_rejected');
     expect(f.threadSend).not.toHaveBeenCalled();
+  });
+});
+
+const REVIEWER = '100000000000000010';
+const ROLE_MEMBER = '100000000000000011';
+const OTHER_ROLE_MEMBER = '100000000000000012';
+const ROLE_BOT = '100000000000000013';
+const REVIEWER_ROLE = '100000000000000020';
+
+interface Reviewers {
+  claimReviewerUserIds: string[];
+  claimReviewerRoleIds: string[];
+}
+const NO_REVIEWERS: Reviewers = { claimReviewerUserIds: [], claimReviewerRoleIds: [] };
+function settingsRuntime(threadManagement: Reviewers, enabled = true) {
+  return {
+    get: (id: string) => (id === GUILD ? { settings: { threadManagement } } : undefined),
+    isEnabled: () => enabled,
+  };
+}
+
+/** Server settings listing `threadManagement` reviewers, over `members`. */
+const withReviewers = (
+  f: ReturnType<typeof build>,
+  threadManagement: Reviewers,
+  members: readonly FakeMember[] = REVIEWER_MEMBERS,
+) => {
+  Object.assign(f.bot, { guildSettings: settingsRuntime(threadManagement) });
+  withMembers(f, members);
+};
+const REVIEWER_MEMBERS = [
+  ...SERVER_MEMBERS,
+  member(REVIEWER, [REVIEWER_ROLE]),
+  member(OTHER_ROLE_MEMBER, [REVIEWER_ROLE]),
+  member(ROLE_MEMBER, [REVIEWER_ROLE]),
+  member(ROLE_BOT, [REVIEWER_ROLE], true),
+].map((entry) => (entry.id === APPLICANT ? member(APPLICANT, [REVIEWER_ROLE]) : entry));
+
+describe('thread_claim with server claim reviewers', () => {
+  it('falls back to the server managers while the list is empty', async () => {
+    const f = build();
+    withReviewers(f, NO_REVIEWERS);
+    await f.execute();
+    expectReply(f.commandSink, 'claim_submitted');
+    expect(f.fetchUser.mock.calls.map(([id]) => id)).toEqual([GUILD_OWNER, MANAGER, OTHER_MANAGER]);
+  });
+
+  it('refuses when the server settings are not loaded', async () => {
+    const f = build();
+    Object.assign(f.bot, { guildSettings: { get: () => undefined, isEnabled: () => true } });
+    await f.execute();
+    expectReply(f.commandSink, 'unavailable');
+    expect(f.repo.createClaim).not.toHaveBeenCalled();
+  });
+
+  it('DMs listed members and role members once each, instead of managers, without bots or the applicant', async () => {
+    const f = build();
+    withReviewers(f, { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [REVIEWER_ROLE] });
+    await f.execute();
+    expectReply(f.commandSink, 'claim_submitted');
+    expect(f.fetchUser.mock.calls.map(([id]) => id)).toEqual([
+      REVIEWER,
+      ROLE_MEMBER,
+      OTHER_ROLE_MEMBER,
+    ]);
+    expect(f.repo.bindClaimNotices).toHaveBeenCalledWith(BOT, THREAD, expect.any(String), [
+      expect.objectContaining({ admin_id: REVIEWER }),
+      expect.objectContaining({ admin_id: ROLE_MEMBER }),
+      expect.objectContaining({ admin_id: OTHER_ROLE_MEMBER }),
+    ]);
+  });
+
+  it.each([
+    ['listed reviewers', true],
+    ['server managers', false],
+  ])(`caps the review cards to %s at ${MAX_CLAIM_RECIPIENTS}`, async (_name, listed) => {
+    const f = build();
+    const crowd = Array.from({ length: 30 }, (_, index) =>
+      member(
+        `2000000000000000${String(index).padStart(2, '0')}`,
+        [REVIEWER_ROLE],
+        false,
+        PermissionFlagsBits.ManageGuild,
+      ),
+    );
+    withReviewers(
+      f,
+      listed
+        ? { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [REVIEWER_ROLE] }
+        : NO_REVIEWERS,
+      [member(APPLICANT), member(REVIEWER), member(GUILD_OWNER), ...crowd],
+    );
+    await f.execute();
+    const recipients = f.fetchUser.mock.calls.map(([id]) => id);
+    expect(recipients).toHaveLength(MAX_CLAIM_RECIPIENTS);
+    expect(recipients[0]).toBe(listed ? REVIEWER : GUILD_OWNER);
+    expect(recipients.slice(1)).toEqual(
+      crowd.slice(0, MAX_CLAIM_RECIPIENTS - 1).map((entry) => entry.id),
+    );
+  });
+
+  it('refuses without a record when every listed reviewer is gone, without falling back', async () => {
+    const f = build();
+    withReviewers(
+      f,
+      { claimReviewerUserIds: ['100000000000000099'], claimReviewerRoleIds: [REVIEWER_ROLE] },
+      [
+        member(APPLICANT, [REVIEWER_ROLE]),
+        member(ROLE_BOT, [REVIEWER_ROLE], true),
+        member(GUILD_OWNER),
+        member(MANAGER, [], false, PermissionFlagsBits.ManageGuild),
+      ],
+    );
+    await f.execute();
+    expectReply(f.commandSink, 'claim_no_reviewers');
+    expect(f.repo.createClaim).not.toHaveBeenCalled();
+    expect(f.send).not.toHaveBeenCalled();
+  });
+
+  it('marks the request delivery_failed when no reviewer can be DMed', async () => {
+    const f = build();
+    withReviewers(f, { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [] });
+    f.send.mockRejectedValue(new Error('DM closed'));
+    await f.execute();
+    expectReply(f.commandSink, 'claim_delivery_failed');
+    expect(f.repo.failClaimDelivery).toHaveBeenCalledWith(BOT, THREAD, expect.any(String));
+  });
+});
+
+describe('thread_claim review authority', () => {
+  const reviewAs = (f: ReturnType<typeof build>, userId: string) => {
+    f.claim.notices = [{ admin_id: userId, channel_id: 'dm', message_id: 'message' }];
+    Object.assign(f.button.user, { id: userId });
+  };
+  const approvedBy = (f: ReturnType<typeof build>, userId: string) => {
+    expect(f.repo.decideClaim).toHaveBeenCalledWith(
+      BOT,
+      THREAD,
+      CLAIM,
+      userId,
+      'dm',
+      'message',
+      true,
+      NOW,
+    );
+    expectReply(f.buttonSink, 'claim_approved');
+  };
+
+  it.each([
+    ['the server owner', GUILD_OWNER],
+    ['a Manage Server holder', MANAGER],
+    ['an Administrator', OTHER_MANAGER],
+  ])('lets %s decide by default', async (_name, userId) => {
+    const f = build();
+    withReviewers(f, NO_REVIEWERS);
+    reviewAs(f, userId);
+    await f.review();
+    expect(f.fetchMember).toHaveBeenCalledWith({ user: userId, force: true });
+    approvedBy(f, userId);
+  });
+
+  it.each([
+    ['a listed member', { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [] }],
+    ['a reviewer role holder', { claimReviewerUserIds: [], claimReviewerRoleIds: [REVIEWER_ROLE] }],
+  ])('lets %s decide from their own card', async (_name, reviewers) => {
+    const f = build();
+    withReviewers(f, reviewers);
+    reviewAs(f, REVIEWER);
+    await f.review();
+    approvedBy(f, REVIEWER);
+  });
+
+  it.each([
+    [
+      'was removed from the list',
+      [member(REVIEWER), member(ROLE_MEMBER)],
+      { claimReviewerUserIds: [ROLE_MEMBER], claimReviewerRoleIds: [] },
+    ],
+    [
+      'lost the reviewer role',
+      [member(REVIEWER)],
+      { claimReviewerUserIds: [], claimReviewerRoleIds: [REVIEWER_ROLE] },
+    ],
+    ['left the server', [], { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [] }],
+    [
+      'is a bot',
+      [member(REVIEWER, [], true)],
+      { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [] },
+    ],
+    ['lost Manage Server under the default', [member(REVIEWER)], NO_REVIEWERS],
+  ] as const)(
+    'refuses a reviewer who %s since the card was sent',
+    async (_name, members, reviewers) => {
+      const f = build();
+      withReviewers(
+        f,
+        {
+          claimReviewerUserIds: [...reviewers.claimReviewerUserIds],
+          claimReviewerRoleIds: [...reviewers.claimReviewerRoleIds],
+        },
+        [member(APPLICANT), ...members],
+      );
+      reviewAs(f, REVIEWER);
+      await f.review();
+      expectReply(f.buttonSink, 'claim_reviewer_only');
+      expect(f.repo.decideClaim).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not let a bot admin decide a new claim when they are not a reviewer', async () => {
+    const f = build();
+    withReviewers(f, { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [] });
+    reviewAs(f, ADMIN);
+    await f.review();
+    expectReply(f.buttonSink, 'claim_reviewer_only');
+    expect(f.repo.decideClaim).not.toHaveBeenCalled();
+  });
+
+  it('keeps a claim created before server reviewers decidable by the bot admin who received it', async () => {
+    const f = build();
+    withReviewers(f, { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [] });
+    delete f.claim.review_scope;
+    reviewAs(f, ADMIN);
+    await f.review();
+    approvedBy(f, ADMIN);
+  });
+
+  it('does not let a reviewer decide a claim created before server reviewers', async () => {
+    const f = build();
+    withReviewers(f, { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [] });
+    delete f.claim.review_scope;
+    reviewAs(f, REVIEWER);
+    await f.review();
+    expectReply(f.buttonSink, 'claim_reviewer_only');
+    expect(f.repo.decideClaim).not.toHaveBeenCalled();
+  });
+
+  it("does not let a reviewer act on another recipient's card", async () => {
+    const f = build();
+    withReviewers(f, { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [] });
+    Object.assign(f.button.user, { id: REVIEWER });
+    await f.review();
+    expectReply(f.buttonSink, 'claim_stale');
+    expect(f.repo.decideClaim).not.toHaveBeenCalled();
   });
 });

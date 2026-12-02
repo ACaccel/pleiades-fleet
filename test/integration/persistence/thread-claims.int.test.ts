@@ -113,6 +113,20 @@ describe('thread claims and managers (integration)', () => {
     });
   });
 
+  it('keeps the server review scope and leaves earlier claims without one', async () => {
+    await fixture(async (repo, conn) => {
+      await submit(repo, { ...claim('server'), review_scope: 'server' });
+      await submit(repo, claim('legacy', 1_100_000, 'other-applicant'));
+      const restarted = new MongoThreadModerationRepo(conn);
+      expect(unwrap(await restarted.findClaim('bot', 'thread', 'server'))?.review_scope).toBe(
+        'server',
+      );
+      expect(unwrap(await restarted.findClaim('bot', 'thread', 'legacy'))).not.toHaveProperty(
+        'review_scope',
+      );
+    });
+  });
+
   it('allows exactly one concurrent decision and persists its audit record', async () => {
     await fixture(async (repo, conn) => {
       await submit(repo);

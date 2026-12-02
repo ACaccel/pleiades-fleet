@@ -1143,7 +1143,7 @@
     "list_refresh": "Refresh",
     "list_stale": "This list control is no longer valid. Run /thread list again.",
     "list_forbidden": "Only the user who opened this list can operate it.",
-    "manager_admin_only": "Only this bot's configured admins can grant, revoke or review management rights.",
+    "manager_admin_only": "Only this bot's configured admins can grant or revoke management rights.",
     "manager_already": "This user already has management rights for this thread.",
     "manager_added": "Granted {{user}} management rights for this thread on this bot.",
     "manager_removed": "Removed delegated management for {{user}} and closed their pending requests. Original owner and admin authority is unchanged.",
@@ -1154,11 +1154,10 @@
     "claim_no_access": "The applicant must be a member who can access the target thread.",
     "claim_owner_missing": "The thread owner could not be verified. Please contact an admin.",
     "claim_reason_invalid": "Enter a reason between 1 and 1000 characters.",
-    "claim_no_admins": "No reviewers are configured. Please contact the bot operator.",
-    "claim_duplicate": "You already have a pending request for this thread. Please wait for review.",
+    "claim_duplicate": "You already have a pending request for this thread. Please wait for a reviewer.",
     "claim_cooldown": "Please wait one minute between requests for the same thread.",
-    "claim_delivery_failed": "The request could not be delivered for review. Contact an admin or try again after one minute.",
-    "claim_submitted": "Your request was sent to configured admins by DM. Approval applies only to this thread and this bot.",
+    "claim_delivery_failed": "The request could not be delivered to any reviewer. Contact a server manager or try again after one minute.",
+    "claim_submitted": "Your request was sent to the reviewers by DM. Approval applies only to this thread and this bot.",
     "claim_title": "Thread management request",
     "claim_applicant": "Applicant",
     "claim_owner": "Original thread owner",
@@ -1201,7 +1200,9 @@
     "voteban_cancel_forbidden": "Only the thread owner, a delegated manager, a bot admin or the member who started the vote can cancel it.",
     "voteban_cast_yes": "You voted yes. Press it again to withdraw.",
     "voteban_cast_no": "You voted no. Press it again to withdraw.",
-    "voteban_retracted": "Your vote was withdrawn."
+    "voteban_retracted": "Your vote was withdrawn.",
+    "claim_no_reviewers": "This server has nobody who can review management claims. Ask a server manager to set claim reviewers under Thread Management in `/settings`.",
+    "claim_reviewer_only": "Only this server's current claim reviewers can review this request."
   },
   "thread_vote": {
     "title": "Thread ban vote",
@@ -1558,7 +1559,8 @@
       "voter_roles": "Voter roles",
       "publisher_roles": "Publisher roles",
       "delivery": "Notifications and channel",
-      "alert_role": "Warning role"
+      "alert_role": "Warning role",
+      "claim_reviewers": "Claim reviewers"
     },
     "field": {
       "switch": "Feature switch",
@@ -1578,7 +1580,9 @@
       "alert_role_hint": "Optional; mentioned only for warnings above the intensity threshold",
       "audience_hint": "Access rules and protected settings stay manager-only",
       "editor_roles_hint": "With \"Selected roles\", members holding any of these can edit",
-      "editor_roles_required": "\"Selected roles\" needs at least one role"
+      "editor_roles_required": "\"Selected roles\" needs at least one role",
+      "reviewer_users": "Reviewers (members)",
+      "reviewer_roles": "Reviewers (roles)"
     },
     "scope_mode": {
       "all": "All channels",
@@ -1617,7 +1621,9 @@
       "time_zone_inherit": "Deployment time zone",
       "history": "Current revision {{revision}}",
       "separator": " · ",
-      "list_separator": ", "
+      "list_separator": ", ",
+      "claim_reviewers": "Reviewers: {{reviewers}}",
+      "claim_reviewers_managers": "Reviewers: server managers (default)"
     },
     "attention": {
       "missing_destination": "No channel selected, so nothing is posted",
@@ -1629,7 +1635,8 @@
       "publisher_roles_missing": "Every publisher role was deleted; only managers and bot admins can publish",
       "editor_roles_missing": "Every editor role was deleted; only managers can edit",
       "more": "{{count}} more need attention",
-      "line": "**{{label}}**: {{reason}}"
+      "line": "**{{label}}**: {{reason}}",
+      "claim_reviewers_missing": "Every claim reviewer left the server or their roles were deleted, so management claims are refused"
     },
     "editors": {
       "managers": "Editable by: members with Manage Server",
@@ -1648,7 +1655,10 @@
       "undo_expired": "This change can no longer be undone.",
       "entry_unavailable": "⚠️ That item is not available on this bot, or you cannot edit it."
     },
-    "form_title": "{{entry}} · {{group}}"
+    "form_title": "{{entry}} · {{group}}",
+    "claim_reviewer_users_hint": "Current human members only, up to 25. Leave both empty for server managers",
+    "claim_reviewer_roles_hint": "Members holding any of these roles receive and review claims",
+    "thread_management_note": "/thread claim DMs its review card to the claim reviewers, at most 25. Without any, the server owner and members with Manage Server review. Only reviewers can approve or reject."
   },
   "announce": {
     "ping_line": "📢 New announcement: {{title}}",

@@ -184,7 +184,60 @@ describe('settings panel tabs', () => {
       'announcements:attention.publisher_roles_missing',
     );
     value.announcements.publisherRoleIds = [];
+    expect(
+      reasons(panelContext({ settings: value })).filter((reason) =>
+        reason.startsWith('announcements:'),
+      ),
+    ).toEqual([]);
+  });
+  it('flags thread management only when every configured claim reviewer is gone', () => {
+    const value = settings();
+    const reasons = (ctx: ReturnType<typeof panelContext>) =>
+      attentionItems(ctx.committed, ctx)
+        .filter((item) => item.entry.id === 'thread_management')
+        .map((item) => item.reason);
+    // An empty list falls back to the server's managers.
     expect(reasons(panelContext({ settings: value }))).toEqual([]);
+    value.threadManagement.claimReviewerUserIds = ['888888888888888888'];
+    value.threadManagement.claimReviewerRoleIds = ['888888888888888889'];
+    expect(reasons(panelContext({ settings: value }))).toEqual([
+      'attention.claim_reviewers_missing',
+    ]);
+    value.threadManagement.claimReviewerUserIds.push(PANEL_IDS.member);
+    expect(reasons(panelContext({ settings: value }))).toEqual([]);
+    value.threadManagement.claimReviewerUserIds = [];
+    value.threadManagement.claimReviewerRoleIds = [PANEL_IDS.role];
+    expect(reasons(panelContext({ settings: value }))).toEqual([]);
+    value.threadManagement.claimReviewerRoleIds = ['888888888888888889'];
+    value.features.thread_management.enabled = false;
+    expect(reasons(panelContext({ settings: value }))).toEqual([]);
+  });
+  it('sends the claim reviewer fix straight to the reviewer form', () => {
+    const value = settings();
+    value.threadManagement.claimReviewerUserIds = ['888888888888888888'];
+    const tabs = renderPanel(panelSession(value), panelContext({ settings: value }), {
+      kind: 'tab',
+      tab: 'moderation',
+    });
+    const fixes = buttonsOf(tabs)
+      .map((button) => button.custom_id ?? '')
+      .filter((id) => id.includes('|edit|') || id.includes('|fix|'));
+    expect(fixes).toContain('settings|opaque_session|edit|thread_management-reviewers');
+    expect(fixes).not.toContain('settings|opaque_session|fix|thread_management');
+  });
+  it('shows claim reviewers in the thread management summary', () => {
+    const value = settings();
+    value.threadManagement.claimReviewerUserIds = [PANEL_IDS.member];
+    value.threadManagement.claimReviewerRoleIds = [PANEL_IDS.role];
+    const text = textOf(
+      renderPanel(panelSession(value), panelContext({ settings: value }), {
+        kind: 'tab',
+        tab: 'moderation',
+      }),
+    );
+    expect(text).toContain(
+      `summary.claim_reviewers${JSON.stringify({ reviewers: `<@${PANEL_IDS.member}>summary.list_separator<@&${PANEL_IDS.role}>` })}`,
+    );
   });
   it('bounds long channel lists in summaries', () => {
     const value = settings();

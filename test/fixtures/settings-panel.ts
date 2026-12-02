@@ -26,6 +26,7 @@ export const PANEL_IDS = {
   otherChannel: '555555555555555556',
   hiddenChannel: '666666666666666666',
   role: '777777777777777777',
+  member: '999999999999999991',
 } as const;
 
 export const fullCapabilities: OperatorCapabilities = {
@@ -64,6 +65,7 @@ export const panelContext = (
     revision: 3,
     visibleChannelIds: new Set([PANEL_IDS.channel, PANEL_IDS.otherChannel]),
     availableRoleIds: new Set([PANEL_IDS.role]),
+    memberIds: new Set([PANEL_IDS.user, PANEL_IDS.member]),
     destinationUsable: (id) => id === PANEL_IDS.channel || id === PANEL_IDS.otherChannel,
     ...rest,
   };
@@ -93,6 +95,7 @@ export type SubmittedField =
         | ComponentType.StringSelect
         | ComponentType.ChannelSelect
         | ComponentType.RoleSelect
+        | ComponentType.UserSelect
         | ComponentType.CheckboxGroup;
       readonly values: readonly string[];
     };

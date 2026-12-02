@@ -59,7 +59,8 @@ Every bot shares the framework capabilities:
   activity-based threshold and automatic reply suppression, and
   [thread moderation](docs/thread-moderation.md) with paginated ban lists,
   member-initiated vote bans that expire after a set length, delegated
-  management approved by DM and deletion of attributable bot replies.
+  management approved by DM by each server's managers or chosen reviewers and
+  deletion of attributable bot replies.
 - **Announcements.** Tomori and Nijika's [`/announce`](docs/announcements.md) lets
   staff and configured publisher roles write a Components V2 announcement with an
   optional image and role ping, preview it privately, publish it now or schedule it

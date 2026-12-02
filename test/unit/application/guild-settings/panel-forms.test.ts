@@ -74,6 +74,8 @@ describe('settings forms', () => {
     settings.earthquake.channelId = PANEL_IDS.channel;
     settings.moderationVote.voterRoleIds = [PANEL_IDS.role];
     settings.announcements.publisherRoleIds = [PANEL_IDS.role];
+    settings.threadManagement.claimReviewerUserIds = [PANEL_IDS.member];
+    settings.threadManagement.claimReviewerRoleIds = [PANEL_IDS.role];
     const ctx = panelContext({ settings });
     const target = form(id);
     const values = target.read(settings, ctx);
@@ -338,6 +340,43 @@ describe('settings form semantics', () => {
     });
     expect(target.available(delegated)).toBe(false);
     expect(form('scope-announcements').available(delegated)).toBe(false);
+  });
+  it('edits thread claim reviewers as members and roles in one manager-only form', () => {
+    const target = form('thread_management-reviewers');
+    const ctx = panelContext();
+    const modal = buildFormModal(panelSession(), target, 'n', target.read(ctx.committed, ctx), ctx);
+    expect(
+      modal.toJSON().components.map((label) => ('component' in label ? label.component.type : 0)),
+    ).toEqual([ComponentType.UserSelect, ComponentType.RoleSelect]);
+    const draft = applied(target, {
+      reviewer_users: [PANEL_IDS.member],
+      reviewer_roles: [PANEL_IDS.role],
+    });
+    expect(draft.threadManagement).toEqual({
+      claimReviewerUserIds: [PANEL_IDS.member],
+      claimReviewerRoleIds: [PANEL_IDS.role],
+    });
+    expect(target.roles).toEqual([{ field: 'reviewer_roles', editor: false }]);
+    expect(target.users).toEqual(['reviewer_users']);
+    expect(target.summary(ctx.committed, ctx)).toBe('summary.claim_reviewers_managers');
+    expect(
+      applied(target, { reviewer_users: [], reviewer_roles: [] }, panelContext({ settings: draft }))
+        .threadManagement,
+    ).toEqual({ claimReviewerUserIds: [], claimReviewerRoleIds: [] });
+    // Members who left are not offered as selector defaults.
+    const gone = cloneSettings(draft);
+    gone.threadManagement.claimReviewerUserIds = ['888888888888888888'];
+    const json = JSON.stringify(
+      buildFormModal(panelSession(gone), target, 'n', target.read(gone, ctx), ctx).toJSON(),
+    );
+    expect(json).not.toContain('888888888888888888');
+    const committed = defaultGuildSettings(fullCapabilities);
+    committed.access = { mode: 'everyone', roleIds: [], categories: [...CATEGORIES] };
+    const delegated = panelContext({
+      actor: { ...managerActor, manager: false },
+      settings: committed,
+    });
+    expect(target.available(delegated)).toBe(false);
   });
   it('requires an earthquake channel while a feed is on and allows no role', () => {
     expect(() =>

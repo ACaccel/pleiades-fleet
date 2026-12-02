@@ -17,7 +17,7 @@ import {
   type GuildFeature,
   type GuildSettings,
 } from '../../core/guild-settings';
-import { canEdit, channelLabel, roleLabel, type PanelContext } from './panel-context';
+import { canEdit, channelLabel, roleLabel, userLabel, type PanelContext } from './panel-context';
 import {
   channelField,
   checkboxes,
@@ -30,6 +30,7 @@ import {
   SettingsInputError,
   textField,
   textOf,
+  userField,
   type Choice,
 } from './panel-fields';
 import type { SettingsFormValues } from './session';
@@ -51,6 +52,8 @@ export interface SettingsForm {
   readonly channels?: readonly { readonly field: string; readonly destination: boolean }[];
   /** Role fields checked against the guild; editor roles also reject managed roles. */
   readonly roles?: readonly { readonly field: string; readonly editor: boolean }[];
+  /** User fields checked against the guild: each must be a current human member. */
+  readonly users?: readonly string[];
 }
 
 const onOff = (ctx: PanelContext): Choice[] => [
@@ -646,6 +649,62 @@ const announcementForms: SettingsForm[] = [
   },
 ];
 
+/** Thread claim reviewers; any listed member or holder of a listed role reviews. */
+const threadManagementForms: SettingsForm[] = [
+  {
+    id: 'thread_management-reviewers',
+    group: 'group.claim_reviewers',
+    authority: 'threadManagement.claimReviewerUserIds',
+    available: (ctx) =>
+      ctx.capabilities.features.thread_management &&
+      canEdit(
+        ctx,
+        'threadManagement.claimReviewerUserIds',
+        'threadManagement.claimReviewerRoleIds',
+      ),
+    summary: (settings, ctx) => {
+      const { claimReviewerUserIds: users, claimReviewerRoleIds: roles } =
+        settings.threadManagement;
+      return users.length || roles.length
+        ? ctx.t('summary.claim_reviewers', {
+            reviewers: list(
+              [...users.map((id) => userLabel(ctx, id)), ...roles.map((id) => roleLabel(ctx, id))],
+              ctx,
+            ),
+          })
+        : ctx.t('summary.claim_reviewers_managers');
+    },
+    read: (settings) => ({
+      reviewer_users: [...settings.threadManagement.claimReviewerUserIds],
+      reviewer_roles: [...settings.threadManagement.claimReviewerRoleIds],
+    }),
+    fields: (values, ctx) => [
+      userField(
+        'reviewer_users',
+        ctx.t('field.reviewer_users'),
+        ids(values, 'reviewer_users'),
+        ctx,
+        25,
+        ctx.t('claim_reviewer_users_hint'),
+      ),
+      roleField(
+        'reviewer_roles',
+        ctx.t('field.reviewer_roles'),
+        ids(values, 'reviewer_roles'),
+        ctx,
+        25,
+        ctx.t('claim_reviewer_roles_hint'),
+      ),
+    ],
+    apply: (draft, values) => {
+      draft.threadManagement.claimReviewerUserIds = listOf(values, 'reviewer_users');
+      draft.threadManagement.claimReviewerRoleIds = listOf(values, 'reviewer_roles');
+    },
+    roles: [{ field: 'reviewer_roles', editor: false }],
+    users: ['reviewer_users'],
+  },
+];
+
 const EARTHQUAKE_KINDS = [
   ['alerts', 'alertsEnabled'],
   ['reports', 'reportsEnabled'],
@@ -914,6 +973,7 @@ const FORMS: ReadonlyMap<string, SettingsForm> = new Map(
     ...voteForms('moderationVote', 'moderation'),
     ...voteForms('threadVote', 'thread_vote'),
     ...announcementForms,
+    ...threadManagementForms,
     ...earthquakeForms,
     ...serverForms,
   ].map((form) => [form.id, form]),

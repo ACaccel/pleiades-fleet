@@ -55,6 +55,7 @@ describe.each(['en', 'zh-TW'] as const)('settings differences in %s', (locale) =
   const resources = {
     visibleChannelIds: new Set([oldChannel, newChannel]),
     availableRoleIds: new Set([role]),
+    memberIds: new Set<string>(),
     manager: true,
   };
   it('shows concrete before/after channels even when array lengths stay the same', () => {

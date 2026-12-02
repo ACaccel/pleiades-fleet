@@ -301,7 +301,9 @@ Its repository isolates restrictions by guild, bot and thread. Bans are
 permanent or, for vote bans, timed; expiry is checked on read against the
 caller's clock, so no scheduler runs.
 Delegated authority and recipient-bound DM review decisions share the thread
-document for atomic approval. Source-ID records with a seven-day TTL support
+document for atomic approval; reviewers are the server's managers or the
+reviewers listed in its settings, rechecked against current members, roles and
+permissions on every decision. Source-ID records with a seven-day TTL support
 deletion of attributable public replies from external bots; unknown origins are
 retained. See the same contract for private pagination and authority rechecks.
 
@@ -336,8 +338,9 @@ the switches, and delivery revalidates current preferences, destinations and rol
 CWA reports never mention anyone. Schema version 4 adds disabled earthquake defaults
 and removes the retired targeted-reply flag while preserving revision/history;
 version 5 adds the moderation-vote threshold mode with fixed-threshold defaults;
-version 6 adds thread votes, version 7 their ban length and version 8 the
-`announcements` switch with its publisher roles.
+version 6 adds thread votes, version 7 their ban length, version 8 the
+`announcements` switch with its publisher roles and version 9 thread claim
+reviewers.
 Nijika's earthquake notifications and level-role sync retain deployment controls.
 
 Guild-governed `/ban_user` polls and

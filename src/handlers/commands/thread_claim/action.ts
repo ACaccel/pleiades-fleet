@@ -8,6 +8,7 @@ import { Command } from '../command';
 import type { ThreadClaim } from '../../../persistence/repositories/thread-moderation.repo';
 import { canManageThread } from '../../thread-moderation-access';
 import { buildThreadClaimCard } from '../../thread-claim-view';
+import { claimReviewers, resolveClaimRecipients } from '../../thread-claim-reviewers';
 import { v2Edit, v2Message } from '../../../infra/discord/v2';
 import {
   assertThreadApplicant,
@@ -40,6 +41,7 @@ export default class thread_claim extends Command {
     try {
       if (!interaction.guild) throw new ThreadManagementError('thread_only');
       const repo = requireThreadRepo(bot, interaction.guild.id);
+      const reviewers = claimReviewers(bot, interaction.guild.id);
       const thread = await resolveManagedThread(interaction.guild, targetThreadId(interaction));
       await assertThreadApplicant(thread, interaction.user.id);
       if (!thread.ownerId) throw new ThreadManagementError('claim_owner_missing');
@@ -48,8 +50,11 @@ export default class thread_claim extends Command {
       }
       const reason = interaction.options.getString('reason', true).trim();
       if (!reason || reason.length > 1000) throw new ThreadManagementError('claim_reason_invalid');
-      const admins = [...new Set(bot.adminIds)];
-      if (!admins.length) throw new ThreadManagementError('claim_no_admins');
+      const recipients = await resolveClaimRecipients(
+        interaction.guild,
+        reviewers,
+        interaction.user.id,
+      );
       const now = Date.now();
       const claim: ThreadClaim = {
         id: randomBytes(12).toString('hex'),
@@ -60,18 +65,19 @@ export default class thread_claim extends Command {
         expires_at: now + 7 * 86400_000,
         status: 'pending',
         notices: [],
+        review_scope: 'server',
       };
       const created = unwrap(await repo.createClaim(bot.clientId, thread.id, claim));
       if (created !== 'created') throw new ThreadManagementError(`claim_${created}`);
-      const messages: { adminId: string; message: Message }[] = [];
+      const messages: { reviewerId: string; message: Message }[] = [];
       try {
         const deliveries = await Promise.allSettled(
-          admins.map(async (adminId) => {
-            const admin = await bot.client.users.fetch(adminId);
-            const message = await admin.send(
+          recipients.map(async (reviewerId) => {
+            const reviewer = await bot.client.users.fetch(reviewerId);
+            const message = await reviewer.send(
               v2Message([buildThreadClaimCard(bot, thread.guildId, thread.id, claim, false)]),
             );
-            return { adminId, message };
+            return { reviewerId, message };
           }),
         );
         for (const delivery of deliveries) {
@@ -79,8 +85,9 @@ export default class thread_claim extends Command {
           else logError(bot.logger, thread.guildId, delivery.reason);
         }
         if (!messages.length) throw new ThreadManagementError('claim_delivery_failed');
-        const notices = messages.map(({ adminId, message }) => ({
-          admin_id: adminId,
+        // `admin_id` predates configurable reviewers; it holds the card's recipient.
+        const notices = messages.map(({ reviewerId, message }) => ({
+          admin_id: reviewerId,
           channel_id: message.channelId,
           message_id: message.id,
         }));

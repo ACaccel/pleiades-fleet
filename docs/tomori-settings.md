@@ -27,8 +27,8 @@ preview message deletion and preview-count ceilings. Delegation covers automatic
 replies, social-preview preferences, and activity/giveaway/temporary-role/
 entertainment/report feature switches and scopes. Actual feature use retains its
 existing Discord, creator and operator authority checks. Entertainment has a master feature switch plus individual command switches and
-per-member cooldowns. General language/time-zone, moderation-vote parameters and
-announcement publisher roles remain manager-only.
+per-member cooldowns. General language/time-zone, moderation-vote parameters,
+announcement publisher roles and thread claim reviewers remain manager-only.
 
 Every save rechecks current membership, roles and grants, so role removal or
 category revocation takes effect on the next submission. Deleted editor roles
@@ -56,8 +56,10 @@ event mirror or command log without a usable channel, an earthquake feed whose
 channel is gone or lacks bot permissions, an unusable default giveaway channel
 while giveaways are on, automatic replies with no reply type, social previews
 with no available platform, votes whose voter roles were all deleted,
-announcements whose publisher roles were all deleted, and role-based access
-whose editor roles were all deleted. Destination checks read the bot's cached
+announcements whose publisher roles were all deleted, thread management that is
+on while every configured claim reviewer is gone, and role-based access whose
+editor roles were all deleted. The thread management fix opens the claim reviewer
+form directly. Destination checks read the bot's cached
 permissions (View Channel, Send Messages, Embed Links).
 
 | Row kind                          | **Settings** opens                                           | Forms                                                                                                                                 |
@@ -68,6 +70,7 @@ permissions (View Channel, Send Messages, Embed Links).
 | Entertainment                     | A feature page                                               | Switch and channels; enabled commands; slash-command cooldowns; context-menu cooldowns                                                |
 | Moderation votes                  | A feature page; managers only                                | Switch and channels; threshold mode and values; window and default timeout; voter roles                                               |
 | Thread votes                      | A feature page; managers only                                | Switch and channels; threshold mode and values; window and ban length; voter roles                                                    |
+| Thread management                 | A feature page; managers only                                | Switch and channels; claim reviewers (members and roles)                                                                              |
 | Announcements                     | A feature page; managers only                                | Switch and channels; publisher roles                                                                                                  |
 | Earthquake                        | A feature page; Tomori managers only                         | Warning and report switches with the shared channel; optional warning role                                                            |
 | Access, language, output channels | One form; managers only                                      | Audience, editor roles and delegated categories; language and IANA time zone; command-log, event-mirror and default giveaway channels |
@@ -258,6 +261,22 @@ existed. Only managers may configure:
 
 A vote keeps the settings it started with; later changes do not affect it.
 
+## Thread management preferences
+
+The **Thread management** page of the Moderation tab has two manager-only forms:
+**Switch and channels** for the `thread_management` feature, and **Claim
+reviewers**, which holds up to 25 members and up to 25 roles who receive
+[`/thread claim`](thread-moderation.md#claim-reviewers) review cards and may
+approve or reject them. Both lists start empty for every server, including
+servers saved before they existed; while they are empty, the server's managers
+(the owner and members with Manage Server) review, and the summary says so. A
+non-empty list replaces the managers. The row needs attention while the feature
+is on and every listed member left the server and every listed role was deleted,
+because claims are then refused. Listed members must be current human members
+when saved; the panel judges departures from the bot's member cache, refreshed
+for listed members whenever `/settings` opens. The row summary shows the channel
+scope and the reviewers.
+
 ## Announcement preferences
 
 The `announcements` feature switch starts on for every server, including servers
@@ -299,8 +318,9 @@ saved under an earlier version (later removals stay), version 5 gives
 existing moderation-vote preferences the fixed threshold mode and a 30% active
 share, so current behavior is unchanged, version 6 turns the `thread_vote`
 switch on with default thread vote preferences, version 7 adds the 24-hour
-thread vote ban length to records that lack it, and version 8 turns the
-`announcements` switch on with an empty publisher role list.
+thread vote ban length to records that lack it, version 8 turns the
+`announcements` switch on with an empty publisher role list, and version 9 adds
+empty thread claim reviewer lists.
 Operator capability changes still restrict effective behavior. A missing
 database/settings snapshot stops policy-dependent outputs rather than reverting
 to permissive defaults. Failed loads and pending writes retry using

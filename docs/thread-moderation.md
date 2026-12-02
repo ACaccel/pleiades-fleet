@@ -145,10 +145,35 @@ server, including when run inside a thread; specify `thread` to filter it.
 The applicant must still be a guild member and able to view the target thread;
 private-thread membership is checked when required. Reasons accept 1–1000
 characters. Existing owners, admins and delegates do not need to apply. This is
-an administrator-reviewed grant, not proof that two accounts have the same owner,
-and does not change Discord's `ownerId` or grant access to other threads.
+a reviewed grant, not proof that two accounts have the same owner, and does not
+change Discord's `ownerId` or grant access to other threads.
 
-Every distinct user in this bot's `config.admin` receives a DM review card, a
+### Claim reviewers
+
+Claims are reviewed by the server's own staff, never by default by the bot's
+`config.admin` users, who run the bot rather than the server:
+
+- **Default:** the server's managers, the same people who always administer
+  `/settings`: the owner and human members with **Manage Server** (Administrator
+  includes it).
+- **Configured:** on Tomori and Nijika, managers can list
+  [claim reviewers](tomori-settings.md#thread-management-preferences) in
+  `/settings`, up to 25 members and 25 roles. A non-empty list replaces the
+  default; there is no fallback to managers while it is set.
+
+A claim's review card goes to the owner and then other managers by user ID, or
+to the listed members still in the server and then current members of the listed
+roles (by role order, then user ID). Bots and the applicant are skipped and each
+person gets one card, at most 25 in total; anyone past that cap gets none. Both
+the default and listed roles fetch the server's full member list once per claim.
+If nobody remains, `/thread claim` answers privately that the server has nobody
+to review claims and asks the member to have a server manager set claim
+reviewers in `/settings`; no request is recorded. A personality without server
+settings always uses the default.
+
+### Review cards
+
+Each recipient receives a DM review card, a
 Components V2 container with the thread link, reason, status, applicant, original
 owner, expiry and request time, and **Approve / Reject** buttons inside it. No
 separate review channel is needed. Cards delivered as embeds before this layout
@@ -163,11 +188,18 @@ failure is red. The card's text and buttons also identify its state.
 Delivery has a five-minute lease. If the process stops before recording completed
 delivery, another request after five minutes closes the abandoned delivery and
 starts a new one. A card briefly visible before delivery completion cannot be
-approved yet; the admin can retry that button shortly afterward.
+approved yet; the reviewer can retry that button shortly afterward.
 
-Only current configured admins can decide a request, using their own delivered
-DM card. Approval rechecks applicant membership, thread access and original
-owner, then atomically records the decision, grants management and clears the
+A request can be decided only from a card delivered to the person pressing it, and
+only by someone who is a reviewer at that moment under the server's current
+setting: a manager under the default, or a listed member still in the server or a
+current holder of a listed role. Membership, roles and permissions are fetched
+fresh on every press, so a reviewer who was removed from the list, lost the role
+or Manage Server, or left the server can no longer decide, even from a card they
+already received. Bot admins decide only as reviewers. Requests submitted before
+server reviewers existed were sent to the bot admins; only those admins can
+decide them, from the cards they received. Approval rechecks
+applicant membership, thread access and original owner, then atomically records the decision, grants management and clears the
 applicant's ban in this thread. The first decision wins; replay cannot grant
 again. Other cards are disabled on a best-effort basis and remain inoperative
 even if editing their display fails. The applicant receives a DM with the
@@ -178,6 +210,9 @@ Notifications are best-effort and do not undo a saved decision. Delivered cards 
 
 Pending requests expire after seven days. One pending request per applicant and
 thread is allowed; submissions for that thread are at least one minute apart.
+
+### Direct grants
+
 An admin can manage delegates directly:
 
 ```text
@@ -262,8 +297,10 @@ than the current time; managers never are. Expiry is evaluated on read, with no
 scheduler. Each ban or allow write first prunes ended entries, skipping the
 prune when a concurrent vote extended one. A vote ban is one atomic `$max`
 write, so it keeps a later end; granting management or allowing a user clears
-both kinds. Only snowflake user IDs become `blocked_until` keys. Review decision
-and grant share one atomic conditional update, requiring no multi-document
+both kinds. Only snowflake user IDs become `blocked_until` keys. A claim notice's
+`admin_id` holds its card's recipient. New claims store `review_scope: 'server'`;
+claims without it predate server reviewers and stay admin-reviewed. Review
+decision and grant share one atomic conditional update, requiring no multi-document
 transaction. Recipient-bound message checks, status and expiry are part of the
 update predicate. Repository reads query current state without a process-local
 cache, so separate processes using the same bot ID observe successful changes on

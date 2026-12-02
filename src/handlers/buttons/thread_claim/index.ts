@@ -8,6 +8,7 @@ import { v2Edit } from '../../../infra/discord/v2';
 import type { ThreadClaim } from '../../../persistence/repositories/thread-moderation.repo';
 import { ButtonHandler } from '../button-handler';
 import { buildThreadClaimCard, notifyClaimApplicant } from '../../thread-claim-view';
+import { canReviewClaim } from '../../thread-claim-reviewers';
 import {
   assertThreadApplicant,
   requireThreadRepo,
@@ -20,7 +21,6 @@ export default class thread_claim extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
-      if (!bot.isAdmin(interaction.user.id)) throw new ThreadManagementError('manager_admin_only');
       const match =
         /^thread_claim\|(approve|reject)\|(\d{17,20})\|(\d{17,20})\|([a-f0-9]{24})$/.exec(
           interaction.customId,
@@ -48,6 +48,9 @@ export default class thread_claim extends ButtonHandler {
       ) {
         throw new ThreadManagementError('claim_stale');
       }
+      // Holding a delivered card is not enough: the presser must still be a reviewer.
+      if (!(await canReviewClaim(bot, guildId, interaction.user.id, claim)))
+        throw new ThreadManagementError('claim_reviewer_only');
       if (claim.status !== 'pending') throw new ThreadManagementError('claim_already_reviewed');
       if (claim.expires_at <= Date.now()) throw new ThreadManagementError('claim_expired');
       if (!claim.delivery_completed_at) throw new ThreadManagementError('claim_delivering');

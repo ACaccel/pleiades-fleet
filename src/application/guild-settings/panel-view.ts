@@ -118,6 +118,12 @@ const editorsLine = (ctx: PanelContext): string => {
   });
 };
 
+/** A needs-attention fix opens the entry's repair form directly when the editor may use it. */
+const fixTarget = (session: GuildSettingsSession, entry: PanelEntry, ctx: PanelContext): string =>
+  entry.fixForm && entryForms(entry, ctx).some((form) => form.id === entry.fixForm)
+    ? panelId(session.id, 'edit', entry.fixForm)
+    : panelId(session.id, 'fix', entry.id);
+
 const entryButton = (
   session: GuildSettingsSession,
   entry: PanelEntry,
@@ -186,11 +192,7 @@ const renderTab = (
     attention.addSectionComponents(
       sectionWithButton(
         `${MARKS.attention} ${ctx.t('attention.line', { label: ctx.t(entry.label), reason })}`,
-        actionButton(
-          panelId(session.id, 'fix', entry.id),
-          ctx.t('button.fix'),
-          ButtonStyle.Primary,
-        ),
+        actionButton(fixTarget(session, entry, ctx), ctx.t('button.fix'), ButtonStyle.Primary),
       ),
     );
   if (hidden > 0)

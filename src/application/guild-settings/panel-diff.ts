@@ -8,6 +8,7 @@ export type SettingsDiffTranslate = (
 export interface SettingsDiffResources {
   readonly visibleChannelIds: ReadonlySet<string>;
   readonly availableRoleIds: ReadonlySet<string>;
+  readonly memberIds: ReadonlySet<string>;
   readonly manager: boolean;
 }
 const AUTO_PARAMETERS = [
@@ -81,6 +82,10 @@ export const settingsFieldLabel = (path: string, t: SettingsDiffTranslate): stri
     return `${t('feature.thread_vote')} · ${t(`parameter.${name}`)}`;
   if (section === 'announcements' && name === 'publisherRoleIds')
     return t('parameter.publisherRoleIds');
+  if (section === 'threadManagement' && name === 'claimReviewerUserIds')
+    return t('field.reviewer_users');
+  if (section === 'threadManagement' && name === 'claimReviewerRoleIds')
+    return t('field.reviewer_roles');
   if (section === 'access')
     return name === 'mode'
       ? t('audience')
@@ -131,10 +136,15 @@ const fieldValue = (
           path === 'access.roleIds' ||
           path === 'moderationVote.voterRoleIds' ||
           path === 'threadVote.voterRoleIds' ||
-          path === 'announcements.publisherRoleIds'
+          path === 'announcements.publisherRoleIds' ||
+          path === 'threadManagement.claimReviewerRoleIds'
         )
           return resources.manager && resources.availableRoleIds.has(entry)
             ? `<@&${entry}>`
+            : t('hidden_resource');
+        if (path === 'threadManagement.claimReviewerUserIds')
+          return resources.manager && resources.memberIds.has(entry)
+            ? `<@${entry}>`
             : t('hidden_resource');
         if (path === 'access.categories') return t(`grant.${entry}`);
         if (path === 'socialPreview.providers') return t(`provider.${entry}`);

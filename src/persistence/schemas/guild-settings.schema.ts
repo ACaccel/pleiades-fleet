@@ -122,6 +122,17 @@ const settingsSchema = new Schema(
       required: true,
       default: () => ({ publisherRoleIds: [] }),
     },
+    threadManagement: {
+      type: new Schema(
+        {
+          claimReviewerUserIds: { type: [String], required: true },
+          claimReviewerRoleIds: { type: [String], required: true },
+        },
+        nestedOptions,
+      ),
+      required: true,
+      default: () => ({ claimReviewerUserIds: [], claimReviewerRoleIds: [] }),
+    },
     features: {
       type: new Schema(
         Object.fromEntries(

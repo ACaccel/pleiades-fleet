@@ -44,6 +44,8 @@ export interface PanelContext {
   readonly revision: number;
   readonly visibleChannelIds: ReadonlySet<string>;
   readonly availableRoleIds: ReadonlySet<string>;
+  /** Members the bot's cache knows to be in the guild; a member who leaves is dropped. */
+  readonly memberIds: ReadonlySet<string>;
   /** Whether the bot can post in `channelId` as an output destination. */
   readonly destinationUsable: (channelId: string) => boolean;
 }
@@ -59,3 +61,7 @@ export const channelLabel = (ctx: PanelContext, id: string): string =>
 /** A role mention for managers who can see the role, or a neutral placeholder. */
 export const roleLabel = (ctx: PanelContext, id: string): string =>
   ctx.actor.manager && ctx.availableRoleIds.has(id) ? `<@&${id}>` : ctx.t('hidden_resource');
+
+/** A user mention for managers when the user is still a member, or a neutral placeholder. */
+export const userLabel = (ctx: PanelContext, id: string): string =>
+  ctx.actor.manager && ctx.memberIds.has(id) ? `<@${id}>` : ctx.t('hidden_resource');

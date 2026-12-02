@@ -326,3 +326,59 @@ describe('guild settings v8 upgrade', () => {
       ).toBe(false);
   });
 });
+
+describe('guild settings v9 upgrade', () => {
+  const version8 = () => {
+    const { threadManagement: _threadManagement, ...stored } = defaultGuildSettings(capabilities);
+    return stored;
+  };
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('adds empty claim reviewer lists for version %s', (version) => {
+    const upgraded = upgradeGuildSettings(version, version === 1 ? legacySettings() : version8());
+    expect(upgraded.threadManagement).toEqual({
+      claimReviewerUserIds: [],
+      claimReviewerRoleIds: [],
+    });
+  });
+  it('keeps the rest of a version 8 record unchanged', () => {
+    const stored = version8();
+    stored.announcements.publisherRoleIds = ['400000000000000001'];
+    stored.features.thread_management.enabled = false;
+    stored.threadVote.banDurationHours = 72;
+    const upgraded = upgradeGuildSettings(8, stored);
+    const { threadManagement: _added, ...rest } = upgraded;
+    expect(rest).toEqual(stored);
+  });
+  it('fills a missing reviewer section when a record is read as current', () => {
+    // The section is prefaulted, so a strict parse fills it rather than failing.
+    expect(normalizeGuildSettings(version8()).threadManagement).toEqual({
+      claimReviewerUserIds: [],
+      claimReviewerRoleIds: [],
+    });
+  });
+  it('bounds and validates claim reviewer lists', () => {
+    const settings = defaultGuildSettings(capabilities);
+    const lists = [
+      ['foreign'],
+      Array(26).fill('400000000000000001'),
+      ['400000000000000001', '400000000000000001'],
+    ];
+    for (const list of lists) {
+      for (const key of ['claimReviewerUserIds', 'claimReviewerRoleIds'])
+        expect(
+          guildSettingsSchema.safeParse({
+            ...settings,
+            threadManagement: { ...settings.threadManagement, [key]: list },
+          }).success,
+        ).toBe(false);
+    }
+    expect(
+      guildSettingsSchema.safeParse({
+        ...settings,
+        threadManagement: {
+          claimReviewerUserIds: Array.from({ length: 25 }, (_, i) => `4000000000000000${10 + i}`),
+          claimReviewerRoleIds: ['400000000000000001'],
+        },
+      }).success,
+    ).toBe(true);
+  });
+});

@@ -1,5 +1,25 @@
 # Upgrade notes
 
+## Thread claim reviewers (server settings schema version 9)
+
+`/thread claim` review cards no longer go to the bot's `config.admin` users. They
+go to each server's [claim reviewers](thread-moderation.md#claim-reviewers): by
+default its managers (the owner and members with Manage Server), or on Tomori and
+Nijika the members and roles a manager lists in `/settings`. Bot admins decide
+only as reviewers. Deploying upgrades stored server settings to version 9 on read,
+adding empty reviewer lists without changing other choices, revisions or history,
+so every server starts with its managers as reviewers. No command re-registration
+is needed.
+
+Requests still pending at deploy were sent to the bot admins; those admins can
+still decide them from their cards, and server reviewers cannot.
+
+An earlier release refuses version-9 records, so rolling back stops server
+settings from loading until this release is restored or the database is restored
+from a backup taken before the upgrade. Cards sent after the upgrade stop working
+after a rollback, because the earlier release lets only bot admins decide and
+they did not receive them.
+
 ## `/ban_user` button votes
 
 Tomori and Nijika's `/ban_user` polls use **Yes** / **No** / **Cancel vote**

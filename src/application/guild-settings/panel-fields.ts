@@ -16,6 +16,7 @@ import {
   StringSelectMenuBuilder,
   TextInputBuilder,
   TextInputStyle,
+  UserSelectMenuBuilder,
   type ModalSubmitFields,
 } from 'discord.js';
 import { GuildSettingsError } from '../../core/guild-settings';
@@ -171,6 +172,26 @@ export const roleField = (
       .setMaxValues(maximum)
       .setRequired(false)
       .setDefaultRoles(values.filter((value) => ctx.availableRoleIds.has(value))),
+  );
+  return description ? builder.setDescription(description) : builder;
+};
+
+/** Members who left never appear as selector defaults. */
+export const userField = (
+  id: string,
+  label: string,
+  values: readonly string[],
+  ctx: PanelContext,
+  maximum: number,
+  description?: string,
+): LabelBuilder => {
+  const builder = new LabelBuilder().setLabel(label).setUserSelectMenuComponent(
+    new UserSelectMenuBuilder()
+      .setCustomId(id)
+      .setMinValues(0)
+      .setMaxValues(maximum)
+      .setRequired(false)
+      .setDefaultUsers(values.filter((value) => ctx.memberIds.has(value))),
   );
   return description ? builder.setDescription(description) : builder;
 };

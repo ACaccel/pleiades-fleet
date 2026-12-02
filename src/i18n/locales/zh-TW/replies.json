@@ -1143,7 +1143,7 @@
     "list_refresh": "重新整理",
     "list_stale": "此名單按鈕已失效，請重新使用 /thread list。",
     "list_forbidden": "只有開啟此名單的使用者可以操作。",
-    "manager_admin_only": "只有此 bot 設定的管理員可以授予、撤銷或審核管理權。",
+    "manager_admin_only": "只有此 bot 設定的管理員可以授予或撤銷管理權。",
     "manager_already": "此使用者已具備本討論串的管理權。",
     "manager_added": "已授予 {{user}} 透過此 bot 管理本討論串的權利。",
     "manager_removed": "已撤銷 {{user}} 的代理管理權並取消其待審申請。原串主與管理員的既有權限不受影響。",
@@ -1154,18 +1154,17 @@
     "claim_no_access": "申請者必須是可存取目標討論串的伺服器成員。",
     "claim_owner_missing": "無法確認討論串原串主，請聯絡管理員。",
     "claim_reason_invalid": "請輸入 1 到 1000 字的申請原因。",
-    "claim_no_admins": "尚未設定審核管理員，請聯絡 bot 維護者。",
-    "claim_duplicate": "你已有此討論串的待審申請，請等待管理員審核。",
+    "claim_duplicate": "你已有此討論串的待審申請，請等待審核人審核。",
     "claim_cooldown": "同一討論串的申請請間隔至少一分鐘。",
-    "claim_delivery_failed": "申請未能送達管理員審核，請聯絡管理員，或一分鐘後再試。",
-    "claim_submitted": "申請已私訊給設定的管理員。核准後僅取得此 bot 在該討論串的代理管理權。",
+    "claim_delivery_failed": "申請未能送達任何審核人，請聯絡伺服器管理者，或一分鐘後再試。",
+    "claim_submitted": "申請已私訊給審核人。核准後僅取得此 bot 在該討論串的代理管理權。",
     "claim_title": "討論串管理權申請",
     "claim_applicant": "申請者",
     "claim_owner": "原串主",
     "claim_reason": "申請原因",
     "claim_status": "狀態",
     "claim_expires": "有效期限",
-    "claim_reviewer": "審核管理員",
+    "claim_reviewer": "審核人",
     "claim_requested": "申請時間：{{time}}",
     "claim_status_pending": "待審核",
     "claim_status_approved": "已核准",
@@ -1201,7 +1200,9 @@
     "voteban_cancel_forbidden": "只有串主、代理管理者、bot 管理員或發起人可以取消投票。",
     "voteban_cast_yes": "你投了同意票，再按一次可以撤回。",
     "voteban_cast_no": "你投了反對票，再按一次可以撤回。",
-    "voteban_retracted": "已撤回你的票。"
+    "voteban_retracted": "已撤回你的票。",
+    "claim_no_reviewers": "這個伺服器目前沒有可以審核討論串管理權申請的人。請伺服器管理者在 `/settings` 的「討論串管理」設定申請審核人。",
+    "claim_reviewer_only": "只有這個伺服器目前的申請審核人可以審核這份申請。"
   },
   "thread_vote": {
     "title": "討論串投票禁言",
@@ -1558,7 +1559,8 @@
       "voter_roles": "可投票的身分組",
       "publisher_roles": "可發布的身分組",
       "delivery": "通知與頻道",
-      "alert_role": "速報標記身分組"
+      "alert_role": "速報標記身分組",
+      "claim_reviewers": "申請審核人"
     },
     "field": {
       "switch": "功能開關",
@@ -1578,7 +1580,9 @@
       "alert_role_hint": "選填；只有速報達震度門檻時標記，CWA 報告不標記",
       "audience_hint": "開放後仍只有管理者能修改權限與受保護的設定",
       "editor_roles_hint": "「指定身分組」時，持有任一身分組的成員可編輯",
-      "editor_roles_required": "「指定身分組」至少要選一個身分組"
+      "editor_roles_required": "「指定身分組」至少要選一個身分組",
+      "reviewer_users": "審核人（成員）",
+      "reviewer_roles": "審核人（身分組）"
     },
     "scope_mode": {
       "all": "全部頻道",
@@ -1617,7 +1621,9 @@
       "time_zone_inherit": "時區沿用部署者預設值",
       "history": "目前版本 {{revision}}",
       "separator": "・",
-      "list_separator": "、"
+      "list_separator": "、",
+      "claim_reviewers": "審核人：{{reviewers}}",
+      "claim_reviewers_managers": "審核人：伺服器管理者（預設）"
     },
     "attention": {
       "missing_destination": "還沒選通知頻道，目前不會發送",
@@ -1629,7 +1635,8 @@
       "publisher_roles_missing": "可發布公告的身分組都已刪除，目前只有管理者與機器人管理員能發布",
       "editor_roles_missing": "編輯者身分組都已刪除，目前只有管理者能修改",
       "more": "另有 {{count}} 項需要處理",
-      "line": "**{{label}}**：{{reason}}"
+      "line": "**{{label}}**：{{reason}}",
+      "claim_reviewers_missing": "申請審核人都已離開伺服器或身分組已刪除，目前無法申請管理權"
     },
     "editors": {
       "managers": "可修改：有「管理伺服器」權限的人",
@@ -1648,7 +1655,10 @@
       "undo_expired": "這次變更已無法復原。",
       "entry_unavailable": "⚠️ 這個項目在此機器人上無法使用，或你沒有修改權限。"
     },
-    "form_title": "{{entry}}・{{group}}"
+    "form_title": "{{entry}}・{{group}}",
+    "claim_reviewer_users_hint": "只能選伺服器裡的真人成員，最多 25 位；兩欄都留空時由伺服器管理者審核",
+    "claim_reviewer_roles_hint": "持有任一身分組的成員都會收到申請並可以審核",
+    "thread_management_note": "/thread claim 會把審核卡私訊給申請審核人，最多 25 位。沒有設定時，由伺服器擁有者與有「管理伺服器」權限的成員審核。只有審核人可以核准或拒絕。"
   },
   "announce": {
     "ping_line": "📢 新公告：{{title}}",

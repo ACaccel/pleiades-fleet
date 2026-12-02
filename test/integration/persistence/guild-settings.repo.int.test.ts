@@ -221,6 +221,37 @@ describe('MongoGuildSettingsRepo', () => {
       expect(unwrap(await restarted.find(botId, guildId))).toEqual(upgraded);
     });
   });
+  it('adds empty claim reviewer lists to a v8 record without touching its other choices', async () => {
+    await withFreshConnection(async (connection) => {
+      const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));
+      const repo = new MongoGuildSettingsRepo(guild);
+      unwrap(await repo.seed(seed()));
+      await guild.models.GuildSettings.collection.updateOne(
+        { botId, guildId },
+        {
+          $set: {
+            schemaVersion: 8,
+            revision: 7,
+            'settings.announcements.publisherRoleIds': ['400000000000000001'],
+            'settings.features.thread_management.enabled': false,
+          },
+          $unset: { 'settings.threadManagement': '' },
+        },
+      );
+
+      const upgraded = unwrap(await repo.find(botId, guildId));
+      expect(upgraded?.schemaVersion).toBe(GUILD_SETTINGS_SCHEMA_VERSION);
+      expect(upgraded?.revision).toBe(7);
+      expect(upgraded?.settings.threadManagement).toEqual({
+        claimReviewerUserIds: [],
+        claimReviewerRoleIds: [],
+      });
+      expect(upgraded?.settings.announcements.publisherRoleIds).toEqual(['400000000000000001']);
+      expect(upgraded?.settings.features.thread_management.enabled).toBe(false);
+      const restarted = new MongoGuildSettingsRepo(guild);
+      expect(unwrap(await restarted.find(botId, guildId))).toEqual(upgraded);
+    });
+  });
   it('opens the gallery previews once on a v2 record and keeps a later opt-out', async () => {
     await withFreshConnection(async (connection) => {
       const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));

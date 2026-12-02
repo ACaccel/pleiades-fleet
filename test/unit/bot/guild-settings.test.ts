@@ -116,6 +116,44 @@ describe('Shared guild settings composition', () => {
       });
     },
   );
+  it.each([
+    ['a human member', 'member', undefined],
+    ['a bot', 'bot', 'invalid'],
+    ['someone outside the server', 'unknown', 'invalid'],
+  ] as const)('rechecks a claim reviewer who is %s', async (_name, kind, code) => {
+    const { options, fetch, guild } = build();
+    const committed = defaultGuildSettings(options.capabilities);
+    const draft = cloneSettings(committed);
+    const reviewer = '700000000000000001';
+    draft.threadManagement.claimReviewerUserIds = [reviewer];
+    draft.threadManagement.claimReviewerRoleIds = ['600000000000000001'];
+    guild.roles.fetch.mockResolvedValue({ guild: { id: identity.guildId } });
+    const actorMember = await fetch();
+    fetch.mockImplementation(async (query?: { user: string }) => {
+      if (query?.user !== reviewer) return actorMember;
+      if (kind === 'unknown') throw Object.assign(new Error('Unknown Member'), { code: 10007 });
+      return { ...actorMember, user: { bot: kind === 'bot' } } as never;
+    });
+    const result = options.validateResources?.(draft, actor, committed);
+    if (code) await expect(result).rejects.toMatchObject({ code });
+    else await expect(result).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledWith({ user: reviewer, force: true });
+    expect(guild.roles.fetch).toHaveBeenCalledWith('600000000000000001', { force: true });
+  });
+  it('does not turn a failed claim reviewer lookup into a rejected selection', async () => {
+    const { options, fetch } = build();
+    const committed = defaultGuildSettings(options.capabilities);
+    const draft = cloneSettings(committed);
+    draft.threadManagement.claimReviewerUserIds = ['700000000000000001'];
+    const actorMember = await fetch();
+    fetch.mockImplementation(async (query?: { user: string }) => {
+      if (query?.user === '700000000000000001') throw new Error('Gateway timeout');
+      return actorMember;
+    });
+    await expect(options.validateResources?.(draft, actor, committed)).rejects.toThrow(
+      'Gateway timeout',
+    );
+  });
   it('seeds only supported destinations and leaves deployment-only settings intact', async () => {
     const channels = {
       debug: '500000000000000001',

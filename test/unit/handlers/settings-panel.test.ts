@@ -72,9 +72,18 @@ const guildFixture = (manager: boolean) => {
       ),
     },
     channels: { cache: channels, fetch: vi.fn(async (id: string) => channels.get(id) ?? null) },
-    members: { me: {}, fetch: vi.fn(async () => ({ roles: [] })) },
+    members: { me: {}, cache: new Collection<string, unknown>(), fetch: fetchMember },
   };
 };
+const BOT_MEMBER = '999999999999999992';
+/** The editor and {@link PANEL_IDS.member} are members; anyone else is unknown to the guild. */
+const fetchMember = vi.fn(async (query: { user: string | readonly string[] }) => {
+  if (Array.isArray(query.user)) return new Collection();
+  const user = query.user as string;
+  if (user === PANEL_IDS.user || user === PANEL_IDS.member || user === BOT_MEMBER)
+    return { roles: [], user: { id: user, bot: user === BOT_MEMBER } };
+  throw Object.assign(new Error('Unknown Member'), { code: 10007 });
+});
 
 /** One Discord interaction whose replies land in `sent`; `message` is the panel. */
 const interaction = (
@@ -433,6 +442,60 @@ describe('settings immediate save', () => {
     });
     expect(stored().revision).toBe(0);
     expect(textOf(lastPanel(result.sent).components ?? [])).toContain('errors:settings.invalid');
+  });
+});
+
+describe('settings claim reviewers', () => {
+  const reviewerFields = (users: readonly string[]): Record<string, SubmittedField> => ({
+    reviewer_users: { type: ComponentType.UserSelect, values: users },
+    reviewer_roles: { type: ComponentType.RoleSelect, values: [PANEL_IDS.role] },
+  });
+  const openReviewerForm = async () => {
+    const { sent } = await openPanel();
+    expect(textOf(sent.edits[0]!.components ?? [])).not.toContain('attention.claim_reviewers');
+    const tab = await press(buttonId(sent.edits[0]!, (id) => id.endsWith('|tab|moderation')));
+    const page = await press(
+      buttonId(lastPanel(tab.sent), (id) => id.endsWith('|open|thread_management')),
+    );
+    const edit = await press(
+      buttonId(lastPanel(page.sent), (id) => id.endsWith('|edit|thread_management-reviewers')),
+    );
+    return modalId(edit.sent.modals[0]!);
+  };
+  it('opens the reviewer form from the thread management page and saves members and roles', async () => {
+    const result = await submitModal(await openReviewerForm(), reviewerFields([PANEL_IDS.member]));
+    expect(stored().settings.threadManagement).toEqual({
+      claimReviewerUserIds: [PANEL_IDS.member],
+      claimReviewerRoleIds: [PANEL_IDS.role],
+    });
+    expect(textOf(lastPanel(result.sent).components ?? [])).not.toContain(
+      'attention.claim_reviewers',
+    );
+  });
+  it.each([
+    ['not a member', OTHER_USER],
+    ['a bot', BOT_MEMBER],
+  ])('rejects a reviewer who is %s before saving', async (_name, user) => {
+    const result = await submitModal(await openReviewerForm(), reviewerFields([user]));
+    expect(stored().revision).toBe(0);
+    const text = textOf(lastPanel(result.sent).components ?? []);
+    expect(text).toContain('notice.invalid_input');
+    expect(text).toContain(user);
+  });
+  it('surfaces a member lookup failure instead of rejecting the selection', async () => {
+    const customId = await openReviewerForm();
+    const original = fetchMember.getMockImplementation()!;
+    fetchMember.mockImplementation(async (query) => {
+      if (query.user === PANEL_IDS.member) throw new Error('Gateway timeout');
+      return original(query);
+    });
+    const result = await submitModal(customId, reviewerFields([PANEL_IDS.member]));
+    expect(stored().revision).toBe(0);
+    fetchMember.mockImplementation(original);
+    expect(result.sent.followUps[0]?.content ?? '').not.toContain('notice.saved');
+    expect(result.sent.edits.map((edit) => textOf(edit.components ?? [])).join()).not.toContain(
+      'notice.saved',
+    );
   });
 });
 
