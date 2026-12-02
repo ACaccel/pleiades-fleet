@@ -22,6 +22,9 @@ v1.2.0 and earlier are in the Git history of this file.
 - **Re-register** every bot after deploying (`npm run register`): commands were added,
   removed and changed (`/change_avatar` now defaults to Manage Server, and
   `/role sync` is hidden on bots without valid `level_roles`).
+- **MongoDB client.** Each bot opens one client and selects each guild's database on it,
+  instead of one connection per guild; `MONGO_MAX_POOL_SIZE` (default 50) caps its pool.
+  `MONGO_URI` must not name a database: a URI with a path other than `/` stops startup.
 - **Flood limits** (optional, with defaults): Gopher `llm_auto_reply` gains
   `forcedCooldownSeconds` (10) and `maxConcurrent` (2); Nijika and Tomori `auto_reply`
   gain `maxRepliesPerMember` (50) and `maxRepliesPerGuild` (1000) for `/reply add`.

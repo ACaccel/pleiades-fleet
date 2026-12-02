@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { asGuildId } from '../../../src/core/ids';
 import { DatabaseError } from '../../../src/core/errors';
 import { isErr, unwrap } from '../../../src/core/result';
-import { StaticConnectionManager } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import {
   MongoGiveawayRepo,
   type GiveawayInput,

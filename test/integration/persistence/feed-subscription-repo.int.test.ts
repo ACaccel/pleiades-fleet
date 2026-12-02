@@ -3,10 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { DatabaseError } from '../../../src/core/errors';
 import { asGuildId } from '../../../src/core/ids';
 import { isErr, isOk, unwrap } from '../../../src/core/result';
-import {
-  StaticConnectionManager,
-  type GuildConnection,
-} from '../../../src/infra/mongo/connection-manager';
+import { type GuildConnection } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import {
   MongoFeedSubscriptionRepo,
   type FeedSubscriptionUpsertInput,

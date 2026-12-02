@@ -6,7 +6,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { normalizeMessage } from '../../src/core/archive/normalize';
 import type { ArchiveMessage } from '../../src/core/archive/types';
 import { asGuildId } from '../../src/core/ids';
-import { StaticConnectionManager } from '../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../test/helpers/static-connection-manager';
 import { buildArchiveWriterRepos } from '../../src/persistence/repositories/archive-repos';
 import { DatabaseMetrics, summarize } from './metrics';
 

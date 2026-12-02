@@ -5,7 +5,7 @@ import { createConnection, mongo } from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { asGuildId } from '../../src/core/ids';
 import { ArchivePerformanceSampler } from '../../src/core/archive/performance';
-import { StaticConnectionManager } from '../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../test/helpers/static-connection-manager';
 import { buildArchiveWriterRepos } from '../../src/persistence/repositories/archive-repos';
 import { CpuProbeWorker, createCpuBatch, processCpuBatch } from './cpu';
 import { summarize } from './metrics';

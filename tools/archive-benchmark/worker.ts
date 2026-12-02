@@ -19,7 +19,7 @@ import type {
 import { createLogger } from '../../src/core/logger';
 import type { Translator } from '../../src/core/i18n';
 import { archiveControlFactory } from '../../src/application/archive/control';
-import { StaticConnectionManager } from '../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../test/helpers/static-connection-manager';
 import { archiveRuntimeSchema } from '../../src/plugins/message-backup/config';
 import { ArchiveGatewayDecoder } from '../../src/plugins/message-backup/runtime/gateway-event';
 import { ArchiveWorker } from '../../src/plugins/message-backup/runtime/worker';

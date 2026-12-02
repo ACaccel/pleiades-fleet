@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { ArchiveProgressSnapshot } from '../../../src/core/archive/progress';
 import type * as StorageUsageModule from '../../../src/infra/archive/storage-usage';
-import { StaticConnectionManager } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import { archiveRuntimeSchema } from '../../../src/plugins/message-backup/config';
 import { ArchiveLimitExceededError } from '../../../src/core/archive/errors';
 import { ARCHIVE_LIMITS } from '../../../src/core/archive/limits';

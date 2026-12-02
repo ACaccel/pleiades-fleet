@@ -119,8 +119,11 @@ Discord gateway event
   arguments throw. Archive repositories throw driver errors instead, which the
   worker classifies.
 - **Connections.** [`MongoConnectionManager`](../src/infra/mongo/connection-manager.ts)
-  owns pooled connections and bounded retries; model registration builds indexes
-  when a guild connection opens.
+  keeps one client per bot process (bounded by `MONGO_MAX_POOL_SIZE`) and selects each
+  guild's database on it with `useDb`. Opening a guild checks that database, then
+  registers its models once and builds indexes. A failed database check disables only
+  that guild; a client that cannot connect disables every unopened guild, and both
+  recover after `MONGO_RECOVERY_INTERVAL_MS`.
 - **No transactions.** Standalone MongoDB is supported, so multi-step changes use
   single-document atomic updates: conditional status switches (`open` → `judging`,
   `scheduled` → `publishing`) that record the claiming process, partial unique

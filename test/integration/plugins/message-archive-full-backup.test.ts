@@ -11,7 +11,7 @@ import { unwrap } from '../../../src/core/result';
 import { archiveControlFor } from '../../helpers/archive-control';
 import { MongoArchiveScheduleRepo } from '../../../src/persistence/repositories/archive-schedule.repo';
 import type * as StorageModule from '../../../src/infra/archive/storage-usage';
-import { StaticConnectionManager } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import { archiveRuntimeSchema } from '../../../src/plugins/message-backup/config';
 import type { ArchiveWorker } from '../../../src/plugins/message-backup/runtime/worker';
 import { withFreshConnection } from '../helpers/mongo';

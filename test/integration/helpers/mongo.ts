@@ -24,8 +24,8 @@ const requireMongoUri = (): string => {
 };
 
 /**
- * The memory-server URI without its database path, the base that
- * `MongoConnectionManager` appends a guild id to.
+ * The memory-server URI without its database path, the base on which
+ * `MongoConnectionManager` selects each guild's database.
  */
 export const integrationMongoBaseUri = (): string => requireMongoUri().replace(/[^/]*$/, '');
 

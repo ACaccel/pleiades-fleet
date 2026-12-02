@@ -26,25 +26,26 @@
 
 ## 環境變數
 
-| Key                                                                    | 必要性 / 預設值                                                                           |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `TOKEN`, `CLIENT_ID`                                                   | 必填的 Discord token 與 application ID                                                    |
-| `MONGO_URI`                                                            | 必填，gopher 除外                                                                         |
-| `MONGO_READY_TIMEOUT_SECONDS`                                          | 登入前等待 MongoDB，預設 `120`；`0` 表示略過；逾時則以 exit code 1 結束                   |
-| `MONGO_RECOVERY_INTERVAL_MS`                                           | guild 資料庫復原輪詢間隔，預設 `60000`                                                    |
-| `NODE_ENV`, `LOG_LEVEL`                                                | `development`（預設）、`test`、`production`；`info`（預設）或其他 pino 等級               |
-| `LOG_DIR`, `LOG_RETENTION_DAYS`                                        | 檔案記錄根目錄，預設 `logs`（留空表示只輸出到 stdout）；保留天數，預設 `60`，`0` 表示全留 |
-| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY` | 你使用的 LLM 供應商的 key                                                                 |
-| `CWA_API_KEY`                                                          | Nijika/Tomori 的 CWA 地震報告；可至 opendata.cwa.gov.tw 免費申請 key                      |
-| `EARTHQUAKE_ALERT_PORT`, `EARTHQUAKE_ALERT_KEY`                        | Nijika/Tomori 預警 API 的連接埠與 bearer key（32 字元以上）                               |
-| `NOTIFY_API_PORT`, `NOTIFY_API_KEY`                                    | Konata 通知轉發的連接埠與 bearer key（32 字元以上）                                       |
-| `MONGO_INSPECT_URI`                                                    | nijika `/db` 使用的唯讀 MongoDB 帳號；啟用 `db` 後為必填                                  |
-| `PLEIADES_CONFIG_FILE`                                                 | `config.json` 的絕對路徑，預設 `src/bot/<bot>/config.json`                                |
-| `PLEIADES_DATA_DIR`                                                    | 附件快取與頭像的可寫入根目錄，預設 `./data`                                               |
-| `PLEIADES_BOT`                                                         | 未指定參數時，`bin/start.cjs` 要啟動的 bot                                                |
-| `PLEIADES_READY_FILE`                                                  | supervisor 可要求建立的啟動標記；不是健康檢查                                             |
-| `PLEIADES_FONT_DIR`                                                    | 字型目錄；由 launcher 設定                                                                |
-| `PLEIADES_NODE_PREFIX`, `PLEIADES_CONDA_PREFIX`, `CONDA_EXE`           | 設定與 launcher 使用的執行環境選擇；見[本機設定](ops/local-setup.zh-TW.md)                |
+| Key                                                                                   | 必要性 / 預設值                                                                             |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `TOKEN`, `CLIENT_ID`                                                                  | 必填的 Discord token 與 application ID                                                      |
+| `MONGO_URI`                                                                           | 必填，gopher 除外；只寫伺服器與選項，不含資料庫路徑                                         |
+| `MONGO_READY_TIMEOUT_SECONDS`                                                         | 登入前等待 MongoDB，預設 `120`；`0` 表示略過；逾時則以 exit code 1 結束                     |
+| `MONGO_RECOVERY_INTERVAL_MS`                                                          | guild 資料庫復原輪詢間隔，預設 `60000`                                                      |
+| `MONGO_MAX_POOL_SIZE`, `MONGO_SERVER_SELECTION_TIMEOUT_MS`, `MONGO_SOCKET_TIMEOUT_MS` | 每個 bot 共用的單一 client：連線池上限 `50`；等待伺服器 `30000` ms；socket 逾時 `0`（不限） |
+| `NODE_ENV`, `LOG_LEVEL`                                                               | `development`（預設）、`test`、`production`；`info`（預設）或其他 pino 等級                 |
+| `LOG_DIR`, `LOG_RETENTION_DAYS`                                                       | 檔案記錄根目錄，預設 `logs`（留空表示只輸出到 stdout）；保留天數，預設 `60`，`0` 表示全留   |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`                | 你使用的 LLM 供應商的 key                                                                   |
+| `CWA_API_KEY`                                                                         | Nijika/Tomori 的 CWA 地震報告；可至 opendata.cwa.gov.tw 免費申請 key                        |
+| `EARTHQUAKE_ALERT_PORT`, `EARTHQUAKE_ALERT_KEY`                                       | Nijika/Tomori 預警 API 的連接埠與 bearer key（32 字元以上）                                 |
+| `NOTIFY_API_PORT`, `NOTIFY_API_KEY`                                                   | Konata 通知轉發的連接埠與 bearer key（32 字元以上）                                         |
+| `MONGO_INSPECT_URI`                                                                   | nijika `/db` 使用的唯讀 MongoDB 帳號；啟用 `db` 後為必填                                    |
+| `PLEIADES_CONFIG_FILE`                                                                | `config.json` 的絕對路徑，預設 `src/bot/<bot>/config.json`                                  |
+| `PLEIADES_DATA_DIR`                                                                   | 附件快取與頭像的可寫入根目錄，預設 `./data`                                                 |
+| `PLEIADES_BOT`                                                                        | 未指定參數時，`bin/start.cjs` 要啟動的 bot                                                  |
+| `PLEIADES_READY_FILE`                                                                 | supervisor 可要求建立的啟動標記；不是健康檢查                                               |
+| `PLEIADES_FONT_DIR`                                                                   | 字型目錄；由 launcher 設定                                                                  |
+| `PLEIADES_NODE_PREFIX`, `PLEIADES_CONDA_PREFIX`, `CONDA_EXE`                          | 設定與 launcher 使用的執行環境選擇；見[本機設定](ops/local-setup.zh-TW.md)                  |
 
 唯讀的 release 必須把 `PLEIADES_DATA_DIR` 與 `LOG_DIR` 設為可寫入的路徑；見[部署](ops/deploy.zh-TW.md#執行個體設定)。
 

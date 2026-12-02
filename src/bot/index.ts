@@ -85,31 +85,32 @@ import { parseThreadModerationConfig, ThreadModeration } from './thread-moderati
 import { PunishmentGate } from './punishment-gate';
 import { MemberPunishments } from '../application/moderation-vote/member-punishments';
 
-/**
- * Process-wide pool of {@link MongoConnectionManager}s keyed by base
- * URI. Two BaseBots sharing a URI reuse the same manager (and thus
- * the same per-guild connection pool), and tests / multi-cluster
- * setups that pass distinct URIs get distinct managers.
- */
 /** The `/db` command, hosted only by personalities that support it. */
 const DB_INSPECT_COMMAND = 'db';
 
+/**
+ * Process-wide pool of {@link MongoConnectionManager}s keyed by archive role
+ * and base URI. Bots sharing both reuse one manager, and with it one MongoDB
+ * client and connection pool; distinct URIs get distinct managers.
+ */
 const sharedConnectionManagers = new Map<string, MongoConnectionManager>();
-const sharedConnectionManagerForUri = (
+const sharedConnectionManagerFor = (
   uri: string,
-  recoveryIntervalMs?: number,
-  archiveOwner?: ArchiveOwner,
+  env: Env,
+  archiveOwner: ArchiveOwner | undefined,
 ): MongoConnectionManager => {
   const poolKey = `${archiveOwner ?? 'reader'}:${uri}`;
   const existing = sharedConnectionManagers.get(poolKey);
   if (existing !== undefined) return existing;
-  const created = new MongoConnectionManager(
-    uri,
-    undefined,
-    undefined,
-    recoveryIntervalMs,
-    archiveOwner,
-  );
+  const created = new MongoConnectionManager(uri, {
+    client: {
+      maxPoolSize: env.MONGO_MAX_POOL_SIZE,
+      serverSelectionTimeoutMS: env.MONGO_SERVER_SELECTION_TIMEOUT_MS,
+      socketTimeoutMS: env.MONGO_SOCKET_TIMEOUT_MS,
+    },
+    recoveryIntervalMs: env.MONGO_RECOVERY_INTERVAL_MS,
+    ...(archiveOwner === undefined ? {} : { archiveOwner }),
+  });
   sharedConnectionManagers.set(poolKey, created);
   return created;
 };
@@ -609,8 +610,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
       createBootstrapLogger({ bot: this.clientId }),
     );
     // ConnectionManager is process-shared via
-    // `sharedConnectionManagerForUri` — one pool per URI keeps
-    // multi-bot processes from opening duplicate Mongo connections.
+    // `sharedConnectionManagerFor` — one client per URI keeps
+    // multi-bot processes from opening duplicate Mongo pools.
     //
     // A database-free bot (no `MONGO_URI`) leaves the token unbound
     // rather than binding a factory that throws. That is what makes the
@@ -620,7 +621,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     const uri = this.mongoURI;
     if (uri !== undefined) {
       this.container.registerSingleton(TOKENS.ConnectionManager, () =>
-        sharedConnectionManagerForUri(uri, env.MONGO_RECOVERY_INTERVAL_MS, this.archiveOwner()),
+        sharedConnectionManagerFor(uri, env, this.archiveOwner()),
       );
     }
     const reposFactory: ReposFactory = async (guildId: ReturnType<typeof asGuildId>) => {

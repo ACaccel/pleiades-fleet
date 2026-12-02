@@ -13,7 +13,7 @@ import {
   type ArchiveControl,
 } from '../../../src/application/archive/control';
 import { archiveControlFor } from '../../helpers/archive-control';
-import { StaticConnectionManager } from '../../../src/infra/mongo/connection-manager';
+import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import { MongoArchiveStorageUsageRepo } from '../../../src/persistence/repositories/archive-storage-usage.repo';
 import { withFreshConnection } from '../helpers/mongo';
 

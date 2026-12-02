@@ -39,7 +39,6 @@
     "src/core/ioc/index.ts",
     "src/core/result/index.ts",
     "src/infra/llm/index.ts",
-    "src/infra/mongo/index.ts",
     "src/infra/social-feed/index.ts",
     "src/handlers/*/index.ts"
   ],

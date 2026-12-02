@@ -1,29 +1,39 @@
 /**
- * Per-guild MongoDB connection lifecycle: opens, closes, and tracks one
- * `Connection` per guild id. Repositories receive a `Connection` via
- * {@link ConnectionManager.getConnection} and never call
- * `mongoose.createConnection` themselves.
+ * MongoDB connection lifecycle for one bot process: ONE base client per
+ * manager and one `useDb` handle per guild database on top of it, so every
+ * guild shares a single bounded connection pool. Repositories receive a
+ * {@link GuildConnection} via {@link ConnectionManager.getConnection} and
+ * never call `mongoose.createConnection` themselves.
  *
- * A failed open is classified by the `persistence/` error translator. A
- * transient failure (`DATABASE_TIMEOUT` / `DATABASE_NETWORK`) is retried with
- * bounded exponential backoff; a persistent failure, or exhausted retries,
- * marks the guild disabled. Transiently disabled guilds get another bounded
- * attempt after a configurable cooldown; persistent ones stay disabled until
- * {@link close} / {@link closeAll}. Each marker carries a `traceId` so the
- * user-facing `errors:db.guild_disabled` message correlates with the boot
- * log.
+ * Opening a guild connects the shared client (once), selects the guild's
+ * database, runs a per-database operation check, then registers the models
+ * (once per database). A failure is classified by the `persistence/` error
+ * translator; transient failures (`DATABASE_TIMEOUT` / `DATABASE_NETWORK`)
+ * are retried with bounded exponential backoff. What gets disabled depends on
+ * where the failure happened:
  *
- * Managers are pooled per base URI (`BaseBot.sharedConnectionManagers`), so
- * bots sharing a URI share one disabled set. This is intentional: same
- * database, same failure.
+ * - The shared client could not connect: a client-level outage. Every guild
+ *   without an open connection reports the same disabled marker, and all of
+ *   them recover together once the client connects again.
+ * - The client is up but one guild's database check failed: only that guild
+ *   is disabled; the others keep working.
+ *
+ * Transient markers allow another bounded attempt after the recovery
+ * cooldown; persistent ones stay until {@link ConnectionManager.close} /
+ * {@link ConnectionManager.closeAll}. Each marker carries a `traceId` so the
+ * user-facing `errors:db.guild_disabled` message correlates with the log.
+ *
+ * Managers are pooled per base URI and archive role
+ * (`BaseBot.sharedConnectionManagers`), so bots sharing a URI share one
+ * client and one disabled set: same database, same failure.
  */
-import mongoose, { type Connection } from 'mongoose';
+import mongoose, { type Connection, type ConnectOptions } from 'mongoose';
 import { ARCHIVE_PROCESS_ID } from '../archive/owner';
 import type { GuildId } from '../../core/ids';
-import { SCHEMAS, type SchemaName } from '../../persistence/schemas';
 import type { ArchiveOwner, GuildConnection, GuildModels } from '../../persistence/connection';
 import { DatabaseError } from '../../core/errors/external-service-error';
 import { databaseErrorFrom, isTransient } from '../../persistence/error-translator';
+import { buildGuildModels, initGuildModels } from './guild-models';
 
 export type { GuildConnection } from '../../persistence/connection';
 
@@ -56,6 +66,34 @@ export interface RetryPolicy {
   readonly maxDelayMs: number;
 }
 
+/** Pool and timeout settings of the shared client, from the validated env. */
+interface MongoClientSettings {
+  /** Upper bound of pooled sockets for the whole process (`MONGO_MAX_POOL_SIZE`). */
+  readonly maxPoolSize: number;
+  /** How long an operation waits for a usable server (`MONGO_SERVER_SELECTION_TIMEOUT_MS`). */
+  readonly serverSelectionTimeoutMS: number;
+  /** Idle-read limit on a socket; `0` disables it (`MONGO_SOCKET_TIMEOUT_MS`). */
+  readonly socketTimeoutMS: number;
+}
+
+/** Opens the shared client; injectable so tests run without a server. */
+type ConnectFn = (uri: string, options: ConnectOptions) => Promise<Connection>;
+
+/** Injectable sleep so tests advance backoff without real wall time. */
+type SleepFn = (ms: number) => Promise<void>;
+
+export interface MongoConnectionManagerOptions {
+  readonly client: MongoClientSettings;
+  /** Bounded-backoff policy for transient failures. */
+  readonly retryPolicy?: RetryPolicy;
+  /** Cooldown before retrying a transiently disabled guild or client. */
+  readonly recoveryIntervalMs?: number;
+  /** Granted only to the msg-archive composition root. */
+  readonly archiveOwner?: ArchiveOwner;
+  readonly sleep?: SleepFn;
+  readonly connect?: ConnectFn;
+}
+
 const DEFAULT_RETRY_POLICY: RetryPolicy = Object.freeze({
   maxAttempts: 3,
   initialDelayMs: 200,
@@ -72,96 +110,34 @@ const DEFAULT_RETRY_POLICY: RetryPolicy = Object.freeze({
 const CLOSE_DRAIN_TIMEOUT_MS = 1_500;
 const DEFAULT_RECOVERY_INTERVAL_MS = 60_000;
 
+/** Discord snowflakes name guild databases; anything else could address another database. */
+const GUILD_DATABASE_NAME = /^\d+$/;
+
 interface RecoveryState extends DisabledGuildState {
   readonly retryAt: number;
 }
-
-const validateRecoveryInterval = (intervalMs: number): void => {
-  if (!Number.isSafeInteger(intervalMs) || intervalMs <= 0) {
-    throw new TypeError('recoveryIntervalMs must be a positive safe integer');
-  }
-};
-
-/** Injectable sleep so tests advance backoff without real wall time. */
-type SleepFn = (ms: number) => Promise<void>;
 
 const realSleep: SleepFn = (ms: number) =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
 
+/** Opens a mongoose connection, closing it again when the first connect fails. */
+const realConnect: ConnectFn = async (uri, options) => {
+  const connection = mongoose.createConnection(uri, options);
+  try {
+    return await connection.asPromise();
+  } catch (error: unknown) {
+    await connection.close().catch(() => undefined);
+    throw error;
+  }
+};
+
 /** Generate a short, stable trace id for correlating logs to user messages. */
 const generateTraceId = (): string => Math.random().toString(36).slice(2, 8).padStart(6, '0');
 
-/**
- * Validate and assemble a per-guild MongoDB URI.
- *
- * Discord snowflake ids are digit-only; rejecting anything else here
- * prevents URI injection via crafted guild ids (e.g. a `guildId` that
- * embeds `?` would silently rewrite the connection's query string).
- */
-export const buildGuildMongoUri = (baseUri: string, guildId: string): string => {
-  if (guildId.length === 0) {
-    throw new TypeError('buildGuildMongoUri: guildId must be non-empty');
-  }
-  if (!/^\d+$/.test(guildId)) {
-    throw new TypeError(`buildGuildMongoUri: guildId must be all digits, got "${guildId}"`);
-  }
-  return `${baseUri}${guildId}?authSource=admin`;
-};
-
-const isArchiveModel = (name: string): boolean =>
-  name === 'Message' || name === 'Fetch' || name.startsWith('Archive');
-
-const buildModels = (connection: Connection): GuildModels => {
-  // Each model's document type comes from `DocByName`; the loop sees only the union of schemas.
-  const models: Partial<Record<SchemaName, unknown>> = {};
-  for (const name of Object.keys(SCHEMAS) as SchemaName[]) {
-    const schema = SCHEMAS[name].clone();
-    // Archive schema maintenance belongs to the worker after ownership and
-    // structural checks. Merely opening a reader must never mutate indexes.
-    if (isArchiveModel(name)) {
-      schema.set('autoCreate', false);
-      schema.set('autoIndex', false);
-    }
-    models[name] = connection.model(name, schema);
-  }
-  return models as GuildModels;
-};
-
-/**
- * Run every model's index build, tolerating per-model rejections.
- *
- * Awaiting `m.init()` closes a startup race between the first write and
- * the auto-built unique indexes.
- *
- * Treating an init failure as fatal would be strictly worse for the
- * operator: a single permission gap or one collection with pre-existing
- * duplicates would block ALL DB commands across EVERY guild. So we
- * `allSettled`: we still await the build (race window stays closed
- * when permissions/data are OK), but rejections drop a stderr line
- * and the connection stays serving. Each init runs in its own task so
- * the per-model `name` stays in scope on rejection. Stderr keeps this
- * layer free of cross-imports into core/logger.
- */
-const initModelsBestEffort = async (models: GuildModels, guildId: GuildId): Promise<void> => {
-  await Promise.allSettled(
-    Object.entries(models)
-      .filter(([name]) => !isArchiveModel(name))
-      .map(async ([name, model]) => {
-        try {
-          await model.init();
-        } catch (err: unknown) {
-          const reason = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-          process.stderr.write(
-            `[mongo] model.init() failed for ${name} on guild ${guildId}: ${reason}. ` +
-              `Connection kept open; indexes may be missing.\n`,
-          );
-          throw err;
-        }
-      }),
-  );
-};
+const blocks = (state: RecoveryState | undefined): state is RecoveryState =>
+  state !== undefined && (!isTransient(state.error) || Date.now() < state.retryAt);
 
 /**
  * Await `promises`, giving up after `timeoutMs`. Rejections are
@@ -189,15 +165,14 @@ const drainWithTimeout = async (
  * Raised when an open finishes after a {@link ConnectionManager.closeAll}
  * that started while it was in flight.
  *
- * `closeAll` closes exactly the connections it can see; one still being
- * opened is invisible to it. Caching the late arrival would leave a
- * socket open that no later teardown knows about, so the open is
- * discarded instead (the caller's `catch` closes the raw connection).
+ * `closeAll` closes exactly what it can see; an open still in flight is
+ * invisible to it. Caching the late arrival would publish a handle that no
+ * later teardown knows about, so the open is discarded instead.
  *
  * A dedicated class because this is a *shutdown race*, not a connection
- * failure: `retryOpen` rethrows it untouched, so the guild is not
- * marked disabled and no `[mongo] guild … disabled` line is written for
- * what is an ordinary Ctrl+C.
+ * failure: the retry loop rethrows it untouched, so nothing is marked
+ * disabled and no `[mongo] ... disabled` line is written for what is an
+ * ordinary Ctrl+C.
  */
 class ShutdownRaceError extends Error {
   public constructor(guildId: GuildId) {
@@ -208,79 +183,23 @@ class ShutdownRaceError extends Error {
   }
 }
 
+/** The shared client failed to connect; the wrapped cause is the driver error. */
+class ClientUnavailableError extends Error {
+  public constructor(cause: unknown) {
+    super('the shared MongoDB client could not connect', { cause });
+    this.name = 'ClientUnavailableError';
+  }
+}
+
 const assertSameGeneration = (opened: number, current: number, guildId: GuildId): void => {
   if (opened === current) return;
   throw new ShutdownRaceError(guildId);
 };
 
 /**
- * Shared transient-retry / persistent-disable loop for both
- * {@link ConnectionManager} implementations.
- *
- * Runs `open` up to `policy.maxAttempts` times. A failure is
- * classified via the `persistence/` error-translator: a *transient*
- * error with attempts remaining triggers a capped exponential-backoff
- * `sleep` and a retry; a *persistent* error — or an exhausted
- * transient one — is handed to `onDisable` (so the caller records the
- * guild as disabled) and then rethrown as a typed {@link DatabaseError}.
- *
- * Extracted as a free function so `MongoConnectionManager` and
- * `StaticConnectionManager` share one resilience implementation and
- * cannot drift; each manager keeps its own `onDisable` (the production
- * manager additionally writes an operator-facing stderr line).
- */
-const retryOpen = async (params: {
-  readonly guildId: GuildId;
-  readonly operation: string;
-  readonly policy: RetryPolicy;
-  readonly sleep: SleepFn;
-  readonly open: (guildId: GuildId) => Promise<GuildConnection>;
-  readonly onDisable: (guildId: GuildId, error: DatabaseError) => void;
-}): Promise<GuildConnection> => {
-  const { guildId, operation, policy, sleep, open, onDisable } = params;
-  const { maxAttempts, initialDelayMs, maxDelayMs } = policy;
-  let lastError: DatabaseError | undefined;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      return await open(guildId);
-    } catch (raw: unknown) {
-      // A teardown race is not a cluster failure: retrying or disabling
-      // the guild would both be wrong, and the caller is already going
-      // away.
-      if (raw instanceof ShutdownRaceError) throw raw;
-      const dbError =
-        raw instanceof DatabaseError
-          ? raw
-          : databaseErrorFrom(raw, { operation, input: { guildId, attempt } });
-      lastError = dbError;
-
-      const retriable = isTransient(dbError) && attempt < maxAttempts;
-      if (!retriable) break;
-
-      // Exponential backoff, capped: 200ms, 400ms, 800ms, ... <= maxDelayMs.
-      const delay = Math.min(initialDelayMs * 2 ** (attempt - 1), maxDelayMs);
-      await sleep(delay);
-    }
-  }
-
-  // Retries exhausted or a persistent failure: disable the guild so
-  // subsequent calls short-circuit, and rethrow the typed error.
-  const error =
-    lastError ??
-    databaseErrorFrom(new Error('connection open produced no error'), {
-      operation,
-      input: { guildId },
-    });
-  onDisable(guildId, error);
-  throw error;
-};
-
-/**
- * Connection acquisition contract. Implementations:
- *   - {@link MongoConnectionManager}: production, talks to a real cluster.
- *   - {@link StaticConnectionManager}: wraps an externally-managed
- *     connection (mongodb-memory-server) for integration tests.
+ * Connection acquisition contract. The production implementation is
+ * {@link MongoConnectionManager}; integration tests use an adapter over an
+ * externally managed connection (`test/helpers/static-connection-manager.ts`).
  */
 export interface ConnectionManager {
   /**
@@ -298,7 +217,8 @@ export interface ConnectionManager {
    * Query the disabled state of a guild. Returns `undefined` when the
    * guild is healthy (or has never been opened), or a
    * {@link DisabledGuildState} carrying the `traceId` and the
-   * classified failure when the guild has been disabled.
+   * classified failure when the guild — or the shared client — has been
+   * disabled.
    */
   isDisabled(guildId: GuildId): DisabledGuildState | undefined;
   /**
@@ -308,58 +228,62 @@ export interface ConnectionManager {
    * running, `getConnection` rejects.
    */
   closeAll(): Promise<void>;
-  /** Close a single guild connection if open; no-op otherwise. */
+  /** Forget a single guild connection and its disabled marker; no-op otherwise. */
   close(guildId: GuildId): Promise<void>;
 }
 
 /**
- * Default {@link ConnectionManager} backed by `mongoose.createConnection`.
+ * Default {@link ConnectionManager}: one shared client, one `useDb` handle
+ * per guild database.
  *
  * Connections are cached per guild id; concurrent `getConnection` calls
- * for the same guild dedupe via the in-flight promise so the cluster is
- * not hit twice during a startup race.
+ * for the same guild dedupe via the in-flight promise, and concurrent
+ * opens of different guilds share the one client connect.
  */
 export class MongoConnectionManager implements ConnectionManager {
   private readonly cache = new Map<GuildId, GuildConnection>();
   private readonly pending = new Map<GuildId, Promise<GuildConnection>>();
   private readonly disabled = new Map<GuildId, RecoveryState>();
+  /** Models of each guild database handle, registered and initialized once. */
+  private registered = new WeakMap<Connection, Promise<GuildModels>>();
+  /** Set while the shared client cannot connect; applies to every unopened guild. */
+  private clientOutage: RecoveryState | undefined;
+  private client: Promise<Connection> | undefined;
   private readonly retryPolicy: RetryPolicy;
+  private readonly recoveryIntervalMs: number;
   private readonly sleep: SleepFn;
+  private readonly connect: ConnectFn;
   /**
    * Bumped by every {@link closeAll}. An `open` that started before a
    * teardown and finishes after it belongs to a previous generation:
-   * caching that connection would resurrect a socket the shutdown has
+   * caching that connection would resurrect a handle the shutdown has
    * already accounted for, and nothing would ever close it.
    */
   private generation = 0;
   /**
-   * True for the duration of {@link closeAll}. `closeAll` yields twice
-   * (draining the in-flight opens, then closing the cached ones), and
-   * the generation counter only protects opens that *started* before
-   * it. Refusing new work for the window closes the "started during"
-   * hole; the flag clears afterwards so the manager stays reusable.
+   * True for the duration of {@link closeAll}. `closeAll` yields while
+   * draining, and the generation counter only protects opens that
+   * *started* before it. Refusing new work for the window closes the
+   * "started during" hole; the flag clears afterwards so the manager stays
+   * reusable.
    */
   private closing = false;
 
   /**
-   * @param baseUri    Base MongoDB URI; the guild id + `authSource` are
-   *                   appended per guild by {@link buildGuildMongoUri}.
-   * @param retryPolicy Bounded-backoff policy for transient failures.
-   *                   Defaults to {@link DEFAULT_RETRY_POLICY}.
-   * @param sleep      Injectable delay primitive — tests pass a no-op
-   *                   to keep backoff retries instantaneous.
-   * @param recoveryIntervalMs Cooldown before retrying a transiently disabled guild.
+   * @param baseUri Base MongoDB URI without a database path; validated by
+   *   the env schema. Each guild selects its own database on this client.
    */
-  constructor(
+  public constructor(
     private readonly baseUri: string,
-    retryPolicy: RetryPolicy = DEFAULT_RETRY_POLICY,
-    sleep: SleepFn = realSleep,
-    private readonly recoveryIntervalMs: number = DEFAULT_RECOVERY_INTERVAL_MS,
-    private readonly archiveOwner?: ArchiveOwner,
+    private readonly options: MongoConnectionManagerOptions,
   ) {
-    validateRecoveryInterval(recoveryIntervalMs);
-    this.retryPolicy = retryPolicy;
-    this.sleep = sleep;
+    this.recoveryIntervalMs = options.recoveryIntervalMs ?? DEFAULT_RECOVERY_INTERVAL_MS;
+    if (!Number.isSafeInteger(this.recoveryIntervalMs) || this.recoveryIntervalMs <= 0) {
+      throw new TypeError('recoveryIntervalMs must be a positive safe integer');
+    }
+    this.retryPolicy = options.retryPolicy ?? DEFAULT_RETRY_POLICY;
+    this.sleep = options.sleep ?? realSleep;
+    this.connect = options.connect ?? realConnect;
   }
 
   public async getConnection(guildId: GuildId): Promise<GuildConnection> {
@@ -368,13 +292,9 @@ export class MongoConnectionManager implements ConnectionManager {
     const cached = this.cache.get(guildId);
     if (cached !== undefined) return cached;
 
-    const disabledState = this.disabled.get(guildId);
-    if (
-      disabledState !== undefined &&
-      (!isTransient(disabledState.error) || Date.now() < disabledState.retryAt)
-    ) {
-      throw disabledState.error;
-    }
+    const guildState = this.disabled.get(guildId);
+    if (blocks(guildState)) throw guildState.error;
+    if (blocks(this.clientOutage)) throw this.clientOutage.error;
 
     const inFlight = this.pending.get(guildId);
     if (inFlight !== undefined) return inFlight;
@@ -391,64 +311,159 @@ export class MongoConnectionManager implements ConnectionManager {
   }
 
   public isDisabled(guildId: GuildId): DisabledGuildState | undefined {
-    return this.disabled.get(guildId);
+    if (this.cache.has(guildId)) return undefined;
+    return this.disabled.get(guildId) ?? this.clientOutage;
   }
 
+  /**
+   * Forget the guild's cached handle and disabled marker, so the next
+   * `getConnection` retries it. The handle shares the client's pool and
+   * keeps its registered models, so nothing is closed here.
+   */
   public async close(guildId: GuildId): Promise<void> {
-    // Clearing the disabled marker on close lets the next boot retry a
-    // guild whose database has since recovered.
     this.disabled.delete(guildId);
-    const entry = this.cache.get(guildId);
-    if (entry === undefined) return;
     this.cache.delete(guildId);
-    await entry.connection.close();
   }
 
   public async closeAll(): Promise<void> {
     this.generation += 1;
     this.closing = true;
     try {
-      // Drain in-flight opens first. Each one sees the bumped
-      // generation, closes its own socket, and rejects, so the teardown
-      // does not race a connection into the cache behind its back. The
-      // drain is bounded: an open retrying against a dead cluster must
-      // not consume the process-level shutdown budget.
+      // Drain in-flight opens first. Each one sees the bumped generation
+      // and rejects, so the teardown does not race a connection into the
+      // cache behind its back. The drain is bounded: an open retrying
+      // against a dead cluster must not consume the process-level
+      // shutdown budget.
       const inFlight = [...this.pending.values()];
       this.pending.clear();
       await drainWithTimeout(inFlight, CLOSE_DRAIN_TIMEOUT_MS);
       this.disabled.clear();
-      const entries = [...this.cache.values()];
+      this.clientOutage = undefined;
       this.cache.clear();
-      await Promise.all(entries.map((e) => e.connection.close()));
+      this.registered = new WeakMap();
+      const client = this.client;
+      this.client = undefined;
+      // A client still connecting is closed whenever it settles; the
+      // shutdown only waits for it within the same bound.
+      if (client !== undefined) {
+        await drainWithTimeout(
+          [client.then((connection) => connection.close())],
+          CLOSE_DRAIN_TIMEOUT_MS,
+        );
+      }
     } finally {
       this.closing = false;
     }
   }
 
-  /** Open with bounded-backoff retry for transient failures (see {@link retryOpen}). */
-  private openWithRetry(guildId: GuildId): Promise<GuildConnection> {
+  /** The shared client; a failed connect is forgotten so the next call retries it. */
+  private sharedClient(): Promise<Connection> {
+    if (this.client === undefined) {
+      const { client, archiveOwner } = this.options;
+      const attempt: Promise<Connection> = this.connect(this.baseUri, {
+        maxPoolSize: client.maxPoolSize,
+        serverSelectionTimeoutMS: client.serverSelectionTimeoutMS,
+        socketTimeoutMS: client.socketTimeoutMS,
+        ...(archiveOwner === 'msg-archive'
+          ? { appName: ARCHIVE_PROCESS_ID, writeConcern: { w: 'majority', journal: true } }
+          : {}),
+      }).then(
+        (connection) => {
+          this.clientOutage = undefined;
+          return connection;
+        },
+        (error: unknown) => {
+          if (this.client === attempt) this.client = undefined;
+          throw new ClientUnavailableError(error);
+        },
+      );
+      this.client = attempt;
+    }
+    return this.client;
+  }
+
+  /**
+   * Open with bounded-backoff retry. A transient error with attempts left
+   * waits `initialDelayMs * 2^(attempt-1)` (capped) and tries again; a
+   * persistent error, or exhausted retries, disables the guild — or every
+   * guild, when the shared client is what failed — and rethrows the typed
+   * {@link DatabaseError}.
+   */
+  private async openWithRetry(guildId: GuildId): Promise<GuildConnection> {
     const generation = this.generation;
-    return retryOpen({
-      guildId,
-      operation: 'MongoConnectionManager.open',
-      policy: this.retryPolicy,
-      sleep: this.sleep,
-      open: async (id) => {
-        assertSameGeneration(generation, this.generation, id);
-        try {
-          return await this.open(id);
-        } catch (error: unknown) {
-          assertSameGeneration(generation, this.generation, id);
-          throw error;
-        }
-      },
-      onDisable: (id, error) => this.markDisabled(id, error),
-    }).then((entry) => {
+    const { maxAttempts, initialDelayMs, maxDelayMs } = this.retryPolicy;
+    let lastError: DatabaseError | undefined;
+    let clientFailed = false;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       assertSameGeneration(generation, this.generation, guildId);
-      this.disabled.delete(guildId);
-      this.cache.set(guildId, entry);
-      return entry;
-    });
+      try {
+        const entry = await this.open(guildId, generation);
+        assertSameGeneration(generation, this.generation, guildId);
+        this.disabled.delete(guildId);
+        this.cache.set(guildId, entry);
+        return entry;
+      } catch (raw: unknown) {
+        // A teardown race is not a cluster failure: retrying or disabling
+        // would both be wrong, and the caller is already going away.
+        if (raw instanceof ShutdownRaceError) throw raw;
+        assertSameGeneration(generation, this.generation, guildId);
+        clientFailed = raw instanceof ClientUnavailableError;
+        const cause = raw instanceof ClientUnavailableError ? raw.cause : raw;
+        lastError =
+          cause instanceof DatabaseError
+            ? cause
+            : databaseErrorFrom(cause, {
+                operation: 'MongoConnectionManager.open',
+                input: { guildId, attempt },
+              });
+        if (!isTransient(lastError) || attempt >= maxAttempts) break;
+        await this.sleep(Math.min(initialDelayMs * 2 ** (attempt - 1), maxDelayMs));
+      }
+    }
+
+    const error =
+      lastError ??
+      databaseErrorFrom(new Error('connection open produced no error'), {
+        operation: 'MongoConnectionManager.open',
+        input: { guildId },
+      });
+    if (clientFailed) this.markClientUnavailable(error);
+    else this.markDisabled(guildId, error);
+    throw error;
+  }
+
+  private async open(guildId: GuildId, generation: number): Promise<GuildConnection> {
+    if (!GUILD_DATABASE_NAME.test(guildId)) {
+      throw new TypeError(`guild database name must be all digits, got "${guildId}"`);
+    }
+    const client = await this.sharedClient();
+    assertSameGeneration(generation, this.generation, guildId);
+    const connection = client.useDb(guildId, { useCache: true });
+    // The per-database health check: authorization and availability of this
+    // guild's database, independent of every other guild on the client.
+    await connection.listCollections();
+    assertSameGeneration(generation, this.generation, guildId);
+    const models = await this.modelsFor(connection, guildId);
+    return {
+      guildId,
+      connection,
+      models,
+      ...(this.options.archiveOwner === undefined
+        ? {}
+        : { archiveOwner: this.options.archiveOwner }),
+    };
+  }
+
+  /** Register and initialize a database's models once; later opens reuse them. */
+  private modelsFor(connection: Connection, guildId: GuildId): Promise<GuildModels> {
+    let models = this.registered.get(connection);
+    if (models === undefined) {
+      const built = buildGuildModels(connection);
+      models = initGuildModels(built, guildId).then(() => built);
+      this.registered.set(connection, models);
+    }
+    return models;
   }
 
   /**
@@ -470,211 +485,19 @@ export class MongoConnectionManager implements ConnectionManager {
     );
   }
 
-  private async open(guildId: GuildId): Promise<GuildConnection> {
-    const generation = this.generation;
-    const uri = buildGuildMongoUri(this.baseUri, guildId);
-    const connection = await mongoose
-      .createConnection(
-        uri,
-        this.archiveOwner === 'msg-archive'
-          ? { appName: ARCHIVE_PROCESS_ID, writeConcern: { w: 'majority', journal: true } }
-          : {},
-      )
-      .asPromise();
-    try {
-      const models = buildModels(connection);
-      // Best-effort index initialization — see initModelsBestEffort.
-      // A rejected init does NOT fail the open; the connection stays
-      // serving. The bot's structured logger separately reports
-      // "MongoDB for guild ... connected".
-      await initModelsBestEffort(models, guildId);
-      assertSameGeneration(generation, this.generation, guildId);
-      const entry: GuildConnection = {
-        guildId,
-        connection,
-        models,
-        ...(this.archiveOwner === undefined ? {} : { archiveOwner: this.archiveOwner }),
-      };
-      this.cache.set(guildId, entry);
-      return entry;
-    } catch (err: unknown) {
-      // Reached only when something OTHER than `m.init()` throws
-      // (e.g. `buildModels` itself). The mongoose connection is open
-      // at this point — close it so a failed cold-start does not leak
-      // a TCP socket and the next `getConnection` retries cleanly.
-      try {
-        await connection.close();
-      } catch {
-        // Suppress: the original error is what callers need to see;
-        // close failures during cleanup must not mask it.
-      }
-      throw err;
-    }
-  }
-}
-
-/**
- * Adapter that wraps an externally-managed `Connection` (typically the
- * mongodb-memory-server in integration tests). Lets tests reuse the same
- * `ConnectionManager` contract without spinning per-guild URIs.
- *
- * The `openOverride` constructor hook lets a test inject a failing
- * `open` so the transient-retry / persistent-disable behaviour of the
- * {@link ConnectionManager} contract can be exercised deterministically
- * without a real cluster.
- */
-export class StaticConnectionManager implements ConnectionManager {
-  private readonly cache = new Map<GuildId, GuildConnection>();
-  private readonly pending = new Map<GuildId, Promise<GuildConnection>>();
-  private readonly disabled = new Map<GuildId, RecoveryState>();
-  private readonly retryPolicy: RetryPolicy;
-  private readonly sleep: SleepFn;
-  private readonly recoveryIntervalMs: number;
-  private readonly openOverride?: (guildId: GuildId) => Promise<GuildConnection>;
-  /** See {@link MongoConnectionManager}'s generation counter and closing flag. */
-  private generation = 0;
-  private closing = false;
-
   /**
-   * @param underlying  Externally-managed mongoose connection.
-   * @param options     Optional retry policy, sleep primitive, and an
-   *                    `openOverride` failure-injection hook for tests.
+   * Record a client-level outage once per cooldown: every guild opening
+   * concurrently reaches here with the same failure, and one line (and one
+   * trace id) describes all of them.
    */
-  constructor(
-    private readonly underlying: Connection,
-    options: {
-      readonly retryPolicy?: RetryPolicy;
-      readonly sleep?: SleepFn;
-      readonly recoveryIntervalMs?: number;
-      readonly openOverride?: (guildId: GuildId) => Promise<GuildConnection>;
-    } = {},
-  ) {
-    this.recoveryIntervalMs = options.recoveryIntervalMs ?? DEFAULT_RECOVERY_INTERVAL_MS;
-    validateRecoveryInterval(this.recoveryIntervalMs);
-    this.retryPolicy = options.retryPolicy ?? DEFAULT_RETRY_POLICY;
-    this.sleep = options.sleep ?? realSleep;
-    this.openOverride = options.openOverride;
-  }
-
-  public async getConnection(guildId: GuildId): Promise<GuildConnection> {
-    if (this.closing) throw new ShutdownRaceError(guildId);
-
-    const cached = this.cache.get(guildId);
-    if (cached !== undefined) return cached;
-
-    const disabledState = this.disabled.get(guildId);
-    if (
-      disabledState !== undefined &&
-      (!isTransient(disabledState.error) || Date.now() < disabledState.retryAt)
-    ) {
-      throw disabledState.error;
-    }
-
-    const inFlight = this.pending.get(guildId);
-    if (inFlight !== undefined) return inFlight;
-
-    const promise: Promise<GuildConnection> = this.openWithRetry(guildId).finally(() => {
-      if (this.pending.get(guildId) === promise) this.pending.delete(guildId);
-    });
-    this.pending.set(guildId, promise);
-    return promise;
-  }
-
-  public isDisabled(guildId: GuildId): DisabledGuildState | undefined {
-    return this.disabled.get(guildId);
-  }
-
-  public async close(guildId: GuildId): Promise<void> {
-    this.disabled.delete(guildId);
-    this.cache.delete(guildId);
-  }
-
-  public async closeAll(): Promise<void> {
-    this.generation += 1;
-    this.closing = true;
-    try {
-      const inFlight = [...this.pending.values()];
-      this.pending.clear();
-      await drainWithTimeout(inFlight, CLOSE_DRAIN_TIMEOUT_MS);
-      this.disabled.clear();
-      this.cache.clear();
-    } finally {
-      this.closing = false;
-    }
-  }
-
-  /**
-   * Open with bounded-backoff retry for transient failures, via the
-   * shared {@link retryOpen} loop — so the static adapter and the
-   * production manager behave identically against the
-   * `ConnectionManager` contract.
-   */
-  private openWithRetry(guildId: GuildId): Promise<GuildConnection> {
-    const generation = this.generation;
-    return retryOpen({
-      guildId,
-      operation: 'StaticConnectionManager.open',
-      policy: this.retryPolicy,
-      sleep: this.sleep,
-      open: async (id) => {
-        assertSameGeneration(generation, this.generation, id);
-        try {
-          return await this.open(id);
-        } catch (error: unknown) {
-          assertSameGeneration(generation, this.generation, id);
-          throw error;
-        }
-      },
-      onDisable: (id, error) => this.markDisabled(id, error),
-    }).then((entry) => {
-      assertSameGeneration(generation, this.generation, guildId);
-      this.disabled.delete(guildId);
-      this.cache.set(guildId, entry);
-      return entry;
-    });
-  }
-
-  private markDisabled(guildId: GuildId, error: DatabaseError): void {
-    const previous = this.disabled.get(guildId);
+  private markClientUnavailable(error: DatabaseError): void {
+    const previous = this.clientOutage;
+    if (previous !== undefined && Date.now() < previous.retryAt) return;
     const traceId = previous?.traceId ?? generateTraceId();
-    this.disabled.set(guildId, {
-      traceId,
-      error,
-      retryAt: Date.now() + this.recoveryIntervalMs,
-    });
-  }
-
-  /**
-   * Build the guild connection from the externally-managed connection,
-   * or delegate to the injected `openOverride` failure hook.
-   *
-   * Blocks until every model's declared indexes are present. Without
-   * this, the first insert of a suite races the auto-index build and
-   * unique constraints silently do not enforce.
-   */
-  private async open(guildId: GuildId): Promise<GuildConnection> {
-    const generation = this.generation;
-    if (this.openOverride !== undefined) {
-      const overridden = await this.openOverride(guildId);
-      assertSameGeneration(generation, this.generation, guildId);
-      return overridden;
-    }
-    const models = buildModels(this.underlying);
-    await Promise.all(
-      Object.values(models).map(async (m) => {
-        await m.createCollection();
-        await m.createIndexes();
-      }),
+    this.clientOutage = { traceId, error, retryAt: Date.now() + this.recoveryIntervalMs };
+    process.stderr.write(
+      `[mongo] database client unavailable; every unopened guild is disabled ` +
+        `(code=${error.code}, traceId=${traceId}): ${error.message}\n`,
     );
-    assertSameGeneration(generation, this.generation, guildId);
-    const entry: GuildConnection = {
-      guildId,
-      // This adapter is exclusively for isolated integration databases.
-      archiveOwner: 'msg-archive',
-      connection: this.underlying,
-      models,
-    };
-    this.cache.set(guildId, entry);
-    return entry;
   }
 }

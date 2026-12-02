@@ -62,7 +62,7 @@ const makeBot = (
       guilds: { cache: new Map([[GUILD_ID, guild]]) },
       application,
     },
-    getMongoURI: () => overrides.mongoURI ?? 'mongodb://localhost:27017',
+    getMongoURI: () => ('mongoURI' in overrides ? overrides.mongoURI : 'mongodb://localhost:27017'),
     connectOneGuild,
     registerGuildSlotInternal: (id: string, info: { bot_name: string }): void => {
       guildInfo.set(id, info);
@@ -110,7 +110,7 @@ describe('BaseBotGuildOnboardingPort', () => {
   });
 
   it('reports databaseConnected=false when the bot has no Mongo URI', async () => {
-    const { bot, commandsSet } = makeBot({ mongoURI: '' });
+    const { bot, commandsSet } = makeBot({ mongoURI: undefined });
     const port = new BaseBotGuildOnboardingPort(bot);
 
     const result = await port.onboardGuild(GUILD_ID);
