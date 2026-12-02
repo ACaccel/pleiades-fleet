@@ -5,9 +5,9 @@
  * exceed the capacity or add a member twice.
  */
 import type { DatabaseError } from '../../core/errors/external-service-error';
-import { err, ok, type Result } from '../../core/result';
+import type { Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { dbResult } from '../error-translator';
 import type { ActivityDoc } from '../schemas/activity.schema';
 
 export interface ActivityInput {
@@ -61,45 +61,38 @@ export interface ActivityRepo {
 export class MongoActivityRepo implements ActivityRepo {
   constructor(private readonly conn: GuildConnection) {}
 
-  private fail(operation: string, rawErr: unknown, activity_id?: string): DatabaseError {
-    return databaseErrorFrom(rawErr, {
-      operation: `MongoActivityRepo.${operation}`,
-      ...(activity_id === undefined ? {} : { input: { activity_id } }),
-    });
-  }
-
   public async listAll(): Promise<Result<readonly ActivityDoc[], DatabaseError>> {
-    try {
-      return ok(await this.conn.models.Activity.find({}).lean<ActivityDoc[]>().exec());
-    } catch (rawErr: unknown) {
-      return err(this.fail('listAll', rawErr));
-    }
+    return dbResult('MongoActivityRepo.listAll', () =>
+      this.conn.models.Activity.find({}).lean<ActivityDoc[]>().exec(),
+    );
   }
 
   public async findByActivityId(
     activity_id: string,
   ): Promise<Result<ActivityDoc | undefined, DatabaseError>> {
-    try {
-      const doc = await this.conn.models.Activity.findOne({ activity_id })
-        .lean<ActivityDoc>()
-        .exec();
-      return ok(doc ?? undefined);
-    } catch (rawErr: unknown) {
-      return err(this.fail('findByActivityId', rawErr, activity_id));
-    }
+    return dbResult(
+      { operation: 'MongoActivityRepo.findByActivityId', input: { activity_id } },
+      async () => {
+        const doc = await this.conn.models.Activity.findOne({ activity_id })
+          .lean<ActivityDoc>()
+          .exec();
+        return doc ?? undefined;
+      },
+    );
   }
 
   public async create(input: ActivityInput): Promise<Result<ActivityDoc, DatabaseError>> {
-    try {
-      const doc = await this.conn.models.Activity.create({ ...input, participants: [] });
-      return ok(doc.toObject<ActivityDoc>());
-    } catch (rawErr: unknown) {
-      return err(this.fail('create', rawErr, input.activity_id));
-    }
+    return dbResult(
+      { operation: 'MongoActivityRepo.create', input: { activity_id: input.activity_id } },
+      async () => {
+        const doc = await this.conn.models.Activity.create({ ...input, participants: [] });
+        return doc.toObject<ActivityDoc>();
+      },
+    );
   }
 
   public async join(activity_id: string, userId: string): Promise<Result<boolean, DatabaseError>> {
-    try {
+    return dbResult({ operation: 'MongoActivityRepo.join', input: { activity_id } }, async () => {
       const res = await this.conn.models.Activity.updateOne(
         {
           activity_id,
@@ -113,22 +106,18 @@ export class MongoActivityRepo implements ActivityRepo {
         },
         { $addToSet: { participants: userId } },
       ).exec();
-      return ok(res.modifiedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(this.fail('join', rawErr, activity_id));
-    }
+      return res.modifiedCount > 0;
+    });
   }
 
   public async leave(activity_id: string, userId: string): Promise<Result<boolean, DatabaseError>> {
-    try {
+    return dbResult({ operation: 'MongoActivityRepo.leave', input: { activity_id } }, async () => {
       const res = await this.conn.models.Activity.updateOne(
         { activity_id, status: 'open', participants: userId },
         { $pull: { participants: userId } },
       ).exec();
-      return ok(res.modifiedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(this.fail('leave', rawErr, activity_id));
-    }
+      return res.modifiedCount > 0;
+    });
   }
 
   public async finish(
@@ -137,43 +126,43 @@ export class MongoActivityRepo implements ActivityRepo {
     status: 'closed' | 'cancelled',
     purgeAt: Date,
   ): Promise<Result<boolean, DatabaseError>> {
-    try {
+    return dbResult({ operation: 'MongoActivityRepo.finish', input: { activity_id } }, async () => {
       // Legacy rows have no `status`; they count as open.
       const states = from.includes('open') ? [...from, null] : [...from];
       const res = await this.conn.models.Activity.updateOne(
         { activity_id, status: { $in: states } },
         { $set: { status, purge_at: purgeAt } },
       ).exec();
-      return ok(res.modifiedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(this.fail('finish', rawErr, activity_id));
-    }
+      return res.modifiedCount > 0;
+    });
   }
 
   public async markStartNotified(activity_id: string): Promise<Result<boolean, DatabaseError>> {
-    try {
-      const res = await this.conn.models.Activity.updateOne(
-        { activity_id, start_notified: { $ne: true } },
-        { $set: { start_notified: true } },
-      ).exec();
-      return ok(res.modifiedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(this.fail('markStartNotified', rawErr, activity_id));
-    }
+    return dbResult(
+      { operation: 'MongoActivityRepo.markStartNotified', input: { activity_id } },
+      async () => {
+        const res = await this.conn.models.Activity.updateOne(
+          { activity_id, start_notified: { $ne: true } },
+          { $set: { start_notified: true } },
+        ).exec();
+        return res.modifiedCount > 0;
+      },
+    );
   }
 
   public async addAttendance(
     activity_id: string,
     record: AttendanceRecord,
   ): Promise<Result<boolean, DatabaseError>> {
-    try {
-      const res = await this.conn.models.Activity.updateOne(
-        { activity_id },
-        { $push: { attendance: { ...record, present: [...record.present] } } },
-      ).exec();
-      return ok(res.modifiedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(this.fail('addAttendance', rawErr, activity_id));
-    }
+    return dbResult(
+      { operation: 'MongoActivityRepo.addAttendance', input: { activity_id } },
+      async () => {
+        const res = await this.conn.models.Activity.updateOne(
+          { activity_id },
+          { $push: { attendance: { ...record, present: [...record.present] } } },
+        ).exec();
+        return res.modifiedCount > 0;
+      },
+    );
   }
 }

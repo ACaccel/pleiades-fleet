@@ -1,7 +1,7 @@
 import type { DatabaseError } from '../../core/errors/external-service-error';
 import { err, ok, type Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { databaseErrorFrom, dbResult } from '../error-translator';
 import type { GayReadingDoc } from '../schemas/gay-reading.schema';
 
 export interface StoredGayReading {
@@ -26,7 +26,7 @@ export class MongoGayReadingRepo implements GayReadingRepo {
   public constructor(private readonly conn: GuildConnection) {}
 
   public async find(key: string): Promise<Result<StoredGayReading | undefined, DatabaseError>> {
-    try {
+    return dbResult('MongoGayReadingRepo.find', async () => {
       const db = this.conn.connection.db;
       if (db === undefined) throw new Error('Daily reading database is unavailable');
       const doc = await db.collection<GayReadingDoc>('gay_readings').findOne(
@@ -37,10 +37,8 @@ export class MongoGayReadingRepo implements GayReadingRepo {
           projection: { percent: 1, commentKey: 1 },
         },
       );
-      return ok(doc === null ? undefined : this.readingOf(doc));
-    } catch (error: unknown) {
-      return err(databaseErrorFrom(error, { operation: 'MongoGayReadingRepo.find' }));
-    }
+      return doc === null ? undefined : this.readingOf(doc);
+    });
   }
 
   public async remember(

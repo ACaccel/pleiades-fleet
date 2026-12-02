@@ -28,6 +28,9 @@ a dry-run-first one-off script under `tools/`, never a startup migration.
 - Return `Result<T, DatabaseError>` for operational failures; a missing record is
   an empty success; invalid arguments throw. Archive repositories are the exception
   and throw driver errors for the worker to classify.
+- Wrap each operation in `dbResult(operation, fn)` from
+  [`error-translator.ts`](error-translator.ts); write a `try`/`catch` only when a
+  failure needs its own handling (a duplicate-key race, a programmer `TypeError`).
 - Integration-test every repository method against `mongodb-memory-server`
   (`withFreshConnection`), including concurrent-update races for conditional writes.
 - Repositories that bypass `buildRepos`: `BugTicket` (hub guild, via

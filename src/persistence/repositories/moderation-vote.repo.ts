@@ -7,9 +7,9 @@
  */
 import type { DatabaseError } from '../../core/errors/external-service-error';
 import type { VoteThresholdMode } from '../../core/guild-settings';
-import { err, ok, type Result } from '../../core/result';
+import type { Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { databaseErrorFrom, dbResult } from '../error-translator';
 import type { ModerationVoteDoc } from '../schemas/moderation-vote.schema';
 
 type ModerationVoteKind = ModerationVoteDoc['kind'];
@@ -192,7 +192,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
   public async create(
     vote: NewModerationVote,
   ): Promise<Result<CreateModerationVoteOutcome, DatabaseError>> {
-    return this.execute('create', async () => {
+    return dbResult('MongoModerationVoteRepo.create', async () => {
       const locked = vote.kind === 'thread_ban';
       // The partial unique indexes enforce the one-open-vote rules.
       if (locked) await this.conn.models.ModerationVote.init();
@@ -255,7 +255,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
     botId: string,
     id: string,
   ): Promise<Result<ModerationVote | undefined, DatabaseError>> {
-    return this.execute('find', async () => {
+    return dbResult('MongoModerationVoteRepo.find', async () => {
       const doc = await this.conn.models.ModerationVote.findOne({ _id: id, bot_id: botId })
         .lean<ModerationVoteDoc>()
         .exec();
@@ -268,7 +268,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
     id: string,
     messageId: string,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute('bindMessage', async () => {
+    return dbResult('MongoModerationVoteRepo.bindMessage', async () => {
       const result = await this.conn.models.ModerationVote.updateOne(
         { _id: id, bot_id: botId, message_id: null },
         { $set: { message_id: messageId } },
@@ -279,7 +279,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
   }
 
   public async listOpen(botId: string): Promise<Result<readonly ModerationVote[], DatabaseError>> {
-    return this.execute('listOpen', async () => {
+    return dbResult('MongoModerationVoteRepo.listOpen', async () => {
       const docs = await this.conn.models.ModerationVote.find({ bot_id: botId, status: 'open' })
         .lean<ModerationVoteDoc[]>()
         .exec();
@@ -291,7 +291,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
     botId: string,
     processId: string,
   ): Promise<Result<number, DatabaseError>> {
-    return this.execute('reopenInterrupted', async () => {
+    return dbResult('MongoModerationVoteRepo.reopenInterrupted', async () => {
       const result = await this.conn.models.ModerationVote.updateMany(
         { bot_id: botId, status: 'judging', judged_by: { $ne: processId } },
         { $set: { status: 'open' }, $unset: { judged_by: '' } },
@@ -306,7 +306,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
     id: string,
     processId: string,
   ): Promise<Result<ModerationVote | undefined, DatabaseError>> {
-    return this.execute('beginJudging', async () => {
+    return dbResult('MongoModerationVoteRepo.beginJudging', async () => {
       const doc = await this.conn.models.ModerationVote.findOneAndUpdate(
         { _id: id, bot_id: botId, status: 'open' },
         { $set: { status: 'judging', judged_by: processId } },
@@ -325,7 +325,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
     status: ClosedModerationVoteStatus,
     now: number,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute('close', async () => {
+    return dbResult('MongoModerationVoteRepo.close', async () => {
       const result = await this.conn.models.ModerationVote.updateOne(
         { _id: id, bot_id: botId, status: from },
         {
@@ -351,7 +351,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
   ): Promise<Result<BallotOutcome, DatabaseError>> {
     // The user ID becomes a document path; anything but a snowflake is a programming error.
     if (!SNOWFLAKE.test(userId)) throw new TypeError('Ballot voter must be a user ID');
-    return this.execute('castBallot', async () => {
+    return dbResult('MongoModerationVoteRepo.castBallot', async () => {
       // Thread votes stored before `ballot_mode` existed always used buttons.
       const open = {
         _id: id,
@@ -389,7 +389,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
     mode: VotePunishMode,
     until: number,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute('recordPunishment', async () => {
+    return dbResult('MongoModerationVoteRepo.recordPunishment', async () => {
       const result = await this.conn.models.ModerationVote.updateOne(
         { _id: id, bot_id: botId },
         { $set: { punish_mode: mode, punished_until: until } },
@@ -403,7 +403,7 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
     botId: string,
     now: number,
   ): Promise<Result<readonly ModerationVote[], DatabaseError>> {
-    return this.execute('listPunishing', async () => {
+    return dbResult('MongoModerationVoteRepo.listPunishing', async () => {
       const docs = await this.conn.models.ModerationVote.find({
         bot_id: botId,
         punished_until: { $gt: now },
@@ -420,8 +420,8 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
     targetId: string,
     since: number,
   ): Promise<Result<boolean, DatabaseError>> {
-    return this.execute(
-      'hasRecentFailure',
+    return dbResult(
+      'MongoModerationVoteRepo.hasRecentFailure',
       async () =>
         (await this.conn.models.ModerationVote.exists({
           bot_id: botId,
@@ -432,16 +432,5 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
           closed_at: { $gte: since },
         }).exec()) !== null,
     );
-  }
-
-  private async execute<T>(
-    operation: string,
-    task: () => Promise<T>,
-  ): Promise<Result<T, DatabaseError>> {
-    try {
-      return ok(await task());
-    } catch (raw: unknown) {
-      return err(databaseErrorFrom(raw, { operation: `MongoModerationVoteRepo.${operation}` }));
-    }
   }
 }

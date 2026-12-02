@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DatabaseError } from '../../../src/core/errors';
 import {
   databaseErrorFrom,
+  dbResult,
   isTransient,
   __classifyMongoErrorForTests as classify,
 } from '../../../src/persistence/error-translator';
@@ -118,5 +119,35 @@ describe('isTransient', () => {
       false,
     );
     expect(isTransient(errorWith(null))).toBe(false);
+  });
+});
+
+describe('dbResult', () => {
+  it('returns the operation value on the Ok rail', async () => {
+    await expect(dbResult('Repo.read', async () => 42)).resolves.toEqual({ ok: true, value: 42 });
+  });
+
+  it('translates a thrown driver error with the operation name', async () => {
+    const raw = Object.assign(new Error('E11000 duplicate key'), { code: 11000 });
+    const result = await dbResult('Repo.write', async () => {
+      throw raw;
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toBeInstanceOf(DatabaseError);
+    expect(result.error.code).toBe('DATABASE_DUPLICATE_KEY');
+    expect(result.error.context.operation).toBe('Repo.write');
+    expect(result.error.cause).toBe(raw);
+  });
+
+  it('keeps a full context, input included', async () => {
+    const result = await dbResult({ operation: 'Repo.find', input: { id: 'x' } }, async () => {
+      throw new Error('boom');
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.context).toMatchObject({ operation: 'Repo.find', input: { id: 'x' } });
   });
 });

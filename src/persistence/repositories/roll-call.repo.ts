@@ -5,9 +5,9 @@
  * double close changes nothing.
  */
 import type { DatabaseError } from '../../core/errors/external-service-error';
-import { err, ok, type Result } from '../../core/result';
+import type { Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { dbResult } from '../error-translator';
 import type { RollCallDoc } from '../schemas/roll-call.schema';
 
 export interface RollCallInput {
@@ -37,71 +37,55 @@ export interface RollCallRepo {
 export class MongoRollCallRepo implements RollCallRepo {
   constructor(private readonly conn: GuildConnection) {}
 
-  private fail(operation: string, rawErr: unknown): DatabaseError {
-    return databaseErrorFrom(rawErr, { operation: `MongoRollCallRepo.${operation}` });
-  }
-
   public async create(input: RollCallInput): Promise<Result<RollCallDoc, DatabaseError>> {
-    try {
+    return dbResult('MongoRollCallRepo.create', async () => {
       const doc = await this.conn.models.RollCall.create({
         ...input,
         targets: [...input.targets],
         present: [],
         closed: false,
       });
-      return ok(doc.toObject<RollCallDoc>());
-    } catch (rawErr: unknown) {
-      return err(this.fail('create', rawErr));
-    }
+      return doc.toObject<RollCallDoc>();
+    });
   }
 
   public async findByMessageId(
     message_id: string,
   ): Promise<Result<RollCallDoc | undefined, DatabaseError>> {
-    try {
+    return dbResult('MongoRollCallRepo.findByMessageId', async () => {
       const doc = await this.conn.models.RollCall.findOne({ message_id })
         .lean<RollCallDoc>()
         .exec();
-      return ok(doc ?? undefined);
-    } catch (rawErr: unknown) {
-      return err(this.fail('findByMessageId', rawErr));
-    }
+      return doc ?? undefined;
+    });
   }
 
   public async listOpen(): Promise<Result<readonly RollCallDoc[], DatabaseError>> {
-    try {
-      return ok(
-        await this.conn.models.RollCall.find({ closed: false }).lean<RollCallDoc[]>().exec(),
-      );
-    } catch (rawErr: unknown) {
-      return err(this.fail('listOpen', rawErr));
-    }
+    return dbResult('MongoRollCallRepo.listOpen', () =>
+      this.conn.models.RollCall.find({ closed: false }).lean<RollCallDoc[]>().exec(),
+    );
   }
 
   public async checkIn(
     message_id: string,
     userId: string,
   ): Promise<Result<boolean, DatabaseError>> {
-    try {
+    return dbResult('MongoRollCallRepo.checkIn', async () => {
       const res = await this.conn.models.RollCall.updateOne(
         { message_id, closed: false, targets: userId, present: { $ne: userId } },
         { $addToSet: { present: userId } },
       ).exec();
-      return ok(res.modifiedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(this.fail('checkIn', rawErr));
-    }
+      return res.modifiedCount > 0;
+    });
   }
 
   public async close(message_id: string, purgeAt: Date): Promise<Result<boolean, DatabaseError>> {
-    try {
+    return dbResult('MongoRollCallRepo.close', async () => {
       const res = await this.conn.models.RollCall.updateOne(
         { message_id, closed: false },
         { $set: { closed: true, purge_at: purgeAt } },
       ).exec();
-      return ok(res.modifiedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(this.fail('close', rawErr));
-    }
+      return res.modifiedCount > 0;
+    });
   }
 }

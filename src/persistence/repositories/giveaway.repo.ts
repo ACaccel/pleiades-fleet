@@ -7,9 +7,9 @@
  * updates, and the schedule callback (or a manual cancel) deletes it.
  */
 import type { DatabaseError } from '../../core/errors/external-service-error';
-import { err, ok, type Result } from '../../core/result';
+import type { Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { dbResult } from '../error-translator';
 import type { GiveawayDoc } from '../schemas/giveaway.schema';
 
 /** Insertion shape — the schema fields without the Mongoose `_id`. */
@@ -46,99 +46,92 @@ export class MongoGiveawayRepo implements GiveawayRepo {
   constructor(private readonly conn: GuildConnection) {}
 
   public async listAll(): Promise<Result<readonly GiveawayDoc[], DatabaseError>> {
-    try {
-      return ok(await this.conn.models.Giveaway.find({}).lean<GiveawayDoc[]>().exec());
-    } catch (rawErr: unknown) {
-      return err(databaseErrorFrom(rawErr, { operation: 'MongoGiveawayRepo.listAll' }));
-    }
+    return dbResult('MongoGiveawayRepo.listAll', () =>
+      this.conn.models.Giveaway.find({}).lean<GiveawayDoc[]>().exec(),
+    );
   }
 
   public async findByMessageId(
     message_id: string,
   ): Promise<Result<GiveawayDoc | undefined, DatabaseError>> {
-    try {
-      const doc = await this.conn.models.Giveaway.findOne({ message_id })
-        .lean<GiveawayDoc>()
-        .exec();
-      return ok(doc ?? undefined);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoGiveawayRepo.findByMessageId',
-          input: { message_id },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoGiveawayRepo.findByMessageId',
+        input: { message_id },
+      },
+      async () => {
+        const doc = await this.conn.models.Giveaway.findOne({ message_id })
+          .lean<GiveawayDoc>()
+          .exec();
+        return doc ?? undefined;
+      },
+    );
   }
 
   public async create(input: GiveawayInput): Promise<Result<GiveawayDoc, DatabaseError>> {
-    try {
-      const created = await this.conn.models.Giveaway.create({
-        ...input,
-        participants: [...input.participants],
-      });
-      return ok(created.toObject<GiveawayDoc>());
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoGiveawayRepo.create',
-          input: { message_id: input.message_id },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoGiveawayRepo.create',
+        input: { message_id: input.message_id },
+      },
+      async () => {
+        const created = await this.conn.models.Giveaway.create({
+          ...input,
+          participants: [...input.participants],
+        });
+        return created.toObject<GiveawayDoc>();
+      },
+    );
   }
 
   public async deleteByMessageId(message_id: string): Promise<Result<boolean, DatabaseError>> {
-    try {
-      const res = await this.conn.models.Giveaway.deleteOne({ message_id }).exec();
-      return ok(res.deletedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoGiveawayRepo.deleteByMessageId',
-          input: { message_id },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoGiveawayRepo.deleteByMessageId',
+        input: { message_id },
+      },
+      async () => {
+        const res = await this.conn.models.Giveaway.deleteOne({ message_id }).exec();
+        return res.deletedCount > 0;
+      },
+    );
   }
 
   public async addParticipant(
     message_id: string,
     userId: string,
   ): Promise<Result<boolean, DatabaseError>> {
-    try {
-      const res = await this.conn.models.Giveaway.updateOne(
-        { message_id, participants: { $ne: userId } },
-        { $addToSet: { participants: userId } },
-      ).exec();
-      return ok(res.modifiedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoGiveawayRepo.addParticipant',
-          input: { message_id },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoGiveawayRepo.addParticipant',
+        input: { message_id },
+      },
+      async () => {
+        const res = await this.conn.models.Giveaway.updateOne(
+          { message_id, participants: { $ne: userId } },
+          { $addToSet: { participants: userId } },
+        ).exec();
+        return res.modifiedCount > 0;
+      },
+    );
   }
 
   public async removeParticipant(
     message_id: string,
     userId: string,
   ): Promise<Result<boolean, DatabaseError>> {
-    try {
-      const res = await this.conn.models.Giveaway.updateOne(
-        { message_id, participants: userId },
-        { $pull: { participants: userId } },
-      ).exec();
-      return ok(res.modifiedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoGiveawayRepo.removeParticipant',
-          input: { message_id },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoGiveawayRepo.removeParticipant',
+        input: { message_id },
+      },
+      async () => {
+        const res = await this.conn.models.Giveaway.updateOne(
+          { message_id, participants: userId },
+          { $pull: { participants: userId } },
+        ).exec();
+        return res.modifiedCount > 0;
+      },
+    );
   }
 }

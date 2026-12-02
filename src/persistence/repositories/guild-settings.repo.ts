@@ -8,9 +8,9 @@ import {
   type GuildSettingsAudit,
   type GuildSettingsSnapshot,
 } from '../../core/guild-settings';
-import { err, ok, type Result } from '../../core/result';
+import type { Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { dbResult } from '../error-translator';
 import type { GuildSettingsMigrationDoc } from '../schemas/guild-settings.schema';
 
 export interface GuildSettingsRepo {
@@ -61,13 +61,13 @@ export class MongoGuildSettingsRepo implements GuildSettingsRepo {
     botId: string,
     guildId: string,
   ): Promise<Result<GuildSettingsSnapshot | undefined, DatabaseError>> {
-    return this.run('find', () => this.loadLatest(botId, guildId));
+    return dbResult('MongoGuildSettingsRepo.find', () => this.loadLatest(botId, guildId));
   }
 
   async seed(
     snapshot: GuildSettingsSnapshot,
   ): Promise<Result<GuildSettingsSnapshot, DatabaseError>> {
-    return this.run('seed', async () => {
+    return dbResult('MongoGuildSettingsRepo.seed', async () => {
       const settings = normalizeGuildSettings(snapshot.settings);
       await this.conn.models.GuildSettings.init();
       try {
@@ -108,7 +108,7 @@ export class MongoGuildSettingsRepo implements GuildSettingsRepo {
     settings: GuildSettings,
     audit: GuildSettingsAudit,
   ): Promise<Result<GuildSettingsSnapshot | undefined, DatabaseError>> {
-    return this.run('compareAndSwap', async () => {
+    return dbResult('MongoGuildSettingsRepo.compareAndSwap', async () => {
       const validated = normalizeGuildSettings(settings);
       await this.loadLatest(botId, guildId);
       if (audit.revision !== expectedRevision + 1) throw new Error('Invalid audit revision');
@@ -140,7 +140,7 @@ export class MongoGuildSettingsRepo implements GuildSettingsRepo {
   async getMigration(
     botId: string,
   ): Promise<Result<GuildSettingsMigrationDoc | undefined, DatabaseError>> {
-    return this.run('getMigration', async () => {
+    return dbResult('MongoGuildSettingsRepo.getMigration', async () => {
       const doc = await this.conn.models.GuildSettingsMigration.findOne({ botId })
         .lean<GuildSettingsMigrationDoc>()
         .exec();
@@ -153,7 +153,7 @@ export class MongoGuildSettingsRepo implements GuildSettingsRepo {
     botId: string,
     guildIds: readonly string[],
   ): Promise<Result<GuildSettingsMigrationDoc, DatabaseError>> {
-    return this.run('fixMigration', async () => {
+    return dbResult('MongoGuildSettingsRepo.fixMigration', async () => {
       await this.conn.models.GuildSettingsMigration.init();
       try {
         const doc = await this.conn.models.GuildSettingsMigration.findOneAndUpdate(
@@ -212,15 +212,5 @@ export class MongoGuildSettingsRepo implements GuildSettingsRepo {
       }
     }
     throw new Error('Guild settings upgrade conflicted repeatedly');
-  }
-  private async run<T>(
-    operation: string,
-    action: () => Promise<T>,
-  ): Promise<Result<T, DatabaseError>> {
-    try {
-      return ok(await action());
-    } catch (error: unknown) {
-      return err(databaseErrorFrom(error, { operation: `MongoGuildSettingsRepo.${operation}` }));
-    }
   }
 }

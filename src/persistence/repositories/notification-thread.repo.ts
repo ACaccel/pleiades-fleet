@@ -3,9 +3,9 @@
  * Discord message lives, in the route guild's database.
  */
 import type { DatabaseError } from '../../core/errors/external-service-error';
-import { err, ok, type Result } from '../../core/result';
+import type { Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { dbResult } from '../error-translator';
 
 /** Identifies one thread: the relaying bot, the configured route and the caller's key. */
 export interface NotificationThreadId {
@@ -40,23 +40,15 @@ const filterOf = (id: NotificationThreadId) => ({
 export class MongoNotificationThreadRepo implements NotificationThreadRepo {
   constructor(private readonly conn: GuildConnection) {}
 
-  private fail(operation: string, rawErr: unknown): DatabaseError {
-    return databaseErrorFrom(rawErr, { operation: `MongoNotificationThreadRepo.${operation}` });
-  }
-
   public async find(
     id: NotificationThreadId,
   ): Promise<Result<NotificationThreadMessage | undefined, DatabaseError>> {
-    try {
+    return dbResult('MongoNotificationThreadRepo.find', async () => {
       const doc = await this.conn.models.NotificationThread.findOne(filterOf(id))
         .lean<{ channel_id: string; message_id: string }>()
         .exec();
-      return ok(
-        doc === null ? undefined : { channelId: doc.channel_id, messageId: doc.message_id },
-      );
-    } catch (rawErr: unknown) {
-      return err(this.fail('find', rawErr));
-    }
+      return doc === null ? undefined : { channelId: doc.channel_id, messageId: doc.message_id };
+    });
   }
 
   public async save(
@@ -64,7 +56,7 @@ export class MongoNotificationThreadRepo implements NotificationThreadRepo {
     message: NotificationThreadMessage,
     updatedAt: Date,
   ): Promise<Result<void, DatabaseError>> {
-    try {
+    return dbResult('MongoNotificationThreadRepo.save', async () => {
       await this.conn.models.NotificationThread.updateOne(
         filterOf(id),
         {
@@ -76,9 +68,7 @@ export class MongoNotificationThreadRepo implements NotificationThreadRepo {
         },
         { upsert: true },
       ).exec();
-      return ok(undefined);
-    } catch (rawErr: unknown) {
-      return err(this.fail('save', rawErr));
-    }
+      return undefined;
+    });
   }
 }

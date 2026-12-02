@@ -13,7 +13,7 @@ import type { Types } from 'mongoose';
 import type { DatabaseError } from '../../core/errors/external-service-error';
 import { err, ok, type Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { databaseErrorFrom, dbResult } from '../error-translator';
 import {
   DEFAULT_FEED_MEDIA_FILTER,
   isFeedMediaFilter,
@@ -218,34 +218,31 @@ export class MongoFeedSubscriptionRepo implements FeedSubscriptionRepo {
   constructor(private readonly conn: GuildConnection) {}
 
   public async list(): Promise<Result<readonly FeedSubscriptionDoc[], DatabaseError>> {
-    try {
+    return dbResult('MongoFeedSubscriptionRepo.list', async () => {
       const docs = await this.conn.models.FeedSubscription.find({})
         .sort({ platform: 1, account: 1 })
         .lean<StoredFeedSubscription[]>()
         .exec();
-      return ok(docs.map(normalize));
-    } catch (rawErr: unknown) {
-      return err(databaseErrorFrom(rawErr, { operation: 'MongoFeedSubscriptionRepo.list' }));
-    }
+      return docs.map(normalize);
+    });
   }
 
   public async listByChannel(
     channelId: string,
   ): Promise<Result<readonly FeedSubscriptionDoc[], DatabaseError>> {
-    try {
-      const docs = await this.conn.models.FeedSubscription.find({ channel_id: channelId })
-        .sort({ platform: 1, account: 1 })
-        .lean<StoredFeedSubscription[]>()
-        .exec();
-      return ok(docs.map(normalize));
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoFeedSubscriptionRepo.listByChannel',
-          input: { channelId },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoFeedSubscriptionRepo.listByChannel',
+        input: { channelId },
+      },
+      async () => {
+        const docs = await this.conn.models.FeedSubscription.find({ channel_id: channelId })
+          .sort({ platform: 1, account: 1 })
+          .lean<StoredFeedSubscription[]>()
+          .exec();
+        return docs.map(normalize);
+      },
+    );
   }
 
   public async find(
@@ -253,23 +250,22 @@ export class MongoFeedSubscriptionRepo implements FeedSubscriptionRepo {
     account: string,
     channelId: string,
   ): Promise<Result<FeedSubscriptionDoc | undefined, DatabaseError>> {
-    try {
-      const doc = await this.conn.models.FeedSubscription.findOne({
-        platform,
-        account,
-        channel_id: channelId,
-      })
-        .lean<StoredFeedSubscription | null>()
-        .exec();
-      return ok(doc === null ? undefined : normalize(doc));
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoFeedSubscriptionRepo.find',
-          input: { platform, account, channelId },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoFeedSubscriptionRepo.find',
+        input: { platform, account, channelId },
+      },
+      async () => {
+        const doc = await this.conn.models.FeedSubscription.findOne({
+          platform,
+          account,
+          channel_id: channelId,
+        })
+          .lean<StoredFeedSubscription | null>()
+          .exec();
+        return doc === null ? undefined : normalize(doc);
+      },
+    );
   }
 
   public async upsert(
@@ -373,23 +369,22 @@ export class MongoFeedSubscriptionRepo implements FeedSubscriptionRepo {
     where: FeedSubscriptionDeleteWhere,
   ): Promise<Result<readonly FeedSubscriptionDoc[], DatabaseError>> {
     const query = buildDeleteQuery(where);
-    try {
-      const doomed = await this.conn.models.FeedSubscription.find(query)
-        .lean<StoredFeedSubscription[]>()
-        .exec();
-      if (doomed.length === 0) return ok([]);
-      await this.conn.models.FeedSubscription.deleteMany(query).exec();
-      return ok(doomed.map(normalize));
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoFeedSubscriptionRepo.deleteWhere',
-          // Flattened rather than the raw query: the log reads better
-          // with a list of handles than with a nested `$in` operator.
-          input: { channelId: where.channelId, platform: where.platform, accounts: where.accounts },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoFeedSubscriptionRepo.deleteWhere',
+        // Flattened rather than the raw query: the log reads better
+        // with a list of handles than with a nested `$in` operator.
+        input: { channelId: where.channelId, platform: where.platform, accounts: where.accounts },
+      },
+      async () => {
+        const doomed = await this.conn.models.FeedSubscription.find(query)
+          .lean<StoredFeedSubscription[]>()
+          .exec();
+        if (doomed.length === 0) return [];
+        await this.conn.models.FeedSubscription.deleteMany(query).exec();
+        return doomed.map(normalize);
+      },
+    );
   }
 
   public async advanceCursor(
@@ -398,26 +393,25 @@ export class MongoFeedSubscriptionRepo implements FeedSubscriptionRepo {
     lastSeenTimestamp: number,
     processedIds?: readonly string[],
   ): Promise<Result<void, DatabaseError>> {
-    try {
-      await this.conn.models.FeedSubscription.updateOne(
-        { _id: id },
-        {
-          $set: {
-            last_seen_id: lastSeenId,
-            last_seen_timestamp: lastSeenTimestamp,
-            ...(processedIds !== undefined ? { seen_ids: normalizeSeenIds(processedIds) } : {}),
+    return dbResult(
+      {
+        operation: 'MongoFeedSubscriptionRepo.advanceCursor',
+        input: { id: id.toString(), lastSeenId },
+      },
+      async () => {
+        await this.conn.models.FeedSubscription.updateOne(
+          { _id: id },
+          {
+            $set: {
+              last_seen_id: lastSeenId,
+              last_seen_timestamp: lastSeenTimestamp,
+              ...(processedIds !== undefined ? { seen_ids: normalizeSeenIds(processedIds) } : {}),
+            },
           },
-        },
-        { runValidators: true },
-      ).exec();
-      return ok(undefined);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoFeedSubscriptionRepo.advanceCursor',
-          input: { id: id.toString(), lastSeenId },
-        }),
-      );
-    }
+          { runValidators: true },
+        ).exec();
+        return undefined;
+      },
+    );
   }
 }

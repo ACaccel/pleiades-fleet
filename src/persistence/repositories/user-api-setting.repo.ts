@@ -8,9 +8,9 @@
  * updated independently.
  */
 import type { DatabaseError } from '../../core/errors/external-service-error';
-import { err, ok, type Result } from '../../core/result';
+import type { Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
-import { databaseErrorFrom } from '../error-translator';
+import { dbResult } from '../error-translator';
 import type { UserApiSettingDoc } from '../schemas/user-api-setting.schema';
 
 /** Defaults applied when adding a new whitelist entry. */
@@ -53,77 +53,71 @@ export class MongoUserApiSettingRepo implements UserApiSettingRepo {
   public async findByUserId(
     userId: string,
   ): Promise<Result<UserApiSettingDoc | undefined, DatabaseError>> {
-    try {
-      const doc = await this.conn.models.UserApiSetting.findOne({ userId })
-        .lean<UserApiSettingDoc>()
-        .exec();
-      return ok(doc ?? undefined);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoUserApiSettingRepo.findByUserId',
-          input: { userId },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoUserApiSettingRepo.findByUserId',
+        input: { userId },
+      },
+      async () => {
+        const doc = await this.conn.models.UserApiSetting.findOne({ userId })
+          .lean<UserApiSettingDoc>()
+          .exec();
+        return doc ?? undefined;
+      },
+    );
   }
 
   public async listAll(): Promise<Result<readonly UserApiSettingDoc[], DatabaseError>> {
-    try {
-      return ok(await this.conn.models.UserApiSetting.find({}).lean<UserApiSettingDoc[]>().exec());
-    } catch (rawErr: unknown) {
-      return err(databaseErrorFrom(rawErr, { operation: 'MongoUserApiSettingRepo.listAll' }));
-    }
+    return dbResult('MongoUserApiSettingRepo.listAll', () =>
+      this.conn.models.UserApiSetting.find({}).lean<UserApiSettingDoc[]>().exec(),
+    );
   }
 
   public async create(
     userId: string,
     defaults: UserApiSettingDefaults,
   ): Promise<Result<UserApiSettingDoc, DatabaseError>> {
-    try {
-      const created = await this.conn.models.UserApiSetting.create({ userId, ...defaults });
-      return ok(created.toObject<UserApiSettingDoc>());
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoUserApiSettingRepo.create',
-          input: { userId },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoUserApiSettingRepo.create',
+        input: { userId },
+      },
+      async () => {
+        const created = await this.conn.models.UserApiSetting.create({ userId, ...defaults });
+        return created.toObject<UserApiSettingDoc>();
+      },
+    );
   }
 
   public async update(
     userId: string,
     patch: UserApiSettingPatch,
   ): Promise<Result<boolean, DatabaseError>> {
-    try {
-      const res = await this.conn.models.UserApiSetting.updateOne(
-        { userId },
-        { $set: patch },
-      ).exec();
-      return ok(res.matchedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoUserApiSettingRepo.update',
-          input: { userId },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoUserApiSettingRepo.update',
+        input: { userId },
+      },
+      async () => {
+        const res = await this.conn.models.UserApiSetting.updateOne(
+          { userId },
+          { $set: patch },
+        ).exec();
+        return res.matchedCount > 0;
+      },
+    );
   }
 
   public async deleteByUserId(userId: string): Promise<Result<boolean, DatabaseError>> {
-    try {
-      const res = await this.conn.models.UserApiSetting.deleteOne({ userId }).exec();
-      return ok(res.deletedCount > 0);
-    } catch (rawErr: unknown) {
-      return err(
-        databaseErrorFrom(rawErr, {
-          operation: 'MongoUserApiSettingRepo.deleteByUserId',
-          input: { userId },
-        }),
-      );
-    }
+    return dbResult(
+      {
+        operation: 'MongoUserApiSettingRepo.deleteByUserId',
+        input: { userId },
+      },
+      async () => {
+        const res = await this.conn.models.UserApiSetting.deleteOne({ userId }).exec();
+        return res.deletedCount > 0;
+      },
+    );
   }
 }
