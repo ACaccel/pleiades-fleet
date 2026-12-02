@@ -14,6 +14,7 @@ import {
   textBlock,
   v2Message,
 } from '../../../infra/discord/v2';
+import { modelHonorsTemperature } from '../../../infra/llm';
 
 /** The settings a member chose, as stored. */
 export interface AiSettingsShown {
@@ -53,6 +54,8 @@ export const aiSettingsContainer = (
   },
 ): ContainerBuilder => {
   const prompt = settings.system_prompt ?? '';
+  // The note follows the model that answers, which is the fallback when set.
+  const effective = options.fallback ?? settings;
   const container = new ContainerBuilder()
     .setAccentColor(options.fallback === undefined ? EMBED_COLORS.info : EMBED_COLORS.warning)
     .addTextDisplayComponents(textBlock(`## ${options.heading}`))
@@ -70,6 +73,9 @@ export const aiSettingsContainer = (
     .addTextDisplayComponents(
       textBlock(
         `**Temperature:** \`${settings.temperature}\``,
+        ...(modelHonorsTemperature(effective.provider, effective.model)
+          ? []
+          : [`-# ${t('replies:ai_status.temperature_ignored')}`]),
         t('replies:ai_status.web_search_status', {
           value: t(
             settings.web_search

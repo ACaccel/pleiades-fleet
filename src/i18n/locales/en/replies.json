@@ -118,6 +118,7 @@
     "label_web_search": "Web Search",
     "label_system_prompt": "System Prompt",
     "temperature_placeholder": "0.0 – 2.0",
+    "temperature_anthropic_hint": "Newer Claude models ignore this value.",
     "failed": "Hmm... updating the AI settings failed. Give it another try later! (error code: {{traceId}})",
     "provider_not_allowed": "`{{provider}}` is not available to members; pick another provider.",
     "model_not_allowed": "Model `{{model}}` is not available; reopen the settings to choose another.",
@@ -126,6 +127,7 @@
   "ai_status": {
     "system_prompt_not_set": "(not set)",
     "web_search_status": "**Web Search:** {{value}}",
+    "temperature_ignored": "This model does not use the temperature setting.",
     "failed": "Hmm... reading the AI settings failed. Give it another try later! (error code: {{traceId}})",
     "model_fallback": "⚠️ Your chosen model is not available, so chats use `{{provider}}` / `{{model}}`.",
     "title": "AI settings",

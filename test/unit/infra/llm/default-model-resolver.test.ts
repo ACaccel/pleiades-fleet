@@ -38,6 +38,16 @@ describe('DefaultModelResolver', () => {
     expect(resolver.current('xai')).toBe('grok-3-mini');
   });
 
+  it('moves the Anthropic default to the cheapest current Claude model', async () => {
+    const resolver = new DefaultModelResolver(
+      fakeCatalog({
+        anthropic: ['claude-haiku-4-5', 'claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5'],
+      }),
+    );
+    await resolver.refresh();
+    expect(resolver.current('anthropic')).toBe('claude-haiku-5-5');
+  });
+
   it('keeps the previous default when the live list is empty', async () => {
     const resolver = new DefaultModelResolver(fakeCatalog({ openai: [] }));
     await resolver.refresh();

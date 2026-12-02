@@ -231,6 +231,19 @@ configured default without changing the saved settings; `/ai status` reports
 that fallback. Bot admins can choose any catalog model and bypass the model
 restriction and usage limits, but still require an AI whitelist entry.
 
+Each provider's default chat model is re-resolved weekly to the cheapest model
+the provider still lists that has a known price; Anthropic starts from
+`claude-haiku-5-5`. Prices are list-price estimates per million tokens for the
+usage footer; retired models are left unpriced so they are never chosen.
+
+The member's temperature is sent only to Claude models that still accept it
+(Opus 4.6, Opus 4.5, Sonnet 4.6 and Haiku 4.5); newer and unrecognised Claude
+models reject sampling parameters, so chat omits it. `/ai status` marks the
+temperature as unused for such a model, and the `/ai settings` form for
+Anthropic says newer Claude models ignore it. Anthropic web search uses
+`web_search_20260209` on Opus 4.6+, Sonnet 4.6+ and Fable models, and
+`web_search_20250305` on the rest.
+
 `/ai status` and the saved-settings confirmation are one private container with
 the provider and model, the parameters and the system prompt. A prompt over 1,000
 characters shows its opening with **Show full prompt**, which sends the whole

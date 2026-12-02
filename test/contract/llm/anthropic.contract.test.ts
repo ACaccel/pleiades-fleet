@@ -17,6 +17,38 @@ const buildProvider = (): AnthropicProvider =>
 const callerSettings = settings({ provider: 'anthropic', model: 'claude-sonnet-4-6' });
 const callerMessages = [{ role: 'user', content: 'hi' } as const];
 
+const okReply = {
+  id: 'msg_test',
+  type: 'message',
+  role: 'assistant',
+  content: [{ type: 'text', text: 'ok' }],
+  model: 'claude-test',
+  stop_reason: 'end_turn',
+  usage: { input_tokens: 1, output_tokens: 1 },
+};
+
+type SentBody = { temperature?: number; tools?: Array<{ type: string; name: string }> };
+
+/** Send one chat and return the JSON body that reached the wire. */
+const sentBody = async (
+  model: string,
+  overrides: { webSearch?: boolean; temperature?: number } = {},
+): Promise<SentBody> => {
+  let body: SentBody | undefined;
+  nock(BASE)
+    .post(MESSAGES_PATH, (b: SentBody) => {
+      body = b;
+      return true;
+    })
+    .reply(200, okReply);
+  await buildProvider().chat(
+    callerMessages,
+    settings({ provider: 'anthropic', model, ...overrides }),
+  );
+  if (body === undefined) throw new Error('request body was not captured');
+  return body;
+};
+
 describe('AnthropicProvider contract', () => {
   setupNock();
 
@@ -76,5 +108,33 @@ describe('AnthropicProvider contract', () => {
       buildProvider().chat(callerMessages, callerSettings),
       'LLM_CONTEXT_TOO_LONG',
     );
+  });
+
+  it('sends temperature to a model that still accepts it', async () => {
+    const body = await sentBody('claude-sonnet-4-6', { temperature: 0.4 });
+    expect(body.temperature).toBe(0.4);
+  });
+
+  it.each(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-unreleased-x'])(
+    'omits temperature for %s, which would reject it with HTTP 400',
+    async (model) => {
+      const body = await sentBody(model, { temperature: 0.4 });
+      expect(body).not.toHaveProperty('temperature');
+    },
+  );
+
+  it('sends no tools when web search is off', async () => {
+    const body = await sentBody('claude-opus-5-5');
+    expect(body).not.toHaveProperty('tools');
+  });
+
+  it.each([
+    ['claude-opus-5-5', 'web_search_20260209'],
+    ['claude-sonnet-4-6', 'web_search_20260209'],
+    ['claude-haiku-5-5', 'web_search_20250305'],
+    ['claude-haiku-4-5', 'web_search_20250305'],
+  ])('sends the web-search tool version %s accepts', async (model, type) => {
+    const body = await sentBody(model, { webSearch: true });
+    expect(body.tools).toEqual([{ type, name: 'web_search' }]);
   });
 });

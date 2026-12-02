@@ -9,9 +9,26 @@ describe('cheapestModel', () => {
   });
 
   it('uses output price as the tie-breaker when input prices match', () => {
-    // gemini-2.5-flash-lite [0.1, 0.4] vs gemini-2.0-flash [0.1, 0.4] tie on both —
-    // first-seen wins; gemini-1.5-flash-8b [0.0375, 0.15] is strictly cheaper.
-    expect(cheapestModel(['gemini-2.0-flash', 'gemini-1.5-flash-8b'])).toBe('gemini-1.5-flash-8b');
+    // gemini-2.5-flash-lite [0.1, 0.4] and claude-haiku-5-5 [0.1, 0.5] tie on input;
+    // the lower output price wins regardless of order.
+    expect(cheapestModel(['claude-haiku-5-5', 'gemini-2.5-flash-lite'])).toBe(
+      'gemini-2.5-flash-lite',
+    );
+    expect(cheapestModel(['gemini-2.5-flash-lite', 'claude-haiku-5-5'])).toBe(
+      'gemini-2.5-flash-lite',
+    );
+  });
+
+  it('picks the cheapest current Claude model from a live Anthropic list', () => {
+    expect(
+      cheapestModel([
+        'claude-fable-5-2',
+        'claude-haiku-4-5',
+        'claude-haiku-5-5',
+        'claude-opus-5-5',
+        'claude-sonnet-5-5',
+      ]),
+    ).toBe('claude-haiku-5-5');
   });
 
   it('ignores candidates with no known price', () => {
@@ -32,11 +49,53 @@ describe('cheapestModel', () => {
     for (const model of [
       'grok-4-1-fast-non-reasoning',
       'gpt-5-nano',
-      'claude-haiku-4-5',
+      'claude-haiku-5-5',
       'gemini-2.5-flash-lite',
     ]) {
       expect(calculateCost(model, { inputTokens: 1_000_000, outputTokens: 0 })).not.toBeNull();
     }
+  });
+});
+
+describe('calculateCost', () => {
+  const perMillion = (model: string) =>
+    [
+      calculateCost(model, { inputTokens: 1_000_000, outputTokens: 0 }),
+      calculateCost(model, { inputTokens: 0, outputTokens: 1_000_000 }),
+    ] as const;
+
+  it.each([
+    ['claude-fable-5-2', 8, 40],
+    ['claude-fable-5-1', 10, 50],
+    ['claude-opus-5-5', 4, 20],
+    ['claude-opus-5', 5, 25],
+    ['claude-opus-4-8', 5, 25],
+    ['claude-opus-4-7', 5, 25],
+    ['claude-opus-4-6', 5, 25],
+    ['claude-opus-4-5', 5, 25],
+    ['claude-sonnet-5-5', 2, 10],
+    ['claude-sonnet-5', 2, 10],
+    ['claude-sonnet-4-6', 3, 15],
+    ['claude-haiku-5-5', 0.1, 0.5],
+    ['claude-haiku-4-5', 1, 5],
+  ])('prices %s at $%s in / $%s out per million tokens', (model, input, output) => {
+    const [inCost, outCost] = perMillion(model);
+    expect(inCost).toBeCloseTo(input);
+    expect(outCost).toBeCloseTo(output);
+  });
+
+  it.each([
+    'claude-3-haiku-20240307',
+    'claude-opus-4-0',
+    'claude-opus-4-1',
+    'claude-opus-4-1-20250805',
+    'claude-opus-4-20250514',
+    'claude-sonnet-4-0',
+    'claude-sonnet-4-20250514',
+    'claude-sonnet-4-5',
+    'claude-sonnet-4-5-20250929',
+  ])('leaves the retired %s unpriced so it is never chosen as a default', (model) => {
+    expect(calculateCost(model, { inputTokens: 1, outputTokens: 1 })).toBeNull();
   });
 });
 
