@@ -1,30 +1,53 @@
 name: 'npm install'
-description: 'Install the official Node runtime and Conda fonts and install the npm lockfile'
+description: 'Install the official Node runtime, optionally the Canvas fonts and Conda, and install the npm lockfile'
+
+inputs:
+  fonts:
+    description: 'Install the Canvas fonts (tests and the release build render or ship them)'
+    default: 'false'
+  conda:
+    description: 'Set up Conda (only the MongoDB migration drill needs it)'
+    default: 'false'
 
 runs:
   using: 'composite'
   steps:
-    # Only downloads are cached. The environment is still created and
-    # `npm ci` still runs (rebuilding native modules) on every job, so a
-    # stale cache can cost a download but never change what is installed.
-    # `~/conda_pkgs_dir` is setup-miniconda's default package directory.
-    - uses: actions/cache@v6
-      with:
-        path: ~/conda_pkgs_dir
-        key: conda-pkgs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('environment.yml') }}
+    # Only downloads are cached. `npm ci` still runs (rebuilding native
+    # modules) on every job, and setup re-verifies each cached font's
+    # SHA-256, so a stale or altered cache costs a download but never
+    # changes what is installed.
     - uses: actions/cache@v6
       with:
         path: ~/.npm
         key: npm-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
         restore-keys: npm-cache-${{ runner.os }}-${{ runner.arch }}-
-    - uses: conda-incubator/setup-miniconda@v4
+    - if: inputs.fonts == 'true'
+      uses: actions/cache@v6
+      with:
+        path: .fonts
+        key: fonts-${{ hashFiles('scripts/setup-fonts.mjs') }}
+    - if: inputs.conda == 'true'
+      uses: actions/cache@v6
+      with:
+        path: ~/conda_pkgs_dir
+        key: conda-pkgs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('environments/mongodb.yml') }}
+    - if: inputs.conda == 'true'
+      uses: conda-incubator/setup-miniconda@v4
       with:
         miniforge-version: latest
         activate-environment: ''
         auto-activate: false
         conda-remove-defaults: true
+    - if: inputs.fonts == 'true'
+      run: bash scripts/setup-env.sh
+      shell: bash
+    - if: inputs.fonts != 'true'
+      run: |
+        set -euo pipefail
+        prefix="$(node scripts/setup-node.mjs)"
+        "$prefix/bin/node" scripts/runtime.mjs exec npm ci
+      shell: bash
     - run: |
         set -euo pipefail
-        CONDA_EXE="$CONDA/bin/conda" bash scripts/setup-env.sh
         node scripts/setup-node.mjs | while IFS= read -r prefix; do echo "$prefix/bin" >> "$GITHUB_PATH"; done
       shell: bash

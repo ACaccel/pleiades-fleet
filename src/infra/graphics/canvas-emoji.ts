@@ -24,7 +24,7 @@ import {
   type CanvasRenderingContext2D,
 } from 'canvas';
 
-import { condaFontPath } from './canvas-font';
+import { fontAssetPath } from './canvas-font';
 
 const EMOJI_FONT_FAMILY = 'Pleiades Emoji';
 const EMOJI_FONT_FILE = 'NotoColorEmoji.ttf';
@@ -96,7 +96,7 @@ const drawNative = (text: string, geometry: EmojiCell): Canvas | null => {
 };
 
 const loadEmojiFont = (): EmojiCell | null => {
-  const fontPath = condaFontPath(EMOJI_FONT_FILE);
+  const fontPath = fontAssetPath(EMOJI_FONT_FILE);
   if (!existsSync(fontPath)) return null;
   try {
     registerFont(fontPath, { family: EMOJI_FONT_FAMILY });

@@ -22,7 +22,12 @@ const path = require('node:path');
 const { listBots } = require('./bots.cjs');
 
 const root = path.resolve(__dirname, '..');
-const BOTS = listBots(root);
+// The release runs the JavaScript `npm run build:release` compiled into dist/.
+const dist = path.join(root, 'dist');
+if (!existsSync(path.join(dist, 'bot'))) {
+  fail('compiled code is missing; run npm run build:release');
+}
+const BOTS = listBots(root, 'release');
 
 function fail(message) {
   process.stderr.write(`pleiades launcher: ${message}\n`);
@@ -54,35 +59,18 @@ if (process.env.PLEIADES_FONT_DIR === undefined && existsSync(path.join(root, 'f
   process.env.PLEIADES_FONT_DIR = path.join(root, 'fonts');
 }
 
-// Type checking belongs to CI; the runtime only strips types, which cuts
-// startup time and memory.
-require('ts-node').register({
-  project: path.join(root, 'tsconfig.json'),
-  transpileOnly: true,
-});
-const tsconfig = require('tsconfig-paths').loadConfig(root);
-if (tsconfig.resultType !== 'success') {
-  fail(`cannot read tsconfig paths: ${tsconfig.message}`);
-}
-// Only the declared aliases resolve; bare specifiers stay package imports.
-require('tsconfig-paths').register({
-  baseUrl: tsconfig.absoluteBaseUrl,
-  paths: tsconfig.paths,
-  addMatchAll: false,
-});
+// Source maps point stack traces at the TypeScript lines.
+process.setSourceMapsEnabled(true);
 
 if (check) {
-  require(path.join(root, 'src/bot', bot, `${bot}.ts`));
-  require(path.join(root, 'src/infra/graphics/canvas-font.ts')).ensureCanvasFont();
+  require(path.join(dist, 'bot', bot, `${bot}.js`));
+  require(path.join(dist, 'infra/graphics/canvas-font.js')).ensureCanvasFont();
   if (
-    !require(path.join(root, 'src/infra/graphics/canvas-emoji.ts')).renderEmojiImage(
-      '\u{1F44D}',
-      28,
-    )
+    !require(path.join(dist, 'infra/graphics/canvas-emoji.js')).renderEmojiImage('\u{1F44D}', 28)
   ) {
     fail('the emoji font cannot render a colour glyph');
   }
-  const botFiles = require(path.join(root, 'src/bot/bot-files.ts'));
+  const botFiles = require(path.join(dist, 'bot/bot-files.js'));
   if (
     process.env.PLEIADES_CONFIG_FILE !== undefined ||
     existsSync(botFiles.defaultBotConfigFile(bot))
@@ -91,5 +79,5 @@ if (check) {
   }
   process.stdout.write(`ok ${bot}\n`);
 } else {
-  require(path.join(root, 'src/bot', bot, 'index.ts'));
+  require(path.join(dist, 'bot', bot, 'index.js'));
 }

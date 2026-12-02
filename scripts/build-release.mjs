@@ -1,12 +1,15 @@
 /**
  * Assemble `.release/`, the self-contained tree LCM (or any host) runs with
- * `node bin/start.cjs <bot>`: sources, production dependencies, Canvas fonts
- * and the launcher. Needs only the pinned Node major and its bundled npm on
- * PATH, plus network access for `npm ci`; it runs no tests (CI gates those).
+ * `node bin/start.cjs <bot>`: the type-checked JavaScript compiled from `src/`,
+ * production dependencies, Canvas fonts and the launcher. Needs only the pinned
+ * Node major and its bundled npm on PATH, plus network access for `npm ci`; it
+ * runs no tests (CI gates those). A checkout without `node_modules` (a fresh
+ * LCM build) first installs the lockfile without install scripts, which is
+ * enough for the compiler.
  *
  * Fonts come from `$LCM_INPUTS_DIR/fonts` when that variable is set; otherwise
- * from `$PLEIADES_FONT_DIR`, `$PLEIADES_CONDA_PREFIX/fonts` or `.conda-fonts/fonts`
- * (local development).
+ * from `$PLEIADES_FONT_DIR`, `.fonts` (written by `scripts/setup-fonts.mjs`) or a
+ * checkout's older `.conda-fonts/fonts`.
  */
 import { spawn } from 'node:child_process';
 import {
@@ -25,12 +28,13 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 
 import bots from '../bin/bots.cjs';
+import { compile, verifyRequires } from './compile.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = join(root, '.release');
 const BOTS = bots.listBots(root);
-const FILES = ['package.json', 'package-lock.json', 'tsconfig.json'];
-const DIRECTORIES = ['bin', 'src', 'assets'];
+const FILES = ['package.json', 'package-lock.json'];
+const DIRECTORIES = ['bin', 'assets'];
 const FONT_FILES = ['NotoSansCJKtc-VF.ttf', 'NotoColorEmoji.ttf'];
 /** Operator-owned files that live beside the sources in a local checkout. */
 const OPERATOR_FILES = /^(?:\.env(?:\..*)?|config\.json|avatar_url_list\.txt|remove_list\.txt)$/;
@@ -64,7 +68,8 @@ async function fontSource() {
     ? [join(process.env.LCM_INPUTS_DIR, 'fonts')]
     : [
         process.env.PLEIADES_FONT_DIR,
-        join(process.env.PLEIADES_CONDA_PREFIX ?? join(root, '.conda-fonts'), 'fonts'),
+        join(root, '.fonts'),
+        join(root, '.conda-fonts', 'fonts'),
       ].filter(Boolean);
   for (const candidate of candidates) {
     if (!isAbsolute(candidate)) throw new Error(`Font directory must be absolute: ${candidate}`);
@@ -83,8 +88,22 @@ async function fontSource() {
   );
 }
 
+/** The compiler and type packages come from the checkout's own dev install. */
+async function ensureCompiler() {
+  const present = await lstat(join(root, 'node_modules', 'typescript', 'package.json')).then(
+    () => true,
+    () => false,
+  );
+  if (present) return;
+  log('npm ci --ignore-scripts (compiler only)');
+  await run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: root });
+}
+
 async function copySources() {
   await mkdir(output, { recursive: true });
+  log('compile src/ to dist/');
+  await compile(join(output, 'dist'));
+  await verifyRequires(join(output, 'dist'));
   for (const file of FILES) await copyFile(join(root, file), join(output, file));
   for (const directory of DIRECTORIES) {
     await cp(join(root, directory), join(output, directory), {
@@ -130,6 +149,7 @@ async function assertClean() {
 
 async function main() {
   await requireNodeMajor();
+  await ensureCompiler();
   await rm(output, { recursive: true, force: true });
   await copySources();
   log('npm ci --omit=dev');

@@ -14,25 +14,29 @@ npm run build:release   # Node 24 and npm on PATH, network access; no Conda, no 
 
 [`scripts/build-release.mjs`](../../scripts/build-release.mjs) writes `.release/`:
 
-| Path                             | Content                                                                      |
-| -------------------------------- | ---------------------------------------------------------------------------- |
-| `bin/start.cjs`                  | The [launcher](#launcher)                                                    |
-| `src/`, `assets/`                | Sources and static files, without `.env`, `config.json` or symlinks          |
-| `package*.json`, `tsconfig.json` | Dependency lock and path aliases                                             |
-| `node_modules/`                  | Production dependencies, including `ts-node`, `typescript`, `tsconfig-paths` |
-| `fonts/`                         | `NotoSansCJKtc-VF.ttf` and `NotoColorEmoji.ttf`                              |
+| Path            | Content                                                                         |
+| --------------- | ------------------------------------------------------------------------------- |
+| `bin/start.cjs` | The [launcher](#launcher)                                                       |
+| `dist/`         | JavaScript and source maps compiled from `src/`, path aliases resolved; locales |
+| `assets/`       | Static files, without symlinks                                                  |
+| `package*.json` | Dependency lock                                                                 |
+| `node_modules/` | Production dependencies only                                                    |
+| `fonts/`        | `NotoSansCJKtc-VF.ttf` and `NotoColorEmoji.ttf`                                 |
 
-Fonts come from `$LCM_INPUTS_DIR/fonts` when set, otherwise from the local font
-prefix. The build ends by loading every bot with `start.cjs --check` from another
-directory, which proves the tree is self-contained. CI's `release` job runs the
-same build.
+The build type-checks `src/` with `tsconfig.build.json` and fails on any error; a
+checkout without `node_modules` first runs `npm ci --ignore-scripts` for the
+compiler. Fonts come from `$LCM_INPUTS_DIR/fonts` when set, otherwise from the
+local font directory. The build ends by loading every bot with `start.cjs --check`
+from another directory, which proves the tree is self-contained. CI's `release`
+job runs the same build; `npm run build:check` compiles to a temporary directory.
 
 ## Launcher
 
-`node bin/start.cjs [--check] [<bot>]` starts `src/bot/<bot>/index.ts` through
-`ts-node` without type checking. The bot is the argument or `PLEIADES_BOT`; a name
-without a `src/bot/<bot>/index.ts` exits with code 2. The launcher and the release
-build read the bot list from those directories ([`bin/bots.cjs`](../../bin/bots.cjs)). It defaults `NODE_ENV` to `production` and
+`node bin/start.cjs [--check] [<bot>]` starts the compiled
+`dist/bot/<bot>/index.js` with source maps enabled. The bot is the argument or `PLEIADES_BOT`; a
+name without a `dist/bot/<bot>/index.js` exits with code 2. The release build takes the bot list
+from the `src/bot/<bot>/index.ts` directories and the launcher from their compiled copies
+([`bin/bots.cjs`](../../bin/bots.cjs)). It defaults `NODE_ENV` to `production` and
 `PLEIADES_FONT_DIR` to `<release>/fonts`. `--check` loads the code, fonts and
 config, prints `ok <bot>` and exits without connecting to Discord.
 

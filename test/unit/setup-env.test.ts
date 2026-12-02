@@ -1,20 +1,15 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 let root: string;
-let conda: string;
-let invoked: string;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'pleiades-env-setup-'));
   mkdirSync(join(root, 'scripts'));
   copyFileSync(resolve('scripts/setup-env.sh'), join(root, 'scripts/setup-env.sh'));
-  invoked = join(root, 'conda-invoked');
-  conda = join(root, 'conda');
-  writeFileSync(conda, `#!/bin/sh\ntouch '${invoked}'\nexit 1\n`, { mode: 0o755 });
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -23,8 +18,7 @@ function setup(overrides: NodeJS.ProcessEnv = {}) {
     encoding: 'utf8',
     env: {
       ...process.env,
-      CONDA_EXE: conda,
-      PLEIADES_CONDA_PREFIX: undefined,
+      PLEIADES_FONT_DIR: undefined,
       PLEIADES_NODE_PREFIX: undefined,
       ...overrides,
     },
@@ -32,26 +26,17 @@ function setup(overrides: NodeJS.ProcessEnv = {}) {
 }
 
 describe('runtime setup safety', () => {
-  it('preserves a legacy Conda runtime rather than pruning its Node.js', () => {
-    const legacy = join(root, '.conda');
-    mkdirSync(join(legacy, 'bin'), { recursive: true });
-    writeFileSync(join(legacy, 'bin/node'), 'preserve');
-    const result = setup({ PLEIADES_CONDA_PREFIX: legacy });
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('new fonts-only PLEIADES_CONDA_PREFIX');
-    expect(existsSync(invoked)).toBe(false);
-  });
-
   it('refuses a configured existing Node prefix instead of changing it', () => {
     const result = setup({ PLEIADES_NODE_PREFIX: '/existing/runtime' });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('Unset PLEIADES_NODE_PREFIX');
-    expect(existsSync(invoked)).toBe(false);
+    expect(existsSync(join(root, '.fonts'))).toBe(false);
   });
 
-  it('fails clearly when no Conda executable is available', () => {
-    const result = setup({ CONDA_EXE: join(root, 'missing') });
+  it('refuses a relative font directory before downloading anything', () => {
+    const result = setup({ PLEIADES_FONT_DIR: 'fonts' });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('Conda is required');
+    expect(result.stderr).toContain('PLEIADES_FONT_DIR must be an absolute path');
+    expect(existsSync(join(root, 'fonts'))).toBe(false);
   });
 });

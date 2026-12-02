@@ -401,16 +401,16 @@ const buildJsonLine = (
     ...data,
   });
 
-/** Resolve font assets independently of Node, retaining the legacy Conda layout as fallback. */
+/**
+ * The Canvas font directory: `PLEIADES_FONT_DIR`, which the launchers set
+ * (`scripts/runtime.mjs` to the checkout's `.fonts`, `bin/start.cjs` to the
+ * release's `fonts`), else `.fonts` under the working directory.
+ */
 export const readCanvasFontDirectory = (
   source: NodeJS.ProcessEnv = process.env,
-  executable: string = process.execPath,
+  workingDirectory: string = process.cwd(),
 ): string => {
-  const directory =
-    source.PLEIADES_FONT_DIR ??
-    (source.PLEIADES_CONDA_PREFIX
-      ? path.join(source.PLEIADES_CONDA_PREFIX, 'fonts')
-      : path.resolve(path.dirname(executable), '..', 'fonts'));
+  const directory = source.PLEIADES_FONT_DIR ?? path.resolve(workingDirectory, '.fonts');
   if (!path.isAbsolute(directory)) throw new Error('PLEIADES_FONT_DIR must be absolute.');
   return directory;
 };

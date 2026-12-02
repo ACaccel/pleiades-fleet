@@ -1,12 +1,22 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createReadStream, existsSync } from 'node:fs';
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  readlink,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { arch as hostArch, platform as hostPlatform } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { Readable, Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+
+import { httpsDownload } from './https-download.mjs';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const npmVersion = '10.9.2';
@@ -37,33 +47,8 @@ export async function runtimeDirectory(root = projectRoot, environment = process
   return join(root, '.runtime', runtimeName(await runtimeVersion(root)));
 }
 
-async function downloadOfficial(url, destination, maxBytes) {
-  if (url.protocol !== 'https:' || url.hostname !== 'nodejs.org') {
-    throw new Error('Node.js downloads must use the official HTTPS host.');
-  }
-  const response = await fetch(url, {
-    redirect: 'error',
-    signal: AbortSignal.timeout(120_000),
-  });
-  if (!response.ok || !response.body) {
-    throw new Error(`Node.js download failed (${response.status}): ${url.pathname}`);
-  }
-  let received = 0;
-  const limit = new Transform({
-    transform(chunk, _encoding, callback) {
-      received += chunk.length;
-      callback(
-        received > maxBytes ? new Error('Node.js download exceeds the size limit.') : null,
-        chunk,
-      );
-    },
-  });
-  await pipeline(
-    Readable.fromWeb(response.body),
-    limit,
-    createWriteStream(destination, { flags: 'wx', mode: 0o600 }),
-  );
-}
+const downloadOfficial = (url, destination, maxBytes) =>
+  httpsDownload(url, destination, { hosts: ['nodejs.org'], maxBytes, label: 'Node.js' });
 
 function run(executable, args, options = {}) {
   const result = spawnSync(executable, args, { encoding: 'utf8', ...options });
@@ -99,6 +84,43 @@ function validateInstalled(prefix, version) {
       `Invalid existing Node.js runtime at ${prefix}; move it aside before retrying.`,
     );
   }
+}
+
+/** True when a running process executes a binary under `directory` (Linux `/proc`). */
+async function inUse(directory) {
+  const processes = await readdir('/proc').catch(() => []);
+  for (const pid of processes.filter((name) => /^\d+$/.test(name))) {
+    const executable = await readlink(join('/proc', pid, 'exe')).catch(() => '');
+    if (executable.startsWith(`${directory}/`)) return true;
+  }
+  return false;
+}
+
+/**
+ * Remove runtimes this setup installed for another pin, so `.runtime` holds only
+ * the `.nvmrc` version. Only directories with setup metadata are candidates; one
+ * still running a process stays. A symlinked `.runtime` is shared with another
+ * checkout that may pin a different version, so it is left alone.
+ * Returns the names removed.
+ */
+export async function pruneRuntimes(root, keep, { isInUse = inUse } = {}) {
+  const directory = join(root, '.runtime');
+  const stat = await lstat(directory).catch(() => undefined);
+  if (stat === undefined || stat.isSymbolicLink() || !stat.isDirectory()) return [];
+  const removed = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (entry.name === keep || !entry.isDirectory()) continue;
+    if (!/^node-v\d+\.\d+\.\d+-linux-(?:x64|arm64)$/.test(entry.name)) continue;
+    const candidate = join(directory, entry.name);
+    if (!existsSync(join(candidate, metadataName))) continue;
+    if (await isInUse(candidate)) {
+      process.stderr.write(`Keeping ${entry.name}: a running process still uses it.\n`);
+      continue;
+    }
+    await rm(candidate, { recursive: true, force: true });
+    removed.push(entry.name);
+  }
+  return removed;
 }
 
 /** Publish a complete, checksum-verified runtime without changing an existing runtime. */
@@ -139,6 +161,7 @@ export async function installNode({
         );
       }
       validateInstalled(destination, version);
+      await pruneRuntimes(root, name);
       return destination;
     }
     temporary = await mkdtemp(join(directory, '.node-install-'));
@@ -192,6 +215,7 @@ export async function installNode({
       { mode: 0o600 },
     );
     await rename(stage, destination);
+    await pruneRuntimes(root, name);
     return destination;
   } finally {
     if (temporary) await rm(temporary, { recursive: true, force: true });

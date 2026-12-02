@@ -48,6 +48,7 @@ tools/migration/*.archive.gz
 /deployment.json
 /.runtime/
 /.conda-fonts/
+/.fonts/
 
 # Complete state copies retained by offline cutover recovery.
 /data.pre-cutover-*/

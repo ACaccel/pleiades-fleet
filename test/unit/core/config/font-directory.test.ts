@@ -2,23 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { loadEnv, readCanvasFontDirectory } from '../../../../src/core/config/env';
 
 describe('runtime-independent Canvas fonts', () => {
-  it('uses explicitly configured font assets before Conda and Node locations', () => {
-    expect(
-      readCanvasFontDirectory(
-        {
-          PLEIADES_FONT_DIR: '/release/fonts',
-          PLEIADES_CONDA_PREFIX: '/conda',
-        },
-        '/node/bin/node',
-      ),
-    ).toBe('/release/fonts');
-    expect(readCanvasFontDirectory({ PLEIADES_CONDA_PREFIX: '/conda' }, '/node/bin/node')).toBe(
-      '/conda/fonts',
+  it('uses the configured font directory', () => {
+    expect(readCanvasFontDirectory({ PLEIADES_FONT_DIR: '/release/fonts' }, '/repo')).toBe(
+      '/release/fonts',
     );
   });
 
-  it('retains the legacy deployed Conda Node layout when no font override exists', () => {
-    expect(readCanvasFontDirectory({}, '/legacy/.conda/bin/node')).toBe('/legacy/.conda/fonts');
+  it('falls back to .fonts in the working directory and ignores the retired Conda prefix', () => {
+    expect(readCanvasFontDirectory({ PLEIADES_CONDA_PREFIX: '/conda' }, '/repo')).toBe(
+      '/repo/.fonts',
+    );
   });
 
   it.each(['', 'relative/fonts'])('rejects an invalid explicit font directory: %s', (value) => {

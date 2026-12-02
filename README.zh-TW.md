@@ -7,7 +7,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-24.22.1-brightgreen)](https://nodejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](tsconfig.strict.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](tsconfig.json)
 
 ## Bot 一覽
 
@@ -38,12 +38,12 @@
 
 ## 快速開始
 
-需求：Linux x64 或 arm64、用於啟動的 Node.js 18+、Conda 或 Miniforge、支援 xz 的 `tar`、MongoDB（gopher 以外的每個 bot 都需要），以及每個 bot 各一個 Discord application。
+需求：Linux x64 或 arm64、用於啟動的 Node.js 18+、支援 xz 的 `tar`、MongoDB（gopher 以外的每個 bot 都需要），以及每個 bot 各一個 Discord application。
 
 ```bash
 git clone https://github.com/ACaccel/pleiades-fleet.git
 cd pleiades-fleet
-CONDA_EXE="$HOME/miniforge3/bin/conda" bash scripts/setup-env.sh
+bash scripts/setup-env.sh
 export PATH="$(dirname "$(node scripts/runtime.mjs path)"):$PATH"
 cp src/bot/nijika/config.example.json src/bot/nijika/config.json
 ```
