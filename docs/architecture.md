@@ -108,8 +108,10 @@ Text that members author and the bot re-posts carries explicit `allowedMentions`
 - Activity announcements ping only their participants, and a roll call only the
   members it calls (at most 50).
 - An [`/announce`](announcements.md) post pings only its chosen role, through a
-  text display above the card; a role that is not mentionable needs Mention
-  Everyone from both the bot and the publisher, or the post is refused.
+  plain-text line sent before the card (mobile push shows a message's `content`
+  but no Components V2 text); the card allows no mentions. A role that is not
+  mentionable needs Mention Everyone from both the bot and the publisher, or the
+  post is refused.
 
 `/bug_report` tickets live in the hub guild's database, not the reporter's, because
 one forum serves every guild a bot is in. The bug-report plugin relays admin
@@ -268,7 +270,10 @@ and a staff action publish once; recovery fails posts an earlier process claimed
 instead of posting them twice, publishes posts overdue by at most a day and marks
 older ones missed. An image's bytes are downloaded when staff confirm, stored in
 the record until it is published or cancelled, and uploaded with the message,
-because Discord attachment URLs expire. A `purge_at` TTL removes records 30 to 90
+because Discord attachment URLs expire. A post with a role is two messages, the
+ping line and then the card; the record keeps both message IDs (`line_message_id`
+is absent on older posts), edits update the line only when its sentence changes,
+and deletion removes both, tolerating a missing line. A `purge_at` TTL removes records 30 to 90
 days after they end. Drafts and edit forms are in-memory, owner-bound and one-use.
 
 [Repositories](../src/persistence/repositories/) form a per-guild bundle and can be

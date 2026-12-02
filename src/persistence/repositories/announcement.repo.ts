@@ -42,7 +42,10 @@ export interface Announcement {
   readonly imageData?: Buffer;
   readonly status: AnnouncementStatus;
   readonly publishAt: number;
+  /** The card message. */
   readonly messageId: string | null;
+  /** The plain-text line that pings the role; absent without a role and on older posts. */
+  readonly lineMessageId?: string;
   readonly publishedAt?: number;
   readonly publishedBy?: string;
   readonly failure?: AnnouncementFailure;
@@ -65,6 +68,16 @@ export interface NewAnnouncement {
   readonly image: (AnnouncementImage & { readonly data: Buffer }) | null;
   readonly publishAt: number;
   readonly createdAt: number;
+}
+
+/** What a successful publish records. */
+export interface AnnouncementPublication {
+  /** The card message. */
+  readonly messageId: string;
+  /** The plain-text line sent before the card, when the post has a role. */
+  readonly lineMessageId?: string;
+  readonly publishedBy: string;
+  readonly at: number;
 }
 
 /** Fields a content edit may change; absent fields keep their value. */
@@ -107,7 +120,7 @@ export interface AnnouncementRepo {
     botId: string,
     id: string,
     processId: string,
-    published: { readonly messageId: string; readonly publishedBy: string; readonly at: number },
+    published: AnnouncementPublication,
   ): Promise<Result<boolean, DatabaseError>>;
   markFailed(
     botId: string,
@@ -179,6 +192,7 @@ const announcementFromDoc = (doc: AnnouncementDoc): Announcement => {
     status: doc.status,
     publishAt: doc.publish_at,
     messageId: doc.message_id ?? null,
+    ...(doc.line_message_id ? { lineMessageId: doc.line_message_id } : {}),
     ...(doc.published_at === undefined ? {} : { publishedAt: doc.published_at }),
     ...(doc.published_by === undefined ? {} : { publishedBy: doc.published_by }),
     ...(doc.failure === undefined ? {} : { failure: doc.failure }),
@@ -314,7 +328,7 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
     botId: string,
     id: string,
     processId: string,
-    published: { readonly messageId: string; readonly publishedBy: string; readonly at: number },
+    published: AnnouncementPublication,
   ): Promise<Result<boolean, DatabaseError>> {
     return this.execute('markPublished', async () => {
       const result = await this.model
@@ -324,6 +338,9 @@ export class MongoAnnouncementRepo implements AnnouncementRepo {
             $set: {
               status: 'published',
               message_id: published.messageId,
+              ...(published.lineMessageId === undefined
+                ? {}
+                : { line_message_id: published.lineMessageId }),
               published_at: published.at,
               published_by: published.publishedBy,
               updated_at: published.at,

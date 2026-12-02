@@ -1513,6 +1513,7 @@
     "announcements_note": "Members of these roles can publish, schedule, edit and delete announcements with /announce. Members with Manage Server and bot admins always can."
   },
   "announce": {
+    "ping_line": "📢 New announcement: {{title}}",
     "footer": "Posted by {{user}}",
     "time_format": "{{weekday}} {{month}}/{{day}} {{time}}",
     "weekday": {

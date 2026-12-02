@@ -1513,6 +1513,7 @@
     "announcements_note": "這些身分組的成員可以用 /announce 發布、排程、編輯與刪除公告。擁有「管理伺服器」權限的成員與機器人管理員一律可以。"
   },
   "announce": {
+    "ping_line": "📢 新公告：{{title}}",
     "footer": "由 {{user}} 發布",
     "time_format": "{{month}}/{{day}}（{{weekday}}）{{time}}",
     "weekday": {

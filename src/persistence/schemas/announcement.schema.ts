@@ -73,6 +73,7 @@ export const announcementSchema = new Schema(
     status: { type: String, enum: ANNOUNCEMENT_STATUSES, required: true },
     publish_at: { type: Number, required: true },
     message_id: { type: String, default: null },
+    line_message_id: String,
     published_at: Number,
     published_by: String,
     failure: { type: String, enum: ANNOUNCEMENT_FAILURES },
@@ -110,6 +111,8 @@ export interface AnnouncementDoc {
   readonly status: (typeof ANNOUNCEMENT_STATUSES)[number];
   readonly publish_at: number;
   readonly message_id: string | null;
+  /** The plain-text ping line sent before the card; absent without a role and on older posts. */
+  readonly line_message_id?: string;
   readonly published_at?: number;
   readonly published_by?: string;
   readonly failure?: (typeof ANNOUNCEMENT_FAILURES)[number];

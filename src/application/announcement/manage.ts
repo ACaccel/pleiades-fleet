@@ -5,6 +5,7 @@
  */
 import type { GuildMember } from 'discord.js';
 import { bindTranslator } from '../../core/i18n';
+import { logError } from '../../core/logger';
 import { JobManager } from '../../core/scheduling';
 import { unwrap } from '../../core/result';
 import type {
@@ -14,7 +15,7 @@ import type {
 } from '../../persistence/repositories/announcement.repo';
 import { checkAnnouncementTarget, type TargetCheck } from './access';
 import { nowOf, type AnnouncementDeps } from './deps';
-import { buildAnnouncementMessage } from './render';
+import { buildAnnouncementLine, buildAnnouncementMessage, lineSummaryOf } from './render';
 import {
   announcementJobKey,
   publishAnnouncement,
@@ -35,6 +36,12 @@ export type EditOutcome =
   | { readonly status: 'edited'; readonly announcement: Announcement }
   | { readonly status: 'conflict' }
   | { readonly status: 'refused'; readonly check: Exclude<TargetCheck, { ok: true }> };
+
+const isGone = (error: unknown): boolean =>
+  error !== null &&
+  typeof error === 'object' &&
+  'code' in error &&
+  (error.code === 10003 || error.code === 10008);
 
 const rank = (announcement: Announcement): number => (announcement.status === 'published' ? 1 : 0);
 
@@ -82,15 +89,29 @@ export const editAnnouncement = async (
       title: patch.title === undefined ? current.title : patch.title,
       body: patch.body ?? current.body,
     };
+    const t = bindTranslator(deps.translator);
     // Editing by ID without an `attachments` field keeps the uploaded image and
     // needs no Read Message History, which fetching the message would.
     await check.channel.messages.edit(
       current.messageId,
       buildAnnouncementMessage(
         { ...view, imageUrl: current.image ? `attachment://${current.image.name}` : null },
-        bindTranslator(deps.translator),
+        t,
+        { legacyRoleMention: current.lineMessageId === undefined },
       ),
     );
+    // Editing never notifies, so the line only keeps its text in step with the title.
+    const newLine = buildAnnouncementLine(view, t);
+    if (
+      current.lineMessageId !== undefined &&
+      newLine &&
+      lineSummaryOf(view) !== lineSummaryOf(current)
+    )
+      try {
+        await check.channel.messages.edit(current.lineMessageId, newLine);
+      } catch (error: unknown) {
+        if (!isGone(error)) logError(deps.logger, current.guildId, error);
+      }
   }
   const { publishAt: _ignored, ...content } = patch;
   const updated = unwrap(
@@ -144,15 +165,11 @@ export const cancelAnnouncement = async (
   return cancelled;
 };
 
-const isGone = (error: unknown): boolean =>
-  error !== null &&
-  typeof error === 'object' &&
-  'code' in error &&
-  (error.code === 10003 || error.code === 10008);
-
 /**
- * Delete a published post's message and record it. A message someone
- * already removed counts as deleted; other Discord refusals propagate.
+ * Delete a published post's card and ping line and record it. A message
+ * someone already removed counts as deleted, and so does a line that never
+ * existed (posts from before the line, or without a role); other Discord
+ * refusals propagate.
  */
 export const deletePublishedAnnouncement = async (
   deps: AnnouncementDeps,
@@ -161,11 +178,14 @@ export const deletePublishedAnnouncement = async (
   if (current.status !== 'published') return false;
   const guild = deps.client.guilds.cache.get(current.guildId);
   const channel = guild?.channels.cache.get(current.channelId);
-  if (channel?.isTextBased() && current.messageId !== null) {
-    try {
-      await channel.messages.delete(current.messageId);
-    } catch (error: unknown) {
-      if (!isGone(error)) throw error;
+  if (channel?.isTextBased()) {
+    for (const messageId of [current.messageId, current.lineMessageId ?? null]) {
+      if (messageId === null) continue;
+      try {
+        await channel.messages.delete(messageId);
+      } catch (error: unknown) {
+        if (!isGone(error)) throw error;
+      }
     }
   }
   return unwrap(

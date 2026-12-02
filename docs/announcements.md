@@ -27,8 +27,8 @@ fails with that reason.
 
 1. `/announce create [image]` opens a form. The image is a slash option because
    forms cannot take uploads; it cannot be changed later.
-2. Submitting shows a private preview: the card exactly as members will see it,
-   then a summary line (channel, role, publish time) and any problems, with
+2. Submitting shows a private preview: the ping line (when a role is chosen) and the
+   card exactly as members will see them, then a summary line (channel, role, publish time) and any problems, with
    **Schedule**/**Publish now**, **Edit content**, **More options** (colour and author
    line) and **Cancel**. Publishing is disabled while a problem remains.
 3. After publishing or scheduling, the preview turns into the post's card with the
@@ -68,10 +68,25 @@ publishes:
 
 ## Mentions
 
-The role mention is a text display above the card, and the message's allowed
-mentions are exactly that role (`{ parse: [], roles: [role] }`); mentions inside the
-title or body never ping. Previews and staff panels ping nobody. Editing a published
-post does not ping again.
+A post with a role goes out as two messages:
+
+1. A plain-text **ping line**: the role mention and one sentence, `📢 New announcement:
+   <title>` (`📢 新公告：<title>` in zh-TW). Without a title the sentence is the
+   body's first non-empty line, cut to 100 characters. Its allowed mentions are
+   exactly that role (`{ parse: [], roles: [role] }`), and it is the only message
+   that pings.
+2. The Components V2 card, sent right after with `{ parse: [] }`, so it pings nobody
+   and carries no role mention.
+
+Why two messages: a mention inside a Components V2 message does notify, but the
+mobile push shows no message text for it, while a plain message's `content` is shown.
+The line gives members a readable push; the card keeps the full layout. A post
+without a role is the card alone. If the card cannot be sent after the line went out,
+the line is deleted and the post is recorded as failed (`send_failed`).
+
+Mentions inside the title or body never ping. Previews and staff panels ping
+nobody; the preview shows the line above the card so staff see what members get.
+Editing a published post never pings again.
 
 ## Managing posts
 
@@ -87,16 +102,21 @@ page with time, channel, title and author. Choosing one shows its card:
 
 - **Edit content** changes the channel, title, body and role of a pending post, or
   the title and body of a published one, which is edited in place and keeps its
-  image and role. Colour and author line are fixed once the post is stored.
+  image and role. The ping line is edited too when its sentence changes (a new
+  title, or a new first body line when there is no title); a line someone deleted is
+  skipped. Colour and author line are fixed once the post is stored.
 - Forms about stored posts carry a one-use nonce bound to the member, post, action
   and the revision the form showed; a form opened before someone else's change is
   refused as a conflict.
-- Deleting a published post deletes its message; a message someone already removed
-  counts as deleted.
+- Deleting a published post deletes its card and ping line; a message someone
+  already removed counts as deleted, and a post without a recorded line (no role, or
+  published before the line existed) deletes its card only. A post published before
+  the line existed keeps its role mention above the card when edited.
 
 ## Scheduling and recovery
 
-A scheduled post is a timer at its publish time. The plugin reschedules every
+A scheduled post is a timer at its publish time, published through the same path as
+**Publish now**, so recovered posts also send the line and then the card. The plugin reschedules every
 scheduled post on startup and after a guild's database recovers. Publishing first
 switches the post from `scheduled` to `publishing` with a conditional update, so a
 timer, a recovery and a staff action racing for one post publish it once.
@@ -129,7 +149,8 @@ MongoDB's 16 MiB document limit, so GridFS is unnecessary.
 ## Storage and retention
 
 Posts live in each guild database's `announcements` collection, isolated by bot ID;
-`/db` lists it. A TTL index on `purge_at` removes published, cancelled and deleted
+`/db` lists it. A published post records the card's `message_id` and, for a post
+with a role, the ping line's `line_message_id`; older posts lack the latter. A TTL index on `purge_at` removes published, cancelled and deleted
 posts 90 days after they end, failed and missed posts 30 days after they fail, and a
 scheduled post at the latest 90 days after its publish time. See
 [persisted models](contributing/persisted-models.md).

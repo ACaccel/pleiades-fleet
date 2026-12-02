@@ -33,11 +33,11 @@ afterEach(() => {
   scheduled.length = 0;
 });
 
-const sentPayload = (send: ReturnType<typeof vi.fn>): Record<string, unknown> =>
-  (send.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+const sentPayload = (send: ReturnType<typeof vi.fn>, index = 0): Record<string, unknown> =>
+  (send.mock.calls[index] as unknown[])[0] as Record<string, unknown>;
 
 describe('publishAnnouncement', () => {
-  it('posts a Components V2 message that pings only the chosen role and uploads the image', async () => {
+  it('pings through a plain-text line, then posts the card without any ping', async () => {
     const h = serviceHarness();
     h.repo.seed({
       ...announcementFixture({
@@ -48,19 +48,78 @@ describe('publishAnnouncement', () => {
     });
     const outcome = await publishAnnouncement(h.deps, GUILD_ID, 'post-1');
     expect(outcome.status).toBe('published');
-    const payload = sentPayload(h.send);
-    expect(payload.flags).toBe(MessageFlags.IsComponentsV2);
-    expect(payload.allowedMentions).toEqual({ parse: [], roles: [ROLE_ID] });
-    expect(JSON.stringify(payload.components)).toContain('attachment://announcement.png');
-    expect(payload.files).toHaveLength(1);
+    expect(h.send).toHaveBeenCalledTimes(2);
+    const line = sentPayload(h.send, 0);
+    expect(line).toEqual({
+      content: `<@&${ROLE_ID}> replies:announce.ping_line`,
+      allowedMentions: { parse: [], roles: [ROLE_ID] },
+    });
+    const card = sentPayload(h.send, 1);
+    expect(card.flags).toBe(MessageFlags.IsComponentsV2);
+    expect(card.allowedMentions).toEqual({ parse: [] });
+    expect(card).not.toHaveProperty('content');
+    expect(JSON.stringify(card.components)).not.toContain(`<@&${ROLE_ID}>`);
+    expect(JSON.stringify(card.components)).toContain('attachment://announcement.png');
+    expect(card.files).toHaveLength(1);
+    expect(line).not.toHaveProperty('files');
     const stored = h.repo.posts.get('post-1');
     expect(stored).toMatchObject({
       status: 'published',
-      messageId: '400000000000000001',
+      lineMessageId: '400000000000000001',
+      messageId: '400000000000000002',
       publishedBy: AUTHOR_ID,
       publishedAt: NOW,
     });
     expect(stored?.imageData).toBeUndefined();
+  });
+
+  it('posts only the card, with no ping, when the post has no role', async () => {
+    const h = serviceHarness();
+    h.repo.seed(announcementFixture());
+    expect((await publishAnnouncement(h.deps, GUILD_ID, 'post-1')).status).toBe('published');
+    expect(h.send).toHaveBeenCalledTimes(1);
+    expect(sentPayload(h.send).allowedMentions).toEqual({ parse: [] });
+    const stored = h.repo.posts.get('post-1');
+    expect(stored).toMatchObject({ messageId: '400000000000000001' });
+    expect(stored).not.toHaveProperty('lineMessageId');
+  });
+
+  it('deletes the line and records the failure when the card cannot be sent', async () => {
+    const h = serviceHarness();
+    h.send.mockImplementationOnce(async () => ({ id: 'line-1' }) as never);
+    h.send.mockRejectedValueOnce(new Error('Invalid Form Body'));
+    h.repo.seed(announcementFixture({ roleId: ROLE_ID }));
+    expect(await publishAnnouncement(h.deps, GUILD_ID, 'post-1')).toMatchObject({
+      status: 'failed',
+      failure: 'send_failed',
+    });
+    expect(h.deleteMessage).toHaveBeenCalledWith('line-1');
+    expect(h.repo.posts.get('post-1')).toMatchObject({ status: 'failed', failure: 'send_failed' });
+  });
+
+  it('still records the card failure when the line cannot be taken back', async () => {
+    const h = serviceHarness();
+    h.send.mockImplementationOnce(async () => ({ id: 'line-1' }) as never);
+    h.send.mockRejectedValueOnce(new Error('Invalid Form Body'));
+    h.deleteMessage.mockRejectedValueOnce(new Error('Missing Permissions'));
+    h.repo.seed(announcementFixture({ roleId: ROLE_ID }));
+    expect(await publishAnnouncement(h.deps, GUILD_ID, 'post-1')).toMatchObject({
+      status: 'failed',
+      failure: 'send_failed',
+    });
+    expect(h.logger.error).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends no card when the line itself cannot be sent', async () => {
+    const h = serviceHarness();
+    h.send.mockRejectedValueOnce(new Error('Missing Access'));
+    h.repo.seed(announcementFixture({ roleId: ROLE_ID }));
+    expect(await publishAnnouncement(h.deps, GUILD_ID, 'post-1')).toMatchObject({
+      status: 'failed',
+      failure: 'send_failed',
+    });
+    expect(h.send).toHaveBeenCalledTimes(1);
+    expect(h.deleteMessage).not.toHaveBeenCalled();
   });
 
   it('publishes once when a timer and a recovery race for the same post', async () => {
@@ -148,6 +207,17 @@ describe('createAnnouncement', () => {
     expect(h.send).toHaveBeenCalledTimes(1);
   });
 
+  it('publishes a post due now with a role as a line and a card', async () => {
+    const h = serviceHarness();
+    const { outcome } = await createAnnouncement(
+      h.deps,
+      { ...input, roleId: ROLE_ID, publishAt: NOW },
+      AUTHOR_ID,
+    );
+    expect(outcome?.status).toBe('published');
+    expect(h.send).toHaveBeenCalledTimes(2);
+  });
+
   it('schedules a future post at its publish time', async () => {
     const h = serviceHarness();
     const { announcement, outcome } = await createAnnouncement(
@@ -177,6 +247,22 @@ describe('rebootAnnouncements', () => {
     expect(h.repo.posts.get('future')?.status).toBe('scheduled');
     expect(scheduled.map((job) => job.when)).toEqual([new Date(NOW + 60_000)]);
     expect(h.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes an overdue post with a role as a line and a card, like a direct publish', async () => {
+    const h = serviceHarness();
+    h.repo.seed(announcementFixture({ roleId: ROLE_ID, publishAt: NOW - 1000 }));
+    await rebootAnnouncements(h.deps);
+    await vi.waitFor(() => expect(h.repo.posts.get('post-1')?.status).toBe('published'));
+    expect(h.send).toHaveBeenCalledTimes(2);
+    expect(sentPayload(h.send, 0)).toMatchObject({
+      allowedMentions: { parse: [], roles: [ROLE_ID] },
+    });
+    expect(sentPayload(h.send, 1).allowedMentions).toEqual({ parse: [] });
+    expect(h.repo.posts.get('post-1')).toMatchObject({
+      lineMessageId: '400000000000000001',
+      messageId: '400000000000000002',
+    });
   });
 
   it('fails posts an earlier process claimed instead of posting them twice', async () => {

@@ -75,13 +75,20 @@ describe('MongoAnnouncementRepo (integration)', () => {
       expect(winners[0]?.imageData).toEqual(Buffer.from([1, 2, 3, 4]));
       const owner = winners[0] === unwrap(claims[0]) ? 'p1' : 'p2';
       const stranger = owner === 'p1' ? 'p2' : 'p1';
-      const published = { messageId: '400000000000000001', publishedBy: 'u', at: 6_000_000 };
+      const published = {
+        messageId: '400000000000000002',
+        lineMessageId: '400000000000000001',
+        publishedBy: 'u',
+        at: 6_000_000,
+      };
       expect(unwrap(await repo.markPublished(botId, 'post-1', stranger, published))).toBe(false);
       expect(unwrap(await repo.markPublished(botId, 'post-1', owner, published))).toBe(true);
       const stored = await connection
         .collection('announcements')
         .findOne({ _id: 'post-1' as never });
       expect(stored?.status).toBe('published');
+      expect(stored?.message_id).toBe('400000000000000002');
+      expect(stored?.line_message_id).toBe('400000000000000001');
       expect(stored?.image).toEqual({
         name: 'announcement.png',
         content_type: 'image/png',
@@ -89,6 +96,10 @@ describe('MongoAnnouncementRepo (integration)', () => {
       });
       expect(stored?.claimed_by).toBeUndefined();
       expect(stored?.purge_at).toEqual(new Date(6_000_000 + ANNOUNCEMENT_RETENTION_MS));
+      expect(unwrap(await repo.find(botId, 'post-1'))).toMatchObject({
+        messageId: '400000000000000002',
+        lineMessageId: '400000000000000001',
+      });
       expect(unwrap(await repo.claim(botId, 'post-1', owner, 7_000_000))).toBeUndefined();
     });
   });

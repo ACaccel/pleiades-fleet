@@ -22,7 +22,7 @@ import {
   type AnnouncementPermission,
 } from './access';
 import { nowOf, type AnnouncementDeps } from './deps';
-import { buildAnnouncementMessage } from './render';
+import { buildAnnouncementLine, buildAnnouncementMessage } from './render';
 
 export const announcementJobKey = (id: string): string => `announcement:${id}`;
 
@@ -90,7 +90,7 @@ export const announcementsEnabledIn = (
 };
 
 type Delivery =
-  | { readonly status: 'delivered'; readonly messageId: string }
+  | { readonly status: 'delivered'; readonly messageId: string; readonly lineMessageId?: string }
   | Extract<PublishOutcome, { status: 'failed' }>;
 
 const deliver = async (
@@ -118,21 +118,36 @@ const deliver = async (
   }
   if (announcement.image && !announcement.imageData)
     return { status: 'failed', failure: 'image_unavailable' };
-  const message = buildAnnouncementMessage(
-    {
-      ...announcement,
-      imageUrl: announcement.image ? `attachment://${announcement.image.name}` : null,
-    },
-    bindTranslator(deps.translator),
-  );
-  const sent = await target.channel.send({
-    ...message,
-    files:
-      announcement.image && announcement.imageData
-        ? [new AttachmentBuilder(announcement.imageData, { name: announcement.image.name })]
-        : [],
-  });
-  return { status: 'delivered', messageId: sent.id };
+  const t = bindTranslator(deps.translator);
+  const view = {
+    ...announcement,
+    imageUrl: announcement.image ? `attachment://${announcement.image.name}` : null,
+  };
+  const message = buildAnnouncementMessage(view, t);
+  const line = buildAnnouncementLine(view, t);
+  // The line is the only message that pings and the one a push notification
+  // shows; the card follows it. A card that cannot be sent takes the line back.
+  const sentLine = line ? await target.channel.send(line) : undefined;
+  try {
+    const sent = await target.channel.send({
+      ...message,
+      files:
+        announcement.image && announcement.imageData
+          ? [new AttachmentBuilder(announcement.imageData, { name: announcement.image.name })]
+          : [],
+    });
+    return {
+      status: 'delivered',
+      messageId: sent.id,
+      ...(sentLine ? { lineMessageId: sentLine.id } : {}),
+    };
+  } catch (error: unknown) {
+    if (sentLine)
+      await target.channel.messages
+        .delete(sentLine.id)
+        .catch((cleanup: unknown) => logError(deps.logger, announcement.guildId, cleanup));
+    throw error;
+  }
 };
 
 /**
@@ -165,6 +180,9 @@ export const publishAnnouncement = async (
         : unwrap(
             await repo.markPublished(deps.botId, id, PROCESS_ID, {
               messageId: delivery.messageId,
+              ...(delivery.lineMessageId === undefined
+                ? {}
+                : { lineMessageId: delivery.lineMessageId }),
               publishedBy: publisher,
               at: nowOf(deps),
             }),

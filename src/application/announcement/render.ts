@@ -45,6 +45,12 @@ export interface AnnouncementMessage {
 export const announcementMentions = (roleId: string | null): MessageMentionOptions =>
   roleId === null ? { parse: [] } : { parse: [], roles: [roleId] };
 
+/** The card never pings: its role mention, if any, lives in the plain-text line before it. */
+const CARD_MENTIONS: MessageMentionOptions = { parse: [] };
+
+/** Longest summary a fallback line takes from the body. */
+export const LINE_SUMMARY_MAX = 100;
+
 /** One line, as Discord headings cannot span lines. */
 export const normalizeTitle = (title: string | null): string | null => {
   const text = (title ?? '').replace(/\s+/g, ' ').trim();
@@ -75,19 +81,63 @@ export const buildAnnouncementContainer = (
   return container;
 };
 
-/** The role mention as its own text above the card, so it notifies the role. */
-export const roleMentionDisplay = (roleId: string | null): TextDisplayBuilder[] =>
-  roleId === null ? [] : [new TextDisplayBuilder().setContent(`<@&${roleId}>`)];
+/** The title, or else the body's first non-empty line cut to {@link LINE_SUMMARY_MAX}. */
+export const lineSummaryOf = (view: Pick<AnnouncementView, 'title' | 'body'>): string => {
+  const title = normalizeTitle(view.title);
+  if (title !== null) return title;
+  const first = view.body.split('\n').find((line) => line.trim() !== '') ?? '';
+  const text = first.replace(/\s+/g, ' ').trim();
+  const chars = [...text];
+  return chars.length <= LINE_SUMMARY_MAX
+    ? text
+    : `${chars
+        .slice(0, LINE_SUMMARY_MAX - 1)
+        .join('')
+        .trimEnd()}…`;
+};
 
-/** The public message, with mentions limited to the chosen role. */
+/** A plain-text message: its content and the mentions it may notify. */
+export interface AnnouncementLine {
+  readonly content: string;
+  readonly allowedMentions: MessageMentionOptions;
+}
+
+/**
+ * The plain-text line sent before the card, or `null` when the post has no
+ * role: the role mention and one sentence. Mobile push notifications show a message's `content` but no
+ * Components V2 text, so this is the message that pings and that the push shows.
+ */
+export const buildAnnouncementLine = (
+  view: Pick<AnnouncementView, 'title' | 'body' | 'roleId'>,
+  t: BoundTranslate,
+): AnnouncementLine | null =>
+  view.roleId === null
+    ? null
+    : {
+        content: `<@&${view.roleId}> ${t('replies:announce.ping_line', { title: lineSummaryOf(view) })}`,
+        allowedMentions: announcementMentions(view.roleId),
+      };
+
+/**
+ * The public card. It never pings. `legacyRoleMention` keeps the role mention
+ * text above the card of a post published before the separate line existed,
+ * so editing it does not silently drop what members saw.
+ */
 export const buildAnnouncementMessage = (
   view: AnnouncementView,
   t: BoundTranslate,
-): AnnouncementMessage => ({
-  flags: MessageFlags.IsComponentsV2,
-  components: [...roleMentionDisplay(view.roleId), buildAnnouncementContainer(view, t)],
-  allowedMentions: announcementMentions(view.roleId),
-});
+  options: { readonly legacyRoleMention?: boolean } = {},
+): AnnouncementMessage => {
+  const legacy = options.legacyRoleMention === true && view.roleId !== null;
+  return {
+    flags: MessageFlags.IsComponentsV2,
+    components: [
+      ...(legacy ? [new TextDisplayBuilder().setContent(`<@&${view.roleId}>`)] : []),
+      buildAnnouncementContainer(view, t),
+    ],
+    allowedMentions: legacy ? announcementMentions(view.roleId) : CARD_MENTIONS,
+  };
+};
 
 interface ComponentJson {
   readonly type?: number;

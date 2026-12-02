@@ -9,7 +9,10 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   announcementMentions,
+  buildAnnouncementLine,
   buildAnnouncementMessage,
+  LINE_SUMMARY_MAX,
+  lineSummaryOf,
   componentCountOf,
   fitsMessageLimits,
   MESSAGE_TEXT_LIMIT,
@@ -38,12 +41,11 @@ const view = (overrides: Partial<AnnouncementView> = {}): AnnouncementView => ({
 });
 
 describe('buildAnnouncementMessage', () => {
-  it('renders a mention above an accented container with heading, image and footer', () => {
+  it('renders an accented container with heading, image and footer, and no role mention', () => {
     const message = buildAnnouncementMessage(view(), t);
     expect(message.flags).toBe(MessageFlags.IsComponentsV2);
-    const [mention, card] = message.components.map((component) => component.toJSON());
-    expect(mention).toEqual({ type: 10, content: '<@&300000000000000001>' });
-    expect(card).toMatchObject({
+    expect(message.components).toHaveLength(1);
+    expect(message.components[0]?.toJSON()).toMatchObject({
       type: 17,
       accent_color: EMBED_COLORS.warning,
       components: [
@@ -55,17 +57,31 @@ describe('buildAnnouncementMessage', () => {
         },
       ],
     });
+    expect(JSON.stringify(message.components)).not.toContain('<@&');
   });
 
-  it('pings exactly the chosen role and nobody else', () => {
-    expect(buildAnnouncementMessage(view(), t).allowedMentions).toEqual({
+  it('never pings, even for a post with a role', () => {
+    expect(buildAnnouncementMessage(view(), t).allowedMentions).toEqual({ parse: [] });
+    expect(announcementMentions(null)).toEqual({ parse: [] });
+    expect(announcementMentions('300000000000000001')).toEqual({
       parse: [],
       roles: ['300000000000000001'],
     });
-    expect(announcementMentions(null)).toEqual({ parse: [] });
   });
 
-  it('omits the mention, heading, image and footer when not chosen', () => {
+  it('keeps the role mention above the card for a post from before the ping line', () => {
+    const message = buildAnnouncementMessage(view(), t, { legacyRoleMention: true });
+    expect(message.components[0]?.toJSON()).toEqual({
+      type: 10,
+      content: '<@&300000000000000001>',
+    });
+    expect(message.allowedMentions).toEqual({ parse: [], roles: ['300000000000000001'] });
+    expect(
+      buildAnnouncementMessage(view({ roleId: null }), t, { legacyRoleMention: true }).components,
+    ).toHaveLength(1);
+  });
+
+  it('omits the heading, image and footer when not chosen', () => {
     const message = buildAnnouncementMessage(
       view({ roleId: null, title: '   ', imageUrl: null, showAuthor: false }),
       t,
@@ -105,5 +121,34 @@ describe('buildAnnouncementMessage', () => {
     );
     expect(textLengthOf([long])).toBe(5000);
     expect(fitsMessageLimits([long])).toBe(false);
+  });
+});
+
+describe('buildAnnouncementLine', () => {
+  it('mentions exactly the role and names the title', () => {
+    expect(buildAnnouncementLine(view(), t)).toEqual({
+      content: `<@&300000000000000001> replies:announce.ping_line {"title":"Maintenance"}`,
+      allowedMentions: { parse: [], roles: ['300000000000000001'] },
+    });
+  });
+
+  it('is absent without a role', () => {
+    expect(buildAnnouncementLine(view({ roleId: null }), t)).toBeNull();
+  });
+
+  it('falls back to the first non-empty body line when there is no title', () => {
+    expect(lineSummaryOf({ title: null, body: '\n  \n Tonight   at **20:00**\nmore' })).toBe(
+      'Tonight at **20:00**',
+    );
+    expect(lineSummaryOf({ title: ' \n ', body: 'Body' })).toBe('Body');
+  });
+
+  it('cuts a long first line to the summary limit', () => {
+    const summary = lineSummaryOf({ title: null, body: 'x'.repeat(500) });
+    expect([...summary]).toHaveLength(LINE_SUMMARY_MAX);
+    expect(summary.endsWith('…')).toBe(true);
+    expect(lineSummaryOf({ title: null, body: 'y'.repeat(LINE_SUMMARY_MAX) })).toBe(
+      'y'.repeat(LINE_SUMMARY_MAX),
+    );
   });
 });

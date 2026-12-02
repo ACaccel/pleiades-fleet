@@ -81,6 +81,116 @@ describe('editAnnouncement', () => {
     expect(h.repo.posts.get('post-1')).toMatchObject({ body: 'Corrected', roleId: null });
   });
 
+  describe('with a ping line', () => {
+    const withLine = announcementFixture({
+      status: 'published',
+      roleId: ROLE_ID,
+      title: 'Maintenance',
+      messageId: '400000000000000002',
+      lineMessageId: '400000000000000001',
+      publishedAt: NOW - 1000,
+    });
+
+    it('edits the card and the line when the title changes, without a ping', async () => {
+      const h = serviceHarness();
+      h.repo.seed(withLine);
+      const outcome = await editAnnouncement(
+        h.deps,
+        withLine,
+        { title: 'Fixed', body: 'Corrected' },
+        h.member(AUTHOR_ID) as never,
+      );
+      expect(outcome.status).toBe('edited');
+      expect(h.edit).toHaveBeenCalledTimes(2);
+      const [cardId, card] = h.edit.mock.calls[0] as unknown as [string, Record<string, unknown>];
+      expect(cardId).toBe('400000000000000002');
+      expect(card.allowedMentions).toEqual({ parse: [] });
+      expect(JSON.stringify(card.components)).not.toContain(`<@&${ROLE_ID}>`);
+      expect(h.edit.mock.calls[1]).toEqual([
+        '400000000000000001',
+        {
+          content: `<@&${ROLE_ID}> replies:announce.ping_line`,
+          allowedMentions: { parse: [], roles: [ROLE_ID] },
+        },
+      ]);
+    });
+
+    it('leaves the line alone when only the body changes', async () => {
+      const h = serviceHarness();
+      h.repo.seed(withLine);
+      await editAnnouncement(h.deps, withLine, { body: 'Corrected' }, h.member(AUTHOR_ID) as never);
+      expect(h.edit).toHaveBeenCalledTimes(1);
+      expect((h.edit.mock.calls[0] as unknown[])[0]).toBe('400000000000000002');
+    });
+
+    it('follows the first body line when there is no title', async () => {
+      const h = serviceHarness();
+      const untitled = { ...withLine, title: null, body: 'First line\nSecond line' };
+      h.repo.seed(untitled);
+      await editAnnouncement(
+        h.deps,
+        untitled,
+        { body: 'First line\nChanged second line' },
+        h.member(AUTHOR_ID) as never,
+      );
+      expect(h.edit).toHaveBeenCalledTimes(1);
+      await editAnnouncement(
+        h.deps,
+        h.repo.posts.get('post-1') as never,
+        { body: 'Other first line\nChanged second line' },
+        h.member(AUTHOR_ID) as never,
+      );
+      expect(h.edit).toHaveBeenCalledTimes(3);
+      expect((h.edit.mock.calls[2] as unknown[])[0]).toBe('400000000000000001');
+    });
+
+    it('keeps the edit when the line was deleted by hand', async () => {
+      const h = serviceHarness();
+      h.repo.seed(withLine);
+      h.edit.mockResolvedValueOnce(undefined);
+      h.edit.mockRejectedValueOnce(Object.assign(new Error('Unknown'), { code: 10008 }));
+      const outcome = await editAnnouncement(
+        h.deps,
+        withLine,
+        { title: 'Fixed' },
+        h.member(AUTHOR_ID) as never,
+      );
+      expect(outcome.status).toBe('edited');
+      expect(h.logger.error).not.toHaveBeenCalled();
+    });
+
+    it('logs and keeps the edit when the line cannot be edited for another reason', async () => {
+      const h = serviceHarness();
+      h.repo.seed(withLine);
+      h.edit.mockResolvedValueOnce(undefined);
+      h.edit.mockRejectedValueOnce(Object.assign(new Error('Missing'), { code: 50013 }));
+      const outcome = await editAnnouncement(
+        h.deps,
+        withLine,
+        { title: 'Fixed' },
+        h.member(AUTHOR_ID) as never,
+      );
+      expect(outcome.status).toBe('edited');
+      expect(h.logger.error).toHaveBeenCalled();
+    });
+  });
+
+  it('keeps the role mention above the card of a post from before the ping line', async () => {
+    const h = serviceHarness();
+    const legacy = announcementFixture({
+      status: 'published',
+      roleId: ROLE_ID,
+      messageId: '400000000000000001',
+      publishedAt: NOW - 1000,
+    });
+    h.repo.seed(legacy);
+    await editAnnouncement(h.deps, legacy, { title: 'Fixed' }, h.member(AUTHOR_ID) as never);
+    expect(h.edit).toHaveBeenCalledTimes(1);
+    const [, payload] = h.edit.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(JSON.stringify(payload.components)).toContain(`<@&${ROLE_ID}>`);
+    expect(payload.allowedMentions).toEqual({ parse: [], roles: [ROLE_ID] });
+  });
+
   it('reports a conflict when the post changed since the form opened', async () => {
     const h = serviceHarness();
     h.repo.seed(announcementFixture({ revision: 3 }));
@@ -147,6 +257,37 @@ describe('deletePublishedAnnouncement', () => {
     expect(await deletePublishedAnnouncement(h.deps, published)).toBe(true);
     expect(h.deleteMessage).toHaveBeenCalledWith('400000000000000001');
     expect(h.repo.posts.get('post-1')?.status).toBe('deleted');
+  });
+
+  it('deletes the ping line with the card', async () => {
+    const h = serviceHarness();
+    const withLine = {
+      ...published,
+      roleId: ROLE_ID,
+      messageId: '400000000000000002',
+      lineMessageId: '400000000000000001',
+    };
+    h.repo.seed(withLine);
+    expect(await deletePublishedAnnouncement(h.deps, withLine)).toBe(true);
+    expect(h.deleteMessage.mock.calls).toEqual([['400000000000000002'], ['400000000000000001']]);
+    expect(h.repo.posts.get('post-1')?.status).toBe('deleted');
+  });
+
+  it('ignores a ping line someone already removed', async () => {
+    const h = serviceHarness();
+    const withLine = { ...published, roleId: ROLE_ID, lineMessageId: '400000000000000009' };
+    h.repo.seed(withLine);
+    h.deleteMessage.mockResolvedValueOnce(undefined);
+    h.deleteMessage.mockRejectedValueOnce(Object.assign(new Error('Unknown'), { code: 10008 }));
+    expect(await deletePublishedAnnouncement(h.deps, withLine)).toBe(true);
+    expect(h.repo.posts.get('post-1')?.status).toBe('deleted');
+  });
+
+  it('deletes only the card of a post that has no line', async () => {
+    const h = serviceHarness();
+    h.repo.seed({ ...published, roleId: ROLE_ID });
+    expect(await deletePublishedAnnouncement(h.deps, { ...published, roleId: ROLE_ID })).toBe(true);
+    expect(h.deleteMessage).toHaveBeenCalledTimes(1);
   });
 
   it('treats a message someone already removed as deleted', async () => {

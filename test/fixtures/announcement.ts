@@ -98,7 +98,7 @@ export class FakeAnnouncementRepo implements AnnouncementRepo {
     _botId: string,
     id: string,
     processId: string,
-    published: { messageId: string; publishedBy: string; at: number },
+    published: { messageId: string; lineMessageId?: string; publishedBy: string; at: number },
   ) {
     const post = this.change(
       id,
@@ -106,6 +106,9 @@ export class FakeAnnouncementRepo implements AnnouncementRepo {
       {
         status: 'published',
         messageId: published.messageId,
+        ...(published.lineMessageId === undefined
+          ? {}
+          : { lineMessageId: published.lineMessageId }),
         publishedBy: published.publishedBy,
         publishedAt: published.at,
         claimedBy: undefined,
@@ -250,12 +253,16 @@ export const buildAnnouncementGuild = (options: GuildHarnessOptions = {}) => {
   ];
   const me = { id: 'bot-user', isBot: true };
   const edit = vi.fn(async () => undefined);
-  const postedMessage = {
-    id: '400000000000000001',
-    attachments: new Map([['a1', { id: 'a1' }]]),
-    edit,
-  };
-  const send = vi.fn(async () => postedMessage);
+  let sent = 0;
+  /** Every send gets the next ID: `400000000000000001`, then `…02`, so a ping line and its card differ. */
+  const send = vi.fn(async () => {
+    sent += 1;
+    return {
+      id: `40000000000000000${sent}`,
+      attachments: new Map([['a1', { id: 'a1' }]]),
+      edit,
+    };
+  });
   const deleteMessage = vi.fn(async () => undefined);
   const channel = {
     id: CHANNEL_ID,
@@ -292,5 +299,5 @@ export const buildAnnouncementGuild = (options: GuildHarnessOptions = {}) => {
       }),
     },
   };
-  return { guild, channel, send, edit, deleteMessage, postedMessage, member, role };
+  return { guild, channel, send, edit, deleteMessage, member, role };
 };

@@ -60,7 +60,8 @@ fields read as open activities with no creator.
 
 `Announcement` stores each [`/announce`](../announcements.md) post's content,
 destination, status and revision in the guild's database, keyed by a random ID and
-scoped by bot ID. Status changes and edits are conditional updates; an image's
+scoped by bot ID. A published post records its card's message ID and, when it has a role, the
+ping line's (`line_message_id`, absent on older posts). Status changes and edits are conditional updates; an image's
 bytes stay in `image.data` only until the post is published or cancelled, and reads
 other than the publishing claim leave them out. A TTL index on `purge_at` removes
 records 30 to 90 days after they end.

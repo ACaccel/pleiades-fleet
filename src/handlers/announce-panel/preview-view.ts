@@ -11,7 +11,7 @@ import {
 import { formatPublishTime } from '../../application/announcement/publish-time';
 import {
   buildAnnouncementContainer,
-  roleMentionDisplay,
+  buildAnnouncementLine,
   type TopLevelComponent,
 } from '../../application/announcement/render';
 import type { BoundTranslate } from '../../core/i18n';
@@ -110,7 +110,10 @@ export const renderPreview = (
         .setStyle(ButtonStyle.Danger),
     ),
   );
-  return panelPayload([...roleMentionDisplay(draft.roleId), card]);
+  // The ping line goes out as its own message before the card; showing it here
+  // lets staff see exactly what members get. This ephemeral preview pings nobody.
+  const line = buildAnnouncementLine(draft, t);
+  return panelPayload([...(line ? [textBlock(line.content)] : []), card]);
 };
 
 /** The preview after the author discards the draft. */

@@ -105,7 +105,6 @@ describe('/announce create', () => {
     expect(preview.allowedMentions).toEqual({ parse: [] });
     const text = json(preview.components);
     expect(text).toContain('## Maintenance\\nRestarting at 20:00.');
-    expect(text).toContain(`<@&${ROLE_ID}>`);
     expect(text).toContain('replies:announce.preview.now');
     expect(buttonIds(preview).map((id) => parseAnnounceId(id)?.action)).toEqual([
       'd_go',
@@ -114,6 +113,31 @@ describe('/announce create', () => {
       'd_cancel',
     ]);
     expect(text).toContain(`"style":${ButtonStyle.Success}`);
+  });
+
+  it('shows the ping line above the card, as a preview that pings nobody', async () => {
+    const h = handlerHarness();
+    await submit(h, await openForm(h), { role: [ROLE_ID] });
+    const preview = h.last().editReplies[0] as {
+      components: Array<{ toJSON: () => { type: number; content?: string } }>;
+      allowedMentions: unknown;
+    };
+    const [line, card] = preview.components.map((component) => component.toJSON());
+    expect(line).toEqual({
+      type: 10,
+      content: `<@&${ROLE_ID}> replies:announce.ping_line:{"title":"Maintenance"}`,
+    });
+    expect(card?.type).toBe(17);
+    expect(preview.allowedMentions).toEqual({ parse: [] });
+  });
+
+  it('shows no line above the card when no role is chosen', async () => {
+    const h = handlerHarness();
+    await submit(h, await openForm(h));
+    const preview = h.last().editReplies[0] as {
+      components: Array<{ toJSON: () => { type: number } }>;
+    };
+    expect(preview.components.map((component) => component.toJSON().type)).toEqual([17]);
   });
 
   it('refuses a replayed form', async () => {
@@ -142,9 +166,11 @@ describe('/announce create', () => {
     await submit(h, await openForm(h), { role: [ROLE_ID] });
     const go = buttonIds(h.last().editReplies[0]).find((id) => id.includes('d_go')) ?? '';
     await handleAnnounceInteraction(h.button(go), h.bot);
-    expect(h.send).toHaveBeenCalledTimes(1);
-    const sent = (h.send.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
-    expect(sent.allowedMentions).toEqual({ parse: [], roles: [ROLE_ID] });
+    expect(h.send).toHaveBeenCalledTimes(2);
+    const line = (h.send.mock.calls[0] as unknown[])[0] as Record<string, unknown>;
+    expect(line.allowedMentions).toEqual({ parse: [], roles: [ROLE_ID] });
+    const sent = (h.send.mock.calls[1] as unknown[])[0] as Record<string, unknown>;
+    expect(sent.allowedMentions).toEqual({ parse: [] });
     const card = json(h.last().editReplies.at(-1));
     expect(card).toContain('replies:announce.notice.published');
     expect(card).toContain('discord.com/channels/');
