@@ -21,6 +21,8 @@ import type { ArchiveGuildState, ArchiveWorkerContextFor } from './worker-contex
 /** Bounded retries for a job's terminal write: 1, 2, 4 and 8 seconds apart. */
 const TERMINAL_WRITE_ATTEMPTS = 5;
 const TERMINAL_WRITE_BACKOFF_MS = 1000;
+/** Bounded reads of a saved result before its panel update waits for the next poll. */
+const RESULT_READ_ATTEMPTS = 3;
 const RELEASED_FIELDS = ['activeSlot', 'claimToken', 'leaseUntil'] as const;
 
 /** What a full backup needs from the worker's other collaborators. */
@@ -103,16 +105,19 @@ export class JobRunner {
         throw new TypeError('Full backup has no fixed cutoff');
       if (!state.ready) {
         // Capture-only mode: history writes would fail on the missing indexes.
-        this.ctx.options.logger.warn(
-          { guildId, jobId: job.jobId },
-          'Archive full backup needs maintenance',
-        );
-        terminal = {
-          cutoff,
-          status: 'partial',
-          issues: ['structural-maintenance-required'],
-          reason: 'other',
-        };
+        // At shutdown the job stays running so the next boot tries it again.
+        if (!this.shuttingDown(state)) {
+          this.ctx.options.logger.warn(
+            { guildId, jobId: job.jobId },
+            'Archive full backup needs maintenance',
+          );
+          terminal = {
+            cutoff,
+            status: 'partial',
+            issues: ['structural-maintenance-required'],
+            reason: 'other',
+          };
+        }
       } else {
         if (job.origin === undefined) {
           const origin: ArchiveRunOrigin = {
@@ -211,9 +216,35 @@ export class JobRunner {
     await state.repos.jobs.pruneJobRecords(ARCHIVE_JOB_RECORDS_KEPT).catch((error: unknown) => {
       this.ctx.options.logger.warn({ guildId, err: error }, 'Archive job records not pruned');
     });
-    const saved = await state.repos.jobs.getJob(jobId);
+    const saved = await this.readSavedResult(state, guildId, jobId);
     if (saved !== undefined)
       await this.deps.notifications.publishBackupResult(guildId, state, saved);
+  }
+
+  /**
+   * Reads a just-saved result with bounded retries. When every read fails, the
+   * result stays undelivered and the next poll's result retry publishes it.
+   */
+  private async readSavedResult(
+    state: ArchiveGuildState,
+    guildId: string,
+    jobId: string,
+  ): Promise<ArchiveFullBackupJob | undefined> {
+    const base = this.ctx.options.terminalRetryBaseMs ?? TERMINAL_WRITE_BACKOFF_MS;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await state.repos.jobs.getJob(jobId);
+      } catch (error) {
+        if (attempt >= RESULT_READ_ATTEMPTS || this.shuttingDown(state)) {
+          this.ctx.options.logger.warn(
+            { guildId, jobId, attempts: attempt, err: error },
+            'Archive job result not read; panel update deferred',
+          );
+          return undefined;
+        }
+        await this.pause(state, base * 2 ** (attempt - 1));
+      }
+    }
   }
 
   /** Shutdown, unlike a stop request, is not the job's outcome. */

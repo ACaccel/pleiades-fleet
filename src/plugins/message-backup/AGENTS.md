@@ -63,7 +63,7 @@ domain contracts: `src/core/archive/`; control and panels: `src/application/arch
   a safe boundary.
 - A completed backup settles Gateway continuity against its first-start origin and
   completes with known gaps. Its terminal state is written before the work slot is
-  released.
+  released. Shutdown never writes a terminal state; the next boot resumes the job.
 - Periodic scheduling, live capture and full backups stay separate: disabling the
   schedule never stops capture or a backup, and schedule updates are idempotent.
 - Transient source failures retry from the checkpoint behind waiting sources, never

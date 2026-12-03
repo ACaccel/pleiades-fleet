@@ -342,6 +342,21 @@ describe('JobRunner shutdown', () => {
     );
   });
 
+  it('keeps a backup waiting for maintenance running when shutdown arrives', async () => {
+    const { runner, ctx, jobs, deps, logger } = setup({ ready: false });
+    jobs.claimJob.mockImplementation(async () => {
+      ctx.stopped = true;
+      return jobOf();
+    });
+    await runner.poll('guild-1');
+    expect(deps.scanner.scan).not.toHaveBeenCalled();
+    expect(jobs.updateJob).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalledWith(
+      expect.anything(),
+      'Archive full backup needs maintenance',
+    );
+  });
+
   it('has no progress to save when shutdown arrives before the backup could start', async () => {
     const { runner, ctx, jobs, deps } = setup({ job: jobOf({ runId: undefined }) });
     jobs.claimJob.mockImplementation(async () => {
@@ -352,6 +367,45 @@ describe('JobRunner shutdown', () => {
     expect(deps.scanner.scan).not.toHaveBeenCalled();
     expect(jobs.saveJobProgress).not.toHaveBeenCalled();
     expect(jobs.updateJob).not.toHaveBeenCalled();
+  });
+});
+
+describe('JobRunner result publication', () => {
+  it('retries reading the saved result before publishing it', async () => {
+    const { runner, jobs, deps } = setup();
+    const failure = new Error('db blip');
+    jobs.getJob.mockRejectedValueOnce(failure).mockRejectedValueOnce(failure);
+    await runner.poll('guild-1');
+    expect(jobs.getJob).toHaveBeenCalledTimes(3);
+    expect(deps.notifications.publishBackupResult).toHaveBeenCalledExactlyOnceWith(
+      'guild-1',
+      expect.anything(),
+      expect.objectContaining({ jobId: 'job-1', status: 'complete' }),
+    );
+  });
+
+  it('defers the panel update to the next poll after the read attempts run out', async () => {
+    const { runner, jobs, deps, logger } = setup();
+    const failure = new Error('db down');
+    jobs.getJob.mockRejectedValue(failure);
+    await expect(runner.poll('guild-1')).resolves.toBeUndefined();
+    expect(jobs.getJob).toHaveBeenCalledTimes(3);
+    expect(deps.notifications.publishBackupResult).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      { guildId: 'guild-1', jobId: 'job-1', attempts: 3, err: failure },
+      'Archive job result not read; panel update deferred',
+    );
+  });
+
+  it('stops reading the result when the worker shuts down', async () => {
+    const { runner, ctx, jobs, deps } = setup();
+    jobs.getJob.mockImplementation(async () => {
+      ctx.stopped = true;
+      throw new Error('db down');
+    });
+    await runner.poll('guild-1');
+    expect(jobs.getJob).toHaveBeenCalledOnce();
+    expect(deps.notifications.publishBackupResult).not.toHaveBeenCalled();
   });
 });
 
