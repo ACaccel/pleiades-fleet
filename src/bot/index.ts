@@ -69,12 +69,14 @@ import type { DbInspectService } from '../application/db-inspect/service';
 import type { GalleryReaderService } from '../application/gallery-reader/service';
 import type { GuildSettingsService } from '../application/guild-settings/service';
 
+import { BotHealth } from './bot-health';
 import { ClientEventBridge, type ClientEventBridgeSuppression } from './client-event-bridge';
 import { installClientSafetyListeners } from './client-safety-listeners';
 import { GuildDbConnector } from './guild-db-connector';
 import { BaseBotGuildOnboardingPort } from './guild-onboarding';
 import { GuildRegistrar } from './guild-registrar';
 import { resolveLocalesDir } from './locales-dir';
+import { notifyDisabledPlugins } from './plugin-disabled-notice';
 import {
   createChannelLoggingMiddleware,
   createDispatchMiddleware,
@@ -501,6 +503,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   private shuttingDown = false;
   private serviceReadiness: ServiceReadiness | undefined;
   private readyLifecycleSucceeded = false;
+  /** Liveness for `/healthz`; composition roots hand `health.monitor` to API plugins. */
+  public readonly health: BotHealth;
   private readonly retryServiceReadiness = (): void => {
     // discord.js marks the whole client ready after emitting shardReady.
     queueMicrotask(() => this.publishServiceReadiness());
@@ -521,6 +525,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     this.token = env.TOKEN;
     this.mongoURI = env.MONGO_URI;
     this.client = client;
+    this.health = new BotHealth(client);
     this.clientId = env.CLIENT_ID;
     this.config = config;
     this.adminIds = config.admin ?? [];
@@ -725,6 +730,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
       this.client.on(Events.ShardReady, this.retryServiceReadiness);
       this.client.on(Events.ShardResume, this.retryServiceReadiness);
     }
+    await this.health.start(this.env.HEALTH_PORT, rootLogger);
     const host = await this.buildHost(rootLogger);
     const releaseReadyLatch = this.armReadyLatch(callback);
     let startupSucceeded = false;
@@ -795,6 +801,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     } catch (err: unknown) {
       logError(this.logger, null, err);
     }
+    await this.health.stop();
     const log = this.container.tryResolve<Logger>(TOKENS.Logger);
     if (this.pluginHost !== undefined) {
       try {
@@ -1049,6 +1056,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
       }
       if (this.shuttingDown) return;
       this.readyLifecycleSucceeded = pluginsReady;
+      this.health.monitor.markReady();
       this.startGuildSettingsRecovery();
       this.publishServiceReadiness();
       this.guildDbConnector.startRecovery(
@@ -1060,6 +1068,12 @@ export abstract class BaseBot<TConfig extends Config = Config> {
           this.publishServiceReadiness();
         },
         this.env.MONGO_RECOVERY_INTERVAL_MS,
+      );
+      await notifyDisabledPlugins(
+        this.pluginHost?.getDisabledPlugins() ?? [],
+        this.#guildInfo.values(),
+        this.translator,
+        this.logger,
       );
     } catch (err) {
       logError(this.logger, null, err);

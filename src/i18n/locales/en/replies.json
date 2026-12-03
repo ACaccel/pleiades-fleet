@@ -9,6 +9,8 @@
     "reboot_commands_one": "{{count}} command loaded",
     "reboot_commands_other": "{{count}} commands loaded",
     "recovery_read_failed": "Reading the stored schedule failed after {{attempts}} attempts",
+    "plugins_disabled": "{{botName}} started without some plugins",
+    "plugin_disabled": "`{{plugin}}` is disabled: its {{phase}} hook failed. See the error log.",
     "command_log": {
       "user": "User",
       "channel": "Channel",

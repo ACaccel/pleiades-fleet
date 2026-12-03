@@ -130,6 +130,7 @@ export class Nijika extends BaseBot<NijikaConfig> {
         alertKey: earthquake.alertKey,
         cwaApiKey: earthquake.cwaApiKey,
         alertConfig: this.config.earthquake_alert,
+        health: this.health.monitor,
       }),
     );
     if ((this.config.commands ?? []).includes('db')) {

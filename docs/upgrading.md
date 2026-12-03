@@ -81,6 +81,10 @@ taken before the upgrade.
 - **Outbound HTTP** uses Node's built-in `fetch` instead of axios: each request has one
   deadline that also covers the response body, `HTTP_PROXY`/`HTTPS_PROXY` are no longer
   honoured, and requests without their own User-Agent send `node`.
+- **Health endpoint.** Bots answer `GET /healthz` on their API port, and msg-archive
+  on `HEALTH_PORT` once it is granted one; point LCM's checks at it (see the
+  [runbook](ops/runbook.md#crash-loops-and-alerts)). A plugin disabled at startup now
+  posts a notice in each debug channel.
 - **Dependencies.** Dependabot replaces Renovate; enable Dependabot alerts and
   security updates in the repository settings. Bot `.env` files are read by Node's
   built-in parser; variables already set in the process still win.

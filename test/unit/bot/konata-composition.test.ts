@@ -5,6 +5,7 @@
  */
 /* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
+import { HealthMonitor } from '../../../src/core/http';
 
 import { buildInertClient } from '../../fixtures/discord/client-builder';
 import type * as NotificationRelayPluginModule from '../../../src/plugins/notification-relay/plugin';
@@ -68,6 +69,7 @@ describe('Konata composition', () => {
       port: undefined,
       apiKey: undefined,
       routes: undefined,
+      health: expect.any(HealthMonitor),
     });
   });
 
@@ -81,6 +83,7 @@ describe('Konata composition', () => {
       port: 8787,
       apiKey: KEY,
       routes: ROUTES,
+      health: expect.any(HealthMonitor),
     });
   });
 

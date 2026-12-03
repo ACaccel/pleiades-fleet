@@ -323,6 +323,32 @@ describe('loadEnv', () => {
     });
   });
 
+  describe('health port', () => {
+    it('accepts a port of its own', () => {
+      const env = loadEnv({ exitOnFailure: false, source: { ...validBase, HEALTH_PORT: '4102' } });
+      expect(env.HEALTH_PORT).toBe(4102);
+    });
+
+    it('rejects a port an API already serves /healthz on', () => {
+      let error: unknown;
+      try {
+        loadEnv({
+          exitOnFailure: false,
+          source: {
+            ...validBase,
+            HEALTH_PORT: '8787',
+            NOTIFY_API_PORT: '8787',
+            NOTIFY_API_KEY: 'k'.repeat(32),
+          },
+        });
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).toBeInstanceOf(EnvLoadError);
+      expect((error as EnvLoadError).issues.map((i) => i.path.join('.'))).toEqual(['HEALTH_PORT']);
+    });
+  });
+
   describe('earthquake alert API', () => {
     const longKey = 'e'.repeat(32);
 

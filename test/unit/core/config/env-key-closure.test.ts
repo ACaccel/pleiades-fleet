@@ -45,6 +45,7 @@ const FULL_SOURCE: NodeJS.ProcessEnv = {
   EARTHQUAKE_ALERT_KEY: 'x'.repeat(32),
   NOTIFY_API_PORT: '8787',
   NOTIFY_API_KEY: 'x'.repeat(32),
+  HEALTH_PORT: '4102',
 };
 
 describe('Env key closure', () => {

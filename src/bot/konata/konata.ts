@@ -50,6 +50,7 @@ export class Konata extends BaseBot<KonataConfig> {
         port: notifyApi.port,
         apiKey: notifyApi.apiKey,
         routes: config.notificationRoutes,
+        health: this.health.monitor,
       }),
     );
     this.registerPresence();

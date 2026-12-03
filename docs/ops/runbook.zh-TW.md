@@ -26,6 +26,17 @@ SMOKE_TIMEOUT_MS=60000 npm run smoke -- --bot tomori
 - 資料遺失或損毀：用 `lcm get backups pleiades` 列出 LCM 的備份組，並以
   `lcm resource action pleiades restore --backup-id <id>` 還原其中一組。
 
+## 當機迴圈與警示
+
+- log 是 `LOG_DIR` 底下的檔案（見[部署](deploy.zh-TW.md#執行個體設定)）；journal 只有啟動與致命錯誤。
+- bot 以非零狀態結束時，systemd 會在 5 秒後重啟，且沒有啟動次數上限，因此當機迴圈永遠不會進入
+  `failed`。可用 `systemctl show -p NRestarts pleiades@<bot>` 與 journal 觀察。
+- 卡住的 bot 仍在執行，只有 [`/healthz`](deploy.zh-TW.md#健康檢查與警示) 會察覺。請把 LCM 的檢查指向它
+  （用 `http` 檢查取代 `tcp`；msg-archive 需要分配一個 port 並設為 `HEALTH_PORT`），並設定 `threshold: 2`。
+- 健康狀態變成 `down` 時 LCM 不會發出警示；請新增一個 policy，在 `pleiades` 的 `health.changed`
+  （狀態 `down`、`degraded`）時發出通知；等 LCM 的 unit 範本支援後再加上重啟上限。
+- 停用的外掛不會讓 bot 變成不健康，但會在每個 debug 頻道發出通知；請依錯誤 log 修正原因後重新啟動。
+
 ## 通知轉發
 
 1. 用 `openssl rand -hex 32` 產生金鑰。

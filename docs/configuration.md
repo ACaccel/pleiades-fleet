@@ -49,6 +49,7 @@ validate `config.json`: an invalid value or unknown key stops startup. Every
 | `PLEIADES_DATA_DIR`                                                                   | Writable root for attachment caches and avatars, default `./data`                                        |
 | `PLEIADES_BOT`                                                                        | Bot that `bin/start.cjs` starts when no argument names it                                                |
 | `PLEIADES_READY_FILE`                                                                 | Startup marker a supervisor may request; not a health check                                              |
+| `HEALTH_PORT`                                                                         | Loopback port serving only `GET /healthz`; must differ from the API ports, which serve it too            |
 | `PLEIADES_FONT_DIR`                                                                   | Font directory; the launcher sets it                                                                     |
 | `PLEIADES_NODE_PREFIX`, `CONDA_EXE`                                                   | Node runtime for the launcher, Conda for `scripts/setup-mongo.sh`; see [local setup](ops/local-setup.md) |
 

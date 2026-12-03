@@ -2,9 +2,9 @@ English | [繁體中文](deploy.zh-TW.md)
 
 # Deployment
 
-LCM, the self-hosted control plane, builds the bots into one read-only release and
-runs one `<service>@<instance>` systemd unit per bot from it. LCM deploys a `main`
-commit after its CI run passes. The repository holds no other deployment tooling.
+LCM, the self-hosted control plane, builds one read-only release and runs one
+`<service>@<instance>` systemd unit per bot from it, deploying a `main` commit after
+its CI run passes. The repository holds no other deployment tooling.
 
 ## Build
 
@@ -32,13 +32,10 @@ job runs the same build; `npm run build:check` compiles to a temporary directory
 
 ## Launcher
 
-`node bin/start.cjs [--check] [<bot>]` starts the compiled
-`dist/bot/<bot>/index.js` with source maps enabled. The bot is the argument or `PLEIADES_BOT`; a
-name without a `dist/bot/<bot>/index.js` exits with code 2. The release build takes the bot list
-from the `src/bot/<bot>/index.ts` directories and the launcher from their compiled copies
-([`bin/bots.cjs`](../../bin/bots.cjs)). It defaults `NODE_ENV` to `production` and
-`PLEIADES_FONT_DIR` to `<release>/fonts`. `--check` loads the code, fonts and
-config, prints `ok <bot>` and exits without connecting to Discord.
+`node bin/start.cjs [--check] [<bot>]` starts `dist/bot/<bot>/index.js` with source
+maps. The bot is the argument or `PLEIADES_BOT`; a name not in [`bin/bots.cjs`](../../bin/bots.cjs)
+exits with code 2. It defaults `NODE_ENV` to `production` and `PLEIADES_FONT_DIR` to
+`<release>/fonts`. `--check` loads code, fonts and config, prints `ok <bot>` and exits.
 
 ## Instance settings
 
@@ -51,18 +48,29 @@ All instances share the release; each has its own environment file and `config.j
 | `PLEIADES_CONFIG_FILE`                      | Absolute path of that bot's `config.json`                           |
 | `PLEIADES_DATA_DIR`, `LOG_DIR`              | Absolute paths in the writable state directory; both must be set    |
 | `NOTIFY_API_PORT`, `EARTHQUAKE_ALERT_PORT`  | The port LCM grants the instance; the bots ignore `PORT` and `HOST` |
+| `HEALTH_PORT`                               | msg-archive's granted port, for [`/healthz`](#health-and-alerts)    |
 
 | Bot                | Per-bot keys                                                | Port (127.0.0.1)        |
 | ------------------ | ----------------------------------------------------------- | ----------------------- |
 | `konata`           | `TOKEN`, `CLIENT_ID`, `XAI_API_KEY`, `NOTIFY_API_KEY`       | `NOTIFY_API_PORT`       |
 | `nijika`, `tomori` | `TOKEN`, `CLIENT_ID`, `EARTHQUAKE_ALERT_KEY`, `CWA_API_KEY` | `EARTHQUAKE_ALERT_PORT` |
 | `nijika` only      | `MONGO_INSPECT_URI` (once `/db` is enabled)                 |                         |
-| `msg-archive`      | `TOKEN`, `CLIENT_ID`                                        | none                    |
+| `msg-archive`      | `TOKEN`, `CLIENT_ID`                                        | `HEALTH_PORT`           |
 
 `MONGO_URI` and the optional logging and wait settings can live in one shared
 environment file. Each database-backed bot waits for MongoDB before logging in and
-exits 1 on timeout, so `Restart=on-failure` covers a database that stays down. A
-blank `LOG_DIR` sends logs to the journal; fatal startup errors always reach stderr.
+exits 1 on timeout, so `Restart=on-failure` covers a database that stays down.
+
+With `LOG_DIR` set, logs go only to `<LOG_DIR>/<bot>/[<guild>/]<date>.log` (JSON
+Lines); the journal keeps startup and fatal errors. A blank `LOG_DIR` logs to the journal.
+
+## Health and alerts
+
+`GET http://127.0.0.1:<port>/healthz` answers 200 once a bot has started, while its
+gateway is connected (reconnects under two minutes pass) and its event loop keeps up,
+else 503. The relay and alert APIs serve it on their ports, msg-archive on
+`HEALTH_PORT`; proxied requests never reach it. Checks and alerts that use it are in
+the [runbook](runbook.md#crash-loops-and-alerts).
 
 ## LCM document
 
@@ -84,8 +92,7 @@ spec:
     startArgs: [konata] # one per instance; PLEIADES_BOT is equivalent
 ```
 
-The host grants the build an input `fonts` holding the two font files
-(`lcm host allow ... --input fonts=<directory>`).
+The host grants the build a `fonts` input (`lcm host allow ... --input fonts=<dir>`).
 
 ## Operation
 
@@ -95,8 +102,8 @@ The host grants the build an input `fonts` holding the two font files
 - **New commands.** A command reaches Discord only after it is in the instance's
   `config.json`, the instance restarts, and `npm run register -- -t <bot>` runs from a
   checkout with the same `commands` and `CLIENT_ID`.
-- **Restart and logs.** `systemctl restart <service>@<instance>` and
-  `journalctl -u <service>@<instance>`. Configuration changes need a restart.
+- **Restart and logs.** `systemctl restart <service>@<instance>` after configuration
+  changes. Read logs under `LOG_DIR`; the journal shows startup and fatal errors.
 - **Database.** LCM takes the MongoDB backups; see the [runbook](runbook.md).
 - **msg-archive.** A full backup interrupted by a deployment resumes on its own.
   Its storage budget also counts state directories outside the release only when

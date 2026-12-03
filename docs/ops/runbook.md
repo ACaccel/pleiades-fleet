@@ -29,6 +29,22 @@ and exits 1. It does not exercise commands, plugins or HTTP routes.
 - Lost or corrupted data: list LCM's backup sets with `lcm get backups pleiades`
   and restore one with `lcm resource action pleiades restore --backup-id <id>`.
 
+## Crash loops and alerts
+
+- Logs are files under `LOG_DIR` (see [deployment](deploy.md#instance-settings));
+  the journal holds only startup and fatal errors.
+- systemd restarts a bot 5 s after it exits non-zero, without a start limit, so a
+  crash loop never reaches `failed`. Watch it with
+  `systemctl show -p NRestarts pleiades@<bot>` and the journal.
+- A hung bot keeps running: only [`/healthz`](deploy.md#health-and-alerts) notices.
+  Point LCM's checks at it (an `http` check instead of `tcp`; msg-archive needs a
+  granted port in `HEALTH_PORT`) with `threshold: 2`.
+- LCM sends no alert when health turns `down`; add a policy that notifies on
+  `health.changed` (statuses `down`, `degraded`) for `pleiades`, and restart limits
+  once LCM's unit template supports them.
+- A disabled plugin leaves the bot healthy but posts a notice in each debug channel;
+  fix the cause from the error log and restart.
+
 ## Notification relay
 
 1. Generate a key with `openssl rand -hex 32`.

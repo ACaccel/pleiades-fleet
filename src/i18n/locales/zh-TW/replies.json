@@ -9,6 +9,8 @@
     "reboot_commands_one": "已載入 {{count}} 個指令",
     "reboot_commands_other": "已載入 {{count}} 個指令",
     "recovery_read_failed": "讀取已儲存的排程失敗（已重試 {{attempts}} 次）",
+    "plugins_disabled": "{{botName}} 啟動時停用了部分外掛",
+    "plugin_disabled": "`{{plugin}}` 已停用：{{phase}} 階段發生錯誤，請查看錯誤記錄。",
     "command_log": {
       "user": "使用者",
       "channel": "頻道",

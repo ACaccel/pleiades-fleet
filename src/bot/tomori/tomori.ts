@@ -116,7 +116,7 @@ export class Tomori extends BaseBot<TomoriConfig> {
     this.use(createSocialFeedPlugin(this.config.social_feed, { platforms }));
     this.use(
       createEarthquakePlugin(
-        { ...earthquake, alertConfig: this.config.earthquake_alert },
+        { ...earthquake, alertConfig: this.config.earthquake_alert, health: this.health.monitor },
         { settings: this.guildSettings },
       ),
     );

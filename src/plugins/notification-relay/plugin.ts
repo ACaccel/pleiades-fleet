@@ -14,12 +14,17 @@
  * arrive before the Discord client is ready are answered with 503.
  * `onShutdown` closes the server within the shutdown budget.
  */
-import type { Server } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { TOKENS } from '../../bot/tokens';
 import { NOTIFY_API_KEY_MIN_LENGTH } from '../../core/config';
-import { closeServerBounded, createBearerCheck } from '../../core/http';
+import {
+  closeServerBounded,
+  createBearerCheck,
+  withHealthRoute,
+  type HealthProbe,
+} from '../../core/http';
 import { asGuildId } from '../../core/ids';
 import { logError, logSystem } from '../../core/logger';
 import type { Plugin } from '../../core/plugin';
@@ -45,6 +50,8 @@ interface NotificationRelayPluginConfig {
   readonly apiKey?: string | undefined;
   /** The bot's raw `notificationRoutes` block. */
   readonly routes?: unknown;
+  /** Answers `GET /healthz` on the relay port; omitted, the port serves only the API. */
+  readonly health?: HealthProbe | undefined;
 }
 
 /** Optional collaborators for tests. */
@@ -103,9 +110,8 @@ export const createNotificationRelayPlugin = (
       });
 
       await new Promise<void>((resolve, reject) => {
-        const listening = app.listen(port, LISTEN_HOST, (error?: Error) => {
-          // Express also reports a bind failure here; the 'error' listener rejects.
-          if (error !== undefined) return;
+        const listener = config.health === undefined ? app : withHealthRoute(config.health, app);
+        const listening = createServer(listener).listen(port, LISTEN_HOST, () => {
           // Report the bound port: it differs from the configured one when that is 0.
           const bound = (listening.address() as AddressInfo).port;
           logSystem(
