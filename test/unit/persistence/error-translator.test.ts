@@ -4,8 +4,10 @@ import {
   databaseErrorFrom,
   dbResult,
   isTransient,
-  __classifyMongoErrorForTests as classify,
 } from '../../../src/persistence/error-translator';
+
+/** The sub-code the public translator assigns to a raw driver error. */
+const classify = (raw: unknown): string => databaseErrorFrom(raw, { operation: 'test' }).code;
 
 describe('classifyMongoError', () => {
   it('maps the well-known duplicate-key code 11000', () => {

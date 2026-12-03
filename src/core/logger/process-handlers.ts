@@ -13,8 +13,8 @@
  * or a throwing `gracefulShutdown`, raises it to 1.
  *
  * `uncaughtException`: a transient outbound-socket failure (see the
- * deliberately narrow {@link isTransientNetworkError}) is logged, counted
- * ({@link getTransientNetworkErrorCount}) and tolerated, because the owning
+ * deliberately narrow {@link isTransientNetworkError}) is logged with a running
+ * count and tolerated, because the owning
  * client reconnects on its own. Anything else leaves the process in an
  * indeterminate state, so it is fatal: best-effort graceful shutdown with a
  * 5-second hard timeout, then exit 1.
@@ -24,8 +24,7 @@
  * with `LOG_DIR` set the file sink is the only logger output and `process.exit`
  * discards its queued writes.
  *
- * `unhandledRejection` is logged and counted ({@link getUnhandledRejectionCount})
- * but never exits: many libraries reject fire-and-forget promises benignly
+ * `unhandledRejection` is logged with a running count but never exits: many libraries reject fire-and-forget promises benignly
  * during teardown.
  */
 import { isTransientNetworkError, toError } from '../errors';
@@ -204,22 +203,3 @@ export const installProcessHandlers = (input: InstallProcessHandlersInput): void
     });
   }
 };
-
-/** Test-only — reset module state between cases. */
-export const __resetProcessHandlersForTests = (): void => {
-  installed = false;
-  unhandledRejectionCount = 0;
-  transientNetworkErrorCount = 0;
-  shuttingDown = false;
-  pendingExitCode = 0;
-  exited = false;
-};
-
-export const getUnhandledRejectionCount = (): number => unhandledRejectionCount;
-
-/**
- * Count of `uncaughtException`s that were downgraded as transient
- * network blips (logged + tolerated rather than fatal). Surfaced for a
- * /health endpoint so operators can see connectivity churn.
- */
-export const getTransientNetworkErrorCount = (): number => transientNetworkErrorCount;

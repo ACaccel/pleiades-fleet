@@ -14,15 +14,26 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  __resetProcessHandlersForTests,
-  createFileSink,
-  createLogger,
-  getTransientNetworkErrorCount,
-  getUnhandledRejectionCount,
-  installProcessHandlers,
-} from '../../../../src/core/logger';
+import type * as LoggerApi from '../../../../src/core/logger';
 import { silentLogger } from '../../../fixtures/runtime';
+
+type LoggerModule = typeof LoggerApi;
+
+/**
+ * The installer keeps install-once state for the process, so each case
+ * loads a fresh copy of the logger module (installer and file sinks
+ * together, as production wires them).
+ */
+let fresh: LoggerModule;
+beforeEach(async () => {
+  vi.resetModules();
+  fresh = await import('../../../../src/core/logger');
+});
+
+const installProcessHandlers: LoggerModule['installProcessHandlers'] = (input) =>
+  fresh.installProcessHandlers(input);
+const createLogger: LoggerModule['createLogger'] = (input) => fresh.createLogger(input);
+const createFileSink: LoggerModule['createFileSink'] = (options) => fresh.createFileSink(options);
 
 const noopShutdown = async (): Promise<void> => undefined;
 
@@ -60,7 +71,6 @@ describe('installProcessHandlers', () => {
         }
       }
     }
-    __resetProcessHandlersForTests();
   });
 
   it('only attaches handlers once across repeated install calls (idempotent)', () => {
@@ -186,20 +196,22 @@ describe('installProcessHandlers', () => {
     stderr.mockRestore();
   });
 
-  it('emitting unhandledRejection bumps the counter without exiting', async () => {
-    const logger = silentLogger();
-    const before = getUnhandledRejectionCount();
+  it('logs each unhandledRejection with a running count, without exiting', async () => {
+    const logger = { ...silentLogger(), error: vi.fn() };
     installProcessHandlers({ logger, gracefulShutdown: noopShutdown });
     process.emit('unhandledRejection', new Error('test'), Promise.resolve());
+    process.emit('unhandledRejection', new Error('again'), Promise.resolve());
     // Allow microtasks to flush.
     await new Promise<void>((r) => setImmediate(r));
-    expect(getUnhandledRejectionCount()).toBe(before + 1);
+    expect(logger.error.mock.calls.map(([fields]) => fields)).toEqual([
+      expect.objectContaining({ unhandledRejectionCount: 1 }),
+      expect.objectContaining({ unhandledRejectionCount: 2 }),
+    ]);
   });
 
   it('downgrades a transient-network uncaughtException: counts it, never shuts down', async () => {
-    const logger = silentLogger();
+    const logger = { ...silentLogger(), error: vi.fn() };
     let shutdownCalls = 0;
-    const before = getTransientNetworkErrorCount();
     installProcessHandlers({
       logger,
       gracefulShutdown: async () => {
@@ -212,7 +224,10 @@ describe('installProcessHandlers', () => {
     const err = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
     process.emit('uncaughtException', err);
     await new Promise<void>((r) => setImmediate(r));
-    expect(getTransientNetworkErrorCount()).toBe(before + 1);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ transientNetworkErrorCount: 1 }),
+      expect.stringContaining('transient network error'),
+    );
     expect(shutdownCalls).toBe(0);
   });
 

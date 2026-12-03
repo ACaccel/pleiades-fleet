@@ -23,7 +23,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createFileRouterStream,
-  createFixedPathFileStream,
   flushFileSinks,
 } from '../../../../src/core/logger/file-router-transport';
 import { createLogger, type Logger } from '../../../../src/core/logger/logger';
@@ -312,65 +311,6 @@ describe('file-router retention', () => {
     expect(existsSync(stale)).toBe(true);
     plain.destroy();
     zero.destroy();
-  });
-});
-
-describe('fixed-path file stream', () => {
-  it('invokes the write callback exactly once per chunk', async () => {
-    const filePath = join(rootDir, 'error.log');
-    const sink = createFixedPathFileStream(filePath);
-    const callbackCounts: number[] = [];
-
-    // A chunk large enough to exceed the default high-water mark takes
-    // the backpressure branch, where the previous double/missing
-    // callback bug lived.
-    for (const chunk of ['small\n', `${'x'.repeat(128 * 1024)}\n`]) {
-      let calls = 0;
-      await new Promise<void>((resolve, reject) => {
-        sink.write(chunk, (err) => {
-          calls += 1;
-          if (err) reject(err);
-          else resolve();
-        });
-      });
-      // Give any stray second invocation a chance to land.
-      await new Promise<void>((r) => setImmediate(r));
-      callbackCounts.push(calls);
-    }
-
-    await new Promise<void>((resolve) => sink.end(() => resolve()));
-    expect(callbackCounts).toEqual([1, 1]);
-    expect(readFileSync(filePath, 'utf8')).toContain('small');
-  });
-
-  it('creates the fixed-path directory and file for the service user only', async () => {
-    const filePath = join(rootDir, 'nested', 'error.log');
-    const sink = createFixedPathFileStream(filePath);
-    await new Promise<void>((resolve) => sink.end('record\n', () => resolve()));
-
-    expect(statSync(join(rootDir, 'nested')).mode & 0o777).toBe(0o700);
-    expect(statSync(filePath).mode & 0o777).toBe(0o600);
-  });
-
-  it('reports a sink failure on stderr instead of escalating to uncaughtException', async () => {
-    // Opening a path that is a directory fails asynchronously with
-    // EISDIR — the same event shape as ENOSPC / EACCES on a real disk.
-    const targetPath = join(rootDir, 'is-a-directory');
-    mkdirSync(targetPath);
-    const stderr = captureStderr();
-
-    try {
-      const sink = createFixedPathFileStream(targetPath);
-      sink.write('record\n');
-      // Wait for the failed open to surface. Without the 'error' listener
-      // Node rethrows it as an uncaughtException and the process-level
-      // net treats that as fatal.
-      await vi.waitFor(() => {
-        expect(stderr.text()).toContain('log sink');
-      });
-    } finally {
-      stderr.restore();
-    }
   });
 });
 

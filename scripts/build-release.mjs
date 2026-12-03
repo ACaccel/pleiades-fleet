@@ -33,8 +33,7 @@ const FILES = ['package.json', 'package-lock.json', 'tsconfig.json'];
 const DIRECTORIES = ['bin', 'src', 'assets'];
 const FONT_FILES = ['NotoSansCJKtc-VF.ttf', 'NotoColorEmoji.ttf'];
 /** Operator-owned files that live beside the sources in a local checkout. */
-const OPERATOR_FILES =
-  /^(?:\.env(?:\..*)?|config\.json|guild_profile\.json|avatar_url_list\.txt|remove_list\.txt)$/;
+const OPERATOR_FILES = /^(?:\.env(?:\..*)?|config\.json|avatar_url_list\.txt|remove_list\.txt)$/;
 
 function log(message) {
   process.stdout.write(`release: ${message}\n`);

@@ -14,6 +14,7 @@ const checks = [
   'config:docs:check',
   'test:coverage',
   'knip',
+  'knip:prod',
   'security',
 ];
 

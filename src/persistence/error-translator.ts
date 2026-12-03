@@ -145,6 +145,3 @@ export const dbResult = async <T>(
  */
 export const isTransient = (error: DatabaseError): boolean =>
   error.code === 'DATABASE_TIMEOUT' || error.code === 'DATABASE_NETWORK';
-
-/** Test-only export so unit tests can pin the classifier without going through `databaseErrorFrom`. */
-export const __classifyMongoErrorForTests = classify;

@@ -33,10 +33,8 @@ export default defineConfig({
       exclude: [
         'src/**/*.d.ts',
         'src/**/*.generated.ts',
-        'src/core/index.ts',
         'src/core/*/index.ts',
         'src/infra/*/index.ts',
-        'src/persistence/index.ts',
         'src/plugins/index.ts',
         'src/plugins/*/index.ts',
         'src/plugins/*/internal/index.ts',

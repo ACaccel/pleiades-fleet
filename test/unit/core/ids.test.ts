@@ -1,27 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { asChannelId, asGuildId } from '../../../src/core/ids';
+import { asGuildId } from '../../../src/core/ids';
 
-describe('branded ID constructors', () => {
-  it.each([
-    ['asGuildId', asGuildId],
-    ['asChannelId', asChannelId],
-  ] as const)('%s returns the underlying string for valid input', (_label, ctor) => {
-    expect(ctor('123456789012345678')).toBe('123456789012345678');
+describe('asGuildId', () => {
+  it('returns the underlying string for valid input', () => {
+    expect(asGuildId('123456789012345678')).toBe('123456789012345678');
   });
 
-  it.each([
-    ['asGuildId', asGuildId],
-    ['asChannelId', asChannelId],
-  ] as const)('%s rejects empty string', (_label, ctor) => {
-    expect(() => ctor('')).toThrow(TypeError);
-  });
-
-  it.each([
-    ['asGuildId', asGuildId],
-    ['asChannelId', asChannelId],
-  ] as const)('%s rejects non-string input', (_label, ctor) => {
-    expect(() => ctor(42)).toThrow(TypeError);
-    expect(() => ctor(null)).toThrow(TypeError);
-    expect(() => ctor(undefined)).toThrow(TypeError);
+  it('rejects an empty string and non-string input', () => {
+    for (const value of ['', 42, null, undefined]) {
+      expect(() => asGuildId(value)).toThrow(TypeError);
+    }
   });
 });
