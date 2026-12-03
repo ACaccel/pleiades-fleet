@@ -39,7 +39,7 @@ export class FakeModerationVoteRepo implements ModerationVoteRepo {
       ...vote,
       messageId: null,
       status: 'open',
-      ...(vote.ballotMode === 'button' ? { ballots: {} } : {}),
+      ballots: {},
     });
     return ok<CreateModerationVoteOutcome>('created');
   }
@@ -57,15 +57,9 @@ export class FakeModerationVoteRepo implements ModerationVoteRepo {
     now: number,
   ) {
     const vote = this.votes.get(id);
-    if (
-      !vote ||
-      vote.botId !== botId ||
-      vote.ballotMode !== 'button' ||
-      vote.status !== 'open' ||
-      vote.endsAt <= now
-    )
+    if (!vote || vote.botId !== botId || vote.status !== 'open' || vote.endsAt <= now)
       return ok<BallotOutcome>({ status: 'closed' });
-    const ballots = { ...(vote.ballots ?? {}) };
+    const ballots = { ...vote.ballots };
     const retracted = ballots[userId] === choice;
     if (retracted) delete ballots[userId];
     else ballots[userId] = choice;

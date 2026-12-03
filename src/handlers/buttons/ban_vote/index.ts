@@ -42,12 +42,7 @@ export default class ban_vote extends ButtonHandler {
         return;
       }
       const vote = unwrap(await repo.find(bot.clientId, voteId));
-      if (
-        !vote ||
-        vote.kind !== 'timeout' ||
-        vote.ballotMode !== 'button' ||
-        vote.channelId !== interaction.channelId
-      ) {
+      if (!vote || vote.kind !== 'timeout' || vote.channelId !== interaction.channelId) {
         await respond('ballot_stale');
         return;
       }

@@ -64,7 +64,12 @@ const buildBridgeFakeClient = (): BridgeFakeClient => {
   };
 };
 
-class MinimalBot extends BaseBot<Config> {}
+/** Claims server settings so `/ban_user` passes the construction check. */
+class MinimalBot extends BaseBot<Config> {
+  protected override supportsGuildSettings(): boolean {
+    return true;
+  }
+}
 
 describe('BaseBot event-bridge attachment', () => {
   it('routes a client InteractionCreate through the interaction router after run()', async () => {

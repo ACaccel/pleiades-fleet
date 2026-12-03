@@ -78,7 +78,6 @@ After changing `commands`, [register the commands again](ops/local-setup.md#regi
 | `event`      | channel | Event mirroring (edits, deletions, member and role changes)   |
 | `giveaway`   | channel | `/giveaway create destination:configured`                     |
 | `earthquake` | channel | Nijika's early warnings and CWA reports                       |
-| `ban_user`   | role    | Pinged by `/ban_user` on bots without server settings         |
 | `earthquake` | role    | Pinged by Nijika's early warnings at the configured intensity |
 
 A missing channel mapping skips that output. On Tomori and Nijika these maps seed

@@ -118,7 +118,6 @@ export const prepareThreadVote = async ({
     guildId: thread.guildId,
     channelId: thread.id,
     kind: 'thread_ban',
-    ballotMode: 'button',
     targetId,
     initiatorId,
     threshold,

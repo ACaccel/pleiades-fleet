@@ -1,5 +1,4 @@
 /* eslint-disable import-x/first */
-import { Collection } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const scheduled: Array<{ when: Date; run: () => void; cancel: ReturnType<typeof vi.fn> }> = [];
@@ -28,11 +27,13 @@ import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 import { MemberPunishments } from '../../../../src/application/moderation-vote/member-punishments';
+import { batchAwareMemberFetch } from '../../../fixtures/discord/member-builder';
+import { v2Text } from '../../../fixtures/v2-card';
 
 const GUILD = 'g1';
 const NOW = 10_000_000;
 
-/** A `/ban_user` vote started before buttons existed, still counted from 👍 reactions. */
+/** A `/ban_user` vote with two yes ballots. */
 const vote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
   id: 'vote-1',
   botId: 'bot-1',
@@ -40,7 +41,6 @@ const vote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
   channelId: 'c1',
   messageId: 'm1',
   kind: 'timeout',
-  ballotMode: 'reaction',
   targetId: 'target',
   initiatorId: 'initiator',
   threshold: { mode: 'fixed', required: 2 },
@@ -49,37 +49,34 @@ const vote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
   endsAt: NOW - 1000,
   status: 'open',
   createdAt: NOW - 60_000,
+  ballots: { v1: 'yes', v2: 'yes' },
   ...overrides,
 });
 
-const harness = (options: { voters?: readonly string[]; enabled?: boolean } = {}) => {
+const harness = (options: { enabled?: boolean } = {}) => {
   const repo = new FakeModerationVoteRepo();
   const timeout = vi.fn(async () => undefined);
-  const target = { id: 'target', moderatable: true, timeout, user: { tag: 'target#1' } };
-  const voters = options.voters ?? ['v1', 'v2'];
-  const reply = vi.fn(async () => undefined);
-  const judgeMessage = {
-    reply,
-    reactions: {
-      resolve: () => ({
-        count: voters.length + 1,
-        users: {
-          fetch: vi.fn(
-            async () => new Collection(voters.map((id) => [id, { id, bot: false }] as const)),
-          ),
-        },
-      }),
-    },
+  const target = {
+    id: 'target',
+    moderatable: true,
+    timeout,
+    user: { id: 'target', bot: false, tag: 'target#1' },
+    roles: { cache: new Map() },
   };
+  const edit = vi.fn(async (_view: unknown) => undefined);
   const send = vi.fn(async () => undefined);
-  const fetchMessage = vi.fn(async () => judgeMessage);
+  const fetchMessage = vi.fn(async () => ({ edit }));
   const channel = { id: 'c1', isSendable: () => true, send, messages: { fetch: fetchMessage } };
   const guild = {
     id: GUILD,
     channels: { cache: new Map() },
     members: {
-      fetch: vi.fn(async ({ user }: { user: string }) =>
-        user === 'target' ? target : { id: user, roles: { cache: new Map() } },
+      fetch: vi.fn(
+        batchAwareMemberFetch(async (user: string) =>
+          user === 'target'
+            ? target
+            : { id: user, user: { id: user, bot: false }, roles: { cache: new Map() } },
+        ),
       ),
     },
   };
@@ -110,8 +107,12 @@ const harness = (options: { voters?: readonly string[]; enabled?: boolean } = {}
     threadModerationEnabled: true,
     now: () => NOW,
   };
-  return { deps, repo, timeout, reply, send, fetchMessage, enabled, logger };
+  return { deps, repo, timeout, edit, send, fetchMessage, enabled, logger };
 };
+
+/** The text of the last card edit. */
+const cardText = (edit: ReturnType<typeof vi.fn>): string =>
+  v2Text(edit.mock.calls.at(-1)?.[0] as never);
 
 afterEach(() => {
   scheduled.length = 0;
@@ -123,7 +124,7 @@ describe('settleModerationVote', () => {
     h.repo.seed(vote());
     await settleModerationVote(h.deps, GUILD, 'vote-1');
     expect(h.timeout).toHaveBeenCalledWith(120_000, 'replies:ban_user.timeout_reason');
-    expect(h.reply).toHaveBeenCalledWith('replies:ban_user.timed_out');
+    expect(cardText(h.edit)).toContain('replies:ban_user.result_passed');
     expect(h.repo.votes.get('vote-1')).toMatchObject({ status: 'passed', closedAt: NOW });
   });
 
@@ -138,10 +139,15 @@ describe('settleModerationVote', () => {
   });
 
   it('records a failed vote below the frozen threshold', async () => {
-    const h = harness({ voters: ['v1'] });
-    h.repo.seed(vote({ threshold: { mode: 'dynamic', required: 2, active: 4, ratioPercent: 30 } }));
+    const h = harness();
+    h.repo.seed(
+      vote({
+        threshold: { mode: 'dynamic', required: 2, active: 4, ratioPercent: 30 },
+        ballots: { v1: 'yes' },
+      }),
+    );
     await settleModerationVote(h.deps, GUILD, 'vote-1');
-    expect(h.reply).toHaveBeenCalledWith('replies:ban_user.vote_failed');
+    expect(cardText(h.edit)).toContain('replies:ban_user.result_failed');
     expect(h.timeout).not.toHaveBeenCalled();
     expect(h.repo.votes.get('vote-1')?.status).toBe('failed');
   });
@@ -150,7 +156,7 @@ describe('settleModerationVote', () => {
     const h = harness({ enabled: false });
     h.repo.seed(vote());
     await settleModerationVote(h.deps, GUILD, 'vote-1');
-    expect(h.reply).toHaveBeenCalledWith('replies:ban_user.vote_cancelled');
+    expect(cardText(h.edit)).toContain('replies:ban_user.reason_disabled');
     expect(h.repo.votes.get('vote-1')?.status).toBe('cancelled');
   });
 
@@ -158,7 +164,7 @@ describe('settleModerationVote', () => {
     const h = harness();
     h.repo.seed(vote({ voterRoleIds: ['old-role'] }));
     await settleModerationVote(h.deps, GUILD, 'vote-1');
-    expect(h.reply).toHaveBeenCalledWith('replies:ban_user.vote_cancelled');
+    expect(cardText(h.edit)).toContain('replies:ban_user.reason_disabled');
     expect(h.timeout).not.toHaveBeenCalled();
   });
 
@@ -166,7 +172,7 @@ describe('settleModerationVote', () => {
     const h = harness();
     h.repo.seed(vote({ endsAt: NOW - TIMEOUT_VOTE_GRACE_MS - 1 }));
     await settleModerationVote(h.deps, GUILD, 'vote-1');
-    expect(h.reply).toHaveBeenCalledWith('replies:ban_user.vote_expired');
+    expect(cardText(h.edit)).toContain('replies:ban_user.reason_expired');
     expect(h.timeout).not.toHaveBeenCalled();
     expect(h.repo.votes.get('vote-1')?.status).toBe('cancelled');
   });
@@ -176,27 +182,6 @@ describe('settleModerationVote', () => {
     h.repo.seed(vote({ endsAt: NOW - TIMEOUT_VOTE_GRACE_MS }));
     await settleModerationVote(h.deps, GUILD, 'vote-1');
     expect(h.timeout).toHaveBeenCalledTimes(1);
-  });
-
-  it('posts in the channel when the vote message is gone', async () => {
-    const h = harness();
-    h.fetchMessage.mockRejectedValue(new Error('Unknown Message'));
-    h.repo.seed(vote());
-    await settleModerationVote(h.deps, GUILD, 'vote-1');
-    expect(h.send).toHaveBeenCalledWith({
-      content: 'replies:ban_user.cannot_get_votes',
-      allowedMentions: { parse: [] },
-    });
-    expect(h.repo.votes.get('vote-1')?.status).toBe('cancelled');
-  });
-
-  it('closes the vote as cancelled when judgement throws', async () => {
-    const h = harness();
-    h.timeout.mockRejectedValue(new Error('Missing Permissions'));
-    h.reply.mockRejectedValueOnce(new Error('send failed'));
-    h.repo.seed(vote());
-    await expect(settleModerationVote(h.deps, GUILD, 'vote-1')).rejects.toThrow('send failed');
-    expect(h.repo.votes.get('vote-1')?.status).toBe('cancelled');
   });
 
   it('throws while the guild database is unavailable, leaving the vote open', async () => {
@@ -310,52 +295,5 @@ describe('timeout vote edge paths', () => {
     await settleModerationVote(deps, GUILD, 'vote-1');
     expect(missing.repo.votes.get('vote-1')?.status).toBe('cancelled');
     expect(missing.send).not.toHaveBeenCalled();
-  });
-
-  it('announces an expired vote in the channel when its message was never bound', async () => {
-    const h = harness();
-    h.repo.seed(vote({ messageId: null, endsAt: NOW - TIMEOUT_VOTE_GRACE_MS - 1 }));
-    await settleModerationVote(h.deps, GUILD, 'vote-1');
-    expect(h.send).toHaveBeenCalledWith({
-      content: 'replies:ban_user.vote_expired',
-      allowedMentions: { parse: [] },
-    });
-  });
-
-  it('does not time out a target who left or is no longer moderatable', async () => {
-    const left = harness();
-    left.repo.seed(vote());
-    const guild = left.deps.client.guilds.cache.get(GUILD) as unknown as {
-      members: { fetch: ReturnType<typeof vi.fn> };
-    };
-    guild.members.fetch.mockImplementation(async ({ user }: { user: string }) => {
-      if (user === 'target') throw Object.assign(new Error('Unknown Member'), { code: 10007 });
-      return { id: user, roles: { cache: new Map() } };
-    });
-    await settleModerationVote(left.deps, GUILD, 'vote-1');
-    expect(left.reply).toHaveBeenCalledWith('replies:ban_user.target_ineligible');
-    expect(left.repo.votes.get('vote-1')?.status).toBe('cancelled');
-
-    const failing = harness();
-    failing.repo.seed(vote());
-    const other = failing.deps.client.guilds.cache.get(GUILD) as unknown as {
-      members: { fetch: ReturnType<typeof vi.fn> };
-    };
-    other.members.fetch.mockImplementation(async ({ user }: { user: string }) => {
-      if (user === 'target') throw new Error('Service Unavailable');
-      return { id: user, roles: { cache: new Map() } };
-    });
-    await expect(settleModerationVote(failing.deps, GUILD, 'vote-1')).rejects.toThrow(
-      'Service Unavailable',
-    );
-  });
-
-  it('cancels a pass when moderation is switched off during counting', async () => {
-    const h = harness();
-    h.enabled.mockReturnValueOnce(true).mockReturnValue(false);
-    h.repo.seed(vote());
-    await settleModerationVote(h.deps, GUILD, 'vote-1');
-    expect(h.reply).toHaveBeenCalledWith('replies:ban_user.vote_cancelled');
-    expect(h.timeout).not.toHaveBeenCalled();
   });
 });

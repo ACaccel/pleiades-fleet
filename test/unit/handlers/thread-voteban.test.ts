@@ -163,7 +163,6 @@ const openVote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
   channelId: THREAD,
   messageId: 'card',
   kind: 'thread_ban',
-  ballotMode: 'button',
   targetId: TARGET,
   initiatorId: INITIATOR,
   threshold: { mode: 'fixed', required: 2 },

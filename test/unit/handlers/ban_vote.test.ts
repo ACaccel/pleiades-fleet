@@ -32,7 +32,6 @@ const openVote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
   channelId: CHANNEL,
   messageId: 'card',
   kind: 'timeout',
-  ballotMode: 'button',
   targetId: TARGET,
   initiatorId: INITIATOR,
   threshold: { mode: 'fixed', required: 2 },
@@ -168,15 +167,11 @@ describe('/ban_user ballot buttons', () => {
     expect(h.votes.votes.get(VOTE_ID)?.ballots).toEqual({ [VOTER]: 'yes' });
   });
 
-  it('refuses ballots after the deadline, on unknown votes and on reaction votes', async () => {
+  it('refuses ballots after the deadline and on unknown votes', async () => {
     const h = harness();
     h.votes.seed(openVote({ endsAt: Date.now() - 1 }));
     expect((await h.press('yes', VOTER)).replies.at(-1)?.content).toBe(
       'replies:ban_user.ballot_closed',
-    );
-    h.votes.seed(openVote({ ballotMode: 'reaction', ballots: undefined }));
-    expect((await h.press('yes', VOTER)).replies.at(-1)?.content).toBe(
-      'replies:ban_user.ballot_stale',
     );
     h.votes.seed(openVote({ kind: 'thread_ban' }));
     expect((await h.press('yes', VOTER)).replies.at(-1)?.content).toBe(

@@ -16,11 +16,6 @@ type ModerationVoteKind = ModerationVoteDoc['kind'];
 type ModerationVoteStatus = ModerationVoteDoc['status'];
 export type ClosedModerationVoteStatus = Exclude<ModerationVoteStatus, 'open' | 'judging'>;
 export type BallotChoice = 'yes' | 'no';
-/**
- * How members vote: Yes/No buttons with stored ballots, or 👍 reactions on
- * the vote message (`/ban_user` votes started before buttons existed).
- */
-type BallotMode = 'reaction' | 'button';
 /** How a passed `timeout` vote punished its target. */
 type VotePunishMode = NonNullable<ModerationVoteDoc['punish_mode']>;
 export type CreateModerationVoteOutcome = 'created' | 'target_busy' | 'initiator_busy';
@@ -57,9 +52,8 @@ export interface ModerationVote {
   readonly status: ModerationVoteStatus;
   readonly createdAt: number;
   readonly closedAt?: number;
-  readonly ballotMode: BallotMode;
-  /** Button votes only: each voter's current choice, keyed by user ID. */
-  readonly ballots?: Readonly<Record<string, BallotChoice>>;
+  /** Each voter's current choice, keyed by user ID. */
+  readonly ballots: Readonly<Record<string, BallotChoice>>;
   /** Passed `timeout` votes: the punishment applied and when it ends. */
   readonly punishment?: { readonly mode: VotePunishMode; readonly until: number };
 }
@@ -68,10 +62,6 @@ export type NewModerationVote = Omit<
   ModerationVote,
   'messageId' | 'status' | 'closedAt' | 'ballots' | 'punishment'
 >;
-
-/** The stored mode, or the one a vote stored before `ballot_mode` existed used. */
-const ballotModeOf = (doc: Pick<ModerationVoteDoc, 'kind' | 'ballot_mode'>): BallotMode =>
-  doc.ballot_mode ?? (doc.kind === 'thread_ban' ? 'button' : 'reaction');
 
 /** Closed votes and abandoned records are purged this long after they end. */
 export const MODERATION_VOTE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -117,7 +107,6 @@ export interface ModerationVoteRepo {
   /**
    * Record a voter's choice on an open button vote before its deadline.
    * Repeating the current choice retracts it; another choice replaces it.
-   * A reaction vote is reported as closed.
    */
   castBallot(
     botId: string,
@@ -150,7 +139,6 @@ export interface ModerationVoteRepo {
 const SNOWFLAKE = /^\d{17,20}$/;
 
 const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => {
-  const ballotMode = ballotModeOf(doc);
   return {
     id: doc._id,
     botId: doc.bot_id,
@@ -178,8 +166,7 @@ const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => {
     status: doc.status,
     createdAt: doc.created_at,
     ...(doc.closed_at === undefined ? {} : { closedAt: doc.closed_at }),
-    ballotMode,
-    ...(ballotMode === 'button' ? { ballots: { ...(doc.ballots ?? {}) } } : {}),
+    ballots: { ...(doc.ballots ?? {}) },
     ...(doc.punish_mode === undefined || doc.punished_until === undefined
       ? {}
       : { punishment: { mode: doc.punish_mode, until: doc.punished_until } }),
@@ -245,8 +232,9 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
       status: 'open',
       created_at: vote.createdAt,
       purge_at: new Date(vote.endsAt + MODERATION_VOTE_RETENTION_MS),
-      ballot_mode: vote.ballotMode,
-      ...(vote.ballotMode === 'button' ? { ballots: {} } : {}),
+      // Earlier releases count a `timeout` vote without this field from reactions.
+      ballot_mode: 'button',
+      ballots: {},
       ...(locked ? { open_lock: true } : {}),
     });
   }
@@ -352,14 +340,9 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
     // The user ID becomes a document path; anything but a snowflake is a programming error.
     if (!SNOWFLAKE.test(userId)) throw new TypeError('Ballot voter must be a user ID');
     return dbResult('MongoModerationVoteRepo.castBallot', async () => {
-      // Thread votes stored before `ballot_mode` existed always used buttons.
       const open = {
         _id: id,
         bot_id: botId,
-        $or: [
-          { ballot_mode: 'button' as const },
-          { kind: 'thread_ban' as const, ballot_mode: { $exists: false } },
-        ],
         status: 'open' as const,
         ends_at: { $gt: now },
       };

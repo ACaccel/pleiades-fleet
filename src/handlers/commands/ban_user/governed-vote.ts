@@ -101,7 +101,6 @@ export const startGovernedVote = async (
     guildId,
     channelId: channel.id,
     kind: 'timeout' as const,
-    ballotMode: 'button' as const,
     targetId: member.id,
     initiatorId: initiator.id,
     threshold,

@@ -11,7 +11,6 @@ import { countValidBallots, fetchCurrentMember, rawTally } from './ballots';
 import { settleVoteCard } from './card-refresh';
 import type { ModerationVoteDeps } from './deps';
 import { isProtectedTarget, isPunishable, punishMember } from './punish';
-import { settleReactionVote } from './reaction-vote';
 import {
   buildTimeoutVoteCard,
   timeoutVotePasses,
@@ -90,8 +89,7 @@ const publishTimeoutResult = async (
 
 /**
  * Judge a persisted `/ban_user` vote, or cancel it when it is too stale to
- * enforce. Button votes show the result on their card; votes started
- * before buttons existed are still counted from their 👍 reactions.
+ * enforce, and show the result on its card.
  */
 export const settleTimeoutVote = async (
   deps: ModerationVoteDeps,
@@ -112,24 +110,14 @@ export const settleTimeoutVote = async (
       deps.settings?.isEnabled(vote.guildId, 'moderation_vote', channel.id, ancestors) === true
     );
   };
-  if (vote.ballotMode === 'button') {
-    let result: TimeoutVoteResult;
-    try {
-      result = await judgeButtonVote(deps, guild, vote, now, voteEnabled);
-    } catch (error: unknown) {
-      // Voters still learn the vote ended; the card must not stay open.
-      logError(deps.logger, guild.id, error);
-      result = { ...rawTally(vote), status: 'cancelled', reason: 'judgement_failed' };
-    }
-    await publishTimeoutResult(deps, channel, vote, result);
-    return result.status;
+  let result: TimeoutVoteResult;
+  try {
+    result = await judgeButtonVote(deps, guild, vote, now, voteEnabled);
+  } catch (error: unknown) {
+    // Voters still learn the vote ended; the card must not stay open.
+    logError(deps.logger, guild.id, error);
+    result = { ...rawTally(vote), status: 'cancelled', reason: 'judgement_failed' };
   }
-  return settleReactionVote(
-    deps,
-    guild,
-    channel,
-    vote,
-    now - vote.endsAt > TIMEOUT_VOTE_GRACE_MS,
-    voteEnabled,
-  );
+  await publishTimeoutResult(deps, channel, vote, result);
+  return result.status;
 };

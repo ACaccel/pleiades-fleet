@@ -66,14 +66,13 @@
 
 ### 符號頻道與身分組
 
-| 名稱         | 類型   | 使用者                                         |
-| ------------ | ------ | ---------------------------------------------- |
-| `debug`      | 頻道   | 指令記錄、啟動通知、封存面板與通知             |
-| `event`      | 頻道   | 事件鏡像（編輯、刪除、成員與身分組異動）       |
-| `giveaway`   | 頻道   | `/giveaway create destination:configured`      |
-| `earthquake` | 頻道   | Nijika 的預警與 CWA 報告                       |
-| `ban_user`   | 身分組 | 在沒有伺服器設定的 bot 上，由 `/ban_user` 提及 |
-| `earthquake` | 身分組 | Nijika 在達到設定震度時，於預警中提及          |
+| 名稱         | 類型   | 使用者                                    |
+| ------------ | ------ | ----------------------------------------- |
+| `debug`      | 頻道   | 指令記錄、啟動通知、封存面板與通知        |
+| `event`      | 頻道   | 事件鏡像（編輯、刪除、成員與身分組異動）  |
+| `giveaway`   | 頻道   | `/giveaway create destination:configured` |
+| `earthquake` | 頻道   | Nijika 的預警與 CWA 報告                  |
+| `earthquake` | 身分組 | Nijika 在達到設定震度時，於預警中提及     |
 
 缺少頻道對應時，該項輸出會被略過。在 Tomori 與 Nijika 上，這些對應只會為 `/settings` 提供一次初始值；之後請在面板中編輯目的地。
 
