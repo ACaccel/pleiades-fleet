@@ -13,7 +13,9 @@ Bot-scoped listeners, subscriptions and scheduled jobs. Interactions belong in
    [`src/plugins/index.ts`](index.ts).
 3. Register it with `this.use(createXxxPlugin(config))` in each composition root that
    wants it, add user-facing text to both locale catalogs, and follow
-   `docs/playbooks/config-field.md` for its config block.
+   `docs/playbooks/config-field.md` for its config block. Behaviour members trigger by
+   chatting gets a `/help` entry: the root's `helpFeatures` and
+   [`help-features.ts`](../handlers/commands/help/help-features.ts).
 4. Test pure logic, lifecycle wiring, failures and cleanup under `test/unit/plugins/`.
 
 ## Lifecycle

@@ -19,7 +19,7 @@
 | `gopher`      | `npm run gopher`      | `TOKEN`, `CLIENT_ID`              | 自架的 LLM 自動回覆，以及每日頭像與暱稱同步；不使用資料庫                         |
 | `msg-archive` | `npm run msg-archive` | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | 唯一寫入[訊息封存](docs/guides/message-archive.zh-TW.md)的 bot；只提供 `/archive` |
 
-每個 bot 只會提供其 `config.json` 中列出的指令。`/help` 會顯示成員可執行的指令，並隱藏僅限管理員的項目。指令名稱維持英文；Discord 會依各成員的用戶端語言，以英文或繁體中文顯示指令說明，回覆則依伺服器語言。
+每個 bot 只會提供其 `config.json` 中列出的指令。`/help` 會顯示此伺服器已開啟的自動功能（連結預覽、本子閱讀器、自動回覆等）與成員可執行的指令，並隱藏僅限管理員的項目。指令名稱維持英文；Discord 會依各成員的用戶端語言，以英文或繁體中文顯示指令說明，回覆則依伺服器語言。
 
 ## 功能
 

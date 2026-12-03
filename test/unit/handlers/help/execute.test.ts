@@ -63,9 +63,9 @@ const fixture = ({ requested, isAdmin = false, failFirstEdit = false }: Fixture 
     },
   });
   const { bot } = buildFakeBot({
+    helpFeatures: [],
     commandHandlers,
     translator,
-    helpMessage: 'Personality introduction',
     isAdmin: admin,
   });
   return { handler, bot, interaction, commandHandlers, admin, sink, attempted };
@@ -88,11 +88,10 @@ describe('/help execute', () => {
     expect(sink.editReplies).toHaveLength(1);
     const reply = sink.editReplies[0];
     const text = texts(shown(reply)).join('\n');
-    expect(text).toContain('## Test Bot · Command Help');
+    expect(text).toContain('## Test Bot · Guide');
     expect(ofType(shown(reply), ComponentType.Thumbnail)[0]?.media?.url).toBe(
       'https://example.com/avatar.png',
     );
-    expect(text).toContain('Personality introduction');
     expect(text).toContain('`/thread`');
     const menu = menuOf(reply);
     expect(menu).toMatchObject({ custom_id: 'help_category' });

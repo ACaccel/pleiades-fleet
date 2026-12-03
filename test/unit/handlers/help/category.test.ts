@@ -32,6 +32,7 @@ const fixture = (values: string[] = ['moderation'], isAdmin = false) => {
     sink,
   });
   const { bot } = buildFakeBot({
+    helpFeatures: [],
     commandHandlers: new Map<string, Command>([
       ['thread', new Thread()],
       [
@@ -46,7 +47,6 @@ const fixture = (values: string[] = ['moderation'], isAdmin = false) => {
       ],
     ]),
     translator,
-    helpMessage: 'Personality introduction',
     isAdmin: admin,
   });
   return { handler: new HelpCategory(), bot, interaction, admin, sink };
@@ -99,8 +99,7 @@ describe('/help category menu', () => {
 
     expect(admin).toHaveBeenCalledWith('member-1');
     const text = shownText(sink.updates[0]);
-    expect(text).toContain('## Test Bot · Command Help');
-    expect(text).toContain('Personality introduction');
+    expect(text).toContain('## Test Bot · Guide');
     const menu = ofType(expectV2Edit(sink.updates[0] ?? {}), ComponentType.StringSelect)[0] as
       { options: { value: string }[] } | undefined;
     expect(menu?.options.map((option) => option.value)).toEqual(['overview', 'moderation']);

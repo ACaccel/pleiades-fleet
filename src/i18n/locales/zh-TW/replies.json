@@ -19,16 +19,11 @@
   },
   "nijika": {
     "presence_text": "會拿煙蒂燙你的虹夏大天使",
-    "help_message": "### 目前支援的功能：\n1. auto reply: bot會根據資料庫的message pair回覆訊息\n2. roll dice: 輸入範例-> `2d5`, 在1~5隨機選擇兩個數字\n",
     "persona_name": "虹夏大天使",
     "vote_flavor": "被下北澤大天使的煙蒂燙吧!"
   },
-  "gopher": {
-    "help_message": "### 老鼠人\n會偶爾根據最近的對話自動回覆訊息。"
-  },
   "tomori": {
     "presence_text": "一定是三角初華的陰謀!",
-    "help_message": "嗨,我是 Tomori!以下是你可以使用的指令,依用途分類整理:",
     "persona_name": "初華大人",
     "vote_flavor": "讓他看看豐川家的黑暗!"
   },
@@ -251,8 +246,7 @@
   },
   "help": {
     "failed": "無法取得指令清單 (錯誤代碼:{{traceId}})",
-    "title": "指令說明",
-    "intro_fallback": "以下是目前可用的指令:",
+    "title": "使用說明",
     "footer": "共 {{count}} 個指令",
     "category": {
       "fun": "🎮 娛樂互動",
@@ -265,7 +259,7 @@
       "admin": "🛡️ Bot 管理",
       "other": "📦 其他"
     },
-    "usage_hint": "用下方選單瀏覽分類,或輸入 `/help command:<指令>` 查看單一指令的完整用法。",
+    "usage_hint": "用下方選單查看自動功能或各分類指令，或輸入 `/help command:<指令>` 直接查看單一指令。",
     "select_placeholder": "選擇分類",
     "overview_option": "📋 總覽",
     "context_menu": "右鍵點擊訊息或成員,在「應用程式」中使用",
@@ -285,7 +279,7 @@
       "feed": "訂閱公開社群、論壇與影片，並在私人面板中設定各平台篩選。",
       "fun": "純娛樂:`gay` 測量成員的 gay 指數,或兩人的 CP 指數;`score` 幫任何東西打 0-10 分。結果當天固定。",
       "giveaway": "`create` 開啟表單填寫獎品、名額與時間(1 分鐘到 30 天),成員按「參加抽獎」按鈕參加;`cancel` 只能取消自己的抽獎,管理員可以取消任何抽獎。",
-      "help": "不帶參數顯示總覽,帶 `command` 顯示單一指令的詳細用法。",
+      "help": "不帶參數顯示總覽（自動功能與指令分類），帶 `command` 顯示單一指令的詳細用法。",
       "level": "`detail`:不帶參數時顯示 MEE6 等級排行榜,每頁 10 人,只有使用指令的人可以翻頁。`rank` 會跳到該名次所在的頁面並標示出來。`member` 顯示成員的等級卡片,包含升級進度、每則訊息平均經驗值、預估還要幾則訊息升級,以及與前一名的差距;和 `rank` 同時填寫時以 `member` 為準。排行榜需設為公開,只涵蓋前 1,000 名,資料會快取 5 分鐘。`sync` 依 MEE6 等級同步等級身分組(需管理身分組權限),每 10 分鐘最多一次,且只在有設定等級身分組的 bot 提供。",
       "menu_get_avatar": "顯示成員的頭像;有伺服器專屬頭像時優先顯示。",
       "menu_author_avatar": "顯示訊息作者的頭像;有伺服器專屬頭像時優先顯示。",
@@ -304,9 +298,69 @@
     "details_button": "詳細",
     "back": "← 返回",
     "stale": "這個按鈕已失效,請重新輸入 /help",
-    "more_commands": "…還有 {{count}} 個指令,輸入 `/help command:<指令>` 查看",
     "more_paths": "…還有 {{count}} 個子指令",
-    "more_options": "…還有 {{count}} 個選項"
+    "more_options": "…還有 {{count}} 個選項",
+    "features_option": "✨ 自動功能",
+    "features_title": "✨ 自動功能",
+    "features_hint": "不用輸入指令，在聊天中就會自動運作",
+    "features_empty": "這裡目前沒有開啟任何自動功能。",
+    "feature_off": "⚪ 未開啟",
+    "feature_off_hint": "此伺服器尚未開啟這項功能，管理員可以用 `/settings` 開啟；一般成員看不到這一項。",
+    "feature_scoped": "此伺服器只在部分頻道開放這項功能。",
+    "list_separator": "、",
+    "more_categories": "…還有 {{count}} 個分類，請用下方選單查看",
+    "features": {
+      "social_preview": {
+        "name": "🔗 社群連結預覽",
+        "summary": "貼上貼文連結，自動顯示完整內容",
+        "details": "在聊天中貼上支援平台的貼文連結，bot 會回覆一張預覽卡片，包含作者、內文、圖片與影片。刪除自己的原訊息後，bot 的預覽也會一起移除。"
+      },
+      "gallery_reader": {
+        "name": "📖 本子閱讀器",
+        "summary": "在限制級頻道貼上作品連結，直接翻頁閱讀",
+        "details": "在年齡限制（NSFW）頻道貼上支援來源的作品連結，bot 會貼出作品資訊與第一頁，用 ⏮️ ◀️ ▶️ ⏭️ 翻頁，按中間的頁碼可跳到指定頁。頻道裡任何人都能翻頁；在一般頻道貼連結不會有反應。閱讀器失效時，重新貼上連結即可。"
+      },
+      "auto_reply": {
+        "name": "💬 自動回覆",
+        "summary": "關鍵字回覆、隨機插話與擲骰",
+        "details": "bot 會依此伺服器的設定回應聊天訊息，回覆內容不會 tag 任何人。"
+      },
+      "earthquake": {
+        "name": "🌏 地震通知",
+        "summary": "地震速報與中央氣象署地震報告",
+        "details": "bot 會自動把地震資訊發到指定頻道。"
+      },
+      "llm_chat": {
+        "name": "🤖 AI 對話",
+        "summary": "@提及我開始對話，回覆我的訊息繼續聊",
+        "details": "在伺服器頻道 @提及我就會開始新對話；直接回覆我的訊息可以延續同一段對話，只有發起對話的人能延續，閒置一小時後對話結束。使用前需要 bot 管理員用 `/ai whitelist add` 把你加入白名單，之後可用 `/ai settings` 調整模型與系統提示。"
+      },
+      "llm_auto_reply": {
+        "name": "🐭 自動插話",
+        "summary": "偶爾依最近的對話自己插話",
+        "details": "我會依頻道最近的對話，偶爾自己插一句話；@提及我時會直接回覆，但每個人有冷卻時間。"
+      }
+    },
+    "fact": {
+      "providers": "支援平台：{{providers}}",
+      "sources": "支援來源：{{providers}}",
+      "original_suppress": "原訊息的 Discord 自動預覽會被隱藏",
+      "original_leave": "原訊息與它的 Discord 自動預覽都會保留",
+      "original_delete": "原訊息會被刪除，只留下 bot 的預覽",
+      "max_urls": "每則訊息最多預覽 {{count}} 個連結",
+      "video_off": "此伺服器不上傳影片，影片會以連結呈現",
+      "auto_reply_keywords": "關鍵字回覆：訊息與關鍵字完全相同時回覆，用 `/reply` 新增或管理",
+      "auto_reply_random": "隨機插話：bot 偶爾會挑一則隨機回覆插話",
+      "auto_reply_dice": "擲骰：輸入 `2d6` 這類格式即可擲 2 顆 6 面骰（最多 100 顆）",
+      "earthquake_channel": "通知頻道：{{channel}}",
+      "earthquake_alerts": "地震速報：即時發布地震預警",
+      "earthquake_alerts_role": "地震速報：即時發布地震預警，達到設定震度時會提及 {{role}}",
+      "earthquake_reports": "地震報告：轉發中央氣象署發布的地震報告"
+    },
+    "tips": {
+      "settings": "⚙️ 管理員：用 `/settings` 開關功能、調整這裡的設定",
+      "bug_report": "🐛 遇到問題或有建議：用 `/bug_report` 回報給開發者"
+    }
   },
   "level_detail": {
     "failed": "無法取得等級詳情 (錯誤代碼:{{traceId}})",

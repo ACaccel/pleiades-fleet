@@ -36,6 +36,7 @@ export class Konata extends BaseBot<KonataConfig> {
     notifyApi: NotifyApiSettings = {},
   ) {
     super(client, env, config);
+    this.helpFeatures = ['llm_chat'];
     this.use(
       createLlmChatPlugin({
         clientId: this.clientId,

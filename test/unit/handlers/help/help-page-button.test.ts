@@ -35,9 +35,9 @@ const fixture = (customId: string, isAdmin = false, updateError?: Error) => {
     client: { user: { username: 'Test Bot', displayAvatarURL: () => 'https://example.com/a.png' } },
   });
   const { bot } = buildFakeBot({
+    helpFeatures: [],
     commandHandlers: new Map<string, Command>([['thread', new Thread()]]),
     translator,
-    helpMessage: 'Personality introduction',
     isAdmin: () => isAdmin,
   });
   return { handler: new HelpPage(), bot, interaction, sink };
@@ -61,7 +61,7 @@ describe('help_page button', () => {
 
     await handler.execute(interaction, bot);
 
-    expect(updated(sink)).toContain('Personality introduction');
+    expect(updated(sink)).toContain('· Guide');
     expect(sink.updates[0]).toMatchObject({ content: '', embeds: [] });
   });
 

@@ -5,13 +5,20 @@
 import type { ActionRowBuilder, ContainerBuilder, StringSelectMenuBuilder } from 'discord.js';
 
 import type { Command, CommandCategory } from '../command';
-import { buildCategoryMenu, type HELP_OVERVIEW_VALUE } from './category-menu';
+import {
+  buildCategoryMenu,
+  type HELP_FEATURES_VALUE,
+  type HELP_OVERVIEW_VALUE,
+} from './category-menu';
+import type { HelpFeatureEntry } from './help-features';
 import { commandsByCategory, helpPaths, type HelpPath } from './help-model';
 import type { BoundTranslate } from '../../../core/i18n';
 
 export interface HelpViewer {
   /** Bot admins also see admin-only paths. */
   readonly isAdmin: boolean;
+  /** Automatic features this viewer reads about; none when absent. */
+  readonly features?: readonly HelpFeatureEntry[];
 }
 
 export const visiblePaths = (command: Command, viewer: HelpViewer): HelpPath[] =>
@@ -35,14 +42,18 @@ export const withMenu = (
   container: ContainerBuilder,
   visible: ReadonlyMap<CommandCategory, readonly Command[]>,
   t: BoundTranslate,
-  current: CommandCategory | typeof HELP_OVERVIEW_VALUE,
-): ContainerBuilder =>
-  visible.size === 0
+  current: CommandCategory | typeof HELP_OVERVIEW_VALUE | typeof HELP_FEATURES_VALUE,
+  viewer: HelpViewer,
+): ContainerBuilder => {
+  const withFeatures = (viewer.features?.length ?? 0) > 0;
+  return visible.size === 0 && !withFeatures
     ? container
     : container.addActionRowComponents(
         buildCategoryMenu(
           [...visible.keys()],
           t,
           current,
+          withFeatures,
         ) as ActionRowBuilder<StringSelectMenuBuilder>,
       );
+};

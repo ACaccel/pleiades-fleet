@@ -84,9 +84,9 @@ export abstract class CommunityBot<TConfig extends CommunityBotConfig> extends B
         profileRotation: true,
       }),
     );
-    // Resolved from these keys inside BaseBot.run() once the translator is loaded.
-    this.helpMessageKey = `replies:${options.name}.help_message`;
+    // Resolved from this section inside BaseBot.run() once the translator is loaded.
     this.personaSection = `replies:${options.name}`;
+    this.helpFeatures = ['social_preview', 'gallery_reader', 'auto_reply', 'earthquake'];
 
     this.use(createAutoReplyPlugin(this.config.auto_reply, this.guildSettings));
     // `guild-events` subscribes to `messageUpdate` / `messageDelete` /

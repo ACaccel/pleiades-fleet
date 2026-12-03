@@ -24,6 +24,7 @@ import type { Job } from 'node-schedule';
 import type { ButtonHandler } from '@button';
 import { registerButtons } from '@button';
 import type { Command } from '@cmd';
+import type { HelpFeature } from '../handlers/commands/help/help-features';
 import { getSlashCommandClass, registerCommands } from '@cmd';
 import { assertTimeZone } from '../core/archive/stats';
 import type { ModalHandler } from '@modal';
@@ -323,15 +324,6 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   public buttonHandlers: Map<string, ButtonHandler> = new Map();
   public modalHandlers: Map<string, ModalHandler> = new Map();
   public ssmHandlers: Map<string, SSMHandler<SelectMenuInteraction>> = new Map();
-  private defaultHelpMessage = '';
-  public get helpMessage(): string {
-    return this.guildLocaleContext.active && this.helpMessageKey && this.#translator
-      ? this.#translator.t(this.helpMessageKey)
-      : this.defaultHelpMessage;
-  }
-  public set helpMessage(value: string) {
-    this.defaultHelpMessage = value;
-  }
 
   /**
    * Backing store for the bot's scheduled jobs. Private so the container
@@ -454,13 +446,10 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   // ---- protected hook fields ----
 
   /**
-   * Translator key for the bot's `/help` body. Subclasses set this in
-   * their constructor; {@link run} resolves it once the translator is
-   * loaded and stores the rendered string in {@link helpMessage}.
-   * Holding the key (rather than the rendered text) in subclasses
-   * keeps composition roots CJK-free, which the i18n scanner enforces.
+   * Automatic features this personality runs, which `/help` explains when
+   * the server has them on. Composition roots set it in their constructor.
    */
-  protected helpMessageKey?: string;
+  public helpFeatures: readonly HelpFeature[] = [];
 
   /**
    * Catalog section (for example `replies:nijika`) holding this bot's
@@ -953,9 +942,6 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     );
     this.container.registerSingleton(TOKENS.Translator, () => translator);
     this.#translator = translator;
-    if (this.helpMessageKey !== undefined) {
-      this.helpMessage = translator.t(this.helpMessageKey);
-    }
     const personaSection = this.personaSection ?? 'replies:persona';
     this.personaName = translator.t(`${personaSection}.persona_name`);
     this.voteFlavor = translator.t(`${personaSection}.vote_flavor`);

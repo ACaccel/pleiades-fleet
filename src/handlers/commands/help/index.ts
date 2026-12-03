@@ -10,6 +10,7 @@ import { replyForError } from '../../../infra/discord/reply-for-error';
 import { getOptionalString } from '../../../infra/discord/options';
 import { v2Edit } from '../../../infra/discord/v2';
 import { buildCommandPage } from './help-command-page';
+import { helpViewerOf } from './help-viewer';
 import { helpOverviewPayload } from './overview-payload';
 
 export default class help extends Command {
@@ -41,7 +42,7 @@ export default class help extends Command {
   ): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
-      const viewer = { isAdmin: bot.isAdmin(interaction.user.id) };
+      const viewer = helpViewerOf(bot, interaction);
       const requested = getOptionalString(interaction, 'command');
       if (requested !== undefined) {
         const command = [...bot.commandHandlers.values()].find(
@@ -57,9 +58,7 @@ export default class help extends Command {
         return;
       }
 
-      await interaction.editReply(
-        helpOverviewPayload(bot, interaction.client.user, viewer.isAdmin),
-      );
+      await interaction.editReply(helpOverviewPayload(bot, interaction.client.user, viewer));
     } catch (error) {
       await replyForError(interaction, bot, error, 'replies:help.failed', interaction.guildId);
     }

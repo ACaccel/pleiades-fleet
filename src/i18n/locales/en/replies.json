@@ -19,16 +19,11 @@
   },
   "nijika": {
     "presence_text": "Angel Nijika, who will burn you with a cigarette butt",
-    "help_message": "### Currently supported features:\n1. auto reply: the bot replies based on message pairs in the database\n2. roll dice: example input -> `2d5`, randomly picks two numbers between 1 and 5\n",
     "persona_name": "Angel Nijika",
     "vote_flavor": "Let the Shimokitazawa angel's cigarette butt burn them!"
   },
-  "gopher": {
-    "help_message": "### Gopher\nOccasionally replies automatically based on the recent conversation."
-  },
   "tomori": {
     "presence_text": "It must be Misumi Uika's conspiracy!",
-    "help_message": "Hi, I'm Tomori! Here are the commands you can use, grouped by purpose:",
     "persona_name": "Lady Uika",
     "vote_flavor": "Show them the darkness of the Togawa family!"
   },
@@ -251,8 +246,7 @@
   },
   "help": {
     "failed": "Could not get the command list. (error code: {{traceId}})",
-    "title": "Command Help",
-    "intro_fallback": "Here are the commands you can use:",
+    "title": "Guide",
     "footer": "{{count}} commands",
     "category": {
       "fun": "🎮 Fun",
@@ -265,7 +259,7 @@
       "admin": "🛡️ Bot administration",
       "other": "📦 Other"
     },
-    "usage_hint": "Browse a category with the menu below, or use `/help command:<name>` for one command in full.",
+    "usage_hint": "Use the menu below for automatic features or a command category, or `/help command:<name>` for one command in full.",
     "select_placeholder": "Choose a category",
     "overview_option": "📋 Overview",
     "context_menu": "Right-click a message or member and look under Apps",
@@ -285,7 +279,7 @@
       "feed": "Configure public social, forum and video subscriptions in a private platform-specific editor.",
       "fun": "Just for fun: `gay` reads a member's gay meter, or two members' ship meter; `score` scores anything from 0 to 10. Results hold all day.",
       "giveaway": "`create` opens a form for the prize, winners and duration (1 minute-30 days); members enter with the Enter button. `cancel` cancels your own giveaways; moderators can cancel any.",
-      "help": "Without options it shows the overview; with `command` it shows one command in full.",
+      "help": "Without options it shows the overview (automatic features and command categories); with `command` it shows that command in full.",
       "level": "`detail`: Without options it shows the MEE6 leaderboard, ten members per page; only the member who ran it can turn the pages. `rank` opens the page holding that rank and marks it. `member` shows one member's card with level progress, average XP per message, an estimate of the messages to the next level and the gap to the rank above; it takes priority when `rank` is also given. The leaderboard must be public, covers the top 1,000 members and is cached for five minutes. `sync` syncs MEE6 level roles (requires Manage Roles), at most once every ten minutes, and is offered only where level roles are configured.",
       "menu_get_avatar": "Shows a member's avatar, preferring their server avatar.",
       "menu_author_avatar": "Shows the message author's avatar, preferring their server avatar.",
@@ -304,9 +298,69 @@
     "details_button": "Details",
     "back": "← Back",
     "stale": "This button no longer works; run /help again.",
-    "more_commands": "…and {{count}} more commands; use `/help command:<name>`",
     "more_paths": "…and {{count}} more subcommands",
-    "more_options": "…and {{count}} more options"
+    "more_options": "…and {{count}} more options",
+    "features_option": "✨ Automatic features",
+    "features_title": "✨ Automatic features",
+    "features_hint": "These work as you chat; no command needed",
+    "features_empty": "No automatic features are on here.",
+    "feature_off": "⚪ off",
+    "feature_off_hint": "This server has not turned this on; managers can turn it on with `/settings`. Other members do not see it.",
+    "feature_scoped": "This server offers it in some channels only.",
+    "list_separator": ", ",
+    "more_categories": "…and {{count}} more categories; use the menu below",
+    "features": {
+      "social_preview": {
+        "name": "🔗 Social link previews",
+        "summary": "Post a link to a post and see it in full",
+        "details": "Post a link to a post on a supported platform and the bot replies with a preview card: author, text, images and video. Delete your message and the preview goes with it."
+      },
+      "gallery_reader": {
+        "name": "📖 Gallery reader",
+        "summary": "Post a gallery link in an age-restricted channel and read it here",
+        "details": "Post a gallery link from a supported source in an age-restricted (NSFW) channel and the bot posts its details and first page. Turn pages with ⏮️ ◀️ ▶️ ⏭️, or press the page number to jump. Anyone in the channel can turn pages; links in other channels are ignored. If the reader stops working, post the link again."
+      },
+      "auto_reply": {
+        "name": "💬 Auto replies",
+        "summary": "Keyword replies, random remarks and dice",
+        "details": "The bot answers chat messages as this server has set it up; replies never ping anyone."
+      },
+      "earthquake": {
+        "name": "🌏 Earthquake notices",
+        "summary": "Early warnings and CWA earthquake reports",
+        "details": "The bot posts earthquake information to a set channel."
+      },
+      "llm_chat": {
+        "name": "🤖 AI chat",
+        "summary": "Mention me to start a chat; reply to me to continue",
+        "details": "Mention me in a server channel to start a new chat; reply to my message to continue it. Only the member who started a chat can continue it, and it ends after an hour idle. A bot admin first adds you with `/ai whitelist add`; then `/ai settings` sets your model and system prompt."
+      },
+      "llm_auto_reply": {
+        "name": "🐭 Chiming in",
+        "summary": "Now and then I reply to the recent conversation",
+        "details": "Now and then I chime in on the recent conversation in a channel. Mention me and I reply directly, with a cooldown per member."
+      }
+    },
+    "fact": {
+      "providers": "Platforms: {{providers}}",
+      "sources": "Sources: {{providers}}",
+      "original_suppress": "Discord's own preview of your message is hidden",
+      "original_leave": "Your message and Discord's own preview stay as they are",
+      "original_delete": "Your message is deleted, leaving the bot's preview",
+      "max_urls": "Up to {{count}} links previewed per message",
+      "video_off": "This server does not upload videos; they show as links",
+      "auto_reply_keywords": "Keyword replies: answers a message that exactly matches a keyword; add or manage them with `/reply`",
+      "auto_reply_random": "Random remarks: now and then the bot chimes in with a random reply",
+      "auto_reply_dice": "Dice: type something like `2d6` to roll two six-sided dice (up to 100)",
+      "earthquake_channel": "Channel: {{channel}}",
+      "earthquake_alerts": "Early warnings: posted as they are issued",
+      "earthquake_alerts_role": "Early warnings: posted as they are issued, mentioning {{role}} at the set intensity",
+      "earthquake_reports": "Reports: earthquake reports from the Central Weather Administration"
+    },
+    "tips": {
+      "settings": "⚙️ Managers: use `/settings` to turn features on or off and adjust them here",
+      "bug_report": "🐛 Found a problem or have an idea? Report it with `/bug_report`"
+    }
   },
   "level_detail": {
     "failed": "Could not get the level details. (error code: {{traceId}})",

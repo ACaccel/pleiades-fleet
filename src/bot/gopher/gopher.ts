@@ -16,7 +16,7 @@ type GopherConfig = BotConfig<'gopher'>;
 export class Gopher extends BaseBot<GopherConfig> {
   public constructor(client: Client, env: Env, config: GopherConfig) {
     super(client, env, config);
-    this.helpMessageKey = 'replies:gopher.help_message';
+    this.helpFeatures = ['llm_auto_reply'];
 
     this.use(
       createLlmAutoReplyPlugin(this.config.llm_auto_reply, {

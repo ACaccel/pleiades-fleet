@@ -20,8 +20,9 @@ system, with English and Traditional Chinese replies throughout.
 | `gopher`      | `npm run gopher`      | `TOKEN`, `CLIENT_ID`              | Self-hosted LLM auto-replies and daily avatar/nickname sync; no database                   |
 | `msg-archive` | `npm run msg-archive` | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | The only [message archive](docs/guides/message-archive.md) writer; exposes only `/archive` |
 
-A bot exposes only the commands listed in its `config.json`. `/help` shows what a
-member may run, with admin-only paths hidden. Command names are English; Discord shows
+A bot exposes only the commands listed in its `config.json`. `/help` shows the
+automatic features the server has on (link previews, the gallery reader, auto replies
+and more) and what a member may run, with admin-only paths hidden. Command names are English; Discord shows
 their descriptions in English or Traditional Chinese to match each member's client, and
 replies follow the server's language.
 

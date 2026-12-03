@@ -3,6 +3,7 @@ import type { BaseBot } from '@bot';
 
 import { v2Edit } from '../../../infra/discord/v2';
 import { buildHelpOverview } from './help-overview';
+import type { HelpViewer } from './help-visibility';
 
 /**
  * The overview reply, shared by `/help` and the ways back to it. `v2Edit`
@@ -12,13 +13,12 @@ import { buildHelpOverview } from './help-overview';
 export const helpOverviewPayload = (
   bot: BaseBot,
   botUser: ClientUser | null,
-  isAdmin: boolean,
+  viewer: HelpViewer,
 ): ReturnType<typeof v2Edit> =>
   v2Edit(
     buildHelpOverview(bot.commandHandlers, bot.translator, {
-      isAdmin,
+      ...viewer,
       botName: botUser?.username ?? '',
       botAvatarUrl: botUser?.displayAvatarURL(),
-      intro: bot.helpMessage,
     }),
   );

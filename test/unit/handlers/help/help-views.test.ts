@@ -13,7 +13,7 @@ import { decodeHelpTarget, encodeHelpTarget } from '../../../../src/handlers/com
 import { echoTranslator } from '../../../fixtures/runtime';
 import { expectV2Edit } from '../../../helpers/v2-edit';
 import { ofType, texts, topLevel, type ComponentJson } from '../../../helpers/v2-message';
-import { v2Edit } from '../../../../src/infra/discord/v2';
+import { V2_MAX_TEXT_LENGTH, v2Edit } from '../../../../src/infra/discord/v2';
 
 /** Echoes keys, so assertions read which catalog entry each part used. */
 const echo = echoTranslator();
@@ -52,18 +52,18 @@ const buttonsOf = (components: readonly ComponentJson[]) =>
   );
 
 describe('/help overview', () => {
-  it('lists one line per command by category and offers a category menu', () => {
+  it('lists one line of command names per category and offers a category menu', () => {
     const components = render(
-      buildHelpOverview(handlers, echo, { isAdmin: false, botName: 'Bot', intro: 'Hello' }),
+      buildHelpOverview(handlers, echo, { isAdmin: false, botName: 'Bot' }),
     );
 
     const body = texts(components).join('\n');
     expect(body).toContain('## Bot · replies:help.title');
-    expect(body).toContain('Hello');
-    expect(body).toContain(
-      '**replies:help.category.fun**\n`/give_score` commands:give_score.description',
-    );
+    expect(body).not.toContain('replies:help.tips');
+    expect(body).toContain('**replies:help.category.fun**\u2003`/give_score`');
+    expect(body).not.toContain('commands:give_score.description');
     expect(body).toContain('`commands:menu_get_avatar.name`');
+    expect(body).not.toContain('replies:help.features_title');
     const menu = ofType(components, ComponentType.StringSelect)[0] as unknown as {
       custom_id: string;
       options: { value: string; default?: boolean }[];
@@ -85,18 +85,32 @@ describe('/help overview', () => {
         isAdmin: false,
         botName: 'Bot',
         botAvatarUrl: 'https://example.test/bot.png',
-        intro: '',
       }),
     );
 
     const thumbnail = ofType(components, ComponentType.Thumbnail)[0];
     expect(thumbnail?.media?.url).toBe('https://example.test/bot.png');
-    expect(texts(components).join('\n')).toContain('replies:help.intro_fallback');
+  });
+
+  it('leads with the settings and bug report tips when the bot runs those commands', () => {
+    const withTips = new Map<string, Command>([
+      ...handlers,
+      ['settings', command({ name: 'settings', category: 'utility' })],
+      ['bug_report', command({ name: 'bug_report', category: 'utility' })],
+    ]);
+
+    const head = texts(
+      render(buildHelpOverview(withTips, echo, { isAdmin: false, botName: 'Bot' })),
+    )[0];
+
+    expect(head).toBe(
+      '## Bot · replies:help.title\nreplies:help.tips.settings\nreplies:help.tips.bug_report',
+    );
   });
 
   it('omits the menu and says so when no commands are loaded', () => {
     const components = render(
-      buildHelpOverview(new Map(), echo, { isAdmin: false, botName: 'Bot', intro: '' }),
+      buildHelpOverview(new Map(), echo, { isAdmin: false, botName: 'Bot' }),
     );
 
     expect(ofType(components, ComponentType.StringSelect)).toEqual([]);
@@ -105,17 +119,17 @@ describe('/help overview', () => {
 
   it('degrades to an "N more" line instead of exceeding the text limit', () => {
     const many = new Map<string, Command>(
-      Array.from({ length: 120 }, (_, index): [string, Command] => [
+      Array.from({ length: 800 }, (_, index): [string, Command] => [
         `cmd${index}`,
         command({ name: `cmd${index}`, category: index % 2 === 0 ? 'fun' : 'utility' }),
       ]),
     );
 
-    const components = render(
-      buildHelpOverview(many, verbose, { isAdmin: false, botName: 'Bot', intro: 'i'.repeat(5000) }),
-    );
+    const components = render(buildHelpOverview(many, verbose, { isAdmin: false, botName: 'Bot' }));
 
-    expect(texts(components).join('\n')).toContain('replies:help.more_commands');
+    const body = texts(components).join('\n');
+    expect(body).toContain('replies:help.more_categories');
+    expect(body.length).toBeLessThanOrEqual(V2_MAX_TEXT_LENGTH);
   });
 });
 

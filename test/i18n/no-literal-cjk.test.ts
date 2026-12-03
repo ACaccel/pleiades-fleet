@@ -18,8 +18,8 @@
  *     a string for a Discord reply (the LLM usage footer) must take the
  *     already-translated text from its caller rather than inline it.
  *   - `src/bot/**` (composition roots + bot subclasses) is scanned too:
- *     personalities route their help / presence text through translator
- *     keys (e.g. Nijika's `helpMessageKey`, Konata's
+ *     personalities route their persona / presence text through translator
+ *     keys (e.g. Nijika's `personaSection`, Konata's
  *     `replies:konata.presence_text`). `src/bot/index.ts` BaseBot only
  *     emits ops-log lines that are deliberately English; if a future
  *     change reintroduces CJK there, the scanner catches it.

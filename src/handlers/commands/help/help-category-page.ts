@@ -69,5 +69,7 @@ export const buildCategoryPage = (
     customId: (target) => encodeHelpTarget({ kind: 'category', category, page: target }),
   });
   if (controls) container.addActionRowComponents(controls);
-  return [withMenu(container, visible, t, commands.length === 0 ? HELP_OVERVIEW_VALUE : category)];
+  return [
+    withMenu(container, visible, t, commands.length === 0 ? HELP_OVERVIEW_VALUE : category, viewer),
+  ];
 };

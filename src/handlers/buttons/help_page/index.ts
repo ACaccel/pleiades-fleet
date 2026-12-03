@@ -12,13 +12,14 @@ import { v2Edit } from '../../../infra/discord/v2';
 import { buildCategoryPage } from '../../commands/help/help-category-page';
 import { buildCommandPage } from '../../commands/help/help-command-page';
 import { decodeHelpTarget } from '../../commands/help/help-id';
+import { helpViewerOf } from '../../commands/help/help-viewer';
 import { helpOverviewPayload } from '../../commands/help/overview-payload';
 
 export default class help_page extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
     try {
       const target = decodeHelpTarget(interaction.customId);
-      const viewer = { isAdmin: bot.isAdmin(interaction.user.id) };
+      const viewer = helpViewerOf(bot, interaction);
       if (target === undefined) {
         await interaction.reply({
           content: bot.t('replies:help.stale'),
@@ -27,7 +28,7 @@ export default class help_page extends ButtonHandler {
         return;
       }
       if (target.kind === 'overview') {
-        await interaction.update(helpOverviewPayload(bot, interaction.client.user, viewer.isAdmin));
+        await interaction.update(helpOverviewPayload(bot, interaction.client.user, viewer));
         return;
       }
       if (target.kind === 'category') {

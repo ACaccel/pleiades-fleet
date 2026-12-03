@@ -1,4 +1,4 @@
-/** The overview page of `/help`: the intro and one line per command, grouped by category. */
+/** The overview page of `/help`: tips, the automatic features and the commands by category. */
 import { ContainerBuilder, SectionBuilder, ThumbnailBuilder } from 'discord.js';
 
 import { bindTranslator, type Translator } from '../../../core/i18n';
@@ -13,33 +13,41 @@ import {
 import type { Command } from '../command';
 import { HELP_OVERVIEW_VALUE } from './category-menu';
 import { visibleCommands, withMenu, type HelpViewer } from './help-visibility';
-import { displayName, summary, truncate } from './help-presentation';
+import { featureLine } from './help-features-page';
+import { displayName, truncate } from './help-presentation';
 
-/** Reserve for the overview's own "more" line and the footer. */
-const OVERVIEW_RESERVE = 160;
-/** Longest personality intro shown; the overview's command lines get the rest. */
-const INTRO_MAX = 1200;
-/** A category needs at least this much room to be worth starting. */
-const MIN_CATEGORY_ROOM = 120;
+/** Reserve for the overview's hint, footer and "more" lines. */
+const OVERVIEW_RESERVE = 400;
+/** Commands whose tip leads the overview when the bot runs them. */
+const TIP_COMMANDS = ['settings', 'bug_report'] as const;
+/** Longest automatic features block on the overview. */
+const FEATURES_MAX = 1000;
+/** Em space between a category and its command names; Discord keeps it, unlike repeated spaces. */
+const NAME_GAP = '\u2003';
 
 interface OverviewOptions extends HelpViewer {
   /** Display name shown in the title. */
   readonly botName: string;
   readonly botAvatarUrl?: string;
-  /** Personality intro (from `bot.helpMessage`); empty falls back to a generic line. */
-  readonly intro: string;
 }
 
-/** The overview: the intro, one line per command grouped by category, and the category menu. */
+/**
+ * The overview: tips on where to turn for settings and problems, the
+ * automatic features, and one line of command names per category.
+ */
 export const buildHelpOverview = (
   handlers: ReadonlyMap<string, Command>,
   translator: Translator,
   options: OverviewOptions,
 ): V2TopLevelComponent[] => {
   const t = bindTranslator(translator);
-  const intro = truncate(options.intro.trim() || t('replies:help.intro_fallback'), INTRO_MAX);
-  const title = `## ${options.botName} · ${t('replies:help.title')}`;
-  const head = [title, intro, t('replies:help.usage_hint')];
+  const loaded = new Set([...handlers.values()].map((command) => command.config.name));
+  const head = [
+    `## ${options.botName} · ${t('replies:help.title')}`,
+    ...TIP_COMMANDS.filter((name) => loaded.has(name)).map((name) =>
+      t(`replies:help.tips.${name}`),
+    ),
+  ];
   const container = new ContainerBuilder().setAccentColor(EMBED_COLORS.info);
   if (options.botAvatarUrl === undefined) container.addTextDisplayComponents(textBlock(...head));
   else
@@ -48,40 +56,45 @@ export const buildHelpOverview = (
         .addTextDisplayComponents(textBlock(...head))
         .setThumbnailAccessory(new ThumbnailBuilder().setURL(options.botAvatarUrl)),
     );
-  container.addSeparatorComponents(divider());
+  let room = V2_MAX_TEXT_LENGTH - head.join('\n').length - OVERVIEW_RESERVE;
+
+  const features = options.features ?? [];
+  if (features.length > 0) {
+    const block = truncate(
+      [
+        `**${t('replies:help.features_title')}**`,
+        `-# ${t('replies:help.features_hint')}`,
+        ...features.map((entry) => featureLine(entry, t)),
+      ].join('\n'),
+      FEATURES_MAX,
+    );
+    container.addSeparatorComponents(divider()).addTextDisplayComponents(textBlock(block));
+    room -= block.length;
+  }
 
   const visible = visibleCommands(handlers, options);
+  container.addSeparatorComponents(divider());
+  if (visible.size === 0) {
+    container.addTextDisplayComponents(textBlock(t('replies:help.category_empty')));
+    return [withMenu(container, visible, t, HELP_OVERVIEW_VALUE, options)];
+  }
   let commandCount = 0;
-  let hidden = 0;
-  let room = V2_MAX_TEXT_LENGTH - head.join('\n').length - OVERVIEW_RESERVE;
+  const lines: string[] = [];
   for (const [category, commands] of visible) {
     commandCount += commands.length;
-    const heading = `**${t(`replies:help.category.${category}`)}**`;
-    const lines = commands.map(
-      (command) => `\`${displayName(command, t)}\` ${summary(command, t)}`,
-    );
-    // Not even one line fits: count the category as hidden instead of starting it.
-    if (room < heading.length + MIN_CATEGORY_ROOM) {
-      hidden += commands.length;
-      continue;
-    }
-    const body = joinWithinLimit(lines, {
-      maxLength: room - heading.length - 1,
-      more: (count) => t('replies:help.more_commands', { count }),
-    });
-    container.addTextDisplayComponents(textBlock(heading, body));
-    room -= heading.length + body.length + 2;
+    const names = commands.map((command) => `\`${displayName(command, t)}\``).join(' ');
+    lines.push(`**${t(`replies:help.category.${category}`)}**${NAME_GAP}${names}`);
   }
-  if (visible.size === 0)
-    container.addTextDisplayComponents(textBlock(t('replies:help.category_empty')));
-  else {
-    const footer = t('replies:help.footer', { count: commandCount });
-    container.addTextDisplayComponents(
-      textBlock(
-        ...(hidden > 0 ? [t('replies:help.more_commands', { count: hidden })] : []),
-        `-# ${footer}`,
-      ),
-    );
-  }
-  return [withMenu(container, visible, t, HELP_OVERVIEW_VALUE)];
+  container.addTextDisplayComponents(
+    textBlock(
+      joinWithinLimit(lines, {
+        maxLength: Math.max(room, 0),
+        more: (count) => t('replies:help.more_categories', { count }),
+      }),
+      '',
+      `-# ${t('replies:help.usage_hint')}`,
+      `-# ${t('replies:help.footer', { count: commandCount })}`,
+    ),
+  );
+  return [withMenu(container, visible, t, HELP_OVERVIEW_VALUE, options)];
 };
