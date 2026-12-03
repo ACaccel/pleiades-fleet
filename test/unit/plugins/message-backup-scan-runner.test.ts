@@ -21,10 +21,8 @@ import type {
 import { archiveRuntimeSchema } from '../../../src/plugins/message-backup/config';
 import { ArchiveRestTelemetry } from '../../../src/plugins/message-backup/flow/rest-telemetry';
 import { ArchiveScheduler } from '../../../src/plugins/message-backup/flow/scheduler';
-import {
-  scanArchiveHistory,
-  type HistoryHooks,
-} from '../../../src/plugins/message-backup/runtime/history-scan';
+import type { HistoryHooks } from '../../../src/plugins/message-backup/runtime/history-hooks';
+import { scanArchiveHistory } from '../../../src/plugins/message-backup/runtime/history-scan';
 import { ProgressTracker } from '../../../src/plugins/message-backup/flow/progress';
 import type {
   ScanMode,

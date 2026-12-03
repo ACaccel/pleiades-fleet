@@ -28,7 +28,8 @@ import {
 import { logGuildEvent } from '@core/logger';
 import { archiveDeletedAttachments } from '../../../src/infra/discord';
 import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
-import { __test as guildEventsTest } from '../../../src/plugins/guild-events/plugin';
+import { handleGuildCreate } from '../../../src/plugins/guild-events/handlers/guild-create';
+import { safeSend } from '../../../src/plugins/guild-events/handlers/shared';
 import {
   createPermissionRankPolicy,
   type GuildOnboardingPort,
@@ -93,7 +94,7 @@ describe('safeSend', () => {
     // surrounding handler before its guildLogger / attachmentLogger
     // call sites run.
     await expect(
-      guildEventsTest.safeSend(fakeChannel, card(), undefined, 'guild-1', 'message_update'),
+      safeSend(fakeChannel, card(), undefined, 'guild-1', 'message_update'),
     ).resolves.toBeUndefined();
     expect(fakeChannel.send).toHaveBeenCalledTimes(1);
   });
@@ -102,7 +103,7 @@ describe('safeSend', () => {
     const fakeChannel = {
       send: vi.fn(async () => undefined),
     } as unknown as TextChannel;
-    await guildEventsTest.safeSend(fakeChannel, card(), undefined, 'guild-1', 'message_delete');
+    await safeSend(fakeChannel, card(), undefined, 'guild-1', 'message_delete');
     expect(fakeChannel.send).toHaveBeenCalledTimes(1);
   });
 });
@@ -118,7 +119,7 @@ describe('handleGuildCreate', () => {
     }));
     const port: GuildOnboardingPort = { onboardGuild };
 
-    await guildEventsTest.handleGuildCreate(port, undefined, fakeGuild('g-1'));
+    await handleGuildCreate(port, undefined, fakeGuild('g-1'));
 
     expect(onboardGuild).toHaveBeenCalledTimes(1);
     expect(onboardGuild).toHaveBeenCalledWith('g-1');
@@ -133,9 +134,7 @@ describe('handleGuildCreate', () => {
 
     // Regression contract: onboarding is a structural side effect; a
     // failure is logged, not rethrown.
-    await expect(
-      guildEventsTest.handleGuildCreate(port, undefined, fakeGuild('g-2')),
-    ).resolves.toBeUndefined();
+    await expect(handleGuildCreate(port, undefined, fakeGuild('g-2'))).resolves.toBeUndefined();
   });
 });
 

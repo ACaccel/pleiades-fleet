@@ -3,10 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../../../src/core/logger';
 import { collectChannels } from '../../../src/plugins/message-backup/internal/collect-channels';
 import type { ArchiveHistoryCheckpoint as HistoryCheckpoint } from '../../../src/core/archive/types';
-import {
-  scanArchiveHistory,
-  type HistoryHooks,
-} from '../../../src/plugins/message-backup/runtime/history-scan';
+import type { HistoryHooks } from '../../../src/plugins/message-backup/runtime/history-hooks';
+import { scanArchiveHistory } from '../../../src/plugins/message-backup/runtime/history-scan';
 import { historyBefore } from '../../../src/plugins/message-backup/flow/history-boundary';
 import { ArchivePipelineBudget } from '../../../src/plugins/message-backup/flow/pipeline';
 import { ArchiveBackpressureError, ArchiveCapacityError } from '../../../src/core/archive/errors';

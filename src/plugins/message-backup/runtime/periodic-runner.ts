@@ -11,12 +11,13 @@ import {
   ARCHIVE_JOB_RECORDS_KEPT,
   ARCHIVE_LIMITS,
 } from '../../../core/archive/limits';
-import { archiveRetryDelay, type ArchivePeriodicSummary } from '../../../core/archive/schedule';
+import { archiveRetryDelay } from '../../../core/archive/schedule';
 import { continuityFullChannelIds, continuityRescanFrom } from '../../../core/archive/continuity';
 import { ProgressTracker } from '../flow/progress';
 import type { GatewayContinuity } from './continuity';
 import type { ArchiveInboxReducer } from './inbox-reducer';
 import type { NotificationRecovery } from './notification-recovery';
+import { periodicSummary, scannedPassResult, thrownPassResult } from './periodic-outcome';
 import { archivePassHealth, type PeriodicPassResult } from './periodic-pass';
 import type { ProgressPublisher } from './progress-publisher';
 import { archiveGapReason, readCheckpoint } from './scan-contract';
@@ -136,6 +137,10 @@ export class PeriodicRunner {
     );
   }
 
+  /**
+   * One periodic pass: reduces the inbox, plans or resumes the run, publishes its
+   * start, scans it and records the outcome. A thrown pass is recorded by `failRun`.
+   */
   private async runPeriodic(
     state: ArchiveGuildState,
     guildId: string,
@@ -143,183 +148,198 @@ export class PeriodicRunner {
   ): Promise<PeriodicPassResult> {
     if (!state.ready) return { outcome: { kind: 'skipped' } };
     let run: ArchivePeriodicRun | undefined;
-    const runs = state.archive.periodicRuns;
     const passStartedAt = Date.now();
     try {
       // Events captured before the run is created, Gateway gaps above all, are
       // reduced first, so the run is planned with their effects.
       await this.deps.inbox.drainInbox(guildId);
-      const previous = await runs.current();
-      // The run boundary survives process restarts; channel checkpoints are useful
-      // only when retries reuse their original identity and creation cutoff.
-      const unfinished = previous !== null && previous.status !== 'complete' ? previous : undefined;
-      const exhausted =
-        unfinished !== undefined && (unfinished.blockedPasses ?? 0) > PERIODIC_RUN_MAX_RESUMES;
-      const resumed = unfinished !== undefined && !exhausted;
-      let deadLetters: string[] = [];
-      if (resumed) run = unfinished;
-      else {
-        let fullChannelIds: string[] = [];
-        if (exhausted) {
-          const closure = await this.closeExhaustedRun(state, unfinished);
-          fullChannelIds = closure.fullChannelIds;
-          if (closure.clearFullRequired) await this.deps.continuity.clearFullRequired(state);
-        }
-        // A dead-lettered live event may hide an older edit the overlap window misses.
-        const untraced = await this.untracedDeadLetters(state);
-        deadLetters = untraced.map((entry) => entry.eventId);
-        const unscoped = untraced.filter((entry) => !entry.channelId);
-        if (unscoped.length > 0) {
-          // A lost gap event or an event without a source has no channel to rescan.
-          this.ctx.options.logger.warn(
-            { guildId, eventIds: unscoped.map((entry) => entry.eventId) },
-            'Archive dead letter without a source; full reconciliation required',
-          );
-          await this.deps.continuity.flagGapSafely(state);
-        }
-        fullChannelIds = [
-          ...new Set([
-            ...fullChannelIds,
-            ...untraced.flatMap((entry) => (entry.channelId ? [entry.channelId] : [])),
-            ...continuityFullChannelIds(state.continuity.breaks),
-          ]),
-        ];
-        const rescanFrom = continuityRescanFrom(state.continuity.breaks);
-        const coverageFrom = state.continuity.fullRequired
-          ? undefined
-          : await this.coverageFrom(state, previous, rescanFrom);
-        run = {
-          _id: 'current',
-          runId: `periodic:${randomUUID()}`,
-          cutoff: Date.now(),
-          full: state.continuity.fullRequired,
-          status: 'running',
-          blockedPasses: 0,
-          consecutiveFailures: unfinished?.consecutiveFailures ?? 0,
-          origin: {
-            bootId: this.ctx.bootId,
-            gapVersion: state.continuity.gapVersion,
-            breakIndex: state.continuity.breakIndex,
-          },
-          ...(state.continuity.fullRequired || fullChannelIds.length === 0
-            ? {}
-            : { fullChannelIds }),
-          ...(state.continuity.fullRequired || rescanFrom === undefined ? {} : { rescanFrom }),
-          ...(coverageFrom === undefined ? {} : { coverageFrom }),
-        };
-      }
-      const current = run;
-      const initialProgress = new ProgressTracker({
-        cutoff: new Date(current.cutoff),
-        startedAt: current.cutoff,
-        work: 'periodic',
-        scanId: current.runId,
-      }).snapshot();
-      await runs.replace({
-        ...current,
-        status: 'running',
-        progress: initialProgress,
-        passStartedAt,
-      });
-      await this.deps.notifications.publishPeriodicSummary(
-        guildId,
-        state.archive.schedule(ARCHIVE_DEFAULT_INTERVAL_MS),
-        {
-          ...periodicSummary(current, 'running', passStartedAt, 0, undefined),
-          progress: initialProgress,
-        },
-      );
-      // Traced only once the run that rescans their sources is durable.
-      if (deadLetters.length > 0)
-        await state.repos.inbox.traceDeadLetters(deadLetters, current.runId);
-      const { interruption, ...result } = await this.deps.scanner.scan(state, {
-        runId: current.runId,
-        cutoff: current.cutoff,
-        mode: {
-          kind: 'periodic',
-          full: current.full,
-          coverage: current,
-          ...(shouldContinue === undefined ? {} : { shouldContinue }),
-        },
-      });
-      const blocked = result.status === 'partial' && interruption === undefined;
-      await runs.update(current.runId, {
-        status: result.status,
-        result,
-        progress: state.progress?.snapshot(),
-        blockedPasses: (current.blockedPasses ?? 0) + (blocked ? 1 : 0),
-        // Only a scan that reached its end resets the failure backoff.
-        consecutiveFailures: interruption === undefined ? 0 : (current.consecutiveFailures ?? 0),
-      });
-      await this.deps.progress.close(state, true);
-      await this.recordPass(state, current, passStartedAt, {
-        status: result.status === 'complete' ? 'complete' : blocked ? 'partial' : 'cancelled',
-        counts: { ...result.counts },
-        gaps: [...result.gaps],
-        issueCount: result.issues.length,
-      });
-      const summary = (
-        status: ArchivePeriodicSummary['status'],
-        reason?: ArchivePeriodicSummary['reason'],
-      ): ArchivePeriodicSummary => ({
-        ...periodicSummary(current, status, passStartedAt, result.gaps.length, reason),
-        ...pickCount(result.counts, 'channels'),
-        ...pickCount(result.counts, 'scanned'),
-        ...pickCount(result.counts, 'written'),
-      });
-      if (result.status === 'complete') {
-        await this.deps.continuity.settleCoverage(state, current);
-        return { outcome: { kind: 'complete' }, summary: summary('complete') };
-      }
-      if (!blocked) return { outcome: { kind: 'interrupted' }, summary: summary('cancelled') };
-      const reason = archiveGapReason(result.issues[0] ?? '');
-      return { outcome: { kind: 'partial' }, reason, summary: summary('partial', reason) };
+      const planned = await this.planRun(state, guildId);
+      run = planned.run;
+      await this.startRun(state, guildId, run, passStartedAt, planned.deadLetters);
+      return await this.scanRun(state, run, passStartedAt, shouldContinue);
     } catch (error) {
-      const interrupted =
-        error instanceof ArchiveScanInterruptedError ||
-        state.signal.signal.aborted ||
-        state.work.periodicPreempted();
-      const consecutiveFailures = (run?.consecutiveFailures ?? 0) + (interrupted ? 0 : 1);
-      if (run !== undefined) {
-        state.progress?.gap({ reason: archiveGapReason(String(error)) });
-        state.progress?.finish('partial');
-        // Thrown passes never count toward the resume cap; they back off instead.
-        await runs
-          .update(run.runId, {
-            status: 'partial',
-            result: { issues: [String(error)] },
-            progress: state.progress?.snapshot(),
-            consecutiveFailures,
-          })
-          .catch((saveError: unknown) => {
-            this.ctx.options.logger.warn(
-              { guildId, err: saveError },
-              'Archive periodic failure could not be recorded',
-            );
-          });
-        await this.deps.progress.close(state, true);
-        await this.recordPass(state, run, passStartedAt, {
-          status: interrupted ? 'cancelled' : 'failed',
-          issueCount: 1,
-        });
-      }
-      if (interrupted)
-        return {
-          outcome: { kind: 'interrupted' },
-          ...(run === undefined
-            ? {}
-            : { summary: periodicSummary(run, 'cancelled', passStartedAt, 0, undefined) }),
-        };
-      const reason = archiveGapReason(String(error));
-      return {
-        outcome: { kind: 'failed', consecutiveFailures },
-        error,
-        reason,
-        ...(run === undefined
-          ? {}
-          : { summary: periodicSummary(run, 'failed', passStartedAt, 0, reason) }),
-      };
+      return this.failRun(state, guildId, run, passStartedAt, error);
     }
+  }
+
+  /**
+   * The run this pass scans: the unfinished run, resumed with its identity and
+   * cutoff, or a new one. A new run rescans the sources of untraced dead letters
+   * and of Gateway breaks fully, and replaces an exhausted run (see
+   * `closeExhaustedRun`). `deadLetters` are traced to the run once it is durable.
+   */
+  private async planRun(
+    state: ArchiveGuildState,
+    guildId: string,
+  ): Promise<{ run: ArchivePeriodicRun; deadLetters: string[] }> {
+    const previous = await state.archive.periodicRuns.current();
+    // The run boundary survives process restarts; channel checkpoints are useful
+    // only when retries reuse their original identity and creation cutoff.
+    const unfinished = previous !== null && previous.status !== 'complete' ? previous : undefined;
+    const exhausted =
+      unfinished !== undefined && (unfinished.blockedPasses ?? 0) > PERIODIC_RUN_MAX_RESUMES;
+    if (unfinished !== undefined && !exhausted) return { run: unfinished, deadLetters: [] };
+    let fullChannelIds: string[] = [];
+    if (exhausted) {
+      const closure = await this.closeExhaustedRun(state, unfinished);
+      fullChannelIds = closure.fullChannelIds;
+      if (closure.clearFullRequired) await this.deps.continuity.clearFullRequired(state);
+    }
+    // A dead-lettered live event may hide an older edit the overlap window misses.
+    const untraced = await this.untracedDeadLetters(state);
+    const unscoped = untraced.filter((entry) => !entry.channelId);
+    if (unscoped.length > 0) {
+      // A lost gap event or an event without a source has no channel to rescan.
+      this.ctx.options.logger.warn(
+        { guildId, eventIds: unscoped.map((entry) => entry.eventId) },
+        'Archive dead letter without a source; full reconciliation required',
+      );
+      await this.deps.continuity.flagGapSafely(state);
+    }
+    fullChannelIds = [
+      ...new Set([
+        ...fullChannelIds,
+        ...untraced.flatMap((entry) => (entry.channelId ? [entry.channelId] : [])),
+        ...continuityFullChannelIds(state.continuity.breaks),
+      ]),
+    ];
+    const rescanFrom = continuityRescanFrom(state.continuity.breaks);
+    const coverageFrom = state.continuity.fullRequired
+      ? undefined
+      : await this.coverageFrom(state, previous, rescanFrom);
+    const run: ArchivePeriodicRun = {
+      _id: 'current',
+      runId: `periodic:${randomUUID()}`,
+      cutoff: Date.now(),
+      full: state.continuity.fullRequired,
+      status: 'running',
+      blockedPasses: 0,
+      consecutiveFailures: unfinished?.consecutiveFailures ?? 0,
+      origin: {
+        bootId: this.ctx.bootId,
+        gapVersion: state.continuity.gapVersion,
+        breakIndex: state.continuity.breakIndex,
+      },
+      ...(state.continuity.fullRequired || fullChannelIds.length === 0 ? {} : { fullChannelIds }),
+      ...(state.continuity.fullRequired || rescanFrom === undefined ? {} : { rescanFrom }),
+      ...(coverageFrom === undefined ? {} : { coverageFrom }),
+    };
+    return { run, deadLetters: untraced.map((entry) => entry.eventId) };
+  }
+
+  /** Marks the run running with fresh progress and announces it on the schedule panel. */
+  private async startRun(
+    state: ArchiveGuildState,
+    guildId: string,
+    run: ArchivePeriodicRun,
+    passStartedAt: number,
+    deadLetters: readonly string[],
+  ): Promise<void> {
+    const initialProgress = new ProgressTracker({
+      cutoff: new Date(run.cutoff),
+      startedAt: run.cutoff,
+      work: 'periodic',
+      scanId: run.runId,
+    }).snapshot();
+    await state.archive.periodicRuns.replace({
+      ...run,
+      status: 'running',
+      progress: initialProgress,
+      passStartedAt,
+    });
+    await this.deps.notifications.publishPeriodicSummary(
+      guildId,
+      state.archive.schedule(ARCHIVE_DEFAULT_INTERVAL_MS),
+      {
+        ...periodicSummary(run, 'running', passStartedAt, 0, undefined),
+        progress: initialProgress,
+      },
+    );
+    // Traced only once the run that rescans their sources is durable.
+    if (deadLetters.length > 0)
+      await state.repos.inbox.traceDeadLetters([...deadLetters], run.runId);
+  }
+
+  /**
+   * Scans the run and records its result. A partial scan that was not interrupted
+   * counts toward the resume cap; only a scan that reached its end resets the
+   * failure backoff, and a complete one settles Gateway coverage.
+   */
+  private async scanRun(
+    state: ArchiveGuildState,
+    run: ArchivePeriodicRun,
+    passStartedAt: number,
+    shouldContinue?: () => Promise<boolean>,
+  ): Promise<PeriodicPassResult> {
+    const { interruption, ...result } = await this.deps.scanner.scan(state, {
+      runId: run.runId,
+      cutoff: run.cutoff,
+      mode: {
+        kind: 'periodic',
+        full: run.full,
+        coverage: run,
+        ...(shouldContinue === undefined ? {} : { shouldContinue }),
+      },
+    });
+    const blocked = result.status === 'partial' && interruption === undefined;
+    await state.archive.periodicRuns.update(run.runId, {
+      status: result.status,
+      result,
+      progress: state.progress?.snapshot(),
+      blockedPasses: (run.blockedPasses ?? 0) + (blocked ? 1 : 0),
+      consecutiveFailures: interruption === undefined ? 0 : (run.consecutiveFailures ?? 0),
+    });
+    await this.deps.progress.close(state, true);
+    await this.recordPass(state, run, passStartedAt, {
+      status: result.status === 'complete' ? 'complete' : blocked ? 'partial' : 'cancelled',
+      counts: { ...result.counts },
+      gaps: [...result.gaps],
+      issueCount: result.issues.length,
+    });
+    if (result.status === 'complete') await this.deps.continuity.settleCoverage(state, run);
+    return scannedPassResult(run, result, blocked, passStartedAt);
+  }
+
+  /**
+   * Records a pass that threw. Interruptions (a stop, pause or preemption) keep the
+   * failure count; other failures raise it. Thrown passes never count toward the
+   * resume cap; they back off instead.
+   */
+  private async failRun(
+    state: ArchiveGuildState,
+    guildId: string,
+    run: ArchivePeriodicRun | undefined,
+    passStartedAt: number,
+    error: unknown,
+  ): Promise<PeriodicPassResult> {
+    const interrupted =
+      error instanceof ArchiveScanInterruptedError ||
+      state.signal.signal.aborted ||
+      state.work.periodicPreempted();
+    const consecutiveFailures = (run?.consecutiveFailures ?? 0) + (interrupted ? 0 : 1);
+    if (run !== undefined) {
+      state.progress?.gap({ reason: archiveGapReason(String(error)) });
+      state.progress?.finish('partial');
+      await state.archive.periodicRuns
+        .update(run.runId, {
+          status: 'partial',
+          result: { issues: [String(error)] },
+          progress: state.progress?.snapshot(),
+          consecutiveFailures,
+        })
+        .catch((saveError: unknown) => {
+          this.ctx.options.logger.warn(
+            { guildId, err: saveError },
+            'Archive periodic failure could not be recorded',
+          );
+        });
+      await this.deps.progress.close(state, true);
+      await this.recordPass(state, run, passStartedAt, {
+        status: interrupted ? 'cancelled' : 'failed',
+        issueCount: 1,
+      });
+    }
+    return thrownPassResult(run, error, interrupted, consecutiveFailures, passStartedAt);
   }
 
   /**
@@ -439,28 +459,3 @@ export class PeriodicRunner {
     return { fullChannelIds, clearFullRequired };
   }
 }
-
-const periodicSummary = (
-  run: ArchivePeriodicRun,
-  status: ArchivePeriodicSummary['status'],
-  startedAt: number,
-  gapCount: number,
-  reason: ArchivePeriodicSummary['reason'],
-): ArchivePeriodicSummary => ({
-  status,
-  full: run.full,
-  cutoff: run.cutoff,
-  ...(run.coverageFrom === undefined ? {} : { coverageFrom: run.coverageFrom }),
-  startedAt,
-  finishedAt: Date.now(),
-  gapCount,
-  ...(reason === undefined ? {} : { reason }),
-});
-
-const pickCount = <K extends 'channels' | 'scanned' | 'written'>(
-  counts: Readonly<Record<string, number>>,
-  key: K,
-): Partial<Record<K, number>> => {
-  const value = counts[key];
-  return typeof value === 'number' ? ({ [key]: value } as Partial<Record<K, number>>) : {};
-};

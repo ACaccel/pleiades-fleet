@@ -77,3 +77,62 @@ describe('reaction refresh activity', () => {
     expect(onActivity).toHaveBeenLastCalledWith({ reactionUsers: 4, reactionPages: 2 });
   });
 });
+
+describe('reaction evidence reread', () => {
+  it('rereads a message without evidence or reactions and publishes its empty lists', async () => {
+    const f = setup();
+    const release = vi.fn();
+    const observations = {
+      get: () => undefined,
+      unchanged: () => true,
+      read: (_state: unknown, operation: () => unknown) => operation(),
+      release,
+    };
+    const get = vi.fn(async () => ({ id: '100', reactions: [] }));
+    const refresher = new ReactionRefresher(
+      {
+        options: { client: { rest: { get } }, config: { concurrency: 2 } },
+        scheduler: new ArchiveScheduler({ concurrency: 2 }),
+        pipelineBudget: new ArchivePipelineBudget(),
+      } as never,
+      observations as never,
+    );
+    await refresher.refresh(f.state, { id: '100' }, f.snapshot);
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledWith({ id: '100', reactions: [] });
+    expect(f.state.repos.reactions.finalizeReactionRefresh).toHaveBeenCalledWith(
+      '100',
+      expect.any(String),
+      [],
+      expect.any(Number),
+      undefined,
+    );
+  });
+
+  it.each([
+    { name: 'no message', read: null, released: false },
+    { name: 'a message without an id', read: { reactions: [] }, released: true },
+    { name: 'malformed reactions', read: { id: '100', reactions: {} }, released: true },
+  ])('rejects a reread that returns $name', async ({ read, released }) => {
+    const f = setup();
+    const release = vi.fn();
+    const refresher = new ReactionRefresher(
+      {
+        options: { client: { rest: { get: async () => read } }, config: { concurrency: 2 } },
+        scheduler: new ArchiveScheduler({ concurrency: 2 }),
+        pipelineBudget: new ArchivePipelineBudget(),
+      } as never,
+      {
+        get: () => undefined,
+        unchanged: () => true,
+        read: (_state: unknown, operation: () => unknown) => operation(),
+        release,
+      } as never,
+    );
+    await expect(refresher.refresh(f.state, { id: '100' }, f.snapshot)).rejects.toThrow(
+      'Reaction source evidence unavailable',
+    );
+    expect(release).toHaveBeenCalledTimes(released ? 1 : 0);
+    expect(f.state.repos.reactions.finalizeReactionRefresh).not.toHaveBeenCalled();
+  });
+});

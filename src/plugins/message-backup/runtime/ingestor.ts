@@ -1,26 +1,16 @@
 import type { GuildBasedChannel } from 'discord.js';
 import type { ArchiveMessage, ArchiveSnapshot } from '../../../core/archive/types';
 import type { ArchiveProgressSnapshot } from '../../../core/archive/progress';
-import {
-  mergeSnapshot,
-  normalizeMessage,
-  reactionStreamKey,
-} from '../../../core/archive/normalize';
+import { mergeSnapshot, normalizeMessage } from '../../../core/archive/normalize';
 import {
   applyPolicyDecision,
   evaluatePolicy,
   type ArchivePolicyLocation,
 } from '../../../core/archive/policy';
-import { ARCHIVE_LIMITS } from '../../../core/archive/limits';
-import {
-  ArchiveBackpressureError,
-  ArchiveCapacityError,
-  ArchiveLimitExceededError,
-} from '../../../core/archive/errors';
-import type { ArchiveSnapshotContext } from '../../../persistence/repositories/archive.repo';
-import { archiveDocumentBytes } from '../../../persistence/repositories/archive-mutation';
+import { ArchiveBackpressureError, ArchiveCapacityError } from '../../../core/archive/errors';
 import type { RemainingEstimate } from '../flow/progress';
 import { isAutomatedSource, type ChannelLocator } from './channel-location';
+import { HistoryPageWrite } from './history-page-write';
 import { classifyArchiveInboxFailure } from './inbox-failure';
 import { ArchiveJobStoppedError } from './job-cancellation';
 import type { SourceObservations } from './observations';
@@ -28,7 +18,6 @@ import type { ReactionRefresher } from './reaction-refresh';
 import {
   ALL_REACTIONS,
   noReactions,
-  rawReactions,
   sameReactionCounts,
   type ReactionRefreshOptions,
   type ReactionRefreshScope,
@@ -254,175 +243,44 @@ export class HistoryIngestor {
     );
     const location = this.locator.locationOf(state, channel);
     this.ctx.pipelineBudget.record('normalize', performance.now() - normalizeStarted);
-    const counts = { inserted: 0, updated: 0, unchanged: 0, durable: 0 };
     const writeStarted = performance.now();
-    const admitted: boolean[] = [];
-    const emptyFinalized = new Set<number>();
-    const staleMarked = new Set<number>();
-    const reused = new Set<number>();
-    for (let offset = 0; offset < snapshots.length;) {
-      await checkpoint();
-      // One writer turn takes the rest of the page within the batch limits; a repeated
-      // identity must observe the preceding durable commit.
-      const batch: ArchiveSnapshot[] = [];
-      const identities = new Set<string>();
-      let batchBytes = 0;
-      for (const snapshot of snapshots.slice(offset)) {
-        if (identities.has(snapshot._id) || batch.length >= ARCHIVE_LIMITS.batchDocuments) break;
-        const bytes = archiveDocumentBytes(snapshot);
-        if (batch.length > 0 && batchBytes + bytes > ARCHIVE_LIMITS.batchBytes) break;
-        identities.add(snapshot._id);
-        batch.push(snapshot);
-        batchBytes += bytes;
-      }
-      state.progress?.activity(channel.id, {
-        step: 'writing',
-        pageProcessed: admitted.length,
-        pageTotal: raws.length,
-        provisional: true,
-      });
-      await mutateArchive(state, async () => {
-        let previous: ReadonlyMap<string, ArchiveMessage> | undefined;
-        for (;;) {
-          try {
-            previous = await state.repos.messages.loadSnapshotBatch(batch.map((item) => item._id));
-            break;
-          } catch (error) {
-            if (!(error instanceof ArchiveLimitExceededError)) throw error;
-            // Large stored documents shrink the turn; a single one is read on its own.
-            if (batch.length === 1) break;
-            batch.splice(Math.ceil(batch.length / 2));
-          }
-        }
-        const pending: ArchiveSnapshot[] = [];
-        const contexts: ArchiveSnapshotContext[] = [];
-        const positions: number[] = [];
-        let reservationBytes = 0;
-        for (const [batchIndex, snapshot] of batch.entries()) {
-          if (signal.aborted) throw new Error('Archive page cancelled before write');
-          const observed =
-            previous === undefined
-              ? await this.findMessage(state, snapshot._id)
-              : (previous.get(snapshot._id) ?? null);
-          const decision = evaluatePolicy(
-            mergeSnapshot(observed ?? {}, snapshot),
-            this.ctx.options.policy,
-            location,
-          );
-          if (!decision.admitted) {
-            if (observed !== null)
-              await state.storage.withReservation(4096, true, () =>
-                state.repos.messages.discardUnresolved(observed),
-              );
-            admitted.push(false);
-            continue;
-          }
-          const index = offset + batchIndex;
-          const stored = applyPolicyDecision(snapshot, decision);
-          snapshots[index] = stored;
-          const raw = raws[index]!;
-          const observation = this.observations.get(raw);
-          // An interaction record keeps no reactions, so it never publishes membership.
-          const proof =
-            decision.reason !== 'interaction-record' &&
-            observed?.deletedAt === undefined &&
-            observation?.valid === true &&
-            (raw.reactions === undefined ||
-              (Array.isArray(raw.reactions) && raw.reactions.length === 0)) &&
-            this.observations.unchanged(
-              state,
-              snapshot._id,
-              observation.since,
-              observation.gapVersion,
-            )
-              ? observation
-              : undefined;
-          // A nonempty refresh follows unless the published lists are proven current;
-          // the snapshot write marks its lists stale.
-          const refreshes =
-            proof === undefined &&
-            decision.reason !== 'interaction-record' &&
-            observed?.deletedAt === undefined;
-          if (
-            refreshes &&
-            reuseReactions &&
-            observation !== undefined &&
-            this.reactionsCurrent(state, raw, observed, observation)
-          )
-            reused.add(index);
-          else if (refreshes) staleMarked.add(index);
-          contexts.push({
-            observed,
-            ...(staleMarked.has(index) ? { staleReactions: snapshot.observedAt } : {}),
-            ...(proof !== undefined
-              ? {
-                  emptyReactions: {
-                    observedAt: snapshot.observedAt,
-                    assertCurrent: () => {
-                      if (signal.aborted) throw new Error('Archive page cancelled before write');
-                      if (
-                        !this.observations.unchanged(
-                          state,
-                          snapshot._id,
-                          proof.since,
-                          proof.gapVersion,
-                        )
-                      )
-                        throw new Error('Reaction membership invalidated before publication');
-                    },
-                  },
-                }
-              : {}),
-          });
-          pending.push(stored);
-          positions.push(index);
-          reservationBytes +=
-            (archiveDocumentBytes(stored) +
-              (observed === null ? 0 : archiveDocumentBytes(observed))) *
-              4 +
-            4096;
-          admitted.push(observed?.deletedAt === undefined);
-          state.progress?.activity(channel.id, {
-            step: 'writing',
-            pageProcessed: admitted.length,
-            pageTotal: raws.length,
-            provisional: true,
-          });
-        }
-        if (pending.length > 0) {
-          const outcomes = await state.storage.withReservation(reservationBytes, true, () =>
-            state.repos.messages.persistSnapshotsBatch(pending, {
-              snapshotContexts: contexts,
-              beforeWrite: () => {
-                if (signal.aborted) throw new Error('Archive page cancelled before write');
-              },
-            }),
-          );
-          for (const [index, outcome] of outcomes.entries()) {
-            const position = positions[index]!;
-            if (!admitted[position]) continue;
-            counts.durable += 1;
-            if (outcome === 'stale') counts.unchanged += 1;
-            else if (outcome === 'filled') counts.updated += 1;
-            else counts[outcome] += 1;
-            // A stale or filled observation never publishes its empty reaction evidence.
-            if (
-              contexts[index]?.emptyReactions !== undefined &&
-              outcome !== 'stale' &&
-              outcome !== 'filled'
-            )
-              emptyFinalized.add(position);
-          }
-        }
-      });
-      offset += batch.length;
-    }
+    const write = new HistoryPageWrite(
+      this.ctx.options.policy,
+      this.observations,
+      { state, raws, channelId: channel.id, location, signal, reuseReactions },
+      snapshots,
+    );
+    await write.run(checkpoint);
     this.ctx.pipelineBudget.record('write', performance.now() - writeStarted);
+    const { reactions, staleReactions } = await this.refreshPageReactions(
+      state,
+      raws,
+      channel.id,
+      write,
+      signal,
+      checkpoint,
+    );
+    return { admitted: write.admitted, counts: write.counts, reactions, staleReactions };
+  }
+
+  /**
+   * Refreshes the reaction lists of a stored page's admitted messages that the write
+   * neither published empty nor kept. `reactions` counts completed nonempty lists,
+   * kept ones included; `staleReactions`, refreshes that failed and stayed stale.
+   */
+  private async refreshPageReactions(
+    state: ArchiveGuildState,
+    raws: readonly Record<string, unknown>[],
+    channelId: string,
+    write: HistoryPageWrite,
+    signal: AbortSignal,
+    checkpoint: () => Promise<void>,
+  ): Promise<{ reactions: number; staleReactions: number }> {
     let reactions = 0;
     let staleReactions = 0;
     for (let index = 0; index < raws.length; index += 1) {
-      if (!admitted[index] || emptyFinalized.has(index)) continue;
-      if (reused.has(index)) {
+      if (!write.admitted[index] || write.emptyFinalized.has(index)) continue;
+      if (write.reused.has(index)) {
         // The published lists stay; they count as completed without being reread.
         reactions += 1;
         continue;
@@ -430,11 +288,11 @@ export class HistoryIngestor {
       await checkpoint();
       if (signal.aborted) throw new Error('Archive page cancelled before reactions');
       const raw = raws[index]!;
-      const snapshot = snapshots[index]!;
+      const snapshot = write.snapshots[index]!;
       if (snapshot.excludedFields?.includes('reactions') === true) continue;
       const required = Array.isArray(raw.reactions) && raw.reactions.length > 0;
       if (required)
-        state.progress?.activity(channel.id, {
+        state.progress?.activity(channelId, {
           step: 'reactions',
           pageProcessed: index,
           pageTotal: raws.length,
@@ -447,65 +305,19 @@ export class HistoryIngestor {
         snapshot,
         signal,
         checkpoint,
-        staleMarked.has(index),
+        write.staleMarked.has(index),
       );
       this.ctx.pipelineBudget.record('reactions', performance.now() - started);
       if (!refreshed) staleReactions += 1;
       else if (required) reactions += 1;
-      state.progress?.activity(channel.id, {
+      state.progress?.activity(channelId, {
         step: 'processing',
         pageProcessed: index + 1,
         pageTotal: raws.length,
         provisional: true,
       });
     }
-    return { admitted, counts, reactions, staleReactions };
-  }
-
-  /**
-   * Whether a periodic pass may keep a message's published reaction lists instead of
-   * rereading them. Gateway capture has been lossless since `continuousSince`
-   * and every later reaction change reaches the inbox, so lists completely
-   * refreshed after it stay current while the message has no unsettled live
-   * change. The page must still report the same reactions and counts, read without
-   * a change since, and every stream must be published and not marked stale.
-   * Full scans and sources whose live events may be missing never reuse lists.
-   */
-  private reactionsCurrent(
-    state: ArchiveGuildState,
-    raw: Record<string, unknown>,
-    stored: ArchiveMessage | null,
-    observation: { readonly since: number; readonly gapVersion: number; readonly valid: boolean },
-  ): boolean {
-    if (
-      stored === null ||
-      stored.deletedAt !== undefined ||
-      stored.reactionsStaleAt !== undefined ||
-      stored.reactionsFreshAt === undefined ||
-      stored.reactionsFreshAt < state.continuity.continuousSince ||
-      state.dirty.versionOf(stored._id) !== undefined ||
-      !observation.valid ||
-      !this.observations.unchanged(state, stored._id, observation.since, observation.gapVersion)
-    )
-      return false;
-    const reactions = rawReactions(raw);
-    if (
-      reactions.length === 0 ||
-      reactions.some((reaction) => reaction.count_details === undefined) ||
-      !sameReactionCounts(raw, stored)
-    )
-      return false;
-    const streams = new Set<string>(
-      reactions.flatMap((reaction) => [
-        reactionStreamKey(reaction.key, 0),
-        reactionStreamKey(reaction.key, 1),
-      ]),
-    );
-    const published = Object.entries(stored.reactionGenerations ?? {});
-    return (
-      published.length === streams.size &&
-      published.every(([key, entry]) => streams.has(key) && entry?.complete === true)
-    );
+    return { reactions, staleReactions };
   }
 
   /**

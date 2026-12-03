@@ -23,14 +23,13 @@
  * `gallery.stagingChannelId` set, the reader also uploads prefetched pages
  * there; `onReady` starts deleting this bot's day-old staging messages.
  *
- * The event handler swallows every error so a bad link cannot break the
- * channel.
+ * The `messageCreate` body lives in `internal/message-create.ts`; every
+ * event handler swallows its errors so a bad link cannot break the channel.
  */
 import { logError } from '../../core/logger';
 import type { PermissionRankPolicy, Plugin } from '../../core/plugin';
 import { TOKENS } from '../../bot/tokens';
 import { GalleryReaderService } from '../../application/gallery-reader/service';
-import { ancestorChannelIdsOf } from '../../infra/discord';
 import { DiscordGalleryStaging } from '../../infra/discord/gallery-staging';
 import {
   createDefaultGallerySources,
@@ -42,7 +41,7 @@ import {
   type LinkPreviewProviderRegistry,
 } from '../../infra/link-preview';
 import { parseSocialLinkPreviewConfig } from './config';
-import { runSocialLinkPreview } from './internal/orchestrator';
+import { handleSocialPreviewMessage } from './internal/message-create';
 import { PreviewWithdrawal } from './internal/preview-withdrawal';
 import { LateEmbedGuard } from './internal/late-embed-guard';
 import type { GuildSettingsRuntime } from '../../core/guild-settings';
@@ -159,78 +158,20 @@ export const createSocialLinkPreviewPlugin = (
 
     events: {
       messageCreate: async (ctx, message): Promise<void> => {
-        // Disabled configs carry no proxy hosts and therefore no registry;
-        // both halves are checked because nothing ties them together at
-        // this point beyond how the factory built them.
-        if (!config.enabled || registry === undefined) return;
-        // Never preview our own output, even if this bot is accidentally allow-listed.
-        if (message.author.id === message.client.user.id) return;
-        if (message.author.bot && !allowedBotIds.has(message.author.id)) return;
-        if (message.guildId === null) return; // guild-only
-        const ancestors = ancestorChannelIdsOf(message.channel, message.guild?.channels.cache);
-        const snapshot = deps.settings?.get(message.guildId);
-        if (
-          deps.settings !== undefined &&
-          (snapshot === undefined ||
-            !deps.settings.isEnabled(
-              message.guildId,
-              'social_preview',
-              message.channelId,
-              ancestors,
-            ))
-        )
-          return;
-        const preferences = snapshot?.settings.socialPreview;
-        // Channels above the social_preview rank ceiling are suppressed.
-        // Default ceiling is unbounded, so this is a no-op unless an operator
-        // sets a finite `social_preview.maxChannelRank`.
-        if (
-          policy().isSuppressed(message.guildId, 'social_preview', message.channelId, ancestors)
-        ) {
-          return;
-        }
-        if (!message.channel.isSendable()) return;
-
-        try {
-          await runSocialLinkPreview(
-            {
-              registry,
-              config:
-                preferences === undefined
-                  ? config
-                  : {
-                      ...config,
-                      originalMessageStrategy: preferences.originalMessageStrategy,
-                      maxUrlsPerMessage: Math.min(
-                        config.maxUrlsPerMessage,
-                        preferences.maxUrlsPerMessage,
-                      ),
-                    },
-              ...(preferences === undefined
-                ? {}
-                : {
-                    providers: new Set(
-                      preferences.providers.filter(
-                        (name) =>
-                          config.providers === undefined ||
-                          config.providers.some((allowed) => allowed === name),
-                      ),
-                    ),
-                    videoEnabled: preferences.videoEnabled,
-                  }),
-              translator: ctx.translator,
-              logger: ctx.logger,
-              ...(galleryReader === undefined ? {} : { galleryReader }),
-              ...(withdrawal === undefined ? {} : { withdrawal }),
-              ...(lateEmbeds === undefined ? {} : { lateEmbeds }),
-            },
-            message,
-          );
-        } catch (err: unknown) {
-          // Inner code already swallows per-URL failures; this is the
-          // belt-and-suspenders guard for anything unexpected.
-          logError(ctx.logger, message.guildId, err);
-        }
+        await handleSocialPreviewMessage(
+          {
+            config,
+            allowedBotIds,
+            registry,
+            ...(deps.settings === undefined ? {} : { settings: deps.settings }),
+            policy,
+            ...(galleryReader === undefined ? {} : { galleryReader }),
+            ...(withdrawal === undefined ? {} : { withdrawal }),
+            ...(lateEmbeds === undefined ? {} : { lateEmbeds }),
+          },
+          ctx,
+          message,
+        );
       },
 
       messageUpdate: async (ctx, before, after): Promise<void> => {
