@@ -653,7 +653,6 @@
     }
   },
   "update_role": {
-    "manager_only": "Only bot admins and members with Manage Roles can sync level roles.",
     "no_config": "No level role configuration found in the config file.",
     "failed": "Could not update the roles. (error code: {{traceId}})",
     "cooldown": "Level roles were just synced; try again {{at}}.",

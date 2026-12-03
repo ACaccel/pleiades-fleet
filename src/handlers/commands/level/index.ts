@@ -3,7 +3,7 @@ import LevelDetailAction from './actions/detail';
 import LevelSyncAction from './actions/sync';
 import { hasLevelRoles } from './shared/config';
 
-/** `/level`: MEE6 levels. `sync` needs Manage Roles and is checked by the action. */
+/** `/level`: MEE6 levels; `sync` is registered only where level roles are configured. */
 export default class Level extends GroupedCommand {
   constructor() {
     super({

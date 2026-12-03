@@ -1,10 +1,4 @@
-import {
-  MessageFlags,
-  PermissionFlagsBits,
-  time,
-  TimestampStyles,
-  type ChatInputCommandInteraction,
-} from 'discord.js';
+import { MessageFlags, time, TimestampStyles, type ChatInputCommandInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import type { CommandAction } from '../../command';
 
@@ -25,8 +19,9 @@ const lastRunByGuild = new Map<string, number>();
 /**
  * `/level sync`: give every ranked member the level role MEE6 says they have earned.
  *
- * Every refusal is private; only the sync summary is public. Syncing edits
- * roles across the guild, so it needs Manage Roles or a bot admin.
+ * Any member may run it: it only grants roles MEE6 says are earned, and the
+ * per-guild cooldown bounds how often it edits roles across the guild. Every
+ * refusal is private; only the sync summary is public.
  */
 export default class LevelSyncAction implements CommandAction {
   public async execute(interaction: ChatInputCommandInteraction, bot: BaseBot): Promise<void> {
@@ -38,13 +33,6 @@ export default class LevelSyncAction implements CommandAction {
         content: bot.t('errors:command.guild_not_found'),
         flags: MessageFlags.Ephemeral,
       });
-      return;
-    }
-    if (
-      !bot.isAdmin(interaction.user.id) &&
-      interaction.memberPermissions?.has(PermissionFlagsBits.ManageRoles) !== true
-    ) {
-      await interaction.reply({ content: t('manager_only'), flags: MessageFlags.Ephemeral });
       return;
     }
     const config = parseUpdateRoleConfig(bot.config, (issue) =>

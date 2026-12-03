@@ -1,8 +1,8 @@
 /**
  * `/level sync` gives each ranked member exactly the role for their level,
  * reports one summary instead of a message per change, and runs at most
- * once per guild every ten minutes. Only bot admins and Manage Roles
- * holders may run it, and only the summary is public.
+ * once per guild every ten minutes. Any member may run it, and only the
+ * summary is public.
  */
 /* eslint-disable import-x/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -196,9 +196,8 @@ describe('/level sync', () => {
   const run = async (
     guildId: string,
     config: unknown = { level_roles: { level_5: ROOKIE.id } },
-    { permissions = [PermissionFlagsBits.ManageRoles], admin = false } = {} as {
+    { permissions = [PermissionFlagsBits.ManageRoles] } = {} as {
       permissions?: readonly bigint[];
-      admin?: boolean;
     },
   ) => {
     const sink = newInteractionSink();
@@ -207,7 +206,7 @@ describe('/level sync', () => {
       memberPermissions: permissions,
       sink,
     });
-    const { bot } = buildFakeBot({ config, isAdmin: () => admin });
+    const { bot } = buildFakeBot({ config, isAdmin: () => false });
     await new LevelRoleSync().execute(interaction, bot);
     return sink;
   };
@@ -247,23 +246,9 @@ describe('/level sync', () => {
     expect(sink.defers).toEqual([]);
   });
 
-  it('refuses members without Manage Roles privately, before any work or cooldown', async () => {
-    const denied = await run('g-denied', undefined, { permissions: [] });
-    expect(denied.defers).toEqual([]);
-    expect(denied.replies).toEqual([
-      { content: 'replies:update_role.manager_only', flags: MessageFlags.Ephemeral },
-    ]);
-    expect(fetchMee6Leaderboard).not.toHaveBeenCalled();
-
-    // The refusal must not have consumed the guild's cooldown.
+  it('lets any member run it', async () => {
     fetchMee6Leaderboard.mockResolvedValueOnce([]);
-    const allowed = await run('g-denied');
-    expect(allowed.editReplies).toEqual([{ content: 'replies:update_role.summary' }]);
-  });
-
-  it('lets a bot admin without Manage Roles run it', async () => {
-    fetchMee6Leaderboard.mockResolvedValueOnce([]);
-    const sink = await run('g-admin', undefined, { permissions: [], admin: true });
+    const sink = await run('g-member', undefined, { permissions: [] });
     expect(sink.editReplies).toEqual([{ content: 'replies:update_role.summary' }]);
   });
 
