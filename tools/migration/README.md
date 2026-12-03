@@ -196,6 +196,5 @@ MIGRATION_TEST_BIN_DIR=/tmp/pleiades-mongo/bin PATH="$PATH:/tmp/pleiades-mongo/b
   npm run test:tools -- tools/migration/mongo.integration.test.ts
 ```
 
-Tests never use the production database or bot credentials.
-
-One-off `/settings` migrations for a release are in [one-off](one-off/README.md).
+Tests never use the production database or bot credentials. One-off `/settings` migrations
+for a release are in [one-off](one-off/README.md).

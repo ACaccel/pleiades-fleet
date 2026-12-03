@@ -23,10 +23,10 @@
 
 ## 功能
 
-- **伺服器設定。** Tomori 與 Nijika 的私人 [`/settings`](docs/guides/settings.zh-TW.md) 面板，讓各伺服器自行管理功能、頻道、語言與時區。
+- **伺服器設定。** Tomori 與 Nijika 的私人 [`/settings`](docs/guides/settings.zh-TW.md) 面板，讓各伺服器自行管理功能、頻道、語言與時區，也可以輪換伺服器名稱與圖示。
 - **管理。** `/vote timeout` 按鈕投票，可處以禁言或封鎖訊息；另有[討論串管理](docs/guides/thread-moderation.zh-TW.md)，包含投票封鎖與經私訊審核的代理人。
 - **公告。** [`/announce`](docs/guides/announcements.zh-TW.md) 可預覽、發布或排程 Components V2 公告，並可附上圖片與身分組提及。
-- **社群工具。** 抽獎、活動與點名、臨時與自助身分組、MEE6 等級身分組與排行榜，以及[每日趣味運勢](docs/guides/fun-readings.zh-TW.md)。
+- **社群工具。** 抽獎、活動與點名、臨時與自助身分組、MEE6 等級身分組與排行榜、[每日趣味運勢](docs/guides/fun-readings.zh-TW.md)，以及各伺服器可用 `/change_avatar` 切換的 bot [角色](docs/guides/settings.zh-TW.md#換頭像角色)。
 - **自動回覆。** 關鍵字、隨機、骰子與特殊表情符號回覆；成員以 `/reply add` 新增，並在私人的 `/reply list` 面板瀏覽或刪除自己新增的回覆。
 - **社群媒體。** 預覽 X、Facebook、Threads、Instagram、Reddit、Bilibili 與 Pixiv 連結，在年齡限制頻道提供圖庫閱讀器，並以 `/feed` 訂閱 X、巴哈姆特與 YouTube，支援關鍵字過濾。
 - **LLM 聊天。** 透過 `/ai` 使用 OpenAI、Anthropic、Gemini 與 xAI 聊天，可設定各模型的允許清單與用量限制。

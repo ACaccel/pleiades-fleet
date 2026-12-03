@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ButtonStyle, ComponentType } from 'discord.js';
-import {
-  FEATURES,
-  cloneSettings,
-  defaultGuildSettings,
-  type GuildSettings,
-} from '../../../../src/core/guild-settings';
+import { FEATURES, cloneSettings, type GuildSettings } from '../../../../src/core/guild-settings';
 import {
   PANEL_ENTRIES,
   PANEL_TABS,
   attentionItems,
+  entryState,
   entryVisible,
   visibleTabs,
 } from '../../../../src/application/guild-settings/panel-registry';
@@ -23,13 +19,14 @@ import {
   PANEL_IDS,
   buttonsOf,
   fullCapabilities,
+  fullSettings,
   managerActor,
   panelContext,
   panelSession,
   textOf,
 } from '../../../fixtures/settings-panel';
 
-const settings = (): GuildSettings => defaultGuildSettings(fullCapabilities);
+const settings = (): GuildSettings => fullSettings();
 const delegated = { ...managerActor, manager: false };
 const delegatedSettings = (): GuildSettings => {
   const value = settings();
@@ -401,6 +398,16 @@ describe('settings view state', () => {
         },
       ],
     });
+  });
+  it('flags an enabled rotation the bot cannot apply without Manage Server', () => {
+    const value = settings();
+    value.profileRotation.enabled = true;
+    const entry = PANEL_ENTRIES.find((candidate) => candidate.id === 'profile_rotation')!;
+    expect(entryState(entry, value, panelContext({ settings: value }))).toBe('on');
+    const blocked = panelContext({ settings: value, botCanManageGuild: false });
+    expect(entryState(entry, value, blocked)).toBe('attention');
+    value.profileRotation.enabled = false;
+    expect(entryState(entry, value, blocked)).toBe('off');
   });
   it('keeps every entry reachable on a full deployment', () => {
     const ctx = panelContext({ settings: cloneSettings(settings()) });

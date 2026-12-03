@@ -1,4 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   Collection,
   ComponentType,
@@ -17,6 +21,7 @@ import {
   type GuildSettingsSnapshot,
 } from '../../../src/core/guild-settings';
 import { GuildSettingsService } from '../../../src/application/guild-settings/service';
+import { GuildImageStore } from '../../../src/infra/guild-images/store';
 import {
   handleSettingsInteraction,
   openSettingsPanel,
@@ -595,5 +600,66 @@ describe('settings forms of hidden rows', () => {
     const forged = await press(`settings|${session}|edit|auto_reply-rate`);
     expect(forged.sent.modals).toHaveLength(0);
     expect(forged.sent.replies[0]?.content).toBe('errors:settings.forbidden');
+  });
+});
+
+describe('settings image uploads', () => {
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7]);
+  let root: string;
+  let download: ReturnType<typeof vi.fn<(url: string) => Promise<Buffer>>>;
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'settings-uploads-'));
+    download = vi.fn(async () => PNG);
+    service = new GuildSettingsService({
+      botId: PANEL_IDS.bot,
+      repo: () => repo,
+      capabilities: fullCapabilities,
+      images: new GuildImageStore(PANEL_IDS.bot, { root, download }),
+    });
+    await service.initialize([PANEL_IDS.guild]);
+    host = { guildSettings: service, translator, logger: undefined };
+  });
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+  const openAddPersona = async () => {
+    const { sent } = await openPanel();
+    const page = await press(buttonId(sent.edits[0]!, (id) => id.endsWith('|open|personas')));
+    const edit = await press(
+      buttonId(lastPanel(page.sent), (id) => id.endsWith('|edit|personas-add')),
+    );
+    return modalId(edit.sent.modals[0]!);
+  };
+  const personaFields = (size = PNG.length): Record<string, SubmittedField> => ({
+    name: { type: ComponentType.TextInput, value: 'Anon' },
+    color_role: { type: ComponentType.RoleSelect, values: [PANEL_IDS.role] },
+    avatar: {
+      type: ComponentType.FileUpload,
+      values: ['att-1'],
+      attachments: new Collection([
+        ['att-1', { url: 'https://cdn.discordapp.com/a/b/anon.png', size, name: 'anon.png' }],
+      ]),
+    },
+  });
+
+  it('stores the upload and saves the persona with its stored name', async () => {
+    const result = await submitModal(await openAddPersona(), personaFields());
+    expect(download).toHaveBeenCalledWith('https://cdn.discordapp.com/a/b/anon.png');
+    const persona = stored().settings.personas.items[0];
+    expect(persona).toMatchObject({ name: 'Anon', colorRoleId: PANEL_IDS.role });
+    expect(persona?.avatarFile).toMatch(/^[0-9a-f]{64}\.png$/);
+    const directory = path.join(root, 'personas', PANEL_IDS.guild, PANEL_IDS.bot);
+    expect(await readdir(directory)).toEqual([persona?.avatarFile]);
+    expect(textOf(lastPanel(result.sent).components ?? [])).toContain('notice.saved');
+  });
+
+  it('refuses an oversized or non-image upload without saving', async () => {
+    const oversized = await submitModal(await openAddPersona(), personaFields(9 * 1024 * 1024));
+    expect(download).not.toHaveBeenCalled();
+    expect(textOf(lastPanel(oversized.sent).components ?? [])).toContain('notice.not_saved');
+    download.mockResolvedValueOnce(Buffer.from('<svg/>'));
+    const text = await submitModal(await openAddPersona(), personaFields());
+    expect(textOf(lastPanel(text.sent).components ?? [])).toContain('notice.invalid_input');
+    expect(stored().settings.personas.items).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const GUILD_SETTINGS_SCHEMA_VERSION = 10;
+export const GUILD_SETTINGS_SCHEMA_VERSION = 11;
 
 /** How a vote's pass threshold is chosen when the vote starts. */
 export const VOTE_THRESHOLD_MODES = ['fixed', 'dynamic'] as const;
@@ -38,6 +38,7 @@ export type GuildSettingsCategory = (typeof CATEGORIES)[number];
 export const ENTERTAINMENT_COMMANDS = [
   'gay',
   'give_score',
+  'change_avatar',
   'menu_author_avatar',
   'menu_get_avatar',
   'menu_get_sticker',
@@ -77,6 +78,79 @@ const ids = z
   .array(snowflake)
   .max(25)
   .refine((values) => new Set(values).size === values.length);
+/**
+ * A file in the guild image store (`src/infra/guild-images`): the SHA-256 of
+ * its bytes and its image type, so a name can never leave its directory.
+ */
+export const STORED_IMAGE_NAME = /^[0-9a-f]{64}\.(?:png|jpg|gif|webp)$/;
+const storedImage = z.string().regex(STORED_IMAGE_NAME);
+const uniqueNames = (items: readonly { readonly name: string }[]): boolean =>
+  new Set(items.map((item) => item.name.toLowerCase())).size === items.length;
+/** Personas and rotation profiles; also the autocomplete and select option limit. */
+export const GUILD_IMAGE_ENTRY_LIMIT = 25;
+const personaSchema = z
+  .object({
+    /** Also the bot's server nickname, which Discord caps at 32 characters. */
+    name: z.string().min(1).max(32),
+    colorRoleId: snowflake.nullable(),
+    avatarFile: storedImage,
+  })
+  .strict();
+export type Persona = z.infer<typeof personaSchema>;
+const personaSettingsSchema = z
+  .object({
+    /** Minimum gap between two `/change_avatar` switches in one server. */
+    cooldownMinutes: z.number().int().min(10).max(1440),
+    items: z.array(personaSchema).max(GUILD_IMAGE_ENTRY_LIMIT).refine(uniqueNames),
+  })
+  .strict()
+  .prefault({ cooldownMinutes: 10, items: [] });
+const isCalendarDate = (value: string): boolean => {
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+};
+const calendarDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine(isCalendarDate);
+const profileSchema = z
+  .object({
+    /** The server name Discord accepts: 2 to 100 characters. */
+    name: z.string().min(2).max(100),
+    iconFile: storedImage,
+  })
+  .strict();
+export type GuildProfile = z.infer<typeof profileSchema>;
+/** Lower bound of the rotation interval; renaming a server more often invites rate limits. */
+export const PROFILE_ROTATION_MIN_MINUTES = 10;
+const rotationMinutes = z.number().int().min(PROFILE_ROTATION_MIN_MINUTES).max(10080);
+const profileRotationSchema = z
+  .object({
+    enabled: z.boolean(),
+    minIntervalMinutes: rotationMinutes,
+    maxIntervalMinutes: rotationMinutes,
+    /** Optional inclusive date range in the server's time zone. */
+    startDate: calendarDate.nullable(),
+    endDate: calendarDate.nullable(),
+    profiles: z.array(profileSchema).max(GUILD_IMAGE_ENTRY_LIMIT).refine(uniqueNames),
+  })
+  .strict()
+  .refine((rotation) => rotation.minIntervalMinutes <= rotation.maxIntervalMinutes)
+  .refine(
+    (rotation) =>
+      rotation.startDate === null ||
+      rotation.endDate === null ||
+      rotation.startDate <= rotation.endDate,
+  )
+  .refine((rotation) => !rotation.enabled || rotation.profiles.length > 0)
+  .prefault({
+    enabled: false,
+    minIntervalMinutes: 10,
+    maxIntervalMinutes: 60,
+    startDate: null,
+    endDate: null,
+    profiles: [],
+  });
 export const featureSettingsSchema = z
   .object({
     enabled: z.boolean(),
@@ -167,6 +241,8 @@ export const guildSettingsDraftSchema = z
       })
       .strict()
       .prefault({ claimReviewerUserIds: [], claimReviewerRoleIds: [] }),
+    personas: personaSettingsSchema,
+    profileRotation: profileRotationSchema,
     features: z.object(featureShape).strict(),
     access: guildSettingsAccessDraftSchema,
     channels: z
@@ -226,7 +302,22 @@ export const normalizeGuildSettings = (value: unknown): GuildSettings => {
  * read. A schema bump adds the step for the previous version; records older
  * than the oldest step are refused rather than guessed at.
  */
-const UPGRADE_STEPS: Readonly<Record<number, (value: unknown) => unknown>> = {};
+const UPGRADE_STEPS: Readonly<Record<number, (value: unknown) => unknown>> = {
+  // Personas and profile rotation start empty and off; `/change_avatar` was
+  // open to every member before it needed a switch, so it starts on.
+  10: (value) =>
+    isRecord(value)
+      ? {
+          ...value,
+          entertainment: {
+            ...(isRecord(value.entertainment) ? value.entertainment : {}),
+            change_avatar: { enabled: true, cooldownSeconds: 0 },
+          },
+          personas: personaSettingsSchema.parse(undefined),
+          profileRotation: profileRotationSchema.parse(undefined),
+        }
+      : value,
+};
 
 /** Older stored versions the repository upgrades on read. */
 export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = Object.keys(UPGRADE_STEPS)
@@ -280,6 +371,10 @@ export interface OperatorCapabilities {
     readonly alerts: boolean;
     readonly reports: boolean;
   };
+  /** The deployment offers `/change_avatar`, whose personas each server manages. */
+  readonly personas?: boolean;
+  /** The deployment runs the server profile rotation plugin. */
+  readonly profileRotation?: boolean;
   readonly features: Readonly<Record<GuildFeature, boolean>>;
   readonly socialProviders: readonly string[];
   readonly maxRandomProbability: number;
@@ -314,6 +409,8 @@ export const defaultGuildSettings = (capabilities: OperatorCapabilities): GuildS
   threadVote: guildSettingsSchema.shape.threadVote.parse(undefined),
   announcements: guildSettingsSchema.shape.announcements.parse(undefined),
   threadManagement: guildSettingsSchema.shape.threadManagement.parse(undefined),
+  personas: personaSettingsSchema.parse(undefined),
+  profileRotation: profileRotationSchema.parse(undefined),
   features: guildSettingsSchema.shape.features.parse(
     Object.fromEntries(
       FEATURES.map((feature) => [

@@ -54,6 +54,17 @@ export const settingsFieldLabel = (path: string, t: SettingsDiffTranslate): stri
     return t(
       `parameter.${name === 'channelId' ? 'earthquakeChannelId' : name === 'roleId' ? 'earthquakeRoleId' : name}`,
     );
+  if (section === 'personas' && name === 'items') return t('entry.personas');
+  if (section === 'profileRotation')
+    return name === 'profiles'
+      ? t('entry.profile_rotation')
+      : name === 'enabled'
+        ? `${t('entry.profile_rotation')} · ${t('field.switch')}`
+        : ['minIntervalMinutes', 'maxIntervalMinutes', 'startDate', 'endDate'].includes(name ?? '')
+          ? t(`parameter.rotation_${name}`)
+          : t('unknown_setting');
+  if (section === 'personas' && name === 'cooldownMinutes')
+    return t('parameter.personaCooldownMinutes');
   if (section === 'general' && ['language', 'timeZone'].includes(name ?? ''))
     return t(`parameter.${name}`);
   if (
@@ -126,6 +137,13 @@ const fieldValue = (
       : path.endsWith('.activeRatioPercent')
         ? `${value}%`
         : String(value);
+  if ((path === 'personas.items' || path === 'profileRotation.profiles') && Array.isArray(value))
+    return summarizeSettingsList(
+      value.map((entry: { readonly name: string }) => entry.name),
+      t,
+    );
+  if (path === 'profileRotation.startDate' || path === 'profileRotation.endDate')
+    return typeof value === 'string' ? value : t('not_set');
   if (Array.isArray(value)) {
     const values = value
       .filter((entry): entry is string => typeof entry === 'string')

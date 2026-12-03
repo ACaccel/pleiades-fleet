@@ -46,7 +46,7 @@ validate `config.json`: an invalid value or unknown key stops startup. Every
 | `NOTIFY_API_PORT`, `NOTIFY_API_KEY`                                                   | Konata notification relay port and bearer key (32+ characters)                                           |
 | `MONGO_INSPECT_URI`                                                                   | Read-only MongoDB account for nijika's `/db`; required once `db` is enabled                              |
 | `PLEIADES_CONFIG_FILE`                                                                | Absolute path of `config.json`, default `src/bot/<bot>/config.json` (`dist/` in a release)               |
-| `PLEIADES_DATA_DIR`                                                                   | Writable root for attachment caches and avatars, default `./data`                                        |
+| `PLEIADES_DATA_DIR`                                                                   | Writable root for attachment caches and server images, default `./data`                                  |
 | `PLEIADES_BOT`                                                                        | Bot that `bin/start.cjs` starts when no argument names it                                                |
 | `PLEIADES_READY_FILE`                                                                 | Startup marker a supervisor may request; not a health check                                              |
 | `HEALTH_PORT`                                                                         | Loopback port serving only `GET /healthz`; must differ from the API ports, which serve it too            |

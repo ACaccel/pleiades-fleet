@@ -14,6 +14,7 @@ import {
   type GuildSettingsSnapshot,
   type OperatorCapabilities,
 } from '../../core/guild-settings';
+import type { GuildImageStore } from '../../infra/guild-images/store';
 import type { GuildSettingsRepo } from '../../persistence/repositories/guild-settings.repo';
 import { assertSettingsAuthority, canOpenSettings } from './authority';
 import { readSettingsPath, settingsPathsOverlap, writeSettingsPath } from './paths';
@@ -42,6 +43,8 @@ export interface GuildSettingsServiceOptions {
     committed: GuildSettings,
   ) => Promise<void>;
   readonly now?: () => number;
+  /** Where uploaded persona and profile images are stored; uploads are refused without it. */
+  readonly images?: GuildImageStore;
 }
 /**
  * Guild settings runtime: committed snapshots in memory, panel sessions and the
@@ -69,6 +72,7 @@ export interface GuildSettingsServiceOptions {
  */
 export class GuildSettingsService implements GuildSettingsRuntime {
   public readonly capabilities: OperatorCapabilities;
+  public readonly images: GuildImageStore | undefined;
   private readonly snapshots = new Map<string, GuildSettingsSnapshot>();
   private readonly effectiveSnapshots = new Map<string, GuildSettingsSnapshot>();
   private readonly sessions: GuildSettingsSessions;
@@ -80,6 +84,7 @@ export class GuildSettingsService implements GuildSettingsRuntime {
   private readonly recoveries = new Map<string, Promise<GuildSettingsSnapshot>>();
   constructor(private readonly options: GuildSettingsServiceOptions) {
     this.capabilities = options.capabilities;
+    this.images = options.images;
     this.now = options.now ?? Date.now;
     this.sessions = new GuildSettingsSessions(this.now);
   }
@@ -402,6 +407,7 @@ export class GuildSettingsService implements GuildSettingsRuntime {
     const effective = cloneSettings(immutable.settings);
     effective.earthquake.alertsEnabled &&= this.capabilities.earthquake?.alerts ?? false;
     effective.earthquake.reportsEnabled &&= this.capabilities.earthquake?.reports ?? false;
+    effective.profileRotation.enabled &&= this.capabilities.profileRotation ?? false;
     for (const feature of FEATURES)
       effective.features[feature].enabled &&= this.capabilities.features[feature];
     effective.socialPreview.providers = effective.socialPreview.providers.filter((provider) =>

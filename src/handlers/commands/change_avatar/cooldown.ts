@@ -1,33 +1,38 @@
 /**
- * Minimum gap between avatar changes. Discord limits how often an account
- * may change its avatar, so the guard is per bot account, not per guild.
+ * Minimum gap between persona switches in one server. Discord limits how
+ * often a bot may change its server profile, so the guard is per bot and
+ * server; the length is the server's `personas.cooldownMinutes`.
  */
-export const AVATAR_COOLDOWN_MS = 10 * 60_000;
-
-const lastChangeByBot = new Map<string, number>();
+const lastChangeByServer = new Map<string, number>();
 
 export type AvatarReservation =
   | { readonly ok: true; readonly release: () => void }
   | { readonly ok: false; readonly readyAt: number };
 
 /**
- * Claim the next avatar change for `botId`, synchronously so concurrent
- * invocations cannot both pass. `release` undoes the claim when nothing
- * reached Discord.
+ * Claim the next switch for `botId` in `guildId`, synchronously so
+ * concurrent invocations cannot both pass. `release` undoes the claim when
+ * nothing reached Discord.
  */
-export const reserveAvatarChange = (botId: string, now = Date.now()): AvatarReservation => {
-  const readyAt = (lastChangeByBot.get(botId) ?? -Infinity) + AVATAR_COOLDOWN_MS;
+export const reserveAvatarChange = (
+  botId: string,
+  guildId: string,
+  cooldownMs: number,
+  now = Date.now(),
+): AvatarReservation => {
+  const key = `${botId}:${guildId}`;
+  const previous = lastChangeByServer.get(key);
+  const readyAt = (previous ?? -Infinity) + cooldownMs;
   if (now < readyAt) return { ok: false, readyAt };
-  const previous = lastChangeByBot.get(botId);
-  lastChangeByBot.set(botId, now);
+  lastChangeByServer.set(key, now);
   return {
     ok: true,
     release: () => {
-      if (previous === undefined) lastChangeByBot.delete(botId);
-      else lastChangeByBot.set(botId, previous);
+      if (previous === undefined) lastChangeByServer.delete(key);
+      else lastChangeByServer.set(key, previous);
     },
   };
 };
 
 /** Forget every claim; for tests. */
-export const resetAvatarCooldown = (): void => lastChangeByBot.clear();
+export const resetAvatarCooldown = (): void => lastChangeByServer.clear();

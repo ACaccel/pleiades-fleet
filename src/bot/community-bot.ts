@@ -16,6 +16,7 @@ import {
   createGiveawayPlugin,
   createGuildEventsPlugin,
   createModerationVotePlugin,
+  createProfileRotationPlugin,
   createSocialFeedPlugin,
   createSocialLinkPreviewPlugin,
   createTempRolePlugin,
@@ -80,6 +81,7 @@ export abstract class CommunityBot<TConfig extends CommunityBotConfig> extends B
           alerts: earthquake.alertPort !== undefined,
           reports: earthquake.cwaApiKey !== undefined,
         },
+        profileRotation: true,
       }),
     );
     // Resolved from these keys inside BaseBot.run() once the translator is loaded.
@@ -142,6 +144,13 @@ export abstract class CommunityBot<TConfig extends CommunityBotConfig> extends B
         { ...earthquake, alertConfig: this.config.earthquake_alert, health: this.health.monitor },
         { settings: this.guildSettings },
       ),
+    );
+    // Server name and icon rotation, restored when it ends; state survives restarts.
+    this.use(
+      createProfileRotationPlugin({
+        settings: this.guildSettings,
+        timeZone: (guildId) => this.withGuildContext(guildId, () => this.timeZone),
+      }),
     );
     this.registerPresence(options.name);
     this.client.on(Events.GuildDelete, (guild) => this.invalidateGuildRuntime(guild.id));

@@ -33,7 +33,8 @@ Code with more than one consumer goes to `application/` (for example the activit
 announcement, giveaway, moderation-vote and temporary-role services, and archive
 control); code with one consumer stays with it. Infra holds adapters and probes
 only: Discord helpers, the bounded `fetch` HTTP client, connection management, MongoDB
-administration, storage measurement and process checks.
+administration, storage measurement, process checks and the store for images servers
+upload through `/settings`.
 
 ## Processes and composition
 

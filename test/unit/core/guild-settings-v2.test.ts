@@ -208,10 +208,83 @@ describe('guild settings upgrades', () => {
     expect(upgradeGuildSettings(GUILD_SETTINGS_SCHEMA_VERSION, stored)).toEqual(stored);
   });
 
+  it('adds personas, rotation and the /change_avatar switch to a version 10 record', () => {
+    const {
+      personas: _personas,
+      profileRotation: _rotation,
+      ...stored
+    } = defaultGuildSettings(capabilities);
+    const { change_avatar: _switch, ...entertainment } = stored.entertainment;
+    entertainment.gay = { enabled: false, cooldownSeconds: 5 };
+
+    const upgraded = upgradeGuildSettings(10, { ...stored, entertainment });
+
+    expect(upgraded.entertainment.change_avatar).toEqual({ enabled: true, cooldownSeconds: 0 });
+    expect(upgraded.entertainment.gay).toEqual({ enabled: false, cooldownSeconds: 5 });
+    expect(upgraded.personas).toEqual({ cooldownMinutes: 10, items: [] });
+    expect(upgraded.profileRotation).toEqual({
+      enabled: false,
+      minIntervalMinutes: 10,
+      maxIntervalMinutes: 60,
+      startDate: null,
+      endDate: null,
+      profiles: [],
+    });
+  });
+
   it.each([1, 5, 9])('refuses version %s, which this release no longer upgrades', (version) => {
     expect(UPGRADABLE_GUILD_SETTINGS_VERSIONS).not.toContain(version);
     expect(() => upgradeGuildSettings(version, defaultGuildSettings(capabilities))).toThrow(
       `Guild settings schema version ${String(version)} cannot be upgraded`,
     );
+  });
+});
+
+describe('persona and profile rotation preferences', () => {
+  const IMAGE = `${'a'.repeat(64)}.png`;
+  const valid = (patch: (settings: ReturnType<typeof defaultGuildSettings>) => void): boolean => {
+    const settings = defaultGuildSettings(capabilities);
+    patch(settings);
+    return guildSettingsSchema.safeParse(settings).success;
+  };
+
+  it('accepts stored image names only and unique persona names', () => {
+    const persona = { name: 'Tomori', colorRoleId: null, avatarFile: IMAGE };
+    expect(valid((s) => (s.personas.items = [persona]))).toBe(true);
+    expect(valid((s) => (s.personas.items = [{ ...persona, avatarFile: '../x.png' }]))).toBe(false);
+    expect(valid((s) => (s.personas.items = [persona, { ...persona, name: 'TOMORI' }]))).toBe(
+      false,
+    );
+    expect(valid((s) => (s.personas.items = [{ ...persona, name: 'x'.repeat(33) }]))).toBe(false);
+    expect(valid((s) => (s.personas.cooldownMinutes = 9))).toBe(false);
+  });
+
+  it('keeps rotation intervals ordered, dates real and enabling backed by a profile', () => {
+    const profile = { name: 'Spring', iconFile: IMAGE };
+    expect(
+      valid((s) => {
+        s.profileRotation = { ...s.profileRotation, enabled: true, profiles: [profile] };
+      }),
+    ).toBe(true);
+    expect(valid((s) => (s.profileRotation.enabled = true))).toBe(false);
+    expect(valid((s) => (s.profileRotation.minIntervalMinutes = 9))).toBe(false);
+    expect(
+      valid((s) => {
+        s.profileRotation.minIntervalMinutes = 61;
+      }),
+    ).toBe(false);
+    expect(valid((s) => (s.profileRotation.startDate = '2026-02-30'))).toBe(false);
+    expect(
+      valid((s) => {
+        s.profileRotation.startDate = '2026-04-02';
+        s.profileRotation.endDate = '2026-04-01';
+      }),
+    ).toBe(false);
+    expect(
+      valid((s) => {
+        s.profileRotation.startDate = '2026-04-01';
+        s.profileRotation.endDate = '2026-04-01';
+      }),
+    ).toBe(true);
   });
 });

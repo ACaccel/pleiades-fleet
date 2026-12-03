@@ -19,10 +19,10 @@
     "description": "Report a problem or suggestion to the bot admins"
   },
   "change_avatar": {
-    "description": "Switch the bot's persona (avatar, nickname and colour)",
+    "description": "Switch the bot's persona in this server (avatar, nickname and colour)",
     "options": {
       "identity": {
-        "description": "Persona to switch to"
+        "description": "Persona set up in /settings"
       }
     }
   },

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FEATURES,
   GUILD_SETTINGS_SCHEMA_VERSION,
+  UPGRADABLE_GUILD_SETTINGS_VERSIONS,
   defaultGuildSettings,
   type GuildSettingsSnapshot,
   type OperatorCapabilities,
@@ -23,6 +24,7 @@ const caps: OperatorCapabilities = {
   minCooldownSeconds: 2,
   maxPreviewUrls: 5,
 };
+const OLDEST_UPGRADABLE = Math.min(...UPGRADABLE_GUILD_SETTINGS_VERSIONS);
 const seed = (bot = botId): GuildSettingsSnapshot => ({
   botId: bot,
   guildId,
@@ -116,6 +118,100 @@ describe('MongoGuildSettingsRepo', () => {
       ).toBe(0);
     });
   });
+  /** A stored version 10 record: no personas, rotation or `/change_avatar` switch. */
+  const installV10 = async (
+    guild: Awaited<ReturnType<StaticConnectionManager['getConnection']>>,
+  ) => {
+    const repo = new MongoGuildSettingsRepo(guild);
+    unwrap(await repo.seed(seed()));
+    await guild.models.GuildSettings.collection.updateOne(
+      { botId, guildId },
+      {
+        $set: {
+          schemaVersion: 10,
+          revision: 4,
+          lastOperationId: 'previous',
+          audit: [
+            {
+              operationId: 'previous',
+              revision: 4,
+              userId: '500000000000000001',
+              at: 1,
+              paths: [],
+            },
+          ],
+          'settings.entertainment.gay.enabled': false,
+        },
+        $unset: {
+          'settings.personas': '',
+          'settings.profileRotation': '',
+          'settings.entertainment.change_avatar': '',
+        },
+      },
+    );
+    return repo;
+  };
+  it('upgrades a version 10 record on read, keeping its revision, history and choices', async () => {
+    await withFreshConnection(async (connection) => {
+      const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));
+      const repo = await installV10(guild);
+
+      const upgraded = unwrap(await repo.find(botId, guildId));
+      expect(upgraded).toMatchObject({
+        schemaVersion: GUILD_SETTINGS_SCHEMA_VERSION,
+        revision: 4,
+        lastOperationId: 'previous',
+        audit: [{ operationId: 'previous' }],
+      });
+      expect(upgraded?.settings.entertainment.change_avatar).toEqual({
+        enabled: true,
+        cooldownSeconds: 0,
+      });
+      expect(upgraded?.settings.entertainment.gay.enabled).toBe(false);
+      expect(upgraded?.settings.personas).toEqual({ cooldownMinutes: 10, items: [] });
+      expect(upgraded?.settings.profileRotation).toMatchObject({ enabled: false, profiles: [] });
+
+      // A manager's later opt-out sticks: the switch is added by the upgrade only.
+      const optedOut = structuredClone(upgraded!.settings);
+      optedOut.entertainment.change_avatar.enabled = false;
+      unwrap(
+        await repo.compareAndSwap(botId, guildId, 4, optedOut, {
+          operationId: 'opt-out',
+          revision: 5,
+          userId: '500000000000000001',
+          at: 2,
+          paths: ['entertainment.change_avatar.enabled'],
+        }),
+      );
+      const restarted = new MongoGuildSettingsRepo(guild);
+      expect(
+        unwrap(await restarted.find(botId, guildId))?.settings.entertainment.change_avatar.enabled,
+      ).toBe(false);
+    });
+  });
+  it('does not overwrite an edit when concurrent readers upgrade the same version 10 revision', async () => {
+    await withFreshConnection(async (connection) => {
+      const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));
+      const repo = await installV10(guild);
+      const settings = defaultGuildSettings(caps);
+      settings.general = { language: 'en', timeZone: 'Europe/London' };
+      const [, , edit] = await Promise.all([
+        repo.find(botId, guildId),
+        repo.find(botId, guildId),
+        repo.compareAndSwap(botId, guildId, 4, settings, {
+          operationId: 'editor',
+          revision: 5,
+          userId: '500000000000000001',
+          at: 3,
+          paths: ['general.language', 'general.timeZone'],
+        }),
+      ]);
+      expect(unwrap(edit)?.revision).toBe(5);
+      const after = unwrap(await repo.find(botId, guildId));
+      expect(after?.settings.general).toEqual({ language: 'en', timeZone: 'Europe/London' });
+      expect(after?.audit.map((audit) => audit.operationId)).toEqual(['previous', 'editor']);
+    });
+  });
   it('refuses a record stored under a schema version this release no longer upgrades', async () => {
     await withFreshConnection(async (connection) => {
       const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));
@@ -123,17 +219,17 @@ describe('MongoGuildSettingsRepo', () => {
       unwrap(await repo.seed(seed()));
       await guild.models.GuildSettings.collection.updateOne(
         { botId, guildId },
-        { $set: { schemaVersion: GUILD_SETTINGS_SCHEMA_VERSION - 1, revision: 4 } },
+        { $set: { schemaVersion: OLDEST_UPGRADABLE - 1, revision: 4 } },
       );
       const result = await repo.find(botId, guildId);
       expect(result.ok).toBe(false);
       if (!result.ok)
         expect((result.error.cause as Error).message).toContain(
-          `schema version ${String(GUILD_SETTINGS_SCHEMA_VERSION - 1)} is older than this release upgrades`,
+          `schema version ${String(OLDEST_UPGRADABLE - 1)} is older than this release upgrades`,
         );
       const stored = await guild.models.GuildSettings.findOne({ botId, guildId }).lean().exec();
       expect(stored).toMatchObject({
-        schemaVersion: GUILD_SETTINGS_SCHEMA_VERSION - 1,
+        schemaVersion: OLDEST_UPGRADABLE - 1,
         revision: 4,
       });
     });

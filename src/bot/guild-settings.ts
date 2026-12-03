@@ -15,6 +15,7 @@ import { assertSettingsAuthority, isGuildManager } from '../application/guild-se
 import { entertainmentCommandName } from '../application/guild-settings/entertainment';
 import { parseSocialLinkPreviewConfig } from '../plugins/social-link-preview/config';
 import { LINK_PREVIEW_PROVIDER_NAMES } from '../infra/link-preview';
+import { GuildImageStore } from '../infra/guild-images/store';
 import { isUnknownMemberError } from '../infra/discord/unknown-member';
 
 interface SettingsConfig extends Config {
@@ -42,7 +43,7 @@ const currentMember = async (guild: Guild, userId: string): Promise<GuildMember>
 /** The guild panel can tighten availability, never load a missing plugin. */
 const capabilitiesOf = (
   config: SettingsConfig,
-  options: Pick<OperatorCapabilities, 'earthquake'>,
+  options: Pick<OperatorCapabilities, 'earthquake' | 'profileRotation'>,
 ): OperatorCapabilities => {
   const limits = guildSettingsOperatorSchema.parse(config.guild_settings ?? {});
   const social = parseSocialLinkPreviewConfig(config.social_link_preview);
@@ -77,6 +78,7 @@ const capabilitiesOf = (
       (name) => name !== 'pixiv' || social.pixivProxyHosts !== undefined,
     ),
     maxPreviewUrls: social.maxUrlsPerMessage,
+    personas: commands.has('change_avatar'),
     ...options,
     ...limits,
   };
@@ -188,12 +190,13 @@ const validateResources = async (
 export const createGuildSettings = (
   bot: BaseBot,
   config: SettingsConfig,
-  options: Pick<OperatorCapabilities, 'earthquake'> = {},
+  options: Pick<OperatorCapabilities, 'earthquake' | 'profileRotation'> = {},
 ): GuildSettingsService => {
   const capabilities = capabilitiesOf(config, options);
   return new GuildSettingsService({
     botId: bot.clientId,
     capabilities,
+    images: new GuildImageStore(bot.clientId),
     resolveActor: async (identity) => {
       const guild = bot.client.guilds.cache.get(identity.guildId);
       if (!guild) throw new GuildSettingsError('forbidden');

@@ -24,6 +24,7 @@ import type { SettingsFormValues } from '../../../../src/application/guild-setti
 import {
   PANEL_IDS,
   fullCapabilities,
+  fullSettings,
   managerActor,
   panelContext,
   panelSession,
@@ -68,7 +69,7 @@ describe('settings forms', () => {
     expect(settingsForm('scope-unknown')).toBeUndefined();
   });
   it.each(FORM_IDS)('%s fits one modal and round-trips current values unchanged', (id) => {
-    const settings = defaultGuildSettings(fullCapabilities);
+    const settings = fullSettings();
     settings.features.auto_reply.channelIds = [PANEL_IDS.channel];
     settings.channels.event = PANEL_IDS.channel;
     settings.earthquake.channelId = PANEL_IDS.channel;
@@ -80,6 +81,8 @@ describe('settings forms', () => {
     const target = form(id);
     const values = target.read(settings, ctx);
     const modal = buildFormModal(panelSession(), target, 'nonce12345678901', values, ctx).toJSON();
+    // An upload form adds an entry, so its empty form never round-trips.
+    if (target.uploads) return;
     expect(modal.components.length).toBeGreaterThan(0);
     expect(modal.components.length).toBeLessThanOrEqual(5);
     expect(modal.custom_id.length).toBeLessThanOrEqual(100);
@@ -277,11 +280,14 @@ describe('settings form semantics', () => {
     });
     expect(commands.entertainment.menu_give_score.enabled).toBe(false);
     expect(commands.entertainment.gay.enabled).toBe(true);
+    expect(commands.entertainment.change_avatar.enabled).toBe(false);
     const slash = applied(form('entertainment-slash'), {
       gay: '30',
       give_score: '0',
+      change_avatar: '60',
     });
     expect(slash.entertainment.gay.cooldownSeconds).toBe(30);
+    expect(slash.entertainment.change_avatar.cooldownSeconds).toBe(60);
     expect(slash.entertainment.menu_get_avatar.cooldownSeconds).toBe(0);
     expect(() =>
       applied(form('entertainment-menu'), {
@@ -449,5 +455,130 @@ describe('settings form semantics', () => {
         giveaway: [],
       }),
     ).toThrow(GuildSettingsError);
+  });
+});
+
+describe('persona forms', () => {
+  const IMAGE = `${'cd'.repeat(32)}.jpg`;
+  it('adds a persona with a trimmed name, optional role and the stored avatar', () => {
+    const draft = applied(form('personas-add'), {
+      name: '  Anon ',
+      color_role: [PANEL_IDS.role],
+      avatar: [IMAGE],
+    });
+    expect(draft.personas.items.at(-1)).toEqual({
+      name: 'Anon',
+      colorRoleId: PANEL_IDS.role,
+      avatarFile: IMAGE,
+    });
+    expect(
+      applied(form('personas-add'), {
+        name: 'Soyo',
+        color_role: [],
+        avatar: [IMAGE],
+      }).personas.items.at(-1)?.colorRoleId,
+    ).toBeNull();
+  });
+  it('refuses a blank or taken name, a full list and a missing upload', () => {
+    const add = (values: SettingsFormValues, ctx?: PanelContext) =>
+      applied(form('personas-add'), { color_role: [], avatar: [IMAGE], ...values }, ctx);
+    expect(() => add({ name: '   ' })).toThrow(SettingsInputError);
+    expect(() => add({ name: 'TOMORI' })).toThrow(SettingsInputError);
+    const full = fullSettings();
+    full.personas.items = Array.from({ length: 25 }, (_, index) => ({
+      name: `P${index}`,
+      colorRoleId: null,
+      avatarFile: IMAGE,
+    }));
+    expect(() => add({ name: 'One more' }, panelContext({ settings: full }))).toThrow(
+      SettingsInputError,
+    );
+    expect(() => add({ name: 'Taki', avatar: [] })).toThrow(GuildSettingsError);
+    expect(form('personas-add').uploads).toEqual([
+      { field: 'avatar', kind: 'personas', label: 'field.persona_avatar', hint: 'image_hint' },
+    ]);
+  });
+  it('removes chosen personas only and asks for pruning', () => {
+    expect(applied(form('personas-remove'), { remove: ['Tomori'] }).personas.items).toEqual([]);
+    expect(() => applied(form('personas-remove'), { remove: ['Nobody'] })).toThrow(
+      GuildSettingsError,
+    );
+    expect(form('personas-remove').prunes).toBe('personas');
+    const empty = defaultGuildSettings(fullCapabilities);
+    expect(form('personas-remove').available(panelContext({ settings: empty }))).toBe(false);
+  });
+  it('bounds the server cooldown and keeps the section manager-only', () => {
+    expect(applied(form('personas-cooldown'), { cooldown: '30' }).personas.cooldownMinutes).toBe(
+      30,
+    );
+    expect(() => applied(form('personas-cooldown'), { cooldown: '9' })).toThrow(SettingsInputError);
+    const delegate = panelContext({
+      actor: { ...panelContext().actor, manager: false },
+    });
+    for (const id of ['personas-add', 'personas-remove', 'personas-cooldown'])
+      expect(form(id).available(delegate)).toBe(false);
+  });
+});
+
+describe('profile rotation forms', () => {
+  const IMAGE = `${'ef'.repeat(32)}.webp`;
+  const schedule = (values: Partial<Record<string, string>>, ctx?: PanelContext) =>
+    applied(
+      form('profile_rotation-schedule'),
+      { enabled: 'on', min: '10', max: '60', start: '', end: '', ...values },
+      ctx,
+    ).profileRotation;
+  it('saves the switch, interval and optional dates', () => {
+    expect(
+      schedule({ min: '15', max: '30', start: '2026-04-01', end: '2026-04-01' }),
+    ).toMatchObject({
+      enabled: true,
+      minIntervalMinutes: 15,
+      maxIntervalMinutes: 30,
+      startDate: '2026-04-01',
+      endDate: '2026-04-01',
+    });
+    expect(schedule({ start: ' ', end: '' })).toMatchObject({ startDate: null, endDate: null });
+  });
+  it.each([
+    ['an interval under ten minutes', { min: '9' }],
+    ['a maximum below the minimum', { min: '30', max: '20' }],
+    ['an impossible date', { start: '2026-02-30' }],
+    ['an end before the start', { start: '2026-04-02', end: '2026-04-01' }],
+  ])('refuses %s', (_case, values) => {
+    expect(() => schedule(values)).toThrow(SettingsInputError);
+  });
+  it('refuses to turn on without a profile', () => {
+    const empty = defaultGuildSettings(fullCapabilities);
+    expect(() => schedule({}, panelContext({ settings: empty }))).toThrow(SettingsInputError);
+    expect(schedule({ enabled: 'off' }, panelContext({ settings: empty })).enabled).toBe(false);
+  });
+  it('adds a profile with a unique name and its stored icon', () => {
+    const add = (name: string) =>
+      applied(form('profile_rotation-add'), { name, icon: [IMAGE] }).profileRotation.profiles;
+    expect(add(' Winter ').at(-1)).toEqual({ name: 'Winter', iconFile: IMAGE });
+    expect(() => add('spring server')).toThrow(SettingsInputError);
+    expect(() => add('x')).toThrow(SettingsInputError);
+    expect(form('profile_rotation-add').uploads?.[0]?.kind).toBe('guild-profiles');
+  });
+  it('turns the rotation off when its last profile is removed', () => {
+    const settings = fullSettings();
+    settings.profileRotation.enabled = true;
+    const rotation = applied(
+      form('profile_rotation-remove'),
+      { remove: ['Spring Server'] },
+      panelContext({ settings }),
+    ).profileRotation;
+    expect(rotation).toMatchObject({ enabled: false, profiles: [] });
+    expect(form('profile_rotation-remove').prunes).toBe('guild-profiles');
+  });
+  it('is hidden without the deployment capability', () => {
+    const ctx = panelContext({ capabilities: { ...fullCapabilities, profileRotation: false } });
+    for (const id of [
+      'profile_rotation-schedule',
+      'profile_rotation-add',
+      'profile_rotation-remove',
+    ])
+      expect(form(id).available(ctx)).toBe(false);
   });
 });

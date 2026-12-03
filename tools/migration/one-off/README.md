@@ -38,3 +38,19 @@ node scripts/runtime.mjs exec ts-node tools/migration/one-off/nijika-earthquake.
 reported; start Nijika once and run the tool again. Afterwards remove `roles` and
 `channels.earthquake` from every `guilds.<id>` entry, because the new release rejects
 `roles`.
+
+## Persona import
+
+`import-personas.ts` imports the personas of the retired `identity.json`
+(`[{ "name", "color_role", "avatar_file" }]`) and their images into one server's
+`/settings` personas. Copy `identity.json` and the images into the data directory first
+(`<data>/avatars/` is the default image folder). Colour role names are looked up with the
+bot's token through Discord's REST API: a name no role has imports the persona without a
+colour, and a name several roles share stops the tool. A server that already has a
+persona's name keeps its own. Run it after deploying, as the bot's service user so the
+images it stores are the bot's, then restart the bot:
+
+```bash
+node scripts/runtime.mjs exec ts-node tools/migration/one-off/import-personas.ts \
+  --bot nijika --guild <guild ID> --identity <data>/identity.json [--avatars <dir>]
+```

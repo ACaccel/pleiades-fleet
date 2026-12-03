@@ -1,0 +1,1 @@
+export { createProfileRotationPlugin } from './plugin';

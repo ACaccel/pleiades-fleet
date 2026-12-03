@@ -10,6 +10,7 @@ import {
   ChannelType,
   CheckboxGroupBuilder,
   ComponentType,
+  FileUploadBuilder,
   LabelBuilder,
   RadioGroupBuilder,
   RoleSelectMenuBuilder,
@@ -195,6 +196,19 @@ export const userField = (
   );
   return description ? builder.setDescription(description) : builder;
 };
+
+/**
+ * One required image upload. Discord cannot show a previous upload, so a
+ * form filled in again asks for the file anew; the bytes are validated
+ * after submission, never trusted from the declared type.
+ */
+export const fileField = (id: string, label: string, description: string): LabelBuilder =>
+  new LabelBuilder()
+    .setLabel(label)
+    .setDescription(description)
+    .setFileUploadComponent(
+      new FileUploadBuilder().setCustomId(id).setMinValues(1).setMaxValues(1).setRequired(true),
+    );
 
 /** The component type each field ID of a built form expects. */
 export const expectedFieldTypes = (

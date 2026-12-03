@@ -242,13 +242,12 @@
     "ticket_unchanged": "回報已經是這個狀態了。"
   },
   "change_avatar": {
-    "new_role_not_found": "找不到新身份",
+    "new_role_not_found": "沒有這個名稱的角色，請從清單中選擇",
     "failed": "更改失敗 (錯誤代碼:{{traceId}})",
     "changed": "{{oldName}}已死,現在正是{{newName}}復權的時刻",
-    "avatar_missing": "找不到這個人格的頭像檔案,請管理員把圖片放進 data/avatars/",
-    "rate_limited": "Discord 限制了頭像更換頻率,請過幾分鐘再試",
-    "manager_only": "只有機器人管理員或擁有「管理伺服器」權限的成員可以更換機器人的人格",
-    "cooldown": "頭像剛更換過,且會套用到所有伺服器,請在 {{at}} 再試"
+    "avatar_missing": "找不到這個角色的圖片，請伺服器管理員在 /settings 重新新增這個角色",
+    "rate_limited": "Discord 限制了 bot 個人資料的更換頻率，請過幾分鐘再試",
+    "cooldown": "bot 在本伺服器的個人資料剛更換過，請在 {{at}} 再試"
   },
   "help": {
     "failed": "無法取得指令清單 (錯誤代碼:{{traceId}})",
@@ -1523,7 +1522,12 @@
       "reportsEnabled": "CWA 地震報告",
       "earthquakeChannelId": "通知頻道",
       "earthquakeRoleId": "速報通知身分組（選填）",
-      "publisherRoleIds": "可發布公告的身分組"
+      "publisherRoleIds": "可發布公告的身分組",
+      "personaCooldownMinutes": "切換冷卻（分鐘）",
+      "rotation_minIntervalMinutes": "輪換最短間隔（分鐘）",
+      "rotation_maxIntervalMinutes": "輪換最長間隔（分鐘）",
+      "rotation_startDate": "輪換開始日期",
+      "rotation_endDate": "輪換結束日期"
     },
     "hidden_resource": "隱藏或無法使用的資源",
     "more_items": "另有 {{count}} 項",
@@ -1553,6 +1557,7 @@
     "entertainment_command": {
       "gay": "運勢 /fun gay",
       "give_score": "評分 /fun score",
+      "change_avatar": "切換角色 /change_avatar",
       "menu_author_avatar": "訊息作者的頭像",
       "menu_get_avatar": "取得頭像",
       "menu_get_sticker": "取得貼圖",
@@ -1576,7 +1581,9 @@
       "access": "編輯權限",
       "general": "語言與時區",
       "channels": "輸出頻道",
-      "history": "變更歷史"
+      "history": "變更歷史",
+      "personas": "換頭像角色",
+      "profile_rotation": "伺服器名稱與圖示輪換"
     },
     "group": {
       "scope": "開關與頻道",
@@ -1593,7 +1600,13 @@
       "publisher_roles": "可發布的身分組",
       "delivery": "通知與頻道",
       "alert_role": "速報標記身分組",
-      "claim_reviewers": "申請審核人"
+      "claim_reviewers": "申請審核人",
+      "persona_add": "新增角色",
+      "persona_remove": "移除角色",
+      "persona_cooldown": "伺服器冷卻",
+      "rotation_schedule": "排程",
+      "rotation_add": "新增輪換資料",
+      "rotation_remove": "移除輪換資料"
     },
     "field": {
       "switch": "功能開關",
@@ -1615,7 +1628,18 @@
       "editor_roles_hint": "「指定身分組」時，持有任一身分組的成員可編輯",
       "editor_roles_required": "「指定身分組」至少要選一個身分組",
       "reviewer_users": "審核人（成員）",
-      "reviewer_roles": "審核人（身分組）"
+      "reviewer_roles": "審核人（身分組）",
+      "persona_name": "名稱（也是 bot 的暱稱）",
+      "persona_role": "顏色身分組（選填）",
+      "persona_avatar": "頭像圖片",
+      "persona_remove": "要移除的角色",
+      "rotation_min": "最短間隔（分鐘）",
+      "rotation_max": "最長間隔（分鐘）",
+      "rotation_start": "開始日期（選填）",
+      "rotation_end": "結束日期（選填）",
+      "profile_name": "伺服器名稱",
+      "profile_icon": "伺服器圖示",
+      "profile_remove": "要移除的輪換資料"
     },
     "scope_mode": {
       "all": "全部頻道",
@@ -1656,7 +1680,15 @@
       "separator": "・",
       "list_separator": "、",
       "claim_reviewers": "審核人：{{reviewers}}",
-      "claim_reviewers_managers": "審核人：伺服器管理者（預設）"
+      "claim_reviewers_managers": "審核人：伺服器管理者（預設）",
+      "personas_none": "沒有角色",
+      "personas_count": "{{count}} 個角色",
+      "persona_cooldown": "每 {{minutes}} 分鐘可切換一次",
+      "rotation_interval": "每 {{min}}–{{max}} 分鐘",
+      "rotation_dates": "{{start}} 至 {{end}}",
+      "rotation_always": "每天",
+      "profiles_none": "沒有輪換資料",
+      "profiles_count": "{{count}} 筆輪換資料"
     },
     "attention": {
       "missing_destination": "還沒選通知頻道，目前不會發送",
@@ -1669,7 +1701,9 @@
       "editor_roles_missing": "編輯者身分組都已刪除，目前只有管理者能修改",
       "more": "另有 {{count}} 項需要處理",
       "line": "**{{label}}**：{{reason}}",
-      "claim_reviewers_missing": "申請審核人都已離開伺服器或身分組已刪除，目前無法申請管理權"
+      "claim_reviewers_missing": "申請審核人都已離開伺服器或身分組已刪除，目前無法申請管理權",
+      "persona_roles_missing": "有角色的顏色身分組已被刪除；切換到該角色時不會套用顏色",
+      "manage_guild_missing": "bot 沒有「管理伺服器」權限，無法更改伺服器名稱與圖示"
     },
     "editors": {
       "managers": "可修改：有「管理伺服器」權限的人",
@@ -1691,7 +1725,22 @@
     "form_title": "{{entry}}・{{group}}",
     "claim_reviewer_users_hint": "只能選伺服器裡的真人成員，最多 25 位；兩欄都留空時由伺服器管理者審核",
     "claim_reviewer_roles_hint": "持有任一身分組的成員都會收到申請並可以審核",
-    "thread_management_note": "/thread claim 會把審核卡私訊給申請審核人，最多 25 位。沒有設定時，由伺服器擁有者與有「管理伺服器」權限的成員審核。只有審核人可以核准或拒絕。"
+    "thread_management_note": "/thread claim 會把審核卡私訊給申請審核人，最多 25 位。沒有設定時，由伺服器擁有者與有「管理伺服器」權限的成員審核。只有審核人可以核准或拒絕。",
+    "persona_name_hint": "1–32 個字元；成員在 /change_avatar 中選擇",
+    "persona_name_taken": "已有其他角色使用這個名稱",
+    "persona_limit": "每個伺服器最多 25 個角色",
+    "persona_role_hint": "角色啟用期間 bot 會取得這個身分組；請放在 bot 最高身分組之下",
+    "persona_cooldown_hint": "10–1440；本伺服器兩次切換之間的分鐘數",
+    "image_hint": "PNG、JPEG、GIF 或 WebP，最大 8 MiB",
+    "personas_note": "成員可用 /change_avatar 切換 bot 在本伺服器的頭像、暱稱與顏色身分組；能否使用由娛樂開關決定。",
+    "interval_hint": "10–10080；每次更換會落在這個範圍內的隨機時間",
+    "date_hint": "伺服器時區的 YYYY-MM-DD；留空代表不限制",
+    "date_order_hint": "結束日期不能早於開始日期",
+    "rotation_needs_profile": "請先新增輪換資料，再開啟輪換",
+    "profile_name_hint": "2–100 個字元",
+    "profile_name_taken": "已有其他輪換資料使用這個名稱",
+    "profile_limit": "每個伺服器最多 25 筆輪換資料",
+    "profile_rotation_note": "開啟後，bot 會把伺服器名稱與圖示換成隨機的一筆輪換資料；關閉或超出日期範圍時會恢復原本的名稱與圖示。bot 需要「管理伺服器」權限。"
   },
   "announce": {
     "ping_line": "📢 新公告：{{title}}",

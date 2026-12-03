@@ -41,14 +41,14 @@ users` and `/thread ban|allow users` are gone: each takes one `role`/`user` and,
   without one, opens a form with role or member selects. Re-register Tomori and Nijika.
 - **Nijika earthquake delivery moved to `/settings`**, as on Tomori. Before deploying, run
   the [one-off tool](../tools/migration/one-off/README.md#nijika-earthquake-routing) (dry run,
-  then `--apply`), then delete `guilds.<id>.roles` (now rejected) and `channels.earthquake`
-  from Nijika's `config.json`. Keep a copy: a rollback needs those keys back.
+  then `--apply`), then delete `channels.earthquake` from Nijika's `config.json` and
+  `guilds.<id>.roles` from every bot's (now rejected). Keep copies for a rollback.
 - **Commands regrouped (breaking).** Update each `config.json` `commands` per the table
   (unknown names stop startup), then re-register every bot (`npm run register`); Discord
   drops the old names and shows descriptions in each member's client language (English or
   Traditional Chinese). Stored settings keep their keys. `/giveaway delete` and
-  `/role temp delete` became `cancel`; `/change_avatar` defaults to Manage Server,
-  `/level sync` needs valid `level_roles`, and `/thread manager list` lost `page`.
+  `/role temp delete` became `cancel`; `/level sync` needs valid
+  `level_roles`, and `/thread manager list` lost `page`.
 
 | Before                        | After                          | `commands` entry |
 | ----------------------------- | ------------------------------ | ---------------- |
@@ -60,21 +60,19 @@ users` and `/thread ban|allow users` are gone: each takes one `role`/`user` and,
 
 ## Server settings schema
 
-Tomori and Nijika read version 10 only and refuse older records; every production
-record was at version 10 when the earlier upgrade steps were removed.
+Tomori and Nijika read version 11 and upgrade version 10 on first read; older records
+are refused (every production record was at version 10 when earlier steps were removed;
+versions 5–9 are described in this file's Git history).
 
-| Version | Adds                                                                    |
-| ------- | ----------------------------------------------------------------------- |
-| 5       | Moderation-vote threshold mode, set to fixed so current thresholds hold |
-| 6       | `thread_vote` switch, on, with default thread vote preferences          |
-| 7       | Thread vote ban length, default 24 hours                                |
-| 8       | `announcements` switch, on, with an empty publisher role list           |
-| 9       | Empty thread claim reviewer lists, so server managers review claims     |
-| 10      | The `ehentai` preview provider, once; managers may remove it            |
+| Version | Adds                                                            |
+| ------- | --------------------------------------------------------------- |
+| 10      | The `ehentai` preview provider, once; managers may remove it    |
+| 11      | Empty personas, profile rotation off, `change_avatar` switch on |
 
 **Rollback:** an earlier release refuses newer settings records, so server settings
 stop loading until this release returns or the database is restored from a backup
-taken before the upgrade.
+taken before the upgrade. Disable profile rotation first, or the server keeps the
+last rotated name and icon.
 
 ## Behaviour changes
 
@@ -98,20 +96,24 @@ taken before the upgrade.
   bot admins, including requests sent to bot admins by earlier releases.
 - **Giveaways** use an entry button; 🎉 reactions no longer count as entries. A draw
   whose entrants Discord cannot confirm waits five minutes and tries again.
-- **`/change_avatar`** is limited to bot admins and Manage Server, once per ten minutes.
+- **`/change_avatar`** changes the bot's avatar and nickname in the invoking server only,
+  from personas each server's managers upload in `/settings`. Every member may use it, under
+  the entertainment switch and a per-server cooldown (default 10 minutes). `identity.json` is
+  gone: after deploying, re-register the bot (`npm run register -- -t <bot>`), import the old
+  personas with the [one-off tool](../tools/migration/one-off/README.md#persona-import) and
+  restart the bot.
+- **Server profile rotation** (Tomori, Nijika) is a new `/settings` section, off by default.
+  It needs the bot's Manage Server and keeps its state and the original icon under
+  `<data>/guild-profiles/`. Let only one bot rotate a server.
 - **Gopher** answers as a reply to the triggering message, without a ping. Add `menu_delete_msg`
   to its `commands` and run `npm run register -- -t gopher` so that author can delete the answer.
-- **Owner-only files.** Data and log files are created `0700`/`0600`. Once after
-  deploying, run `chmod -R go-rwx` on `PLEIADES_DATA_DIR` and `LOG_DIR` as the service
-  user; a log reader running as another user needs the service group.
+- **Owner-only files.** Data and log files are created `0700`/`0600`; once after deploying,
+  `chmod -R go-rwx` the existing `PLEIADES_DATA_DIR` and `LOG_DIR` as the service user.
 - **Archive ownership.** msg-archive now recognizes its previous owner as stopped after
   a host reboot or when the old process ID was reused, instead of refusing to start.
-- **Link previews** check resolved addresses on every fetch hop; a host resolving to a
-  private address now fails.
-- **AI temperature.** Claude models no longer apply the member's temperature (the
-  Anthropic SDK's API version rejects it on every model); OpenAI applies it only to
-  the gpt-4, gpt-3.5 and chatgpt-4o families. `/ai status` shows when it is unused.
-  Each provider attempt times out after 60 seconds and is retried once.
+- **Link previews** check resolved addresses on every fetch hop; private addresses fail.
+- **AI temperature.** Claude models ignore it (the SDK's API version rejects it); OpenAI
+  applies it only to gpt-4, gpt-3.5 and chatgpt-4o. Provider attempts time out after 60 s, one retry.
 - **Outbound HTTP** uses Node's built-in `fetch` instead of axios: each request has one
   deadline that also covers the response body, `HTTP_PROXY`/`HTTPS_PROXY` are no longer
   honoured, and requests without their own User-Agent send `node`.
@@ -119,9 +121,7 @@ taken before the upgrade.
   on `HEALTH_PORT` once it is granted one; point LCM's checks at it (see the
   [runbook](ops/runbook.md#crash-loops-and-alerts)). A plugin disabled at startup now
   posts a notice in each debug channel.
-- **Dependencies.** Dependabot replaces Renovate; enable Dependabot alerts and
-  security updates in the repository settings. Bot `.env` files are read by Node's
-  built-in parser; variables already set in the process still win.
+- **Dependencies.** Dependabot replaces Renovate; `.env` files use Node's parser (process variables win).
 
 ## Runtime
 

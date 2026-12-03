@@ -14,6 +14,7 @@ import {
   PANEL_IDS,
   buttonsOf,
   fullCapabilities,
+  fullSettings,
   panelContext,
   panelSession,
   textOf,
@@ -168,7 +169,7 @@ describe.each(['en', 'zh-TW'] as const)('settings panel in %s', (locale) => {
     (id) => {
       const form = settingsForm(id)!;
       for (const manager of [true, false]) {
-        const settings = defaultGuildSettings(fullCapabilities);
+        const settings = fullSettings();
         const ctx = panelContext({ settings, t, actor: { ...panelContext().actor, manager } });
         const modal = buildFormModal(
           panelSession(),

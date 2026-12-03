@@ -73,6 +73,7 @@ describe('Tomori composition', () => {
         'activity',
         'social-feed',
         'earthquake',
+        'profile-rotation',
       ]),
     );
   });

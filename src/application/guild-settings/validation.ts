@@ -43,7 +43,8 @@ export const validateSettings = (
         settings.threadVote.voterRoleIds.includes(actor.guildId) ||
         settings.announcements.publisherRoleIds.includes(actor.guildId) ||
         settings.threadManagement.claimReviewerRoleIds.includes(actor.guildId) ||
-        settings.earthquake.roleId === actor.guildId)) ||
+        settings.earthquake.roleId === actor.guildId ||
+        settings.personas.items.some((persona) => persona.colorRoleId === actor.guildId))) ||
     (['alerts', 'reports'] as const).some((kind) => {
       const key = kind === 'alerts' ? 'alertsEnabled' : 'reportsEnabled';
       return (
@@ -51,7 +52,10 @@ export const validateSettings = (
       );
     }) ||
     ((settings.earthquake.alertsEnabled || settings.earthquake.reportsEnabled) &&
-      settings.earthquake.channelId === null)
+      settings.earthquake.channelId === null) ||
+    (settings.profileRotation.enabled &&
+      capabilities.profileRotation !== true &&
+      previous?.profileRotation.enabled !== true)
   ) {
     throw new GuildSettingsError('invalid', 'Settings exceed deployment capabilities');
   }

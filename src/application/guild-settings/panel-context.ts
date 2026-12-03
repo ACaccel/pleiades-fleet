@@ -48,6 +48,8 @@ export interface PanelContext {
   readonly memberIds: ReadonlySet<string>;
   /** Whether the bot can post in `channelId` as an output destination. */
   readonly destinationUsable: (channelId: string) => boolean;
+  /** Whether the bot holds Manage Server, which the profile rotation needs. */
+  readonly botCanManageGuild: boolean;
 }
 
 /** `ctx.actor` may change every path in `paths`. */

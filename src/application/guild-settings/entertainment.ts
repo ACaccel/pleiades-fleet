@@ -58,13 +58,15 @@ export class EntertainmentGate {
 
 /**
  * Slash paths of the entertainment switches that are subcommands. Their
- * stored keys predate `/fun` and stay unchanged; every other key is a
- * context-menu command ID.
+ * stored keys predate `/fun` and stay unchanged.
  */
 const SUBCOMMAND_PATHS: Partial<Record<EntertainmentCommand, readonly [string, string]>> = {
   gay: ['fun', 'gay'],
   give_score: ['fun', 'score'],
 };
+
+/** Switches that are top-level slash commands; every other key is a context-menu command ID. */
+const TOP_LEVEL_COMMANDS: ReadonlySet<EntertainmentCommand> = new Set(['change_avatar']);
 
 /** The top-level command that `config.json` lists to offer `command`. */
 export const entertainmentCommandName = (command: EntertainmentCommand): string =>
@@ -79,12 +81,17 @@ export const entertainmentCommandFor = (
     const subcommand = interaction.options.getSubcommand(false);
     return ENTERTAINMENT_COMMANDS.find((command) => {
       const path = SUBCOMMAND_PATHS[command];
-      return path !== undefined && path[0] === name && path[1] === subcommand;
+      return path === undefined
+        ? TOP_LEVEL_COMMANDS.has(command) && command === name
+        : path[0] === name && path[1] === subcommand;
     });
   }
   if (!interaction.isContextMenuCommand()) return undefined;
   const name = commandId ?? interaction.commandName;
   return ENTERTAINMENT_COMMANDS.find(
-    (command) => SUBCOMMAND_PATHS[command] === undefined && command === name,
+    (command) =>
+      SUBCOMMAND_PATHS[command] === undefined &&
+      !TOP_LEVEL_COMMANDS.has(command) &&
+      command === name,
   );
 };

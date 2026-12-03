@@ -20,9 +20,11 @@ b71c3bc065c102a6cc0a49b8bd804bb522e2388f:docs/configuration.md:mongodb-connectio
 
 # The `/db` setup step shows `<password>` as a placeholder.
 6461ad7ac4c82b32b39b15d2aa2afb04c0fe58aa:docs/ops/runbook.md:mongodb-connection-uri:77
+f5a39367e8391752af8c3c7fa651046db844e250:docs/ops/runbook.md:mongodb-connection-uri:77
 
 # The `/db` setup step shows `<password>` as a placeholder.
 87e960eda0cd1c286ab6628e8bd07155a88fed66:docs/ops/runbook.zh-TW.md:mongodb-connection-uri:73
+f5a39367e8391752af8c3c7fa651046db844e250:docs/ops/runbook.zh-TW.md:mongodb-connection-uri:73
 
 # The synthetic relay key `test-notify-key-...` of the route test, in every revision of that line.
 0214ad9ab4b9f613d793de86507e283338dc3b2d:test/integration/plugins/notification-relay-route.int.test.ts:generic-api-key:19

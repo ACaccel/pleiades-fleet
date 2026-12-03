@@ -19,10 +19,10 @@
     "description": "向 bot 管理員回報問題或建議"
   },
   "change_avatar": {
-    "description": "切換 bot 的人格(頭像、暱稱與代表色)",
+    "description": "切換 bot 在本伺服器的角色（頭像、暱稱與代表色）",
     "options": {
       "identity": {
-        "description": "要切換成的人格"
+        "description": "在 /settings 設定的角色"
       }
     }
   },

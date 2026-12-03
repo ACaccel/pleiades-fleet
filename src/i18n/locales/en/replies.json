@@ -242,13 +242,12 @@
     "ticket_unchanged": "The report is already in that state."
   },
   "change_avatar": {
-    "new_role_not_found": "New identity not found.",
+    "new_role_not_found": "No persona has that name; pick one from the list.",
     "failed": "Change failed. (error code: {{traceId}})",
     "changed": "{{oldName}} is gone; now is the time for {{newName}} to reclaim the throne.",
-    "avatar_missing": "This persona's avatar file is missing; ask an admin to add it under data/avatars/.",
-    "rate_limited": "Discord is limiting how often the avatar can change; try again in a few minutes.",
-    "manager_only": "Only bot admins and members with Manage Server can change the bot's persona.",
-    "cooldown": "The avatar was changed recently, and it applies to every server; try again {{at}}."
+    "avatar_missing": "This persona's image is missing; ask a server manager to add the persona again in /settings.",
+    "rate_limited": "Discord is limiting how often the bot's profile can change; try again in a few minutes.",
+    "cooldown": "The bot's profile in this server changed recently; try again {{at}}."
   },
   "help": {
     "failed": "Could not get the command list. (error code: {{traceId}})",
@@ -1523,7 +1522,12 @@
       "reportsEnabled": "CWA reports",
       "earthquakeChannelId": "Notification channel",
       "earthquakeRoleId": "Early-warning role (optional)",
-      "publisherRoleIds": "Announcement publisher roles"
+      "publisherRoleIds": "Announcement publisher roles",
+      "personaCooldownMinutes": "Switch cooldown (minutes)",
+      "rotation_minIntervalMinutes": "Shortest rotation interval (minutes)",
+      "rotation_maxIntervalMinutes": "Longest rotation interval (minutes)",
+      "rotation_startDate": "Rotation start date",
+      "rotation_endDate": "Rotation end date"
     },
     "hidden_resource": "Hidden or unavailable resource",
     "more_items": "and {{count}} more",
@@ -1553,6 +1557,7 @@
     "entertainment_command": {
       "gay": "Fortune /fun gay",
       "give_score": "Score /fun score",
+      "change_avatar": "Persona /change_avatar",
       "menu_author_avatar": "Message author's avatar",
       "menu_get_avatar": "Get avatar",
       "menu_get_sticker": "Get sticker",
@@ -1576,7 +1581,9 @@
       "access": "Editing access",
       "general": "Language and time zone",
       "channels": "Output channels",
-      "history": "Change history"
+      "history": "Change history",
+      "personas": "Personas",
+      "profile_rotation": "Server name and icon rotation"
     },
     "group": {
       "scope": "Switch and channels",
@@ -1593,7 +1600,13 @@
       "publisher_roles": "Publisher roles",
       "delivery": "Notifications and channel",
       "alert_role": "Warning role",
-      "claim_reviewers": "Claim reviewers"
+      "claim_reviewers": "Claim reviewers",
+      "persona_add": "Add a persona",
+      "persona_remove": "Remove personas",
+      "persona_cooldown": "Server cooldown",
+      "rotation_schedule": "Schedule",
+      "rotation_add": "Add a profile",
+      "rotation_remove": "Remove profiles"
     },
     "field": {
       "switch": "Feature switch",
@@ -1615,7 +1628,18 @@
       "editor_roles_hint": "With \"Selected roles\", members holding any of these can edit",
       "editor_roles_required": "\"Selected roles\" needs at least one role",
       "reviewer_users": "Reviewers (members)",
-      "reviewer_roles": "Reviewers (roles)"
+      "reviewer_roles": "Reviewers (roles)",
+      "persona_name": "Name (also the bot's nickname)",
+      "persona_role": "Colour role (optional)",
+      "persona_avatar": "Avatar image",
+      "persona_remove": "Personas to remove",
+      "rotation_min": "Shortest interval (minutes)",
+      "rotation_max": "Longest interval (minutes)",
+      "rotation_start": "Start date (optional)",
+      "rotation_end": "End date (optional)",
+      "profile_name": "Server name",
+      "profile_icon": "Server icon",
+      "profile_remove": "Profiles to remove"
     },
     "scope_mode": {
       "all": "All channels",
@@ -1656,7 +1680,15 @@
       "separator": " · ",
       "list_separator": ", ",
       "claim_reviewers": "Reviewers: {{reviewers}}",
-      "claim_reviewers_managers": "Reviewers: server managers (default)"
+      "claim_reviewers_managers": "Reviewers: server managers (default)",
+      "personas_none": "No personas",
+      "personas_count": "{{count}} personas",
+      "persona_cooldown": "One switch per {{minutes}} min",
+      "rotation_interval": "Every {{min}}–{{max}} min",
+      "rotation_dates": "{{start}} to {{end}}",
+      "rotation_always": "Every day",
+      "profiles_none": "No profiles",
+      "profiles_count": "{{count}} profiles"
     },
     "attention": {
       "missing_destination": "No channel selected, so nothing is posted",
@@ -1669,7 +1701,9 @@
       "editor_roles_missing": "Every editor role was deleted; only managers can edit",
       "more": "{{count}} more need attention",
       "line": "**{{label}}**: {{reason}}",
-      "claim_reviewers_missing": "Every claim reviewer left the server or their roles were deleted, so management claims are refused"
+      "claim_reviewers_missing": "Every claim reviewer left the server or their roles were deleted, so management claims are refused",
+      "persona_roles_missing": "A persona's colour role was deleted; it switches without a colour",
+      "manage_guild_missing": "The bot lacks Manage Server, so the server name and icon cannot change"
     },
     "editors": {
       "managers": "Editable by: members with Manage Server",
@@ -1691,7 +1725,22 @@
     "form_title": "{{entry}} · {{group}}",
     "claim_reviewer_users_hint": "Current human members only, up to 25. Leave both empty for server managers",
     "claim_reviewer_roles_hint": "Members holding any of these roles receive and review claims",
-    "thread_management_note": "/thread claim DMs its review card to the claim reviewers, at most 25. Without any, the server owner and members with Manage Server review. Only reviewers can approve or reject."
+    "thread_management_note": "/thread claim DMs its review card to the claim reviewers, at most 25. Without any, the server owner and members with Manage Server review. Only reviewers can approve or reject.",
+    "persona_name_hint": "1–32 characters; members pick it in /change_avatar",
+    "persona_name_taken": "Another persona already uses this name",
+    "persona_limit": "A server can have up to 25 personas",
+    "persona_role_hint": "The bot takes this role while the persona is active; keep it below the bot's highest role",
+    "persona_cooldown_hint": "10–1440; minutes between two switches in this server",
+    "image_hint": "PNG, JPEG, GIF or WebP, up to 8 MiB",
+    "personas_note": "Members switch the bot's avatar, nickname and colour role in this server with /change_avatar; the entertainment switch decides whether they can.",
+    "interval_hint": "10–10080; each change comes at a random time in the range",
+    "date_hint": "YYYY-MM-DD in the server's time zone; blank for no limit",
+    "date_order_hint": "The end date cannot be before the start date",
+    "rotation_needs_profile": "Add a profile before turning the rotation on",
+    "profile_name_hint": "2–100 characters",
+    "profile_name_taken": "Another profile already uses this name",
+    "profile_limit": "A server can have up to 25 profiles",
+    "profile_rotation_note": "While on, the bot changes the server's name and icon to a random profile; turning it off or leaving the dates restores the original. The bot needs Manage Server."
   },
   "announce": {
     "ping_line": "📢 New announcement: {{title}}",

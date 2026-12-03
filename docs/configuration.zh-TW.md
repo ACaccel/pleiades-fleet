@@ -41,7 +41,7 @@
 | `NOTIFY_API_PORT`, `NOTIFY_API_KEY`                                                   | Konata 通知轉發的連接埠與 bearer key（32 字元以上）                                                              |
 | `MONGO_INSPECT_URI`                                                                   | nijika `/db` 使用的唯讀 MongoDB 帳號；啟用 `db` 後為必填                                                         |
 | `PLEIADES_CONFIG_FILE`                                                                | `config.json` 的絕對路徑，預設 `src/bot/<bot>/config.json`（release 中為 `dist/`）                               |
-| `PLEIADES_DATA_DIR`                                                                   | 附件快取與頭像的可寫入根目錄，預設 `./data`                                                                      |
+| `PLEIADES_DATA_DIR`                                                                   | 附件快取與伺服器圖片的可寫入根目錄，預設 `./data`                                                                |
 | `PLEIADES_BOT`                                                                        | 未指定參數時，`bin/start.cjs` 要啟動的 bot                                                                       |
 | `PLEIADES_READY_FILE`                                                                 | supervisor 可要求建立的啟動標記；不是健康檢查                                                                    |
 | `HEALTH_PORT`                                                                         | 只提供 `GET /healthz` 的 loopback port；不可與 API port 相同（API port 本身也提供它）                            |

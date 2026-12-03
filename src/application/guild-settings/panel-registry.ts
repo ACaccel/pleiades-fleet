@@ -4,7 +4,7 @@
  * An entry with one form opens that form's modal directly; an entry with
  * several forms opens a feature page with one "Edit" group per form; the
  * history entry opens a read-only view. Adding a feature is one entry here
- * plus its forms in `panel-forms.ts`.
+ * plus its forms in `panel-forms/`.
  */
 import type { GuildFeature, GuildSettings } from '../../core/guild-settings';
 import { channelLabel, type PanelContext } from './panel-context';
@@ -154,6 +154,21 @@ export const PANEL_ENTRIES: readonly PanelEntry[] = [
     ],
     summary: joined(scopeOf('entertainment'), formSummary('entertainment-commands')),
   }),
+  {
+    id: 'personas',
+    tab: 'chat',
+    label: 'entry.personas',
+    forms: ['personas-add', 'personas-remove', 'personas-cooldown'],
+    deployed: (ctx) => ctx.capabilities.personas === true,
+    notes: (ctx) => [ctx.t('personas_note')],
+    summary: joined(formSummary('personas-add'), formSummary('personas-cooldown')),
+    attention: (settings, ctx) =>
+      settings.personas.items.some(
+        (persona) => persona.colorRoleId !== null && !ctx.availableRoleIds.has(persona.colorRoleId),
+      )
+        ? ctx.t('attention.persona_roles_missing')
+        : undefined,
+  },
   featureEntry('guild_events', 'moderation'),
   featureEntry('channel_logging', 'moderation'),
   featureEntry('moderation_vote', 'moderation', {
@@ -218,6 +233,21 @@ export const PANEL_ENTRIES: readonly PanelEntry[] = [
     summary: formSummary('earthquake-delivery'),
     enabled: (settings) => settings.earthquake.alertsEnabled || settings.earthquake.reportsEnabled,
     attention: (settings, ctx) => destinationProblem(settings.earthquake.channelId, ctx),
+  },
+  {
+    id: 'profile_rotation',
+    tab: 'server',
+    label: 'entry.profile_rotation',
+    forms: ['profile_rotation-schedule', 'profile_rotation-add', 'profile_rotation-remove'],
+    deployed: (ctx) => ctx.capabilities.profileRotation === true,
+    notes: (ctx) => [ctx.t('profile_rotation_note')],
+    summary: joined(formSummary('profile_rotation-schedule'), (settings, ctx) =>
+      ctx.t('summary.profiles_count', { count: settings.profileRotation.profiles.length }),
+    ),
+    enabled: (settings) => settings.profileRotation.enabled,
+    attention: (_settings, ctx) =>
+      ctx.botCanManageGuild ? undefined : ctx.t('attention.manage_guild_missing'),
+    fixForm: 'profile_rotation-schedule',
   },
   {
     id: 'access',

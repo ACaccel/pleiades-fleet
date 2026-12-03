@@ -131,6 +131,20 @@ describe('guild entertainment access', () => {
     expect(entertainmentCommandName('menu_get_avatar')).toBe('menu_get_avatar');
   });
 
+  it('maps the top-level /change_avatar command, never as a context menu', () => {
+    expect(
+      entertainmentCommandFor(
+        buildChatInputInteraction({ commandName: 'change_avatar', subcommand: null }),
+      ),
+    ).toBe('change_avatar');
+    expect(entertainmentCommandName('change_avatar')).toBe('change_avatar');
+    const menu = buildUserContextMenuInteraction({
+      commandName: 'change_avatar',
+      targetUser: { id: 'u-2', displayName: 'target', avatarUrl: 'https://cdn.example/a.png' },
+    });
+    expect(entertainmentCommandFor(menu, 'change_avatar')).toBeUndefined();
+  });
+
   it('uses canonical context command IDs and ignores unrelated interactions', () => {
     const command = buildUserContextMenuInteraction({
       commandName: 'Get user avatar URL',

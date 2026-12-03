@@ -1,8 +1,8 @@
 import {
   MessageFlags,
-  PermissionFlagsBits,
   time,
   TimestampStyles,
+  type AutocompleteInteraction,
   type ChatInputCommandInteraction,
 } from 'discord.js';
 import type { BaseBot } from '@bot';
@@ -11,16 +11,16 @@ import { Command } from '@cmd';
 import { logError } from '@core/logger';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { getRequiredString } from '../../../infra/discord/options';
-import { canChangePersona } from './access';
+import type { CommandSuggestions } from '../command';
 import { reserveAvatarChange } from './cooldown';
-import {
-  findPersona,
-  isAvatarRateLimit,
-  PERSONAS,
-  readPersonaAvatar,
-  swapColorRole,
-} from './persona';
+import { findPersona, isAvatarRateLimit, personaSuggestions, swapColorRole } from './persona';
 
+/**
+ * Switch the bot's avatar, nickname and colour role in this server to one
+ * of the personas its managers set up in `/settings`. Any member may use it
+ * while the entertainment switch allows; the middleware applies that switch
+ * and the per-member cooldown, this handler the per-server one.
+ */
 export default class change_avatar extends Command {
   constructor() {
     super();
@@ -28,68 +28,62 @@ export default class change_avatar extends Command {
       name: 'change_avatar',
       category: 'fun',
       guildOnly: true,
-      // Registration default only; guild admins can override it, so
-      // `execute` checks again.
-      defaultMemberPermissions: PermissionFlagsBits.ManageGuild,
-      options: {
-        string: [
-          {
-            name: 'identity',
-            required: true,
-            // Persona names come from the colocated `identity.json`, which
-            // keeps the CJK choice labels out of this source file.
-            choices: PERSONAS.map((persona) => ({ name: persona.name, value: persona.name })),
-          },
-        ],
-      },
+      options: { string: [{ name: 'identity', required: true, autocomplete: true }] },
     });
+  }
+
+  public override autocomplete(
+    interaction: AutocompleteInteraction,
+    bot: BaseBot,
+  ): Promise<CommandSuggestions> {
+    const personas = interaction.guildId
+      ? bot.guildSettings?.get(interaction.guildId)?.settings.personas.items
+      : undefined;
+    return Promise.resolve(personaSuggestions(personas ?? [], interaction.options.getFocused()));
   }
 
   public override async execute(
     interaction: ChatInputCommandInteraction,
     bot: BaseBot,
   ): Promise<void> {
-    const t = bot.t;
-    const refuse = (content: string): Promise<unknown> =>
-      interaction.reply({ content, flags: MessageFlags.Ephemeral });
+    const refuse = async (key: string, params?: Record<string, string>): Promise<void> => {
+      await interaction.reply({ content: bot.t(key, params), flags: MessageFlags.Ephemeral });
+    };
     const guild = interaction.guild;
     const me = guild?.members.me;
-    if (!guild || !me) {
-      await refuse(t('errors:command.bot_not_found'));
+    const settings = guild ? bot.guildSettings?.get(guild.id)?.settings.personas : undefined;
+    if (!guild || !me || !settings) {
+      await refuse('errors:command.bot_not_found');
       return;
     }
-    if (!canChangePersona(interaction, bot)) {
-      await refuse(t('replies:change_avatar.manager_only'));
-      return;
-    }
-    const persona = findPersona(getRequiredString(interaction, 'identity'));
+    const persona = findPersona(settings.items, getRequiredString(interaction, 'identity'));
     if (!persona) {
-      await refuse(t('replies:change_avatar.new_role_not_found'));
+      await refuse('replies:change_avatar.new_role_not_found');
       return;
     }
-    const avatar = await readPersonaAvatar(persona);
-    if (avatar === null) {
-      await refuse(t('replies:change_avatar.avatar_missing'));
+    const avatar = await bot.guildSettings?.images?.read('personas', guild.id, persona.avatarFile);
+    if (!avatar) {
+      await refuse('replies:change_avatar.avatar_missing');
       return;
     }
-    const reservation = reserveAvatarChange(bot.clientId);
+    const reservation = reserveAvatarChange(
+      bot.clientId,
+      guild.id,
+      settings.cooldownMinutes * 60_000,
+    );
     if (!reservation.ok) {
-      await refuse(
-        t('replies:change_avatar.cooldown', {
-          at: time(Math.ceil(reservation.readyAt / 1000), TimestampStyles.RelativeTime),
-        }),
-      );
+      const at = time(Math.ceil(reservation.readyAt / 1000), TimestampStyles.RelativeTime);
+      await refuse('replies:change_avatar.cooldown', { at });
       return;
     }
 
     await interaction.deferReply();
     try {
-      // The avatar is account-wide and rate-limited, so change it first:
-      // when Discord refuses, nothing else has changed yet. A Discord
-      // refusal keeps the claim; any other failure sent nothing, so it is
-      // released.
+      const oldName = me.displayName;
+      // This server's profile only: never `client.user.setAvatar`, which is account-wide.
+      // A Discord refusal keeps the claim; any other failure sent nothing, so it is released.
       try {
-        await me.client.user.setAvatar(avatar);
+        await guild.members.editMe({ avatar, nick: persona.name });
       } catch (error) {
         if (!isAvatarRateLimit(error)) {
           reservation.release();
@@ -98,18 +92,16 @@ export default class change_avatar extends Command {
         logError(bot.logger, guild.id, error);
         await interaction.deleteReply();
         await interaction.followUp({
-          content: t('replies:change_avatar.rate_limited'),
+          content: bot.t('replies:change_avatar.rate_limited'),
           flags: MessageFlags.Ephemeral,
         });
         return;
       }
-      const oldName = bot.getGuildInfo(guild.id)?.bot_name ?? '';
-      await me.setNickname(persona.name);
       bot.updateBotName(guild.id, persona.name);
-      await swapColorRole(me, persona);
-
+      await swapColorRole(me, persona, settings.items);
       await interaction.editReply({
-        content: t('replies:change_avatar.changed', { oldName, newName: persona.name }),
+        content: bot.t('replies:change_avatar.changed', { oldName, newName: persona.name }),
+        allowedMentions: { parse: [] },
       });
     } catch (error) {
       await replyForError(

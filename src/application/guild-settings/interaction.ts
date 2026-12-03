@@ -33,6 +33,11 @@ import {
 import type { Translator } from '../../core/i18n';
 import { logError, type Logger } from '../../core/logger';
 import { getOptionalString } from '../../infra/discord/options';
+import {
+  GUILD_IMAGE_MAX_BYTES,
+  GuildImageError,
+  type GuildImageStore,
+} from '../../infra/guild-images/store';
 import { replyForError } from '../../infra/discord/reply-for-error';
 import { isUnknownMemberError } from '../../infra/discord/unknown-member';
 import { sendFailureText, v2Edit } from '../../infra/discord/v2';
@@ -47,7 +52,7 @@ import {
   listOf,
   readSubmission,
 } from './panel-fields';
-import { settingsForm, type SettingsForm } from './panel-forms';
+import { referencedImages, settingsForm, type SettingsForm } from './panel-forms';
 import { parsePanelId, type PanelId } from './panel-id';
 import {
   PANEL_ENTRIES,
@@ -181,6 +186,8 @@ const contextFor = (
   availableRoleIds: new Set(interaction.guild?.roles.cache.keys() ?? []),
   memberIds: new Set(interaction.guild?.members.cache.keys() ?? []),
   destinationUsable: (channelId) => destinationUsable(interaction, channelId),
+  botCanManageGuild:
+    interaction.guild?.members.me?.permissions?.has(PermissionFlagsBits.ManageGuild) === true,
 });
 
 const checkChannels = async (
@@ -263,6 +270,59 @@ const checkResources = async (
       ctx.t('field.reviewer_users'),
       ctx.t('claim_reviewer_users_hint'),
     );
+};
+
+/**
+ * Download, validate and store each upload of `form`; the field's value
+ * becomes the stored image name that `apply` records.
+ */
+const storeUploads = async (
+  interaction: ModalSubmitInteraction,
+  form: SettingsForm,
+  values: SettingsFormValues,
+  images: GuildImageStore | undefined,
+  guildId: string,
+  ctx: PanelContext,
+): Promise<SettingsFormValues> => {
+  if (!form.uploads?.length) return values;
+  if (!images) throw new GuildSettingsError('unavailable');
+  const stored: Record<string, string | readonly string[]> = { ...values };
+  for (const upload of form.uploads) {
+    const files = interaction.fields.getUploadedFiles(upload.field, false);
+    const file = files?.first();
+    const refuse = (name: string) =>
+      new SettingsInputError(ctx.t(upload.label), ctx.t(upload.hint), name);
+    if (!file || files?.size !== 1) throw refuse('');
+    try {
+      if (file.size > GUILD_IMAGE_MAX_BYTES) throw new GuildImageError('too_large');
+      const bytes = await images.download(file.url);
+      stored[upload.field] = [await images.save(upload.kind, guildId, bytes)];
+    } catch (error) {
+      if (error instanceof GuildImageError) throw refuse(file.name);
+      throw error;
+    }
+  }
+  return stored;
+};
+
+/** How long an unreferenced image is kept, so "Undo" can still restore it. */
+const IMAGE_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+/** Best effort: a failed cleanup leaves files that the next save retries. */
+const pruneImages = async (
+  form: SettingsForm,
+  host: SettingsPanelHost,
+  guildId: string,
+  settings: GuildSettings,
+): Promise<void> => {
+  const kind = form.prunes ?? form.uploads?.[0]?.kind;
+  const images = host.guildSettings?.images;
+  if (kind === undefined || images === undefined) return;
+  try {
+    await images.prune(kind, guildId, referencedImages(kind, settings), IMAGE_RETENTION_MS);
+  } catch (error) {
+    logError(host.logger, guildId, error);
+  }
 };
 
 /** A form is usable only through a row this editor can see on this deployment. */
@@ -438,8 +498,16 @@ const submitForm = async (
     );
     session.retry = { form: form.id, values };
     await checkResources(interaction, form, values, ctx);
+    const submitted = await storeUploads(
+      interaction,
+      form,
+      values,
+      service.images,
+      actor.guildId,
+      ctx,
+    );
     const draft = cloneSettings(session.base);
-    form.apply(draft, values, ctx);
+    form.apply(draft, submitted, ctx);
     const change = await service.commitChange(
       session.id,
       actor,
@@ -448,6 +516,7 @@ const submitForm = async (
       draft,
     );
     delete session.retry;
+    await pruneImages(form, host, actor.guildId, change.snapshot.settings);
     if (current.kind === 'page' && current.entry === entry?.id)
       view = { kind: 'page', entry: current.entry, edited: form.id };
     notice = (after) => savedNotice(session, formLabel(form, after), form.id, change, after);

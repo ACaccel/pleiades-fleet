@@ -133,6 +133,62 @@ const settingsSchema = new Schema(
       required: true,
       default: () => ({ claimReviewerUserIds: [], claimReviewerRoleIds: [] }),
     },
+    personas: {
+      type: new Schema(
+        {
+          cooldownMinutes: { type: Number, required: true, min: 10, max: 1440 },
+          items: {
+            type: [
+              new Schema(
+                {
+                  name: { type: String, required: true },
+                  colorRoleId: { type: String, default: null },
+                  avatarFile: { type: String, required: true },
+                },
+                nestedOptions,
+              ),
+            ],
+            required: true,
+          },
+        },
+        nestedOptions,
+      ),
+      required: true,
+      default: () => ({ cooldownMinutes: 10, items: [] }),
+    },
+    profileRotation: {
+      type: new Schema(
+        {
+          enabled: { type: Boolean, required: true },
+          minIntervalMinutes: { type: Number, required: true, min: 10, max: 10080 },
+          maxIntervalMinutes: { type: Number, required: true, min: 10, max: 10080 },
+          startDate: { type: String, default: null },
+          endDate: { type: String, default: null },
+          profiles: {
+            type: [
+              new Schema(
+                {
+                  name: { type: String, required: true },
+                  iconFile: { type: String, required: true },
+                },
+                nestedOptions,
+              ),
+            ],
+            required: true,
+          },
+        },
+        nestedOptions,
+      ),
+      required: true,
+      default: () => ({
+        enabled: false,
+        minIntervalMinutes: 10,
+        maxIntervalMinutes: 60,
+        startDate: null,
+        endDate: null,
+        profiles: [],
+      }),
+    },
     features: {
       type: new Schema(
         Object.fromEntries(

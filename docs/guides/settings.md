@@ -21,8 +21,8 @@ categories:
 Delegated editors may change automatic replies, social previews and the switches
 and channel scopes of activities, giveaways, temporary roles, entertainment and
 reports. Access rules, output channels, moderation, logging, language and time
-zone, moderation votes, announcement publishers, thread claim reviewers and
-earthquake notifications stay manager-only. Panel access never grants Discord
+zone, moderation votes, announcement publishers, thread claim reviewers, earthquake
+notifications, personas and profile rotation stay manager-only. Panel access never grants Discord
 roles or permissions, and using a feature still needs its own permissions.
 
 Every save rechecks the editor's current membership and roles. If all editor roles
@@ -34,12 +34,12 @@ everyone.
 The panel is one private message with four tabs. Rows the editor cannot change
 and features this deployment does not offer are hidden.
 
-| Tab        | Rows                                                                                            |
-| ---------- | ----------------------------------------------------------------------------------------------- |
-| Chat       | Automatic replies, social previews, `/talk`, entertainment                                      |
-| Moderation | Event mirroring, command logs, moderation votes, thread management, thread votes, announcements |
-| Activities | Activities, giveaways, roll calls, temporary roles, role panels, reports                        |
-| Server     | Earthquake notifications, editing access, language and time zone, output channels, history      |
+| Tab        | Rows                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------ |
+| Chat       | Automatic replies, social previews, `/talk`, entertainment, personas                                         |
+| Moderation | Event mirroring, command logs, moderation votes, thread management, thread votes, announcements              |
+| Activities | Activities, giveaways, roll calls, temporary roles, role panels, reports                                     |
+| Server     | Earthquake notifications, profile rotation, editing access, language and time zone, output channels, history |
 
 Each row shows 🟢 on, ⚪ off or 🟡 needs attention with a one-line summary. The
 **needs attention** list above the tabs collects every row that cannot work as
@@ -83,8 +83,8 @@ itself follows each editor's Discord language.
 
 ## Entertainment
 
-A master switch and scope cover `/fun gay`, `/fun score` and the avatar, sticker and
-score context menus; each also has its own switch and a per-member cooldown of 0 to
+A master switch and scope cover `/fun gay`, `/fun score`, `/change_avatar` and the
+avatar, sticker and score context menus; each also has its own switch and a per-member cooldown of 0 to
 86400 seconds (0 means none). Cooldowns reset when the bot restarts.
 
 ## Moderation votes
@@ -152,6 +152,28 @@ announcement channel; another holds an optional role. Both feeds start off. Only
 warnings at or above the deployment's intensity threshold mention the role; CWA
 reports never mention anyone. A feed the operator has not configured cannot be
 turned on.
+
+## Personas
+
+On bots that offer `/change_avatar`, managers set up the personas members switch the bot
+to. A persona has a name (also the bot's nickname, up to 32 characters), an optional
+colour role and an avatar uploaded in the form: PNG, JPEG, GIF or WebP up to 8 MiB,
+checked by its content. A server holds up to 25. A switch changes the bot's avatar,
+nickname and colour role in this server only. The entertainment switch decides who may
+switch; a server cooldown (default and minimum 10 minutes) spaces switches out because
+Discord limits profile changes. The bot needs Manage Roles and a role above the colour
+roles. Images are kept in the data directory; a removed one is deleted after a day.
+
+## Server profile rotation
+
+Off by default. Managers upload profiles (a server name of 2 to 100 characters and an
+icon, with the same image rules as personas) and choose an interval of 10 minutes or
+more and an optional date range in the server's time zone. While it is on and today is
+in the range, the bot changes the server's name and icon to a random profile at a random
+time within the interval, never the same one twice in a row. Turning it on keeps the
+current name and icon; turning it off, removing the last profile or leaving the range
+restores them. It needs the bot's Manage Server, which the row reports when missing. A
+failed change waits 10 minutes, doubling up to 6 hours. Let only one bot rotate a server.
 
 ## New servers and stored data
 

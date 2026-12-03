@@ -213,8 +213,16 @@ describe('Nijika composition', () => {
         'activity',
         'social-feed',
         'earthquake',
+        'profile-rotation',
       ]),
     );
+  });
+
+  it('offers profile rotation, and personas only with /change_avatar', () => {
+    const capabilities = (commands: string[]) =>
+      buildNijika({ commands }).guildSettings?.capabilities;
+    expect(capabilities([])).toMatchObject({ profileRotation: true, personas: false });
+    expect(capabilities(['change_avatar'])?.personas).toBe(true);
   });
 
   it('no longer registers llm-auto-reply (moved to gopher)', () => {

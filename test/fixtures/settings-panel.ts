@@ -34,10 +34,29 @@ export const fullCapabilities: OperatorCapabilities = {
   features: Object.fromEntries(
     FEATURES.map((value) => [value, true]),
   ) as OperatorCapabilities['features'],
+  personas: true,
+  profileRotation: true,
   socialProviders: ['twitter', 'instagram', 'pixiv'],
   maxRandomProbability: 0.5,
   minCooldownSeconds: 0,
   maxPreviewUrls: 10,
+};
+
+/** A stored image name, as the guild image store writes them. */
+const PANEL_IMAGE = `${'ab'.repeat(32)}.png`;
+
+/**
+ * Defaults for the full deployment plus one persona and one rotation
+ * profile, so every form a
+ * manager can open on a configured server is reachable.
+ */
+export const fullSettings = (): GuildSettings => {
+  const settings = defaultGuildSettings(fullCapabilities);
+  settings.personas.items = [
+    { name: 'Tomori', colorRoleId: PANEL_IDS.role, avatarFile: PANEL_IMAGE },
+  ];
+  settings.profileRotation.profiles = [{ name: 'Spring Server', iconFile: PANEL_IMAGE }];
+  return settings;
 };
 
 export const managerActor: GuildSettingsActor = {
@@ -61,12 +80,13 @@ export const panelContext = (
     actor: managerActor,
     capabilities: fullCapabilities,
     t: keyTranslate,
-    committed: settings ?? defaultGuildSettings(fullCapabilities),
+    committed: settings ?? fullSettings(),
     revision: 3,
     visibleChannelIds: new Set([PANEL_IDS.channel, PANEL_IDS.otherChannel]),
     availableRoleIds: new Set([PANEL_IDS.role]),
     memberIds: new Set([PANEL_IDS.user, PANEL_IDS.member]),
     destinationUsable: (id) => id === PANEL_IDS.channel || id === PANEL_IDS.otherChannel,
+    botCanManageGuild: true,
     ...rest,
   };
 };
@@ -98,6 +118,15 @@ export type SubmittedField =
         | ComponentType.UserSelect
         | ComponentType.CheckboxGroup;
       readonly values: readonly string[];
+    }
+  | {
+      readonly type: ComponentType.FileUpload;
+      readonly values: readonly string[];
+      /** The uploads by ID, as discord.js resolves them. */
+      readonly attachments: ReadonlyMap<
+        string,
+        { readonly url: string; readonly size: number; readonly name: string }
+      >;
     };
 
 /** A modal submission as discord.js parses it from the interaction payload. */
