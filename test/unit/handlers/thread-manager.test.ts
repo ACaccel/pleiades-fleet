@@ -22,7 +22,6 @@ const GUILD = '100000000000000007';
 interface BuildOptions {
   readonly actor?: string;
   readonly target?: string;
-  readonly page?: number;
   readonly moderationEnabled?: boolean;
   /** Echo the interpolation params, for replies that carry them. */
   readonly withParams?: boolean;
@@ -88,7 +87,6 @@ const build = (action = 'add', opts: BuildOptions = {}) => {
     channels: opts.omitThread ? {} : { thread: { id: THREAD } },
     channel: { id: opts.channelId ?? THREAD },
     users: { user: { id: opts.target ?? TARGET, displayName: 'target' } },
-    options: opts.page === undefined ? {} : { page: opts.page },
     subcommand: action,
     subcommandGroup: 'manager',
     sink,
@@ -262,32 +260,29 @@ describe('/thread manager', () => {
     expectReply(f, 'manager_removed');
   });
 
-  it.each([1, 2])(
-    'privately lists sorted managers on page %s without pinging them',
-    async (page) => {
-      const users = Array.from({ length: 21 }, (_, i) => String(100000000000000010n + BigInt(i)));
-      const f = build('list', { page, withParams: true, managers: [...users].reverse() });
-      await run(f);
-      expect(f.listManagers).toHaveBeenCalledWith(BOT, THREAD);
-      expect(f.listGuildManagers).not.toHaveBeenCalled();
-      expect(listText(f)).toEqual([
-        `replies:thread_moderation.manager_list:${JSON.stringify({ count: 21, page, pages: 2 })}`,
-        users
-          .slice((page - 1) * 20, page * 20)
-          .map((id) => `<@${id}> (\`${id}\`)`)
-          .join('\n'),
-      ]);
-      // The `page` option picks the first page shown; the buttons page in place.
-      expect(listButtons(f)).toEqual([
-        `thread_managers|${THREAD}|1`,
-        `thread_managers|${THREAD}|0`,
-        `thread_managers|${THREAD}|2`,
-      ]);
-      expect(f.fetchMember).not.toHaveBeenCalled();
-      expect(f.managers.size).toBe(21);
-      expect(f.setManager).not.toHaveBeenCalled();
-    },
-  );
+  it('privately lists sorted managers from the first page without pinging them', async () => {
+    const users = Array.from({ length: 21 }, (_, i) => String(100000000000000010n + BigInt(i)));
+    const f = build('list', { withParams: true, managers: [...users].reverse() });
+    await run(f);
+    expect(f.listManagers).toHaveBeenCalledWith(BOT, THREAD);
+    expect(f.listGuildManagers).not.toHaveBeenCalled();
+    expect(listText(f)).toEqual([
+      `replies:thread_moderation.manager_list:${JSON.stringify({ count: 21, page: 1, pages: 2 })}`,
+      users
+        .slice(0, 20)
+        .map((id) => `<@${id}> (\`${id}\`)`)
+        .join('\n'),
+    ]);
+    // The panel opens on page 1; the buttons page in place.
+    expect(listButtons(f)).toEqual([
+      `thread_managers|${THREAD}|1`,
+      `thread_managers|${THREAD}|0`,
+      `thread_managers|${THREAD}|2`,
+    ]);
+    expect(f.fetchMember).not.toHaveBeenCalled();
+    expect(f.managers.size).toBe(21);
+    expect(f.setManager).not.toHaveBeenCalled();
+  });
 
   it.each([THREAD, '100000000000000008'])(
     'defaults to saved server-wide assignments from channel %s',
@@ -321,8 +316,8 @@ describe('/thread manager', () => {
     },
   );
 
-  it.each([1, 2])('paginates server-wide assignments on page %s', async (page) => {
-    const f = build('list', { omitThread: true, page, withParams: true });
+  it('opens server-wide assignments on the first page', async () => {
+    const f = build('list', { omitThread: true, withParams: true });
     const assignments = Array.from({ length: 21 }, (_, i) => ({
       threadId: String(100000000000000010n + BigInt(i)),
       userId: TARGET,
@@ -330,25 +325,19 @@ describe('/thread manager', () => {
     f.listGuildManagers.mockResolvedValue(ok([...assignments].reverse()));
     await run(f);
     expect(listText(f)).toEqual([
-      `replies:thread_moderation.manager_guild_list:${JSON.stringify({ count: 21, page, pages: 2 })}`,
+      `replies:thread_moderation.manager_guild_list:${JSON.stringify({ count: 21, page: 1, pages: 2 })}`,
       assignments
-        .slice((page - 1) * 20, page * 20)
+        .slice(0, 20)
         .map(({ threadId, userId }) => `<#${threadId}> — <@${userId}> (\`${userId}\`)`)
         .join('\n'),
     ]);
-    expect(listButtons(f)[0]).toBe(`thread_managers|all|${Math.max(1, page - 1)}`);
+    expect(listButtons(f)[0]).toBe('thread_managers|all|1');
   });
 
   it('explains when the server has no configured managers', async () => {
     const f = build('list', { omitThread: true });
     await run(f);
     expect(listText(f)).toEqual(['replies:thread_moderation.manager_guild_empty']);
-  });
-
-  it.each([0, 2, 1.5])('rejects invalid server-wide page %s', async (page) => {
-    const f = build('list', { omitThread: true, page });
-    await run(f);
-    expectReply(f, 'list_invalid_page');
   });
 
   it('reports server-wide lookup errors without returning a partial list', async () => {
@@ -382,12 +371,6 @@ describe('/thread manager', () => {
     const f = build('list');
     await run(f);
     expect(listText(f)).toEqual(['replies:thread_moderation.manager_empty']);
-  });
-
-  it.each([0, 2, 1.5])('rejects invalid manager page %s', async (page) => {
-    const f = build('list', { page, managers: [TARGET] });
-    await run(f);
-    expectReply(f, 'list_invalid_page');
   });
 
   it.each(['add', 'remove', 'list'])(

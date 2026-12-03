@@ -98,7 +98,7 @@ Bot admins can manage delegates directly:
 ```text
 /thread manager add thread:<thread> user:@Replacement
 /thread manager remove thread:<thread> user:@Replacement
-/thread manager list [thread:<thread>] [page:<n>]
+/thread manager list [thread:<thread>]
 ```
 
 Owners and delegates cannot delegate further. Removing a delegate also rejects

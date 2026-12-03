@@ -8,8 +8,8 @@
  *     when multiple replies match the same input.
  *   - Random DB-backed "[*]" replies at the configured probability.
  *   - `長髮男` regex reply.
- *   - `<count>d<sides>` dice expression with 0 < count < 100 and
- *     0 < sides < 2^30 bounds.
+ *   - `<count>d<sides>` dice expression with 1 ≤ count ≤ 100 and
+ *     1 ≤ sides ≤ 2^30.
  *
  * The operator config is parsed once and captured in the factory closure
  * (mirrors `createSocialLinkPreviewPlugin`); {@link GuildRegistry} is
@@ -18,6 +18,7 @@
 import { areAutoRepliesSuppressed } from '../../infra/discord/suppressed-auto-replies';
 import { TOKENS } from '../../bot/tokens';
 import type { GuildRegistry } from '../../bot/guild-registry';
+import { bindTranslator, type BoundTranslate } from '../../core/i18n';
 import type { Logger } from '../../core/logger';
 import type { Plugin } from '../../core/plugin';
 import { requireCapture } from '../../core/regex-capture';
@@ -36,13 +37,16 @@ const DICE_MAX_COUNT = 100;
 const DICE_MAX_SIDES = 2 ** 30;
 
 /** Roll dice; `null` when the input is not a dice expression. */
-export const rollDice = (msg: string): string | null => {
+export const rollDice = (msg: string, t: BoundTranslate): string | null => {
   const match = DICE_REGEX.exec(msg);
   if (match === null) return null;
   const count = Number.parseInt(requireCapture(match, 1), 10);
   const sides = Number.parseInt(requireCapture(match, 2), 10);
   if (count <= 0 || count > DICE_MAX_COUNT || sides <= 0 || sides > DICE_MAX_SIDES) {
-    return `out of range (0 < count < ${DICE_MAX_COUNT}, 0 < sides < 2^30)`;
+    return t('replies:auto_reply.dice_out_of_range', {
+      maxCount: DICE_MAX_COUNT,
+      maxSides: '2^30',
+    });
   }
   const rolls = Array.from({ length: count }, () => Math.floor(Math.random() * sides) + 1);
   return `🎲 ${count}d${sides}: [${rolls.join(', ')}]`;
@@ -185,7 +189,8 @@ export const createAutoReplyPlugin = (
             await send(() => message.channel.send(t.t('replies:auto_reply.long_hair_line')));
           }
 
-          const diceResult = preferences?.dice === false ? null : rollDice(message.content);
+          const diceResult =
+            preferences?.dice === false ? null : rollDice(message.content, bindTranslator(t));
           if (diceResult !== null) {
             await send(() => message.channel.send(diceResult));
           }

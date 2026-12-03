@@ -67,7 +67,8 @@
     "failed": "無法刪除這則訊息，請稍後再試。(錯誤代碼:{{traceId}})"
   },
   "auto_reply": {
-    "long_hair_line": "去spa"
+    "long_hair_line": "去spa",
+    "dice_out_of_range": "超出範圍：1 ≤ 骰子數 ≤ {{maxCount}}，1 ≤ 面數 ≤ {{maxSides}}。"
   },
   "gay": {
     "single": "{{name}} 的 gay 指數:**{{percent}}%** {{bar}}",
@@ -1134,7 +1135,6 @@
     "list_header": "此 bot 在本討論串的禁止名單：共 {{count}} 位（第 {{page}}／{{pages}} 頁）。",
     "list_entry_until": "{{user}}，直到 {{until}}",
     "list_empty": "此 bot 在本討論串目前沒有禁止的使用者。",
-    "list_invalid_page": "請輸入 1 到 {{pages}} 之間的頁碼。",
     "list_failed": "無法讀取討論串禁止名單，請稍後再試。（追蹤 ID：{{traceId}}）",
     "list_previous": "上一頁",
     "list_next": "下一頁",

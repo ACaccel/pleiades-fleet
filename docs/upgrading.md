@@ -20,8 +20,9 @@ v1.2.0 and earlier are in the Git history of this file.
   expression; save it in quotes to keep a literal match.
 - **E-Hentai readers.** A `social_link_preview.providers` list must include `ehentai`.
 - **Re-register** every bot after deploying (`npm run register`): commands were added,
-  removed and changed (`/change_avatar` now defaults to Manage Server, and
-  `/role sync` is hidden on bots without valid `level_roles`).
+  removed and changed (`/change_avatar` now defaults to Manage Server,
+  `/role sync` is hidden on bots without valid `level_roles`, and
+  `/thread manager list` lost its `page` option).
 - **`config.json` is validated whole.** Startup (and `bin/start.cjs --check`) rejects
   an unknown key, a block on a bot that does not accept it (see the
   [reference](reference/config.md)), an unsupported `language`, an unknown `timeZone`
@@ -73,7 +74,8 @@ taken before the upgrade.
   `/thread allow`.
 - **Thread claims** go to each server's managers or listed reviewers instead of the
   bot admins, including requests sent to bot admins by earlier releases.
-- **Giveaways** use an entry button; 🎉 reactions no longer count as entries.
+- **Giveaways** use an entry button; 🎉 reactions no longer count as entries. A draw
+  whose entrants Discord cannot confirm waits five minutes and tries again.
 - **`/change_avatar`** is limited to bot admins and Manage Server, once per ten minutes.
 - **Owner-only files.** Data and log files are created `0700`/`0600`. Once after
   deploying, run `chmod -R go-rwx` on `PLEIADES_DATA_DIR` and `LOG_DIR` as the service

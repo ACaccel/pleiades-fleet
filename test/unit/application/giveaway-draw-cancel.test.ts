@@ -4,12 +4,15 @@
  * card, and the entry button toggles a member's entry.
  */
 import { MessageFlags } from 'discord.js';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ok } from '../../../src/core/result';
 import {
   deleteGiveaway,
   drawWinners,
+  GIVEAWAY_DRAW_POSTPONE_MS,
+  giveawayJobKey,
+  runGiveawayDraw,
   scheduleGiveaway,
   toggleGiveawayEntry,
   type GiveawayDeps,
@@ -162,6 +165,59 @@ describe('scheduleGiveaway entrants', () => {
     const sent = channel.send.mock.calls[0]?.[0] as { allowedMentions: { users: string[] } };
     expect(sent.allowedMentions.users).toEqual(['owner']);
     expect(repos.giveaway.deleteByMessageId).toHaveBeenCalledWith(MESSAGE_ID);
+  });
+});
+
+describe('draws when Discord cannot confirm the entrants', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('retries a failed member fetch and draws everyone once it answers', async () => {
+    vi.useFakeTimers();
+    const { deps, channel, membersFetch } = build(['u1', 'u2'], ['u1']);
+    const fetchOnce = membersFetch.getMockImplementation()!;
+    membersFetch
+      .mockRejectedValueOnce(new Error("Members didn't arrive in time."))
+      .mockImplementation(fetchOnce);
+
+    const drawn = scheduleGiveaway(deps, GUILD_ID, MESSAGE_ID);
+    await vi.runAllTimersAsync();
+
+    expect(await drawn).toEqual({ status: 'completed' });
+    expect(membersFetch).toHaveBeenCalledTimes(2);
+    const sent = channel.send.mock.calls[0]?.[0] as { allowedMentions: { users: string[] } };
+    expect(new Set(sent.allowedMentions.users)).toEqual(new Set(['u1', 'u2', 'owner']));
+  });
+
+  it('postpones the draw and keeps the giveaway when the fetch keeps failing', async () => {
+    vi.useFakeTimers();
+    const { deps, channel, repos, membersFetch } = build(['u1', 'u2'], ['u1']);
+    const fetchMembers = membersFetch.getMockImplementation()!;
+    membersFetch.mockRejectedValue(new Error("Members didn't arrive in time."));
+
+    const start = Date.now();
+    const drawn = runGiveawayDraw(deps, GUILD_ID, MESSAGE_ID);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await drawn;
+
+    expect(membersFetch).toHaveBeenCalledTimes(3);
+    expect(channel.send).not.toHaveBeenCalled();
+    expect(repos.giveaway.deleteByMessageId).not.toHaveBeenCalled();
+    expect(deps.logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ guildId: GUILD_ID, messageId: MESSAGE_ID }),
+      'giveaway draw postponed: entrants could not be fetched',
+    );
+    const job = deps.jobMap.get(giveawayJobKey(MESSAGE_ID));
+    const retryAt = job?.nextInvocation()?.getTime() ?? 0;
+    expect(retryAt).toBeGreaterThan(start + GIVEAWAY_DRAW_POSTPONE_MS);
+    expect(retryAt).toBeLessThanOrEqual(Date.now() + GIVEAWAY_DRAW_POSTPONE_MS);
+
+    membersFetch.mockImplementation(fetchMembers);
+    await vi.advanceTimersByTimeAsync(GIVEAWAY_DRAW_POSTPONE_MS);
+    expect(channel.send).toHaveBeenCalledOnce();
+    expect(repos.giveaway.deleteByMessageId).toHaveBeenCalledWith(MESSAGE_ID);
+    job?.cancel();
   });
 });
 

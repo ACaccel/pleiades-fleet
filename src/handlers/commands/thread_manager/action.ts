@@ -11,11 +11,7 @@ import {
   ThreadManagementError,
   threadManagementFailure,
 } from '../../thread-management-common';
-import {
-  buildManagerListReply,
-  loadManagerAssignments,
-  managerListPageCount,
-} from '../../thread-manager-list-view';
+import { buildManagerListReply, loadManagerAssignments } from '../../thread-manager-list-view';
 
 export default class thread_manager extends Command {
   constructor() {
@@ -29,10 +25,7 @@ export default class thread_manager extends Command {
       subcommands: [
         { name: 'add', options: { channel: thread, user } },
         { name: 'remove', options: { channel: thread, user } },
-        {
-          name: 'list',
-          options: { channel: thread, integer: [{ name: 'page', required: false, min: 1 }] },
-        },
+        { name: 'list', options: { channel: thread } },
       ],
     });
   }
@@ -54,17 +47,8 @@ export default class thread_manager extends Command {
           interaction.guild,
           interaction.options.getChannel('thread')?.id,
         );
-        const pages = managerListPageCount(list.assignments.length);
-        const page = interaction.options.getInteger('page') ?? 1;
-        if (!Number.isSafeInteger(page) || page < 1 || page > pages) {
-          await interaction.editReply({
-            content: bot.t('replies:thread_moderation.list_invalid_page', { pages }),
-            allowedMentions: { parse: [] },
-          });
-          return;
-        }
-        // `page` only picks the first page; the panel's buttons page in place.
-        await interaction.editReply(buildManagerListReply(bot.t, list, page));
+        // The panel opens on its first page; its buttons page in place.
+        await interaction.editReply(buildManagerListReply(bot.t, list, 1));
         return;
       }
       if (action !== 'add' && action !== 'remove') throw new ThreadManagementError('claim_stale');

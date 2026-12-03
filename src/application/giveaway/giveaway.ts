@@ -48,6 +48,8 @@ const giveawayCardKey = (message_id: string): string => `${GIVEAWAY_CARD_PREFIX}
  */
 type ScheduleGiveawayOutcome =
   | { readonly status: 'completed' }
+  /** Discord could not confirm who is still a member; nothing was drawn. */
+  | { readonly status: 'entrants_unavailable' }
   | { readonly status: 'guild_not_found' }
   | { readonly status: 'no_db' }
   | { readonly status: 'giveaway_not_found' }
@@ -177,11 +179,8 @@ export const scheduleGiveaway = async (
   const message = await giveawayChannel.messages.fetch(message_id).catch(() => null);
   if (!message) return { status: 'message_not_found' };
 
-  const participants = await eligibleMembers(
-    guild,
-    [...new Set(giveaway.participants ?? [])],
-    deps.logger,
-  );
+  const participants = await eligibleMembers(guild, [...new Set(giveaway.participants ?? [])]);
+  if (participants === null) return { status: 'entrants_unavailable' };
   const winners = drawWinners(participants, giveaway.winner_num);
 
   const t = bindTranslator(deps.translator);
@@ -347,17 +346,28 @@ export const toggleGiveawayEntry = async (
 /** Discord returns at most 100 members per request by user ID. */
 const MEMBER_BATCH_SIZE = 100;
 
-/** The entrants still in the guild, fetching members the cache lacks. */
+/** Attempts to fetch a batch of uncached entrants before the draw is postponed. */
+const MEMBER_FETCH_ATTEMPTS = 3;
+
+/**
+ * The entrants still in the guild, fetching members the cache lacks; `null`
+ * when Discord keeps failing to answer, because drawing then would silently
+ * leave out every uncached entrant.
+ */
 const eligibleMembers = async (
   guild: Guild,
   userIds: readonly string[],
-  logger: Logger,
-): Promise<GuildMember[]> => {
+): Promise<GuildMember[] | null> => {
   const missing = userIds.filter((id) => !guild.members.cache.has(id));
-  for (let i = 0; i < missing.length; i += MEMBER_BATCH_SIZE) {
-    await guild.members
-      .fetch({ user: missing.slice(i, i + MEMBER_BATCH_SIZE) })
-      .catch((error: unknown) => logger.warn({ err: error }, 'could not fetch giveaway entrants'));
+  try {
+    for (let i = 0; i < missing.length; i += MEMBER_BATCH_SIZE) {
+      const batch = missing.slice(i, i + MEMBER_BATCH_SIZE);
+      await retryWithBackoff(() => guild.members.fetch({ user: batch }), {
+        attempts: MEMBER_FETCH_ATTEMPTS,
+      });
+    }
+  } catch {
+    return null;
   }
   // Members who left the guild are not eligible.
   return userIds.flatMap((id) => guild.members.cache.get(id) ?? []);
@@ -374,6 +384,9 @@ export const drawWinners = <T>(entrants: readonly T[], count: number): T[] => {
   return pool.slice(0, picks);
 };
 
+/** How long a draw waits after Discord could not confirm its entrants. */
+export const GIVEAWAY_DRAW_POSTPONE_MS = 5 * 60 * 1000;
+
 /**
  * Run a deferred draw, recording a non-success outcome on the operator
  * channel. The job callback has no user to answer, so a silent return
@@ -387,6 +400,17 @@ export const runGiveawayDraw = async (
 ): Promise<void> => {
   const outcome = await scheduleGiveaway(deps, guildId, messageId);
   if (outcome.status === 'completed') return;
+  if (outcome.status === 'entrants_unavailable') {
+    const retryAt = new Date(Date.now() + GIVEAWAY_DRAW_POSTPONE_MS);
+    new JobManager(deps.jobMap, deps.logger).schedule(giveawayJobKey(messageId), retryAt, () =>
+      runGiveawayDraw(deps, guildId, messageId),
+    );
+    deps.logger.warn(
+      { guildId, messageId, retryAt: retryAt.toISOString() },
+      'giveaway draw postponed: entrants could not be fetched',
+    );
+    return;
+  }
   if (outcome.status === 'message_not_found' || outcome.status === 'channel_not_found') {
     // The announcement or its channel is gone, so the draw can never be announced.
     const removed = await deps.registry.getRepos(guildId)?.giveaway.deleteByMessageId(messageId);
