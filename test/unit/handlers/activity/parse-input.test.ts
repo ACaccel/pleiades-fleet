@@ -4,7 +4,7 @@ import {
   parseCapacity,
   parseDeadline,
   parseStartTime,
-} from '../../../../src/handlers/commands/activity-shared/parse-input';
+} from '../../../../src/handlers/commands/activity/shared/parse-input';
 
 const NOW = Date.UTC(2026, 9, 14, 0, 0);
 

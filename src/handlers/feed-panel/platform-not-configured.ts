@@ -9,7 +9,7 @@
  * otherwise only ever hear about it from a member.
  */
 import { FeedError } from '../../core/errors';
-import { feedPlatformDisplayName } from '../feed-platform-name';
+import { feedPlatformDisplayName } from '../feed-shared/platform-name';
 
 export const platformNotConfiguredError = (id: string): FeedError<{ platform: string }> =>
   new FeedError({

@@ -9,7 +9,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { resolveUnsubscribeAccounts } from '../../../../src/handlers/commands/feed_unsubscribe/resolve-account';
+import { resolveUnsubscribeAccounts } from '../../../../src/handlers/commands/feed/shared/resolve-account';
 import { normalizeBahamutTargetOffline } from '../../../../src/infra/social-feed';
 import type * as SocialFeed from '../../../../src/infra/social-feed';
 import { FeedError } from '../../../../src/core/errors';

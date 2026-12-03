@@ -1,7 +1,7 @@
 import { ModalBuilder } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
-import { buildGiveawayModal } from '../../../../src/handlers/commands/giveaway_create/build-giveaway-modal';
+import { buildGiveawayModal } from '../../../../src/handlers/commands/giveaway/shared/build-giveaway-modal';
 import { echoTranslator } from '../../../fixtures/runtime';
 
 // Stub translator that echoes the last key segment, so assertions stay

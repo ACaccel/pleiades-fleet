@@ -4,7 +4,7 @@ import { ButtonHandler } from '@button';
 
 import { toggleGiveawayEntry } from '../../../application/giveaway/giveaway';
 import { replyForError } from '../../../infra/discord/reply-for-error';
-import { buildGiveawayDepsFromBot } from '../../commands/giveaway-shared/deps-from-bot';
+import { buildGiveawayDepsFromBot } from '../../commands/giveaway/shared/deps-from-bot';
 
 /**
  * The giveaway card's entry button: the first press enters, the next

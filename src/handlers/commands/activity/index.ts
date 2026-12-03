@@ -1,7 +1,7 @@
 import { GroupedCommand } from '../grouped-command';
-import ActivityCreate from '../activity_create/action';
-import ActivityList from '../activity_list/action';
-import ActivityCancel from '../activity_cancel/action';
+import ActivityCreate from './actions/create';
+import ActivityList from './actions/list';
+import ActivityCancel from './actions/cancel';
 
 export default class activity extends GroupedCommand {
   constructor() {
@@ -10,9 +10,9 @@ export default class activity extends GroupedCommand {
       category: 'events',
       guildOnly: true,
       routes: [
-        { name: 'create', command: new ActivityCreate() },
-        { name: 'list', command: new ActivityList() },
-        { name: 'cancel', command: new ActivityCancel() },
+        { name: 'create', action: new ActivityCreate() },
+        { name: 'list', action: new ActivityList() },
+        { name: 'cancel', action: new ActivityCancel() },
       ],
     });
   }

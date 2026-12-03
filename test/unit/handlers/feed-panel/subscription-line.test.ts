@@ -2,13 +2,13 @@
  * One row of the `/feed list` panel: the followed account and its channel,
  * then the filter and how far the subscription has got.
  *
- * Which words a filter gets is `feed-filter-labels.ts`'s decision and is
+ * Which words a filter gets is `feed-shared/filter-labels.ts`'s decision and is
  * covered by its own suite; what is asserted here is that the line carries
  * them, in place.
  */
 import { describe, expect, it } from 'vitest';
 
-import { FEED_FILTER_SEPARATOR } from '../../../../src/handlers/feed-filter-labels';
+import { FEED_FILTER_SEPARATOR } from '../../../../src/handlers/feed-shared/filter-labels';
 import type { FeedPanelTarget } from '../../../../src/handlers/feed-panel/session';
 import { formatSubscriptionLine } from '../../../../src/handlers/feed-panel/subscription-line';
 

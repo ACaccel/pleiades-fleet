@@ -10,7 +10,7 @@ import { MessageFlags, MessageFlagsBitField, PermissionFlagsBits } from 'discord
 import { giveawayJobKey } from '../../../src/application/giveaway/giveaway';
 import { err, ok } from '../../../src/core/result';
 import { databaseErrorFrom } from '../../../src/persistence/error-translator';
-import { handleGiveawayDeleteSelection } from '../../../src/handlers/commands/giveaway-shared/delete';
+import { handleGiveawayDeleteSelection } from '../../../src/handlers/commands/giveaway/shared/delete';
 import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import {

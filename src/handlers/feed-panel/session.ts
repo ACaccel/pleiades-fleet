@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { FeedSubscriptionFilterInput } from '../../persistence/repositories';
-import type { DescribableFeedFilter } from '../feed-filter-labels';
+import type { DescribableFeedFilter } from '../feed-shared/filter-labels';
 
 const SESSION_LIFETIME_MS = 10 * 60 * 1000;
 

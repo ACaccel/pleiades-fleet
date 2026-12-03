@@ -2,7 +2,7 @@ import type { ChatInputCommandInteraction, Guild } from 'discord.js';
 import type { BaseBot } from '@bot';
 
 import { getOptionalString } from '../../../infra/discord/options';
-import { visibleActivities } from '../activity-shared/visible';
+import { visibleActivities } from '../activity/shared/visible';
 import { createGuildMemberSource } from './member-source';
 import { rollCallOutcomeReply } from './outcome-reply';
 import { resolveRollCallTargets, ROLL_CALL_MAX_TARGETS } from './resolve-targets';

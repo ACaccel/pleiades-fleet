@@ -3,7 +3,7 @@ import { MessageFlags } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { SSMHandler } from '@select-menu';
 import { requireGuildRepos } from '../../require-guild-repos';
-import { canDeleteReply } from '../../commands/reply-shared/authority';
+import { canDeleteReply } from '../../commands/reply/shared/authority';
 
 export default class delete_reply extends SSMHandler {
   public override async execute(

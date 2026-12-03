@@ -8,9 +8,9 @@ import { sendFailureText, v2Edit } from '../../../infra/discord/v2';
 import { closeActivity, requestAnnouncementRefresh } from '../../../application/activity/activity';
 import { startRollCall } from '../../../application/roll-call/roll-call';
 import type { ActivityDoc } from '../../../persistence/schemas/activity.schema';
-import { canManageActivity } from '../../commands/activity-shared/authority';
-import { buildActivityDepsFromBot } from '../../commands/activity-shared/deps-from-bot';
-import { renderActivityList } from '../../commands/activity-shared/list-view';
+import { canManageActivity } from '../../commands/activity/shared/authority';
+import { buildActivityDepsFromBot } from '../../commands/activity/shared/deps-from-bot';
+import { renderActivityList } from '../../commands/activity/shared/list-view';
 import { buildRollCallDepsFromBot } from '../../commands/roll_call/deps-from-bot';
 import { ROLL_CALL_MAX_TARGETS } from '../../commands/roll_call/resolve-targets';
 

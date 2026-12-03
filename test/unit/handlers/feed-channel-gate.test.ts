@@ -17,7 +17,7 @@
 import { describe, expect, it } from 'vitest';
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 
-import { gateFeedChannel } from '../../../src/handlers/feed-channel-gate';
+import { gateFeedChannel } from '../../../src/handlers/feed-shared/channel-gate';
 import { buildTextChannel } from '../../fixtures/discord/channel-builder';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 

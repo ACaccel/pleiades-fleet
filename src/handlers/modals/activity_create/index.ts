@@ -4,12 +4,12 @@ import { ModalHandler } from '@modal';
 
 import { createActivity } from '../../../application/activity/activity';
 import { logError } from '../../../core/logger';
-import { buildActivityDepsFromBot } from '../../commands/activity-shared/deps-from-bot';
+import { buildActivityDepsFromBot } from '../../commands/activity/shared/deps-from-bot';
 import {
   parseCapacity,
   parseDeadline,
   parseStartTime,
-} from '../../commands/activity-shared/parse-input';
+} from '../../commands/activity/shared/parse-input';
 
 /** `/activity create` form submit: validate, then post in the invoking channel. */
 export default class activity_create_modal extends ModalHandler {

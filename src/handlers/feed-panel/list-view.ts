@@ -23,8 +23,8 @@ import {
   textBlock,
   type V2TopLevelComponent,
 } from '../../infra/discord/v2';
-import { feedPlatformDisplayName } from '../feed-platform-name';
-import { formatFeedTarget } from '../feed-target-label';
+import { feedPlatformDisplayName } from '../feed-shared/platform-name';
+import { formatFeedTarget } from '../feed-shared/target-label';
 import { feedPanelId, type FeedListDraft, type FeedPanelSession } from './session';
 import { formatSubscriptionLine } from './subscription-line';
 

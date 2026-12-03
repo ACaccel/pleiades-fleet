@@ -1,10 +1,10 @@
 import { GroupedCommand } from '../grouped-command';
 import { parseAiPolicy } from '../../../application/ai/policy';
-import AiSettingsAction from '../ai_settings/action';
-import AiStatusAction from '../ai_status/action';
-import AiWhitelistAddAction from '../ai_whitelist_add/action';
-import AiWhitelistRemoveAction from '../ai_whitelist_remove/action';
-import AiWhitelistListAction from '../ai_whitelist_list/action';
+import AiSettingsAction from './actions/settings';
+import AiStatusAction from './actions/status';
+import AiWhitelistAddAction from './actions/whitelist-add';
+import AiWhitelistRemoveAction from './actions/whitelist-remove';
+import AiWhitelistListAction from './actions/whitelist-list';
 
 export default class Ai extends GroupedCommand {
   /** A malformed `ai` block disables the command instead of failing at first use. */
@@ -19,16 +19,16 @@ export default class Ai extends GroupedCommand {
       category: 'ai',
       guildOnly: true,
       routes: [
-        { name: 'settings', command: new AiSettingsAction() },
-        { name: 'status', command: new AiStatusAction() },
-        { group: 'whitelist', name: 'add', command: new AiWhitelistAddAction(), adminOnly: true },
+        { name: 'settings', action: new AiSettingsAction() },
+        { name: 'status', action: new AiStatusAction() },
+        { group: 'whitelist', name: 'add', action: new AiWhitelistAddAction(), adminOnly: true },
         {
           group: 'whitelist',
           name: 'remove',
-          command: new AiWhitelistRemoveAction(),
+          action: new AiWhitelistRemoveAction(),
           adminOnly: true,
         },
-        { group: 'whitelist', name: 'list', command: new AiWhitelistListAction(), adminOnly: true },
+        { group: 'whitelist', name: 'list', action: new AiWhitelistListAction(), adminOnly: true },
       ],
     });
   }

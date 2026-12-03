@@ -18,8 +18,8 @@ import { bugReportBlockSchema } from '../application/bug-report/config';
 import { ArchivePolicySchema } from '../core/archive/policy';
 import { SUPPORTED_LOCALES } from '../core/i18n';
 import { permissionRankConfigSchema } from '../core/plugin';
-import { tempRoleBlockSchema } from '../handlers/commands/temp_role/config';
-import { levelRolesSchema } from '../handlers/commands/update_role/config';
+import { tempRoleBlockSchema } from '../handlers/commands/role/shared/config';
+import { levelRolesSchema } from '../handlers/commands/role/shared/level-roles-config';
 import { autoReplyConfigSchema } from '../plugins/auto-reply/config';
 import { earthquakeAlertConfigSchema } from '../plugins/earthquake/plugin';
 import { guildEventsConfigSchema } from '../plugins/guild-events/config';
@@ -161,7 +161,7 @@ export const CONFIG_BLOCKS = {
   temp_role: {
     schema: tempRoleBlockSchema,
     bots: SETTINGS_BOTS,
-    owner: 'src/handlers/commands/temp_role/config.ts',
+    owner: 'src/handlers/commands/role/shared/config.ts',
     description: 'Limits for temporary notification roles',
   },
   social_feed: {
@@ -179,7 +179,7 @@ export const CONFIG_BLOCKS = {
   level_roles: {
     schema: levelRolesSchema,
     bots: SETTINGS_BOTS,
-    owner: 'src/handlers/commands/update_role/config.ts',
+    owner: 'src/handlers/commands/role/shared/level-roles-config.ts',
     description: '`level_<n>` thresholds mapped to the role IDs `/role sync` grants',
   },
   ai: {

@@ -17,7 +17,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { Types } from 'mongoose';
 
-import { suggestUnsubscribeAccounts } from '../../../../src/handlers/commands/feed_unsubscribe/suggest-accounts';
+import { suggestUnsubscribeAccounts } from '../../../../src/handlers/commands/feed/shared/suggest-accounts';
 import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import type { FeedSubscriptionDoc } from '../../../../src/persistence/schemas/feed-subscription.schema';

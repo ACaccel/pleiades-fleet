@@ -13,12 +13,12 @@ vi.mock('../../../../src/handlers/commands/mee6-shared/leaderboard', () => ({
   fetchMee6Leaderboard: (...args: unknown[]) => fetchMee6Leaderboard(...args),
 }));
 
-import LevelRoleSync from '../../../../src/handlers/commands/update_role/action';
+import LevelRoleSync from '../../../../src/handlers/commands/role/actions/sync';
 import {
   resolveLevelRoles,
   syncLevelRoles,
   targetRoleFor,
-} from '../../../../src/handlers/commands/update_role/sync';
+} from '../../../../src/handlers/commands/role/shared/level-role-sync';
 import { buildFakeBot } from '../../../fixtures/discord/bot-fake';
 import { buildGuild, buildGuildRoles } from '../../../fixtures/discord/guild-builder';
 import {

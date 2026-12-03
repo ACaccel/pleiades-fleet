@@ -9,7 +9,11 @@ import { ButtonHandler } from '@button';
 import { decodeGalleryButtonId } from '../../../application/gallery-reader/custom-id';
 import { buildGalleryJumpModal } from '../../../application/gallery-reader/view';
 import { replyForError } from '../../../infra/discord/reply-for-error';
-import { galleryRefusal, refuseGalleryInteraction, turnGalleryPage } from '../../gallery-page-turn';
+import {
+  galleryRefusal,
+  refuseGalleryInteraction,
+  turnGalleryPage,
+} from '../../gallery-shared/page-turn';
 
 export default class gallery_page extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {

@@ -14,7 +14,7 @@ import {
   safeFileName,
   showFile,
   truncate,
-} from '../../../../src/handlers/commands/db-shared/text';
+} from '../../../../src/handlers/commands/db/shared/text';
 import {
   conditionValue,
   discordTime,
@@ -26,7 +26,7 @@ import {
   sortLabel,
   summaryOf,
   timeOf,
-} from '../../../../src/handlers/commands/db-shared/values';
+} from '../../../../src/handlers/commands/db/shared/values';
 import { echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 import { bindTranslator } from '../../../../src/core/i18n';
 import { fakeClient, field } from './fixtures';

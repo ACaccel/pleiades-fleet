@@ -1,6 +1,6 @@
-import AddReply from '../add_reply/action';
-import DeleteReply from '../delete_reply/action';
-import ListReply from '../list_reply/action';
+import AddReply from './actions/add';
+import DeleteReply from './actions/delete';
+import ListReply from './actions/list';
 import { GroupedCommand } from '../grouped-command';
 
 export default class reply extends GroupedCommand {
@@ -10,9 +10,9 @@ export default class reply extends GroupedCommand {
       category: 'community',
       guildOnly: true,
       routes: [
-        { name: 'add', command: new AddReply() },
-        { name: 'delete', command: new DeleteReply() },
-        { name: 'list', command: new ListReply() },
+        { name: 'add', action: new AddReply() },
+        { name: 'delete', action: new DeleteReply() },
+        { name: 'list', action: new ListReply() },
       ],
     });
   }

@@ -4,9 +4,9 @@ import { Command } from '../command';
 import { archivePanelEdit, type ArchivePanel } from '../../../application/archive/panel';
 import { withArchivePublicMessageLock } from '../../../application/archive/public-message';
 import { ArchiveInputError } from '../../../core/errors';
-import { archiveConfig, requireArchiveAccess } from '../archive-shared/access';
-import { archiveFailure } from '../archive-shared/failure';
-import { archiveBackupEntry, archiveStatusView } from '../archive-shared/views';
+import { archiveConfig, requireArchiveAccess } from './shared/access';
+import { archiveFailure } from './shared/failure';
+import { archiveBackupEntry, archiveStatusView } from './shared/views';
 import { archiveCommandConfig } from './config';
 import { executeArchiveSchedule } from './schedule';
 

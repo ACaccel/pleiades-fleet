@@ -2,7 +2,7 @@
 import { MessageFlags } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
-import ListReply from '../../../src/handlers/commands/list_reply/action';
+import ListReply from '../../../src/handlers/commands/reply/actions/list';
 import { ok } from '../../../src/core/result';
 import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import {

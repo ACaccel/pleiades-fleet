@@ -18,20 +18,22 @@ Commands, context menus, buttons, modals and select menus. Build messages with
 
 Bound `integer`/`float` options with `min`/`max` and text with `minLength`/`maxLength`;
 read them through [typed helpers](../infra/discord/options.ts). `guildOnly` and
-`defaultMemberPermissions` only shape registration: recheck scope and permissions at
-execution.
+`defaultMemberPermissions` only shape registration: recheck both at execution.
 
 ## Grouped commands
 
-Related actions share a root through `GroupedCommand`; routes are
-`{ name, command }` or `{ group, name, command }`. Only the root has `index.ts`;
-actions use `action.ts` and localize under `commands:<root>.subcommands.<action>` or
+A `GroupedCommand` root (`commands/<root>/index.ts`) lists routes `{ group?, name, action }`.
+Each action is a `CommandAction` (options, `execute`, optional `autocomplete` and
+`validateBotConfig`) in `<root>/actions/<group->name.ts`; the root's helpers live in
+`<root>/shared/`. Actions localize under `commands:<root>.subcommands.<action>` or
 `commands:<root>.groups.<group>.subcommands.<action>`.
 
 - Each action keeps its own authorization; never gate a mixed-access root as admin-only.
 - `adminOnly` hides a route from `/help`; `isAvailable(botConfig)` keeps it out of
   registration (it still answers stale registrations); `validateBotConfig` fails startup.
-- Custom IDs stay independent of command names; group renderers live in `<group>-shared/`.
+- `commands/` holds top-level commands and `*-shared/` code several commands use
+  (`handlers:gen` rejects anything else); code several handler families share lives in
+  `src/handlers/<feature>-shared/`. Custom IDs stay independent of command names.
 
 ## Size cap and autocomplete
 
@@ -50,15 +52,14 @@ Every message that re-posts member-authored text sets explicit `allowedMentions`
   (earthquake warnings excepted).
 - Auto-replies, event mirrors, feed posts, relayed notifications and `/reply list`
   ping nobody. `/talk` may ping members and roles, never `@everyone`/`@here`.
-- Giveaway winners and roll calls ping at most 50 users (Discord's 100-mention and
-  2000-character limits).
+- Giveaway winners and roll calls ping at most 50 users (Discord's mention and length limits).
 - A non-mentionable role pings only when both the bot and the actor hold Mention
   Everyone; otherwise refuse.
 
 ## Privacy-aware data commands
 
 Aggregates (`/traffic`, archive-aware `/gay`) use
-[`resolveVisibleChannelIds`](commands/traffic-shared/visibility-filter.ts) and must:
+[`resolveVisibleChannelIds`](commands/traffic/shared/visibility-filter.ts) and must:
 
 1. Count only channels passing the invoker's `ViewChannel` and rank ceiling.
 2. Cap public replies at `min(userRank, commandChannelRank)`, private ones at
@@ -73,8 +74,7 @@ Optional archive inputs degrade to the basic reply. `/db` is exempt: admins only
 
 ## MEE6 dependency
 
-`/level_detail` and `/role sync` use MEE6's undocumented leaderboard through
-`mee6-levels-api`, cached five minutes per guild
-([`leaderboard.ts`](commands/mee6-shared/leaderboard.ts)). MEE6 bans clients that
-poll too often and may break it without notice; never bypass the cache. The owner
-keeps this dependency as-is.
+`/level_detail` and `/role sync` use MEE6's undocumented leaderboard through `mee6-levels-api`,
+cached five minutes per guild ([`leaderboard.ts`](commands/mee6-shared/leaderboard.ts)). MEE6
+bans clients that poll too often and may break it without notice; never bypass the cache.
+The owner keeps this dependency as-is.

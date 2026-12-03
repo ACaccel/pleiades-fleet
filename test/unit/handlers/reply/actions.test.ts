@@ -7,8 +7,8 @@ import { MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 
-import AddReply from '../../../../src/handlers/commands/add_reply/action';
-import DeleteReply from '../../../../src/handlers/commands/delete_reply/action';
+import AddReply from '../../../../src/handlers/commands/reply/actions/add';
+import DeleteReply from '../../../../src/handlers/commands/reply/actions/delete';
 import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';

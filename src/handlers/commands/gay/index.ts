@@ -5,7 +5,7 @@ import { Command } from '@cmd';
 import { meterBar, pairReading, singleReading } from './meter';
 import { dailyReading } from './daily-reading';
 import { lookupGuildRepos } from '../../require-guild-repos';
-import { buildAllowedChannelSet } from '../traffic-shared/allowed-channels';
+import { buildAllowedChannelSet } from '../traffic/shared/allowed-channels';
 
 const nameOf = (user: User, member: unknown): string =>
   member !== null && typeof member === 'object' && 'displayName' in member

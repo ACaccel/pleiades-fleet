@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ComponentType, MessageFlags, PermissionFlagsBits } from 'discord.js';
 
 import { ok } from '../../../src/core/result';
-import { handleGiveawayDeletePrompt } from '../../../src/handlers/commands/giveaway-shared/delete';
+import { handleGiveawayDeletePrompt } from '../../../src/handlers/commands/giveaway/shared/delete';
 import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import {

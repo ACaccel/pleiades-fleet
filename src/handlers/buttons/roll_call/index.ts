@@ -3,7 +3,7 @@ import type { BaseBot } from '@bot';
 import { ButtonHandler } from '@button';
 
 import { checkIn, closeRollCall } from '../../../application/roll-call/roll-call';
-import { canManageActivity } from '../../commands/activity-shared/authority';
+import { canManageActivity } from '../../commands/activity/shared/authority';
 import { buildRollCallDepsFromBot } from '../../commands/roll_call/deps-from-bot';
 
 /** A roll call's buttons: called members check in; the caller or a manager closes it. */

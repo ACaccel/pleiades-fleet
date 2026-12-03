@@ -1,24 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Ai from '../../../src/handlers/commands/ai';
-import AiSettings from '../../../src/handlers/commands/ai_settings/action';
-import AiStatus from '../../../src/handlers/commands/ai_status/action';
-import AiWhitelistAdd from '../../../src/handlers/commands/ai_whitelist_add/action';
-import AiWhitelistRemove from '../../../src/handlers/commands/ai_whitelist_remove/action';
-import AiWhitelistList from '../../../src/handlers/commands/ai_whitelist_list/action';
+import AiSettings from '../../../src/handlers/commands/ai/actions/settings';
+import AiStatus from '../../../src/handlers/commands/ai/actions/status';
+import AiWhitelistAdd from '../../../src/handlers/commands/ai/actions/whitelist-add';
+import AiWhitelistRemove from '../../../src/handlers/commands/ai/actions/whitelist-remove';
+import AiWhitelistList from '../../../src/handlers/commands/ai/actions/whitelist-list';
 import Thread from '../../../src/handlers/commands/thread';
-import ThreadBan from '../../../src/handlers/commands/thread_ban/action';
-import ThreadAllow from '../../../src/handlers/commands/thread_allow/action';
-import ThreadList from '../../../src/handlers/commands/thread_list/action';
-import ThreadClaim from '../../../src/handlers/commands/thread_claim/action';
-import ThreadManager from '../../../src/handlers/commands/thread_manager/action';
+import ThreadBan from '../../../src/handlers/commands/thread/actions/ban';
+import ThreadAllow from '../../../src/handlers/commands/thread/actions/allow';
+import ThreadList from '../../../src/handlers/commands/thread/actions/list';
+import ThreadClaim from '../../../src/handlers/commands/thread/actions/claim';
+import ThreadManager from '../../../src/handlers/commands/thread/actions/manager';
 import Traffic from '../../../src/handlers/commands/traffic';
-import TrafficOverview from '../../../src/handlers/commands/traffic/action';
-import TrafficApps from '../../../src/handlers/commands/traffic_apps/action';
-import TrafficChannel from '../../../src/handlers/commands/traffic_channel/action';
-import TrafficEmoji from '../../../src/handlers/commands/traffic_emoji/action';
-import TrafficMe from '../../../src/handlers/commands/traffic_me/action';
-import TrafficSticker from '../../../src/handlers/commands/traffic_sticker/action';
-import TrafficUser from '../../../src/handlers/commands/traffic_user/action';
+import TrafficOverview from '../../../src/handlers/commands/traffic/actions/overview';
+import TrafficApps from '../../../src/handlers/commands/traffic/actions/apps';
+import TrafficChannel from '../../../src/handlers/commands/traffic/actions/channel';
+import TrafficEmoji from '../../../src/handlers/commands/traffic/actions/emoji';
+import TrafficMe from '../../../src/handlers/commands/traffic/actions/me';
+import TrafficSticker from '../../../src/handlers/commands/traffic/actions/sticker';
+import TrafficUser from '../../../src/handlers/commands/traffic/actions/user';
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
 import {
   buildChatInputInteraction,
@@ -82,8 +82,9 @@ describe('AI, thread, and traffic command groups', () => {
     expect(root.config.guildOnly).toBe(true);
     expect(root.config.defaultMemberPermissions).toBeUndefined();
     expect(manager?.subcommands).toEqual(
-      new ThreadManager().config.subcommands?.map((subcommand) => ({
-        ...subcommand,
+      (['add', 'remove', 'list'] as const).map((name) => ({
+        name,
+        options: new ThreadManager(name).options,
         adminOnly: true,
       })),
     );

@@ -11,7 +11,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { describeFeedFilter, formatFeedFilter } from '../../../src/handlers/feed-filter-labels';
+import {
+  describeFeedFilter,
+  formatFeedFilter,
+} from '../../../src/handlers/feed-shared/filter-labels';
 
 /** Echoes the key, so an assertion names the catalog entry it expects. */
 const t = (key: string, params?: Record<string, string | number>): string =>

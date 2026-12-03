@@ -9,7 +9,7 @@ import { isModelAllowed, parseAiPolicy } from '../../../application/ai/policy';
 
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { v2Message } from '../../../infra/discord/v2';
-import { aiSettingsContainer } from '../../commands/ai-shared/settings-view';
+import { aiSettingsContainer } from '../../commands/ai/shared/settings-view';
 
 const VALID_PROVIDERS: ReadonlySet<LLMProviderName> = new Set([
   'xai',

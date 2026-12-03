@@ -16,7 +16,7 @@ import {
   FEED_CLEAR_CONFIRM_ID,
   decodeFeedClearCustomId,
   encodeFeedClearCustomId,
-} from '../../../src/handlers/feed-clear-custom-id';
+} from '../../../src/handlers/feed-shared/clear-custom-id';
 
 const scope = { channelId: 'chan-1', invokerId: 'u-1' } as const;
 

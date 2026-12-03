@@ -10,7 +10,7 @@ import { type TranslationParams } from '../../core/i18n';
 import { logSystem, ops } from '../../core/logger';
 import { replyForError } from '../../infra/discord/reply-for-error';
 import { sendFailureText, type FailureTarget } from '../../infra/discord/v2';
-import { gateFeedChannel } from '../feed-channel-gate';
+import { gateFeedChannel } from '../feed-shared/channel-gate';
 import { PERMISSION_LABEL_KEYS, missingFeedPermissions } from './permission-requirements';
 import { FeedPanelError, type FeedPanelActor } from './session';
 

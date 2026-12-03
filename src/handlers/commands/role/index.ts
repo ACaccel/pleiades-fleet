@@ -1,10 +1,10 @@
 import { GroupedCommand } from '../grouped-command';
-import RolePanelAction from '../role_message/action';
-import TempRoleCreateAction from '../temp_role/action';
-import TempRoleListAction from '../temp_role_list/action';
-import TempRoleDeleteAction from '../temp_role_delete/action';
-import LevelRoleSyncAction from '../update_role/action';
-import { hasLevelRoles } from '../update_role/config';
+import RolePanelAction from './actions/panel';
+import TempRoleCreateAction from './actions/temp-create';
+import TempRoleListAction from './actions/temp-list';
+import TempRoleDeleteAction from './actions/temp-delete';
+import LevelRoleSyncAction from './actions/sync';
+import { hasLevelRoles } from './shared/level-roles-config';
 
 /** `/role`: ways for members to get roles. Each action keeps its own authorization. */
 export default class Role extends GroupedCommand {
@@ -14,11 +14,11 @@ export default class Role extends GroupedCommand {
       category: 'community',
       guildOnly: true,
       routes: [
-        { name: 'panel', command: new RolePanelAction() },
-        { name: 'sync', command: new LevelRoleSyncAction(), isAvailable: hasLevelRoles },
-        { group: 'temp', name: 'create', command: new TempRoleCreateAction() },
-        { group: 'temp', name: 'list', command: new TempRoleListAction() },
-        { group: 'temp', name: 'delete', command: new TempRoleDeleteAction() },
+        { name: 'panel', action: new RolePanelAction() },
+        { name: 'sync', action: new LevelRoleSyncAction(), isAvailable: hasLevelRoles },
+        { group: 'temp', name: 'create', action: new TempRoleCreateAction() },
+        { group: 'temp', name: 'list', action: new TempRoleListAction() },
+        { group: 'temp', name: 'delete', action: new TempRoleDeleteAction() },
       ],
     });
   }

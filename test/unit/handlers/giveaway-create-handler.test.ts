@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageFlags, type Channel } from 'discord.js';
 
 import { ok } from '../../../src/core/result';
-import { handleGiveawayCreate } from '../../../src/handlers/commands/giveaway-shared/create';
+import { handleGiveawayCreate } from '../../../src/handlers/commands/giveaway/shared/create';
 import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { buildSendableChannel } from '../../fixtures/discord/channel-builder';
 import { buildGuild } from '../../fixtures/discord/guild-builder';

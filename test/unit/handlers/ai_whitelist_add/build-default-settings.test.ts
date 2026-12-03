@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildWhitelistDefaults } from '../../../../src/handlers/commands/ai_whitelist_add/build-default-settings';
+import { buildWhitelistDefaults } from '../../../../src/handlers/commands/ai/shared/build-default-settings';
 
 describe('buildWhitelistDefaults', () => {
   it('defaults a new whitelist entry to xAI with web search on', () => {

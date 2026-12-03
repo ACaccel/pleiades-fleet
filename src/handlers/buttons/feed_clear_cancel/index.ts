@@ -13,7 +13,7 @@ import { ButtonHandler } from '@button';
 
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { noticeContainer, v2Edit } from '../../../infra/discord/v2';
-import { decodeFeedClearCustomId } from '../../feed-clear-custom-id';
+import { decodeFeedClearCustomId } from '../../feed-shared/clear-custom-id';
 
 export default class feed_clear_cancel extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {

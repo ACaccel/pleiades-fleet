@@ -1,27 +1,36 @@
 import { GroupedCommand } from '../grouped-command';
-import ThreadBanAction from '../thread_ban/action';
-import ThreadAllowAction from '../thread_allow/action';
-import ThreadListAction from '../thread_list/action';
-import ThreadClaimAction from '../thread_claim/action';
-import ThreadManagerAction from '../thread_manager/action';
-import ThreadVoteBanAction from '../thread_voteban/action';
+import ThreadBanAction from './actions/ban';
+import ThreadAllowAction from './actions/allow';
+import ThreadListAction from './actions/list';
+import ThreadClaimAction from './actions/claim';
+import ThreadManagerAction from './actions/manager';
+import ThreadVoteBanAction from './actions/voteban';
 
 export default class Thread extends GroupedCommand {
   constructor() {
-    const manager = new ThreadManagerAction();
     super({
       name: 'thread',
       category: 'community',
       guildOnly: true,
       routes: [
-        { name: 'ban', command: new ThreadBanAction() },
-        { name: 'allow', command: new ThreadAllowAction() },
-        { name: 'list', command: new ThreadListAction() },
-        { name: 'claim', command: new ThreadClaimAction() },
-        { name: 'voteban', command: new ThreadVoteBanAction() },
-        { group: 'manager', name: 'add', command: manager, adminOnly: true },
-        { group: 'manager', name: 'remove', command: manager, adminOnly: true },
-        { group: 'manager', name: 'list', command: manager, adminOnly: true },
+        { name: 'ban', action: new ThreadBanAction() },
+        { name: 'allow', action: new ThreadAllowAction() },
+        { name: 'list', action: new ThreadListAction() },
+        { name: 'claim', action: new ThreadClaimAction() },
+        { name: 'voteban', action: new ThreadVoteBanAction() },
+        { group: 'manager', name: 'add', action: new ThreadManagerAction('add'), adminOnly: true },
+        {
+          group: 'manager',
+          name: 'remove',
+          action: new ThreadManagerAction('remove'),
+          adminOnly: true,
+        },
+        {
+          group: 'manager',
+          name: 'list',
+          action: new ThreadManagerAction('list'),
+          adminOnly: true,
+        },
       ],
     });
   }

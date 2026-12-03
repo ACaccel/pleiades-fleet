@@ -1,6 +1,6 @@
 import { MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
-import TempRoleDelete from '../../../../src/handlers/commands/temp_role_delete/action';
+import TempRoleDelete from '../../../../src/handlers/commands/role/actions/temp-delete';
 import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import { buildFakeBot } from '../../../fixtures/discord/bot-fake';

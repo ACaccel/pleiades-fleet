@@ -12,7 +12,7 @@ import { requireGuildRepos } from '../../require-guild-repos';
 import {
   aiWhitelistPanel,
   decodeAiWhitelistCustomId,
-} from '../../commands/ai-shared/whitelist-view';
+} from '../../commands/ai/shared/whitelist-view';
 
 export default class ai_whitelist extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {

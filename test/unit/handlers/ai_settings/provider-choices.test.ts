@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PROVIDER_CHOICES } from '../../../../src/handlers/commands/ai_settings/provider-choices';
+import { PROVIDER_CHOICES } from '../../../../src/handlers/commands/ai/shared/provider-choices';
 
 describe('PROVIDER_CHOICES', () => {
   it('exposes the four supported LLM providers', () => {

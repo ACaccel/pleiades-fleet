@@ -10,7 +10,7 @@ import {
 } from '../../../application/moderation-vote/card-refresh';
 import { cancelModerationVote } from '../../../application/moderation-vote/service';
 import { buildTimeoutVoteCard } from '../../../application/moderation-vote/timeout-vote-view';
-import { buildModerationVoteDepsFromBot } from '../../moderation-vote-deps';
+import { buildModerationVoteDepsFromBot } from '../../moderation-shared/vote-deps';
 import { ButtonHandler } from '../button-handler';
 
 const ID = /^ban_vote\|(yes|no|cancel)\|([a-f0-9]{24})$/;

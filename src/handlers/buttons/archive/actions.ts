@@ -5,7 +5,7 @@ import type { Result } from '../../../core/result';
 import type { ArchivePanel } from '../../../application/archive/panel';
 import { renderArchiveNotice } from '../../../application/archive/panel';
 import type { ArchivePanelAction } from '../../../application/archive/panel-ids';
-import type { ArchiveAccess } from '../../commands/archive-shared/access';
+import type { ArchiveAccess } from '../../commands/archive/shared/access';
 import {
   archiveConfirmView,
   archiveGapView,
@@ -13,7 +13,7 @@ import {
   archiveRecordsView,
   archiveStatusView,
   archiveText,
-} from '../../commands/archive-shared/views';
+} from '../../commands/archive/shared/views';
 
 /** A rejected control request ends the press; `archiveFailure` answers it privately. */
 const accepted = async <T>(result: Promise<Result<T, ArchiveControlError>>): Promise<T> => {

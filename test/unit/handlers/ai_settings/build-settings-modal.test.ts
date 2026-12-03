@@ -1,8 +1,8 @@
 import { ModalBuilder } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
-import { buildSettingsModal } from '../../../../src/handlers/commands/ai_settings/build-settings-modal';
-import type { UserApiDoc } from '../../../../src/handlers/commands/ai_settings/provider-choices';
+import { buildSettingsModal } from '../../../../src/handlers/commands/ai/shared/build-settings-modal';
+import type { UserApiDoc } from '../../../../src/handlers/commands/ai/shared/provider-choices';
 import { echoTranslator } from '../../../fixtures/runtime';
 
 const doc: UserApiDoc = {

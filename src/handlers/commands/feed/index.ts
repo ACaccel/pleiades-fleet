@@ -1,6 +1,6 @@
-import FeedSubscribe from '../feed_subscribe/action';
-import FeedUnsubscribe from '../feed_unsubscribe/action';
-import FeedList from '../feed_list/action';
+import FeedSubscribe from './actions/subscribe';
+import FeedUnsubscribe from './actions/unsubscribe';
+import FeedList from './actions/list';
 import { GroupedCommand } from '../grouped-command';
 
 export default class feed extends GroupedCommand {
@@ -10,9 +10,9 @@ export default class feed extends GroupedCommand {
       category: 'community',
       guildOnly: true,
       routes: [
-        { name: 'subscribe', command: new FeedSubscribe() },
-        { name: 'unsubscribe', command: new FeedUnsubscribe() },
-        { name: 'list', command: new FeedList() },
+        { name: 'subscribe', action: new FeedSubscribe() },
+        { name: 'unsubscribe', action: new FeedUnsubscribe() },
+        { name: 'list', action: new FeedList() },
       ],
     });
   }

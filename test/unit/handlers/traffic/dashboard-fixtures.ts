@@ -21,8 +21,8 @@ import type {
   RankRow,
   StickerDashboard,
   TrendSection,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard';
-import type { ActivityDashboardBase } from '../../../../src/handlers/commands/traffic-shared/dashboard/types';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard';
+import type { ActivityDashboardBase } from '../../../../src/handlers/commands/traffic/shared/dashboard/types';
 
 const WEEKDAYS = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
 

@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { err, ok } from '../../../src/core/result';
 import { databaseErrorFrom } from '../../../src/persistence/error-translator';
-import temp_role from '../../../src/handlers/commands/temp_role/action';
+import temp_role from '../../../src/handlers/commands/role/actions/temp-create';
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
 import { buildGuild, buildGuildRoles } from '../../fixtures/discord/guild-builder';
 import { buildSendableChannel } from '../../fixtures/discord/channel-builder';

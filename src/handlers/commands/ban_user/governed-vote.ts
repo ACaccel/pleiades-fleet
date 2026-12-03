@@ -20,7 +20,7 @@ import type {
   ModerationVote,
   ModerationVoteThreshold,
 } from '../../../persistence/repositories/moderation-vote.repo';
-import { buildModerationVoteDepsFromBot } from '../../moderation-vote-deps';
+import { buildModerationVoteDepsFromBot } from '../../moderation-shared/vote-deps';
 
 /** `/ban_user` counts authors active in the channel over this window. */
 const ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000;

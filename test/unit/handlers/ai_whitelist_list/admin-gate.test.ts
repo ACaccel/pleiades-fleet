@@ -1,7 +1,7 @@
 /** The whitelist exposes member IDs and model choices, so only bot admins may list it. */
 import { describe, expect, it, vi } from 'vitest';
 
-import AiWhitelistList from '../../../../src/handlers/commands/ai_whitelist_list/action';
+import AiWhitelistList from '../../../../src/handlers/commands/ai/actions/whitelist-list';
 import {
   buildChatInputInteraction,
   newInteractionSink,

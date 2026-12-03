@@ -1,11 +1,11 @@
 import { GroupedCommand } from '../grouped-command';
-import TrafficAction from './action';
-import TrafficAppsAction from '../traffic_apps/action';
-import TrafficChannelAction from '../traffic_channel/action';
-import TrafficEmojiAction from '../traffic_emoji/action';
-import TrafficMeAction from '../traffic_me/action';
-import TrafficStickerAction from '../traffic_sticker/action';
-import TrafficUserAction from '../traffic_user/action';
+import TrafficAction from './actions/overview';
+import TrafficAppsAction from './actions/apps';
+import TrafficChannelAction from './actions/channel';
+import TrafficEmojiAction from './actions/emoji';
+import TrafficMeAction from './actions/me';
+import TrafficStickerAction from './actions/sticker';
+import TrafficUserAction from './actions/user';
 
 export default class Traffic extends GroupedCommand {
   constructor() {
@@ -14,13 +14,13 @@ export default class Traffic extends GroupedCommand {
       category: 'stats',
       guildOnly: true,
       routes: [
-        { name: 'overview', command: new TrafficAction() },
-        { name: 'channel', command: new TrafficChannelAction() },
-        { name: 'me', command: new TrafficMeAction() },
-        { name: 'user', command: new TrafficUserAction() },
-        { name: 'apps', command: new TrafficAppsAction() },
-        { name: 'emoji', command: new TrafficEmojiAction() },
-        { name: 'sticker', command: new TrafficStickerAction() },
+        { name: 'overview', action: new TrafficAction() },
+        { name: 'channel', action: new TrafficChannelAction() },
+        { name: 'me', action: new TrafficMeAction() },
+        { name: 'user', action: new TrafficUserAction() },
+        { name: 'apps', action: new TrafficAppsAction() },
+        { name: 'emoji', action: new TrafficEmojiAction() },
+        { name: 'sticker', action: new TrafficStickerAction() },
       ],
     });
   }

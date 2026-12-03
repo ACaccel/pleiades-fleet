@@ -16,9 +16,9 @@ import { type BoundTranslate } from '../../../core/i18n';
 import { INSPECT_CATALOG } from '../../../persistence/inspect/catalog';
 import { getOptionalString } from '../../../infra/discord/options';
 import type { CommandSuggestions } from '../command';
-import { chosenDatabase, dbInspectServiceFor } from '../db-shared/access';
-import { formatCount } from '../db-shared/text';
-import { sortLabel } from '../db-shared/values';
+import { chosenDatabase, dbInspectServiceFor } from './shared/access';
+import { formatCount } from './shared/text';
+import { sortLabel } from './shared/values';
 
 const collectionDescription = (name: string, t: BoundTranslate): string | undefined => {
   if (!INSPECT_CATALOG.has(name)) return t('replies:db_inspect.unregistered');

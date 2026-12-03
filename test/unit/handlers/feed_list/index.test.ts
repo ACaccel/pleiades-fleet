@@ -12,7 +12,7 @@ import { MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { Types } from 'mongoose';
 
 import { panelComponents, panelTexts } from '../feed-panel/helpers';
-import FeedList from '../../../../src/handlers/commands/feed_list/action';
+import FeedList from '../../../../src/handlers/commands/feed/actions/list';
 import { expectV2Edit } from '../../../helpers/v2-edit';
 import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';

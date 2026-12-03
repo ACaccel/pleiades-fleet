@@ -1,6 +1,6 @@
 import { MessageFlags } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
-import { Command, type CommandConfig } from '../../../src/handlers/commands/command';
+import type { CommandAction, CommandOptions } from '../../../src/handlers/commands/command';
 import { GroupedCommand } from '../../../src/handlers/commands/grouped-command';
 import '../../../src/handlers/commands';
 import { COMMAND_REGISTRY } from '../../../src/handlers/commands/registry.generated';
@@ -11,15 +11,12 @@ import {
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
 
-class Action extends Command {
-  public override execute = vi.fn(async () => undefined);
-  public override autocomplete = vi.fn(async () => [{ name: 'Visible result', value: 'result' }]);
-  public override validateBotConfig = vi.fn((_config: unknown): void => {});
+class Action implements CommandAction {
+  public execute = vi.fn(async () => undefined);
+  public autocomplete = vi.fn(async () => [{ name: 'Visible result', value: 'result' }]);
+  public validateBotConfig = vi.fn((_config: unknown): void => {});
 
-  constructor(config: CommandConfig = { name: 'action' }) {
-    super();
-    this.setConfig(config);
-  }
+  constructor(public readonly options?: CommandOptions) {}
 }
 
 const chatRequest = (name: string | null, group: string | null = null) => {
@@ -49,8 +46,8 @@ const build = () => {
     name: 'example',
     category: 'utility',
     routes: [
-      { name: 'list', command: rootAction },
-      { group: 'manager', name: 'add', command: groupedAction },
+      { name: 'list', action: rootAction },
+      { group: 'manager', name: 'add', action: groupedAction },
     ],
   });
   return { command, rootAction, groupedAction, bot: buildFakeBot().bot };
@@ -99,10 +96,10 @@ describe('GroupedCommand route availability', () => {
       name: 'example',
       category: 'utility',
       routes: [
-        { name: 'list', command: new Action() },
-        { name: 'sync', command: gated, isAvailable: (config) => config === 'on' },
-        { group: 'manager', name: 'add', command: new Action(), isAvailable: () => false },
-        { group: 'manager', name: 'remove', command: new Action() },
+        { name: 'list', action: new Action() },
+        { name: 'sync', action: gated, isAvailable: (config) => config === 'on' },
+        { group: 'manager', name: 'add', action: new Action(), isAvailable: () => false },
+        { group: 'manager', name: 'remove', action: new Action() },
       ],
     });
     return { command, gated };
@@ -145,9 +142,9 @@ describe('GroupedCommand startup validation', () => {
       name: 'example',
       category: 'utility',
       routes: [
-        { group: 'manager', name: 'add', command: shared },
-        { group: 'manager', name: 'remove', command: shared },
-        { name: 'list', command: distinct },
+        { group: 'manager', name: 'add', action: shared },
+        { group: 'manager', name: 'remove', action: shared },
+        { name: 'list', action: distinct },
       ],
     });
     const config = { endpoint: 'https://example.test' };
@@ -173,23 +170,25 @@ describe('GroupedCommand startup validation', () => {
           name: 'example',
           category: 'utility',
           routes: [
-            { ...route, command: new Action() },
-            { ...route, command: new Action() },
+            { ...route, action: new Action() },
+            { ...route, action: new Action() },
           ],
         }),
     ).toThrow(/Duplicate command route/u);
   });
 
-  it('rejects routes referring to child subcommands that do not exist', () => {
-    const child = new Action({ name: 'manager', subcommands: [{ name: 'list' }] });
-    expect(
-      () =>
-        new GroupedCommand({
-          name: 'example',
-          category: 'utility',
-          routes: [{ group: 'manager', name: 'add', command: child }],
-        }),
-    ).toThrow(/Unknown child subcommand/u);
+  it("registers each route with its action's options", () => {
+    const options = { user: [{ name: 'user', required: true }] };
+    const command = new GroupedCommand({
+      name: 'example',
+      category: 'utility',
+      routes: [
+        { group: 'manager', name: 'add', action: new Action(options) },
+        { name: 'list', action: new Action() },
+      ],
+    });
+    expect(command.config.subcommandGroups?.[0]?.subcommands).toEqual([{ name: 'add', options }]);
+    expect(command.config.subcommands).toEqual([{ name: 'list' }]);
   });
 });
 

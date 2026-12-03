@@ -21,7 +21,7 @@ import { Types } from 'mongoose';
 
 import { localizeCommandConfig } from '../../../../src/handlers/commands/command';
 import { buildCommandJsonBody } from '../../../../src/handlers/commands/command-builder';
-import FeedSubscribe from '../../../../src/handlers/commands/feed_subscribe/action';
+import FeedSubscribe from '../../../../src/handlers/commands/feed/actions/subscribe';
 import { FEED_BATCH_BUDGET_MS } from '../../../../src/handlers/feed-panel/batch-policy';
 import { FeedError } from '../../../../src/core/errors';
 import { err, ok } from '../../../../src/core/result';
@@ -357,7 +357,10 @@ describe('/feed subscribe', () => {
 
   it('exposes only platform, target, and optional channel in the Discord payload', () => {
     const body = buildCommandJsonBody(
-      localizeCommandConfig(new FeedSubscribe().config, echoTranslatorWithParams()),
+      localizeCommandConfig(
+        { name: 'feed_subscribe', options: new FeedSubscribe().options },
+        echoTranslatorWithParams(),
+      ),
     ) as { readonly options?: readonly { readonly name: string; readonly required?: boolean }[] };
 
     expect(body.options).toContainEqual(

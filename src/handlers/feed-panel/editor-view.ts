@@ -22,9 +22,9 @@ import {
 } from '../../infra/discord/v2';
 import { feedFilterCapabilities } from '../../infra/social-feed/filter-capabilities';
 import { FEED_MEDIA_FILTERS } from '../../persistence/schemas/feed-subscription.schema';
-import { formatFeedFilter } from '../feed-filter-labels';
-import { feedPlatformDisplayName } from '../feed-platform-name';
-import { formatFeedTarget } from '../feed-target-label';
+import { formatFeedFilter } from '../feed-shared/filter-labels';
+import { feedPlatformDisplayName } from '../feed-shared/platform-name';
+import { formatFeedTarget } from '../feed-shared/target-label';
 import { feedPanelId, type FeedPanelSession } from './session';
 
 /** Room for the account list; the rest of the 4000 characters is notices and the filter. */

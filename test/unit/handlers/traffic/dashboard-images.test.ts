@@ -18,24 +18,24 @@ import {
   renderStickerDashboard,
   type Delta,
   type InlinePart,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard';
-import { textWidth } from '../../../../src/handlers/commands/traffic-shared/dashboard/text';
-import { ROW_HEIGHT } from '../../../../src/handlers/commands/traffic-shared/dashboard/bars';
-import { renderColumns } from '../../../../src/handlers/commands/traffic-shared/dashboard/columns';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard';
+import { textWidth } from '../../../../src/handlers/commands/traffic/shared/dashboard/text';
+import { ROW_HEIGHT } from '../../../../src/handlers/commands/traffic/shared/dashboard/bars';
+import { renderColumns } from '../../../../src/handlers/commands/traffic/shared/dashboard/columns';
 import {
   TITLE_HEIGHT,
   type Column,
   type Ctx,
   type Section,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard/layout';
-import { rankingList } from '../../../../src/handlers/commands/traffic-shared/dashboard/ranking-lists';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard/layout';
+import { rankingList } from '../../../../src/handlers/commands/traffic/shared/dashboard/ranking-lists';
 import {
   COLOR,
   COLUMN_GAP,
   PAD,
   SCALE,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard/theme';
-import { trendBlocks } from '../../../../src/handlers/commands/traffic-shared/dashboard/trend';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard/theme';
+import { trendBlocks } from '../../../../src/handlers/commands/traffic/shared/dashboard/trend';
 import { ensureCanvasFont } from '../../../../src/infra/graphics/canvas-font';
 import * as fixtures from './dashboard-fixtures';
 

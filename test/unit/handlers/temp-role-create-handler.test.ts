@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageFlags, type Channel, type Guild } from 'discord.js';
 
 import { ok } from '../../../src/core/result';
-import { handleTempRoleCreate } from '../../../src/handlers/commands/temp_role/create';
+import { handleTempRoleCreate } from '../../../src/handlers/commands/role/shared/temp-role-create';
 import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { buildGuild, buildGuildRoles } from '../../fixtures/discord/guild-builder';
 import { buildSendableChannel } from '../../fixtures/discord/channel-builder';

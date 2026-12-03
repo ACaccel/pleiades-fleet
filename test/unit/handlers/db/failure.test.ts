@@ -7,7 +7,7 @@ import { DiscordAPIError, MessageFlags } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DbInspectError, DomainError } from '../../../../src/core/errors';
-import { dbFailure } from '../../../../src/handlers/commands/db-shared/failure';
+import { dbFailure } from '../../../../src/handlers/commands/db/shared/failure';
 import { buildFakeBot } from '../../../fixtures/discord/bot-fake';
 import {
   buildChatInputInteraction,

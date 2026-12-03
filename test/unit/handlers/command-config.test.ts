@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { parseUpdateRoleConfig } from '../../../src/handlers/commands/update_role/config';
+import { parseUpdateRoleConfig } from '../../../src/handlers/commands/role/shared/level-roles-config';
 
 describe('parseUpdateRoleConfig', () => {
   it('accepts a well-formed level_roles map', () => {

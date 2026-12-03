@@ -11,7 +11,7 @@ import { requireGuildRepos } from '../../require-guild-repos';
 import {
   aiFullPromptMessage,
   decodeAiPromptCustomId,
-} from '../../commands/ai-shared/settings-view';
+} from '../../commands/ai/shared/settings-view';
 
 export default class ai_prompt extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {

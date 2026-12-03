@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { Types } from 'mongoose';
 
-import { buildAccountSuggestions } from '../../../../src/handlers/commands/feed_unsubscribe/account-suggestions';
+import { buildAccountSuggestions } from '../../../../src/handlers/commands/feed/shared/account-suggestions';
 import { MAX_AUTOCOMPLETE_CHOICES } from '../../../../src/infra/discord/autocomplete-limits';
 import { FEED_PLATFORM_DISPLAY_NAMES, MAX_FEED_ACCOUNTS } from '../../../../src/infra/social-feed';
 import type { FeedSubscriptionDoc } from '../../../../src/persistence/schemas/feed-subscription.schema';

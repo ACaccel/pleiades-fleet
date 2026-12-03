@@ -6,10 +6,10 @@ import {
   PermissionFlagsBits,
   PermissionsBitField,
 } from 'discord.js';
-import ClaimCommand from '../../../src/handlers/commands/thread_claim/action';
+import ClaimCommand from '../../../src/handlers/commands/thread/actions/claim';
 import ClaimButton from '../../../src/handlers/buttons/thread_claim';
-import { buildThreadClaimCard } from '../../../src/handlers/thread-claim-view';
-import { MAX_CLAIM_RECIPIENTS } from '../../../src/handlers/thread-claim-reviewers';
+import { buildThreadClaimCard } from '../../../src/handlers/thread-shared/claim-view';
+import { MAX_CLAIM_RECIPIENTS } from '../../../src/handlers/thread-shared/claim-reviewers';
 import { V2_MAX_TEXT_LENGTH, v2Message } from '../../../src/infra/discord/v2';
 import { v2Accent, v2Buttons, v2Text } from '../../fixtures/v2-card';
 import type { ThreadClaim } from '../../../src/persistence/repositories/thread-moderation.repo';

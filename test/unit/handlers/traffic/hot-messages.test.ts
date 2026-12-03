@@ -12,7 +12,7 @@ import {
   messagePreview,
   PREVIEW_LENGTH,
   type MentionNames,
-} from '../../../../src/handlers/commands/traffic-shared/hot-messages';
+} from '../../../../src/handlers/commands/traffic/shared/hot-messages';
 import type { TopReactedMessage } from '../../../../src/persistence/repositories/archive-stats.types';
 
 const t = (key: string, params?: Record<string, string | number>): string =>

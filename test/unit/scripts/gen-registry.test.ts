@@ -1,7 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
-import { quoteKey } from '../../../scripts/gen-registry';
+import * as os from 'os';
+import { findStrayDirectories, quoteKey } from '../../../scripts/gen-registry';
 
 /**
  * Handler codegen logic the `handlers:gen:check` gate cannot cover.
@@ -54,6 +55,37 @@ describe('handlers codegen', () => {
       // Round-trip sanity check — the literal evaluates back to the input.
       const evaluated = Function(`"use strict"; return (${literal});`)() as string;
       expect(evaluated).toBe(original);
+    });
+  });
+
+  describe('findStrayDirectories', () => {
+    const layout = (dirs: Record<string, readonly string[]>): string => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gen-registry-'));
+      for (const [dir, files] of Object.entries(dirs)) {
+        fs.mkdirSync(path.join(root, dir));
+        for (const file of files) fs.writeFileSync(path.join(root, dir, file), '');
+      }
+      return root;
+    };
+
+    it('accepts handler and *-shared directories', () => {
+      const root = layout({ help: ['index.ts'], 'avatar-shared': ['reply.ts'] });
+      expect(findStrayDirectories(root)).toEqual([]);
+    });
+
+    it('reports action and entry-less directories', () => {
+      const root = layout({
+        help: ['index.ts'],
+        activity_cancel: ['action.ts'],
+        broken: [],
+      });
+      expect(findStrayDirectories(root)).toEqual(['activity_cancel', 'broken']);
+    });
+
+    it('finds none in the committed handler trees', () => {
+      for (const file of REGISTRY_FILES) {
+        expect(findStrayDirectories(path.join(REPO_ROOT, path.dirname(file)))).toEqual([]);
+      }
     });
   });
 

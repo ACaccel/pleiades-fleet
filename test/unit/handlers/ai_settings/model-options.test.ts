@@ -1,7 +1,7 @@
 /** The first `/ai settings` after startup waits for the model list instead of failing. */
 import { describe, expect, it, vi } from 'vitest';
 
-import { loadModelOptions } from '../../../../src/handlers/commands/ai_settings/model-options';
+import { loadModelOptions } from '../../../../src/handlers/commands/ai/shared/model-options';
 
 const catalogWith = (initial: string[], live: () => Promise<string[]>) => {
   let cached = initial;

@@ -3,7 +3,7 @@
  *
  * It is a `FeedError` rather than a hand-rendered reply so the failure
  * is logged as well as shown. The display-name fallback it renders
- * through is covered by `feed-platform-name.test.ts`.
+ * through is covered by `feed-platform-name.test.ts` (`feed-shared/platform-name.ts`).
  */
 import { describe, expect, it } from 'vitest';
 

@@ -13,13 +13,13 @@ import type { BaseBot } from '@bot';
 
 import { getOptionalString, getRequiredString } from '../../../infra/discord/options';
 import { Command, type CommandSuggestions } from '../command';
-import { requireDatabase, requireDbInspectService } from '../db-shared/access';
-import { dbFailure } from '../db-shared/failure';
-import { buildDocumentReply } from '../db-shared/document-view';
-import { buildListReply } from '../db-shared/list-view';
-import { buildSchemaReply } from '../db-shared/schema-view';
-import { buildStatsReply } from '../db-shared/stats-view';
-import { guildLabel } from '../db-shared/values';
+import { requireDatabase, requireDbInspectService } from './shared/access';
+import { dbFailure } from './shared/failure';
+import { buildDocumentReply } from './shared/document-view';
+import { buildListReply } from './shared/list-view';
+import { buildSchemaReply } from './shared/schema-view';
+import { buildStatsReply } from './shared/stats-view';
+import { guildLabel } from './shared/values';
 import { suggestDbOptions } from './autocomplete';
 import { dbCommandConfig } from './config';
 

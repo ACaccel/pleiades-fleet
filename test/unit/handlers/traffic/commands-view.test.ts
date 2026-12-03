@@ -11,12 +11,12 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import * as dashboard from '../../../../src/handlers/commands/traffic-shared/dashboard';
+import * as dashboard from '../../../../src/handlers/commands/traffic/shared/dashboard';
 import type {
   AppsDashboard,
   EmojiDashboard,
   StickerDashboard,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard';
 import Traffic from '../../../../src/handlers/commands/traffic';
 
 import { fakeBot, fakeGuild, fakeInteraction, fakeStatsRepo } from './report-fixtures';
@@ -25,7 +25,7 @@ vi.mock('../../../../src/infra/graphics/image-loader', () => ({
   createImageLoader: () => ({ load: vi.fn(async () => null) }),
 }));
 
-vi.mock('../../../../src/handlers/commands/traffic-shared/dashboard', async (importOriginal) => {
+vi.mock('../../../../src/handlers/commands/traffic/shared/dashboard', async (importOriginal) => {
   const actual = await importOriginal<typeof dashboard>();
   const wrap = <F extends (...args: never[]) => unknown>(render: F) => vi.fn(render);
   return {

@@ -7,15 +7,15 @@ import { ancestorChannelIdsOf } from '../../../infra/discord';
 import { v2Edit } from '../../../infra/discord/v2';
 import type { ThreadClaim } from '../../../persistence/repositories/thread-moderation.repo';
 import { ButtonHandler } from '../button-handler';
-import { buildThreadClaimCard, notifyClaimApplicant } from '../../thread-claim-view';
-import { canReviewClaim } from '../../thread-claim-reviewers';
+import { buildThreadClaimCard, notifyClaimApplicant } from '../../thread-shared/claim-view';
+import { canReviewClaim } from '../../thread-shared/claim-reviewers';
 import {
   assertThreadApplicant,
   requireThreadRepo,
   resolveManagedThread,
   ThreadManagementError,
   threadManagementFailure,
-} from '../../thread-management-common';
+} from '../../thread-shared/management-common';
 
 export default class thread_claim extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {

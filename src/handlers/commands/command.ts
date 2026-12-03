@@ -182,6 +182,24 @@ export type CommandSuggestions = readonly {
   readonly value: string;
 }[];
 
+/** The options a command, subcommand or grouped-command action takes. */
+export type CommandOptions = NonNullable<CommandConfig['options']>;
+
+/**
+ * One subcommand of a `GroupedCommand`: the options it takes and the code
+ * that runs it. Registration metadata (name, category, scope, permissions)
+ * belongs to the top-level command; an action is never registered alone,
+ * and it still authorizes every call itself.
+ */
+export interface CommandAction {
+  readonly options?: CommandOptions;
+  /** As {@link Command.validateBotConfig}; the root runs it for every action. */
+  validateBotConfig?(botConfig: unknown): void;
+  /** As {@link Command.autocomplete}, for this subcommand's options. */
+  autocomplete?(interaction: AutocompleteInteraction, bot: BaseBot): Promise<CommandSuggestions>;
+  execute(interaction: ChatInputCommandInteraction, bot: BaseBot): Promise<void>;
+}
+
 /**
  * Abstract base for every slash-command / context-menu handler.
  *

@@ -12,7 +12,7 @@ import {
   decodeDbViewCustomId,
   encodeDbPageCustomId,
   encodeDbViewCustomId,
-} from '../../../../src/handlers/commands/db-shared/custom-id';
+} from '../../../../src/handlers/commands/db/shared/custom-id';
 
 describe('db customId contract', () => {
   it('prefixes each id with its handler directory name', () => {

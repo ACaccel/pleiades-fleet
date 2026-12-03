@@ -3,7 +3,7 @@ import type { ChatInputCommandInteraction } from 'discord.js';
 import {
   ThreadManagementError,
   threadManagementFailure,
-} from '../../../src/handlers/thread-management-common';
+} from '../../../src/handlers/thread-shared/management-common';
 import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 
 describe('threadManagementFailure', () => {

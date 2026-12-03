@@ -1,5 +1,5 @@
-import GiveawayCreate from '../giveaway_create/action';
-import GiveawayDelete from '../giveaway_delete/action';
+import GiveawayCreate from './actions/create';
+import GiveawayDelete from './actions/delete';
 import { GroupedCommand } from '../grouped-command';
 
 export default class giveaway extends GroupedCommand {
@@ -9,8 +9,8 @@ export default class giveaway extends GroupedCommand {
       category: 'events',
       guildOnly: true,
       routes: [
-        { name: 'create', command: new GiveawayCreate() },
-        { name: 'delete', command: new GiveawayDelete() },
+        { name: 'create', action: new GiveawayCreate() },
+        { name: 'delete', action: new GiveawayDelete() },
       ],
     });
   }

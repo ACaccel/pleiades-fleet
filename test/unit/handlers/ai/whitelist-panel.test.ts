@@ -6,19 +6,19 @@
 import { ComponentType, MessageFlags } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
-import AiWhitelistList from '../../../../src/handlers/commands/ai_whitelist_list/action';
+import AiWhitelistList from '../../../../src/handlers/commands/ai/actions/whitelist-list';
 import AiWhitelistButton from '../../../../src/handlers/buttons/ai_whitelist';
 import AiPromptButton from '../../../../src/handlers/buttons/ai_prompt';
 import {
   aiWhitelistPanel,
   decodeAiWhitelistCustomId,
   encodeAiWhitelistCustomId,
-} from '../../../../src/handlers/commands/ai-shared/whitelist-view';
+} from '../../../../src/handlers/commands/ai/shared/whitelist-view';
 import {
   aiFullPromptMessage,
   decodeAiPromptCustomId,
   encodeAiPromptCustomId,
-} from '../../../../src/handlers/commands/ai-shared/settings-view';
+} from '../../../../src/handlers/commands/ai/shared/settings-view';
 import { bindTranslator } from '../../../../src/core/i18n';
 import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';

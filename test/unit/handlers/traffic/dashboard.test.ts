@@ -25,10 +25,10 @@ import {
   renderStickerDashboard,
   type StatTile,
   type TrendSection,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard';
-import { ROW_HEIGHT } from '../../../../src/handlers/commands/traffic-shared/dashboard/bars';
-import { canvasWidth } from '../../../../src/handlers/commands/traffic-shared/dashboard/columns';
-import { SCALE } from '../../../../src/handlers/commands/traffic-shared/dashboard/theme';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard';
+import { ROW_HEIGHT } from '../../../../src/handlers/commands/traffic/shared/dashboard/bars';
+import { canvasWidth } from '../../../../src/handlers/commands/traffic/shared/dashboard/columns';
+import { SCALE } from '../../../../src/handlers/commands/traffic/shared/dashboard/theme';
 import * as fixtures from './dashboard-fixtures';
 
 /** Private column widths, mirrored in logical pixels. */

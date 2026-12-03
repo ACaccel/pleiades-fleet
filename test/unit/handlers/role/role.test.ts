@@ -1,11 +1,11 @@
 import { ApplicationCommandOptionType, InteractionContextType, MessageFlags } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Role from '../../../../src/handlers/commands/role';
-import RolePanelAction from '../../../../src/handlers/commands/role_message/action';
-import TempRoleCreateAction from '../../../../src/handlers/commands/temp_role/action';
-import TempRoleListAction from '../../../../src/handlers/commands/temp_role_list/action';
-import TempRoleDeleteAction from '../../../../src/handlers/commands/temp_role_delete/action';
-import LevelRoleSyncAction from '../../../../src/handlers/commands/update_role/action';
+import RolePanelAction from '../../../../src/handlers/commands/role/actions/panel';
+import TempRoleCreateAction from '../../../../src/handlers/commands/role/actions/temp-create';
+import TempRoleListAction from '../../../../src/handlers/commands/role/actions/temp-list';
+import TempRoleDeleteAction from '../../../../src/handlers/commands/role/actions/temp-delete';
+import LevelRoleSyncAction from '../../../../src/handlers/commands/role/actions/sync';
 import { localizeCommandConfig } from '../../../../src/handlers/commands/command';
 import { buildCommandJsonBody } from '../../../../src/handlers/commands/command-builder';
 import { chatInputBody } from '../../../helpers/command-body';

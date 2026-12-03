@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { feedPlatformDisplayName } from '../../../src/handlers/feed-platform-name';
+import { feedPlatformDisplayName } from '../../../src/handlers/feed-shared/platform-name';
 import {
   FEED_PLATFORM_DISPLAY_NAMES,
   SUPPORTED_FEED_PLATFORMS,

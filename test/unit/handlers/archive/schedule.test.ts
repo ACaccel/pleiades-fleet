@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatInputCommandInteraction } from 'discord.js';
-import type { ArchiveAccess } from '../../../../src/handlers/commands/archive-shared/access';
+import type { ArchiveAccess } from '../../../../src/handlers/commands/archive/shared/access';
 import type { ArchiveControl } from '../../../../src/application/archive/control';
 import { executeArchiveSchedule } from '../../../../src/handlers/commands/archive/schedule';
 import { buildChatInputInteraction } from '../../../fixtures/discord/interaction-builder';

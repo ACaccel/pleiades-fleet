@@ -1,12 +1,12 @@
 import type { AutocompleteInteraction, ChatInputCommandInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
-import { Command, type CommandConfig } from './command';
+import { Command, type CommandAction, type CommandConfig } from './command';
 import { replyTranslated } from '../reply-translated';
 
 interface CommandRoute {
   readonly group?: string;
   readonly name: string;
-  readonly command: Command;
+  readonly action: CommandAction;
   /** Hide the path from non-admins in `/help`; the action still authorizes. */
   readonly adminOnly?: boolean;
   /**
@@ -35,7 +35,7 @@ export class GroupedCommand extends Command {
     this.routes = routes;
     this.baseConfig = config;
     this.setConfig(this.buildConfig(routes));
-    if (routes.some((route) => route.command.autocomplete !== undefined)) {
+    if (routes.some((route) => route.action.autocomplete !== undefined)) {
       this.autocomplete = async (interaction, bot) =>
         (await this.resolve(interaction)?.autocomplete?.(interaction, bot)) ?? [];
     }
@@ -50,13 +50,7 @@ export class GroupedCommand extends Command {
       const key = `${route.group ?? ''}/${route.name}`;
       if (seen.has(key)) throw new TypeError(`Duplicate command route: ${config.name}/${key}`);
       seen.add(key);
-      const child = route.command.config;
-      const options = child.subcommands
-        ? child.subcommands.find((entry) => entry.name === route.name)?.options
-        : child.options;
-      if (child.subcommands && !child.subcommands.some((entry) => entry.name === route.name)) {
-        throw new TypeError(`Unknown child subcommand: ${child.name}/${route.name}`);
-      }
+      const { options } = route.action;
       const subcommand = {
         name: route.name,
         ...(options ? { options } : {}),
@@ -91,15 +85,15 @@ export class GroupedCommand extends Command {
 
   private resolve(
     interaction: ChatInputCommandInteraction | AutocompleteInteraction,
-  ): Command | undefined {
+  ): CommandAction | undefined {
     const group = interaction.options.getSubcommandGroup(false) ?? undefined;
     const name = interaction.options.getSubcommand(false);
-    return this.routes.find((route) => route.group === group && route.name === name)?.command;
+    return this.routes.find((route) => route.group === group && route.name === name)?.action;
   }
 
   public override validateBotConfig(config: unknown): void {
-    for (const command of new Set(this.routes.map((route) => route.command))) {
-      command.validateBotConfig?.(config);
+    for (const action of new Set(this.routes.map((route) => route.action))) {
+      action.validateBotConfig?.(config);
     }
   }
 
@@ -107,13 +101,13 @@ export class GroupedCommand extends Command {
     interaction: ChatInputCommandInteraction,
     bot: BaseBot,
   ): Promise<void> {
-    const command = this.resolve(interaction);
-    if (!command) {
+    const action = this.resolve(interaction);
+    if (!action) {
       await replyTranslated(interaction, bot.translator, 'errors:command.not_found', {
         name: this.config.name,
       });
       return;
     }
-    await command.execute(interaction, bot);
+    await action.execute(interaction, bot);
   }
 }

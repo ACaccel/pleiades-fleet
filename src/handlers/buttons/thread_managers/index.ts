@@ -8,12 +8,12 @@ import type { BaseBot } from '@bot';
 import { ButtonHandler } from '../button-handler';
 
 import { replyForError } from '../../../infra/discord/reply-for-error';
-import { ThreadManagementError, requireThreadRepo } from '../../thread-management-common';
+import { ThreadManagementError, requireThreadRepo } from '../../thread-shared/management-common';
 import {
   buildManagerListReply,
   decodeThreadManagersId,
   loadManagerAssignments,
-} from '../../thread-manager-list-view';
+} from '../../thread-shared/manager-list-view';
 
 export default class thread_managers extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {

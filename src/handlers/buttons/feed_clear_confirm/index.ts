@@ -21,9 +21,9 @@ import { ButtonHandler } from '@button';
 import { logSystem, ops } from '../../../core/logger';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { noticeContainer, v2Edit } from '../../../infra/discord/v2';
-import { gateFeedChannel } from '../../feed-channel-gate';
-import { decodeFeedClearCustomId } from '../../feed-clear-custom-id';
-import { formatRemovedForLog, formatRemovedForReply } from '../../feed-removed-list';
+import { gateFeedChannel } from '../../feed-shared/channel-gate';
+import { decodeFeedClearCustomId } from '../../feed-shared/clear-custom-id';
+import { formatRemovedForLog, formatRemovedForReply } from '../../feed-shared/removed-list';
 import { requireGuildRepos } from '../../require-guild-repos';
 
 export default class feed_clear_confirm extends ButtonHandler {

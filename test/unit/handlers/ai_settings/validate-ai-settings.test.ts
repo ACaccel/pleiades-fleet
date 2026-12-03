@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkAiSettingsReady } from '../../../../src/handlers/commands/ai_settings/validate-ai-settings';
-import type { UserApiDoc } from '../../../../src/handlers/commands/ai_settings/provider-choices';
+import { checkAiSettingsReady } from '../../../../src/handlers/commands/ai/shared/validate-ai-settings';
+import type { UserApiDoc } from '../../../../src/handlers/commands/ai/shared/provider-choices';
 
 const validDoc: UserApiDoc = {
   provider: 'openai',

@@ -9,7 +9,7 @@ import {
   readChoice,
   readTrafficOptions,
   trafficCommandOptions,
-} from '../../../../src/handlers/commands/traffic-shared/options';
+} from '../../../../src/handlers/commands/traffic/shared/options';
 import { buildChatInputInteraction } from '../../../fixtures/discord/interaction-builder';
 
 const interactionWith = (values: Record<string, string | number>) =>

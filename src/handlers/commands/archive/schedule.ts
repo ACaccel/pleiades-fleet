@@ -3,8 +3,8 @@ import type { BaseBot } from '@bot';
 import { renderArchiveSchedule } from '../../../application/archive/panel-status';
 import type { ArchivePanel } from '../../../application/archive/panel';
 import { ArchiveInputError } from '../../../core/errors';
-import type { ArchiveAccess } from '../archive-shared/access';
-import { archiveText } from '../archive-shared/views';
+import type { ArchiveAccess } from './shared/access';
+import { archiveText } from './shared/views';
 
 /**
  * `/archive schedule [enabled] [minutes]`: without options it shows the periodic

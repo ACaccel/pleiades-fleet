@@ -1,7 +1,7 @@
 import type { ModalBuilder } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
-import GiveawayCreate from '../../../../src/handlers/commands/giveaway_create/action';
+import GiveawayCreate from '../../../../src/handlers/commands/giveaway/actions/create';
 import { buildFakeBot } from '../../../fixtures/discord/bot-fake';
 import {
   buildChatInputInteraction,
@@ -15,7 +15,7 @@ const { bot } = buildFakeBot({
 
 describe('giveaway_create destination', () => {
   it('offers an optional choice between current and configured channels', () => {
-    expect(new GiveawayCreate().config.options?.string).toEqual([
+    expect(new GiveawayCreate().options?.string).toEqual([
       {
         name: 'destination',
         required: false,

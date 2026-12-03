@@ -6,8 +6,8 @@
 import { ComponentType } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
-import type { HotMessages } from '../../../../src/handlers/commands/traffic-shared/hot-messages';
-import { dashboardReply } from '../../../../src/handlers/commands/traffic-shared/reply';
+import type { HotMessages } from '../../../../src/handlers/commands/traffic/shared/hot-messages';
+import { dashboardReply } from '../../../../src/handlers/commands/traffic/shared/reply';
 import { expectV2Payload, ofType, texts } from '../../../helpers/v2-message';
 
 const t = (key: string, params?: Record<string, string | number>): string =>

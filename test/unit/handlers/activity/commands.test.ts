@@ -7,11 +7,11 @@
 import { MessageFlags, MessageFlagsBitField, PermissionFlagsBits } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
-import ActivityCancel from '../../../../src/handlers/commands/activity_cancel/action';
-import ActivityCreate from '../../../../src/handlers/commands/activity_create/action';
-import ActivityList from '../../../../src/handlers/commands/activity_list/action';
+import ActivityCancel from '../../../../src/handlers/commands/activity/actions/cancel';
+import ActivityCreate from '../../../../src/handlers/commands/activity/actions/create';
+import ActivityList from '../../../../src/handlers/commands/activity/actions/list';
 import ActivityButtons from '../../../../src/handlers/buttons/activity';
-import { ACTIVITY_LIST_PAGE_SIZE } from '../../../../src/handlers/commands/activity-shared/list-view';
+import { ACTIVITY_LIST_PAGE_SIZE } from '../../../../src/handlers/commands/activity/shared/list-view';
 import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';

@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { channelRow } from '../../../../src/handlers/commands/traffic-shared/rankings';
-import type { TrafficContext } from '../../../../src/handlers/commands/traffic-shared/run';
+import { channelRow } from '../../../../src/handlers/commands/traffic/shared/rankings';
+import type { TrafficContext } from '../../../../src/handlers/commands/traffic/shared/run';
 import { buildGuild } from '../../../fixtures/discord/guild-builder';
 
 const context = {

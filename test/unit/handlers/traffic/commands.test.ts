@@ -21,17 +21,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { DatabaseError } from '../../../../src/core/errors/external-service-error';
 import { err } from '../../../../src/core/result';
 import Traffic from '../../../../src/handlers/commands/traffic';
-import TrafficOverview from '../../../../src/handlers/commands/traffic/action';
-import TrafficApps from '../../../../src/handlers/commands/traffic_apps/action';
-import TrafficChannel from '../../../../src/handlers/commands/traffic_channel/action';
-import TrafficEmoji from '../../../../src/handlers/commands/traffic_emoji/action';
-import TrafficMe from '../../../../src/handlers/commands/traffic_me/action';
-import TrafficSticker from '../../../../src/handlers/commands/traffic_sticker/action';
-import TrafficUser from '../../../../src/handlers/commands/traffic_user/action';
+import TrafficOverview from '../../../../src/handlers/commands/traffic/actions/overview';
+import TrafficApps from '../../../../src/handlers/commands/traffic/actions/apps';
+import TrafficChannel from '../../../../src/handlers/commands/traffic/actions/channel';
+import TrafficEmoji from '../../../../src/handlers/commands/traffic/actions/emoji';
+import TrafficMe from '../../../../src/handlers/commands/traffic/actions/me';
+import TrafficSticker from '../../../../src/handlers/commands/traffic/actions/sticker';
+import TrafficUser from '../../../../src/handlers/commands/traffic/actions/user';
 import {
   APP_RANK_LIMIT,
   RANK_ROW_LIMIT,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard';
 
 import {
   fakeBot,
@@ -158,8 +158,8 @@ describe('/traffic subcommands', () => {
   );
 
   it('caps member, channel and app rankings at 5 without a top_n option', async () => {
-    const topN = (Action: { new (): { config: { options?: { integer?: unknown[] } } } }) =>
-      new Action().config.options?.integer?.find(
+    const topN = (Action: { new (): { options?: { integer?: unknown[] } } }) =>
+      new Action().options?.integer?.find(
         (option) => (option as { name: string }).name === 'top_n',
       );
     for (const Action of [TrafficOverview, TrafficChannel, TrafficMe, TrafficUser, TrafficApps])
@@ -184,7 +184,7 @@ describe('/traffic subcommands', () => {
     ['emoji', TrafficEmoji, 100],
     ['sticker', TrafficSticker, 30],
   ] as const)('lets members rank up to %s %s rows with top_n', (_, Action, max) => {
-    const option = new Action().config.options?.integer?.find((o) => o.name === 'top_n');
+    const option = new Action().options?.integer?.find((o) => o.name === 'top_n');
     expect(option).toEqual({ name: 'top_n', required: false, min: 1, max });
   });
 

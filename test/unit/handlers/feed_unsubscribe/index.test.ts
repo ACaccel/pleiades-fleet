@@ -22,10 +22,10 @@ import {
 } from 'discord.js';
 import { Types } from 'mongoose';
 
-import FeedUnsubscribe from '../../../../src/handlers/commands/feed_unsubscribe/action';
+import FeedUnsubscribe from '../../../../src/handlers/commands/feed/actions/unsubscribe';
 import { localizeCommandConfig } from '../../../../src/handlers/commands/command';
 import { buildCommandJsonBody } from '../../../../src/handlers/commands/command-builder';
-import { MAX_LISTED_REMOVALS } from '../../../../src/handlers/feed-removed-list';
+import { MAX_LISTED_REMOVALS } from '../../../../src/handlers/feed-shared/removed-list';
 import { err, ok } from '../../../../src/core/result';
 import { FeedError } from '../../../../src/core/errors';
 import type * as SocialFeed from '../../../../src/infra/social-feed';
@@ -158,12 +158,15 @@ describe('/feed unsubscribe', () => {
     // Asserted on the payload Discord is actually sent, not on the
     // config literal: the ordering rests on `Object.entries` insertion
     // order and a stable required-first sort, neither of which the
-    // compiler checks, so swapping two keys in `setConfig` reads as a
+    // compiler checks, so swapping two keys in the action's `options` reads as a
     // no-op while silently reordering the slash-command UI.
     // `buildCommandJsonBody` rejects an empty description, so the order can
     // only be read off a localised config.
     const body = buildCommandJsonBody(
-      localizeCommandConfig(new FeedUnsubscribe().config, echoTranslator()),
+      localizeCommandConfig(
+        { name: 'feed_unsubscribe', options: new FeedUnsubscribe().options },
+        echoTranslator(),
+      ),
     ) as { readonly options?: readonly { readonly name: string }[] };
 
     expect((body.options ?? []).map((option) => option.name)).toEqual([
@@ -175,11 +178,14 @@ describe('/feed unsubscribe', () => {
 
   it('asks Discord to autocomplete only target', () => {
     // Asserted on the REST payload for the same reason as the ordering
-    // above: the flag has to survive `setConfig` -> localisation ->
+    // above: the flag has to survive the action's `options` -> localisation ->
     // builder, and dropping it anywhere leaves the hook implemented but
     // never called.
     const body = buildCommandJsonBody(
-      localizeCommandConfig(new FeedUnsubscribe().config, echoTranslator()),
+      localizeCommandConfig(
+        { name: 'feed_unsubscribe', options: new FeedUnsubscribe().options },
+        echoTranslator(),
+      ),
     ) as {
       readonly options?: readonly { readonly name: string; readonly autocomplete?: boolean }[];
     };

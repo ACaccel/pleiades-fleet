@@ -13,7 +13,7 @@ import {
   MAX_LISTED_REMOVALS,
   formatRemovedForLog,
   formatRemovedForReply,
-} from '../../../src/handlers/feed-removed-list';
+} from '../../../src/handlers/feed-shared/removed-list';
 import type { FeedSubscriptionDoc } from '../../../src/persistence/schemas/feed-subscription.schema';
 
 const t = (key: string, params?: Record<string, string | number>): string =>

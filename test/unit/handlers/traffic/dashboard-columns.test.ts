@@ -19,24 +19,24 @@ import {
   largestInEmbed,
   renderColumns,
   type ColumnSpec,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard/columns';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard/columns';
 import {
   PEAK_LINE_HEIGHT,
   heatmapBlocks,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard/heatmap';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard/heatmap';
 import {
   TITLE_HEIGHT,
   measureContext,
   sectionTitle,
   type Block,
   type Column,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard/layout';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard/layout';
 import {
   COLOR,
   PAD,
   SCALE,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard/theme';
-import { trendBlocks } from '../../../../src/handlers/commands/traffic-shared/dashboard/trend';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard/theme';
+import { trendBlocks } from '../../../../src/handlers/commands/traffic/shared/dashboard/trend';
 import * as fixtures from './dashboard-fixtures';
 
 const BOTTOM_PAD = 14; // columns.ts

@@ -10,7 +10,7 @@ import { parseDuration } from '@core/scheduling';
 import { startRollCall } from '../../../application/roll-call/roll-call';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { getOptionalString } from '../../../infra/discord/options';
-import { visibleActivities } from '../activity-shared/visible';
+import { visibleActivities } from '../activity/shared/visible';
 import { buildRollCallDepsFromBot } from './deps-from-bot';
 import { resolveCallList } from './call-list';
 

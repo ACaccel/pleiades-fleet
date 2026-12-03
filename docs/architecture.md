@@ -106,7 +106,7 @@ Discord gateway event
 - **Routing.** Slash commands route by name; components and modals by the leading
   custom-ID segment. `npm run handlers:gen` writes the registries, and CI checks
   they are current. Grouped roots (`/feed`, `/thread`, ...) route by the exact
-  group/subcommand pair to internal `action.ts` modules.
+  group/subcommand pair to `CommandAction`s under `<root>/actions/`, which are never registered.
 - **Middleware** wraps dispatch: per-guild locale and time-zone context, and the
   command log mirrored to the guild's debug channel after dispatch.
 - **Failures.** Handlers return or throw `DomainError`; the router answers with a

@@ -8,9 +8,9 @@
 import { ComponentType, MessageFlags } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
-import AiStatus from '../../../../src/handlers/commands/ai_status/action';
-import AiWhitelistAdd from '../../../../src/handlers/commands/ai_whitelist_add/action';
-import AiWhitelistRemove from '../../../../src/handlers/commands/ai_whitelist_remove/action';
+import AiStatus from '../../../../src/handlers/commands/ai/actions/status';
+import AiWhitelistAdd from '../../../../src/handlers/commands/ai/actions/whitelist-add';
+import AiWhitelistRemove from '../../../../src/handlers/commands/ai/actions/whitelist-remove';
 import { err, ok } from '../../../../src/core/result';
 import { DEFAULT_MODELS } from '../../../../src/infra/llm';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';

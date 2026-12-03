@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ArchiveChannelInfo, StatsWindow } from '../../../src/core/archive/stats';
 import type { ArchiveMessage } from '../../../src/core/archive/types';
 import { asGuildId } from '../../../src/core/ids';
-import { resolvePeriod } from '../../../src/handlers/commands/traffic-shared/period';
+import { resolvePeriod } from '../../../src/handlers/commands/traffic/shared/period';
 import { map, unwrap } from '../../../src/core/result';
 import { type GuildConnection } from '../../../src/infra/mongo/connection-manager';
 import { StaticConnectionManager } from '../../helpers/static-connection-manager';

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArchiveFullBackupJob } from '../../../../src/core/archive/types';
-import type { ArchiveAccess } from '../../../../src/handlers/commands/archive-shared/access';
+import type { ArchiveAccess } from '../../../../src/handlers/commands/archive/shared/access';
 import type { ArchiveControl } from '../../../../src/application/archive/control';
 import {
   archiveBackupEntry,
   archiveRecordsView,
   archiveStatusView,
-} from '../../../../src/handlers/commands/archive-shared/views';
+} from '../../../../src/handlers/commands/archive/shared/views';
 import { archiveBot } from './fixtures';
 import { panelButtonIds, panelHeading, panelText } from '../../../helpers/archive-panel';
 

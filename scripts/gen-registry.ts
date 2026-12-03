@@ -16,6 +16,10 @@
  *   - Fixed AUTO-GENERATED header.
  *   - Single-quote strings, no trailing whitespace.
  *
+ * Only top-level directories with an `index.ts` are registered; any other
+ * directory must be a `*-shared` helper directory, so a grouped command's
+ * actions (under `<parent>/actions/`) can never be registered on their own.
+ *
  * Adding a handler:
  *   1. drop a new `<name>/index.ts` with `export default class … extends X`
  *   2. run `npm run handlers:gen`
@@ -101,6 +105,24 @@ const scanHandlers = (absDir: string): HandlerEntry[] => {
   return handlers;
 };
 
+/**
+ * Subdirectories that are neither a handler (`index.ts`) nor a `*-shared`
+ * helper directory. Every other subdirectory is a mistake: an action left
+ * beside its grouped command instead of under `<parent>/actions/`, or a
+ * handler missing its entry point, which would silently go unregistered.
+ */
+export const findStrayDirectories = (absDir: string): string[] =>
+  fs
+    .readdirSync(absDir, { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        !entry.name.endsWith('-shared') &&
+        !fs.existsSync(path.join(absDir, entry.name, 'index.ts')),
+    )
+    .map((entry) => entry.name)
+    .sort();
+
 const renderRegistry = (target: RegistryTarget, handlers: readonly HandlerEntry[]): string => {
   const imports = handlers
     .map((h, i) => `import { default as Handler_${i} } from '${h.importPath}';`)
@@ -149,6 +171,12 @@ const main = async (): Promise<void> => {
         `[gen-registry] ${target.dir} does not exist; skipping ${target.exportName}\n`,
       );
       continue;
+    }
+    const stray = findStrayDirectories(absDir);
+    if (stray.length > 0) {
+      throw new Error(
+        `${target.dir} has directories that are neither a handler nor *-shared: ${stray.join(', ')}`,
+      );
     }
     const handlers = scanHandlers(absDir);
     const generated = renderRegistry(target, handlers);

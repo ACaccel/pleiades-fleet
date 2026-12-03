@@ -10,7 +10,7 @@ import {
 import { cancelModerationVote } from '../../../application/moderation-vote/service';
 import { isEligibleVoter, rawTally } from '../../../application/moderation-vote/ballots';
 import { buildThreadVoteCard } from '../../../application/moderation-vote/thread-vote-view';
-import { buildModerationVoteDepsFromBot } from '../../moderation-vote-deps';
+import { buildModerationVoteDepsFromBot } from '../../moderation-shared/vote-deps';
 import { ButtonHandler } from '../button-handler';
 
 const ID = /^thread_vote\|(yes|no|cancel)\|([a-f0-9]{24})$/;

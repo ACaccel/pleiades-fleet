@@ -8,7 +8,11 @@ import {
   GALLERY_JUMP_INPUT_ID,
 } from '../../../application/gallery-reader/custom-id';
 import { replyForError } from '../../../infra/discord/reply-for-error';
-import { galleryRefusal, refuseGalleryInteraction, turnGalleryPage } from '../../gallery-page-turn';
+import {
+  galleryRefusal,
+  refuseGalleryInteraction,
+  turnGalleryPage,
+} from '../../gallery-shared/page-turn';
 
 const PAGE_RE = /^\d{1,4}$/;
 

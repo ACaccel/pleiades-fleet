@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTempRoleConfig } from '../../../../src/handlers/commands/temp_role/config';
+import { parseTempRoleConfig } from '../../../../src/handlers/commands/role/shared/config';
 
 describe('temp role configuration', () => {
   it.each([undefined, null, {}, { unrelated: true }])(

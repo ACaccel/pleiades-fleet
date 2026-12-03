@@ -43,7 +43,7 @@
         "src/bot/thread-moderation.ts",
         "src/bot/thread-message-source.ts",
         "src/handlers/commands/thread*/**",
-        "src/handlers/commands/thread-moderation.ts",
+        "src/handlers/thread-shared/**",
         "src/persistence/**/thread-*"
       ],
       "docs": ["docs/guides/thread-moderation.md", "docs/guides/settings.md"]

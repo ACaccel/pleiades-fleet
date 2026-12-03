@@ -6,7 +6,7 @@ import {
   withGuildContext,
   type GuildLocaleSettings,
 } from '../../../../src/core/i18n';
-import { parseStartTime } from '../../../../src/handlers/commands/activity-shared/parse-input';
+import { parseStartTime } from '../../../../src/handlers/commands/activity/shared/parse-input';
 
 const build = async () => {
   const preferences = new Map<string, GuildLocaleSettings>([

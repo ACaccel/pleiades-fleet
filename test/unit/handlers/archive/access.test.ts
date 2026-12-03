@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import { ArchiveAccessError, ConfigurationError } from '../../../../src/core/errors';
 import type { ChatInputCommandInteraction } from 'discord.js';
-import { requireArchiveAccess } from '../../../../src/handlers/commands/archive-shared/access';
+import { requireArchiveAccess } from '../../../../src/handlers/commands/archive/shared/access';
 import type {
   ArchiveControl,
   ArchiveControlTarget,

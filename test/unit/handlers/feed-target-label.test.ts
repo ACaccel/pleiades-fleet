@@ -16,12 +16,12 @@ import {
   formatSubscriptionLine,
   toFeedPanelTarget,
 } from '../../../src/handlers/feed-panel/subscription-line';
-import { buildAccountSuggestions } from '../../../src/handlers/commands/feed_unsubscribe/account-suggestions';
+import { buildAccountSuggestions } from '../../../src/handlers/commands/feed/shared/account-suggestions';
 import {
   formatRemovedForLog,
   formatRemovedForReply,
-} from '../../../src/handlers/feed-removed-list';
-import { formatFeedTarget } from '../../../src/handlers/feed-target-label';
+} from '../../../src/handlers/feed-shared/removed-list';
+import { formatFeedTarget } from '../../../src/handlers/feed-shared/target-label';
 import type { FeedSubscriptionDoc } from '../../../src/persistence/schemas/feed-subscription.schema';
 
 const resources = loadCatalogResources({

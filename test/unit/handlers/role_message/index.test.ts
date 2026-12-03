@@ -11,7 +11,7 @@
 import { ComponentType, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 
-import RoleMessage from '../../../../src/handlers/commands/role_message/action';
+import RoleMessage from '../../../../src/handlers/commands/role/actions/panel';
 import { buildFakeBot } from '../../../fixtures/discord/bot-fake';
 import { buildGuild, buildGuildRoles } from '../../../fixtures/discord/guild-builder';
 import {

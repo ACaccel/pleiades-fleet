@@ -11,8 +11,8 @@
 import type { ModalSubmitInteraction, StringSelectMenuInteraction } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { handleGiveawayCreate } from '../../../src/handlers/commands/giveaway-shared/create';
-import { handleGiveawayDeleteSelection } from '../../../src/handlers/commands/giveaway-shared/delete';
+import { handleGiveawayCreate } from '../../../src/handlers/commands/giveaway/shared/create';
+import { handleGiveawayDeleteSelection } from '../../../src/handlers/commands/giveaway/shared/delete';
 import { executeModal, registerModals } from '../../../src/handlers/modals';
 import { executeSSM, registerSSMs } from '../../../src/handlers/select-menus';
 import type { BaseBot } from '../../../src/bot';
@@ -25,10 +25,10 @@ import {
 // The two `giveaway_*` components are pure delegations, so the bodies
 // they delegate to are replaced with spies. Their own behaviour is
 // covered in `test/unit/handlers/giveaway-*.test.ts`.
-vi.mock('../../../src/handlers/commands/giveaway-shared/create', () => ({
+vi.mock('../../../src/handlers/commands/giveaway/shared/create', () => ({
   handleGiveawayCreate: vi.fn(async () => undefined),
 }));
-vi.mock('../../../src/handlers/commands/giveaway-shared/delete', () => ({
+vi.mock('../../../src/handlers/commands/giveaway/shared/delete', () => ({
   handleGiveawayDeleteSelection: vi.fn(async () => undefined),
 }));
 

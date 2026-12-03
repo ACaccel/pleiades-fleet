@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   cachedBotIds,
   resolveUserNames,
-} from '../../../../src/handlers/commands/traffic-shared/names';
+} from '../../../../src/handlers/commands/traffic/shared/names';
 import { buildGuild } from '../../../fixtures/discord/guild-builder';
 import { buildGuildMember } from '../../../fixtures/discord/member-builder';
 

@@ -144,7 +144,7 @@ Keyword and random replies managed with `/reply`. Owner: `src/plugins/auto-reply
 
 ## `temp_role`
 
-Limits for temporary notification roles. Owner: `src/handlers/commands/temp_role/config.ts`.
+Limits for temporary notification roles. Owner: `src/handlers/commands/role/shared/config.ts`.
 
 | Field                          | Type         | Required | Default | Description |
 | ------------------------------ | ------------ | -------- | ------- | ----------- |
@@ -183,7 +183,7 @@ Early-warning ping threshold. Owner: `src/plugins/earthquake/internal/alert-conf
 
 ## `level_roles`
 
-`level_<n>` thresholds mapped to the role IDs `/role sync` grants. Owner: `src/handlers/commands/update_role/config.ts`.
+`level_<n>` thresholds mapped to the role IDs `/role sync` grants. Owner: `src/handlers/commands/role/shared/level-roles-config.ts`.
 
 | Field         | Type                                 | Required | Default | Description |
 | ------------- | ------------------------------------ | -------- | ------- | ----------- |

@@ -13,7 +13,7 @@ vi.mock('node-schedule', () => ({
 }));
 
 import ThreadCommand from '../../../src/handlers/commands/thread';
-import VoteBanAction from '../../../src/handlers/commands/thread_voteban/action';
+import VoteBanAction from '../../../src/handlers/commands/thread/actions/voteban';
 import ThreadVoteButton from '../../../src/handlers/buttons/thread_vote';
 import { featureForInteraction } from '../../../src/application/guild-settings/feature-gate';
 import {

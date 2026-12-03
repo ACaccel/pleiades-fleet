@@ -10,7 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { createPermissionRankPolicy } from '../../../../src/core/plugin';
-import { buildAllowedChannelSet } from '../../../../src/handlers/commands/traffic-shared/allowed-channels';
+import { buildAllowedChannelSet } from '../../../../src/handlers/commands/traffic/shared/allowed-channels';
 
 const GUILD = '100000000000000001';
 const INVOKER = '100000000000000002';

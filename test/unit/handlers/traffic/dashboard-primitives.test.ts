@@ -9,23 +9,23 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   isEmojiOnly,
   stripEmoji,
-} from '../../../../src/handlers/commands/traffic-shared/canvas-primitives';
+} from '../../../../src/handlers/commands/traffic/shared/canvas-primitives';
 import {
   EMOJI_SLOT,
   formatCount,
   formatPercent,
   richFromTemplate,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard';
 import {
   dashboardTicks,
   extremes,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard/scale';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard/scale';
 import {
   drawRich,
   fitText,
   richWidth,
   textWidth,
-} from '../../../../src/handlers/commands/traffic-shared/dashboard/text';
+} from '../../../../src/handlers/commands/traffic/shared/dashboard/text';
 import { ensureCanvasFont } from '../../../../src/infra/graphics/canvas-font';
 import { solidImage } from './dashboard-fixtures';
 

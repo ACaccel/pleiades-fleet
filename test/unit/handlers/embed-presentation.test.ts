@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ComponentType } from 'discord.js';
 
 import MenuGetAvatar from '../../../src/handlers/commands/menu_get_avatar';
-import { dashboardReply } from '../../../src/handlers/commands/traffic-shared/reply';
+import { dashboardReply } from '../../../src/handlers/commands/traffic/shared/reply';
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
 import {
   buildUserContextMenuInteraction,

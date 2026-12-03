@@ -9,9 +9,9 @@
  */
 import type { BoundTranslate } from '../../core/i18n';
 import type { FeedSubscriptionDoc } from '../../persistence/schemas/feed-subscription.schema';
-import { FEED_FILTER_SEPARATOR, describeFeedFilter } from '../feed-filter-labels';
-import { feedPlatformDisplayName } from '../feed-platform-name';
-import { formatFeedTarget } from '../feed-target-label';
+import { FEED_FILTER_SEPARATOR, describeFeedFilter } from '../feed-shared/filter-labels';
+import { feedPlatformDisplayName } from '../feed-shared/platform-name';
+import { formatFeedTarget } from '../feed-shared/target-label';
 import type { FeedPanelTarget } from './session';
 
 /** Source cursors describe inspected records; account cursors describe forwarded posts. */

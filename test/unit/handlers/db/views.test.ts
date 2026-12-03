@@ -9,11 +9,11 @@ import { describe, expect, it } from 'vitest';
 
 import { PAGE_SIZE } from '../../../../src/application/db-inspect/service';
 import { bindTranslator } from '../../../../src/core/i18n';
-import { buildDocumentReply } from '../../../../src/handlers/commands/db-shared/document-view';
-import { buildListReply } from '../../../../src/handlers/commands/db-shared/list-view';
-import { buildSchemaReply } from '../../../../src/handlers/commands/db-shared/schema-view';
-import { buildStatsReply } from '../../../../src/handlers/commands/db-shared/stats-view';
-import type { DbReply } from '../../../../src/handlers/commands/db-shared/text';
+import { buildDocumentReply } from '../../../../src/handlers/commands/db/shared/document-view';
+import { buildListReply } from '../../../../src/handlers/commands/db/shared/list-view';
+import { buildSchemaReply } from '../../../../src/handlers/commands/db/shared/schema-view';
+import { buildStatsReply } from '../../../../src/handlers/commands/db/shared/stats-view';
+import type { DbReply } from '../../../../src/handlers/commands/db/shared/text';
 import { echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 import { EMBED_COLORS } from '../../../../src/infra/discord/presentation-colors';
 import { expectV2Payload, ofType, texts, type ComponentJson } from '../../../helpers/v2-message';

@@ -8,9 +8,9 @@ import {
 import { err, ok, type Result } from '../../../src/core/result';
 import { databaseErrorFrom } from '../../../src/persistence/error-translator';
 import type { ThreadBlock } from '../../../src/persistence/repositories/thread-moderation.repo';
-import ThreadBan from '../../../src/handlers/commands/thread_ban/action';
-import ThreadAllow from '../../../src/handlers/commands/thread_allow/action';
-import ThreadList from '../../../src/handlers/commands/thread_list/action';
+import ThreadBan from '../../../src/handlers/commands/thread/actions/ban';
+import ThreadAllow from '../../../src/handlers/commands/thread/actions/allow';
+import ThreadList from '../../../src/handlers/commands/thread/actions/list';
 import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import {

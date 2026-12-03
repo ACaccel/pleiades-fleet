@@ -89,8 +89,8 @@
 | `guild_settings`                    | nijika, tomori | [`guild-settings.ts`](../src/bot/guild-settings.ts)                                                                    |
 | `thread_moderation`                 | nijika, tomori | [`thread-moderation.ts`](../src/bot/thread-moderation.ts)；需要 `MONGO_URI`                                            |
 | `bug_report`                        | nijika, tomori | [`bug-report/config.ts`](../src/application/bug-report/config.ts)                                                      |
-| `temp_role`                         | nijika, tomori | [`temp_role/config.ts`](../src/handlers/commands/temp_role/config.ts)                                                  |
-| `level_roles`                       | nijika         | [`update_role/config.ts`](../src/handlers/commands/update_role/config.ts)                                              |
+| `temp_role`                         | nijika, tomori | [`role/shared/config.ts`](../src/handlers/commands/role/shared/config.ts)                                              |
+| `level_roles`                       | nijika         | [`role/shared/level-roles-config.ts`](../src/handlers/commands/role/shared/level-roles-config.ts)                      |
 | `earthquake_alert`                  | nijika, tomori | [`alert-config.ts`](../src/plugins/earthquake/internal/alert-config.ts)                                                |
 | `ai`                                | konata         | [`ai/policy.ts`](../src/application/ai/policy.ts)                                                                      |
 | `notificationRoutes`                | konata         | [`notification-relay/internal/config.ts`](../src/plugins/notification-relay/internal/config.ts)                        |

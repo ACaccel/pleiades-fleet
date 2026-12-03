@@ -1,8 +1,8 @@
 import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { ButtonHandler } from '../button-handler';
-import { canManageThread } from '../../thread-moderation-access';
-import { buildThreadListReply } from '../../thread-list-view';
+import { canManageThread } from '../../thread-shared/moderation-access';
+import { buildThreadListReply } from '../../thread-shared/list-view';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 
 export default class thread_list extends ButtonHandler {

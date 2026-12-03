@@ -14,8 +14,8 @@ import {
   weekdayOf,
   windowSpan,
   zoneLabel,
-} from '../../../../src/handlers/commands/traffic-shared/labels';
-import { resolvePeriod } from '../../../../src/handlers/commands/traffic-shared/period';
+} from '../../../../src/handlers/commands/traffic/shared/labels';
+import { resolvePeriod } from '../../../../src/handlers/commands/traffic/shared/period';
 
 const NOW = Date.UTC(2026, 9, 9, 7, 24); // 2026-10-09 15:24 in Asia/Taipei
 const TZ = 'Asia/Taipei';

@@ -1,20 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import Activity from '../../../src/handlers/commands/activity';
-import ActivityCreate from '../../../src/handlers/commands/activity_create/action';
-import ActivityList from '../../../src/handlers/commands/activity_list/action';
-import ActivityCancel from '../../../src/handlers/commands/activity_cancel/action';
-import AddReply from '../../../src/handlers/commands/add_reply/action';
-import DeleteReply from '../../../src/handlers/commands/delete_reply/action';
+import ActivityCreate from '../../../src/handlers/commands/activity/actions/create';
+import ActivityList from '../../../src/handlers/commands/activity/actions/list';
+import ActivityCancel from '../../../src/handlers/commands/activity/actions/cancel';
+import AddReply from '../../../src/handlers/commands/reply/actions/add';
+import DeleteReply from '../../../src/handlers/commands/reply/actions/delete';
 import Feed from '../../../src/handlers/commands/feed';
-import FeedList from '../../../src/handlers/commands/feed_list/action';
-import FeedSubscribe from '../../../src/handlers/commands/feed_subscribe/action';
-import FeedUnsubscribe from '../../../src/handlers/commands/feed_unsubscribe/action';
+import FeedList from '../../../src/handlers/commands/feed/actions/list';
+import FeedSubscribe from '../../../src/handlers/commands/feed/actions/subscribe';
+import FeedUnsubscribe from '../../../src/handlers/commands/feed/actions/unsubscribe';
 import Giveaway from '../../../src/handlers/commands/giveaway';
-import GiveawayCreate from '../../../src/handlers/commands/giveaway_create/action';
-import GiveawayDelete from '../../../src/handlers/commands/giveaway_delete/action';
-import ListReply from '../../../src/handlers/commands/list_reply/action';
+import GiveawayCreate from '../../../src/handlers/commands/giveaway/actions/create';
+import GiveawayDelete from '../../../src/handlers/commands/giveaway/actions/delete';
+import ListReply from '../../../src/handlers/commands/reply/actions/list';
 import Reply from '../../../src/handlers/commands/reply';
+import type { CommandAction } from '../../../src/handlers/commands/command';
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
 import {
   buildAutocompleteInteraction,
@@ -61,6 +62,8 @@ const families = [
 
 const { bot } = buildFakeBot();
 
+const optionsOf = (Action: new () => CommandAction) => new Action().options;
+
 const interactionFor = (name: string) => buildChatInputInteraction({ subcommand: name });
 
 const autocompleteFor = (name: string) => buildAutocompleteInteraction({ subcommand: name });
@@ -76,7 +79,7 @@ describe.each(families)('/$name subcommands', ({ name, Root, actions }) => {
     expect(root.config.subcommands).toEqual(
       actions.map(({ name: actionName, Action }) => ({
         name: actionName,
-        ...(new Action().config.options ? { options: new Action().config.options } : {}),
+        ...(optionsOf(Action) ? { options: optionsOf(Action) } : {}),
       })),
     );
   });

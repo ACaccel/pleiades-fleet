@@ -16,12 +16,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { ArchiveChannelInfo } from '../../../../src/core/archive/stats';
 import { createPermissionRankPolicy } from '../../../../src/core/plugin';
-import { buildAllowedChannelSet } from '../../../../src/handlers/commands/traffic-shared/allowed-channels';
+import { buildAllowedChannelSet } from '../../../../src/handlers/commands/traffic/shared/allowed-channels';
 import {
   resolveVisibleChannelIds,
   type LiveChannelAccess,
   type VisibleChannelInput,
-} from '../../../../src/handlers/commands/traffic-shared/visibility-filter';
+} from '../../../../src/handlers/commands/traffic/shared/visibility-filter';
 import { buildTextChannel } from '../../../fixtures/discord/channel-builder';
 import { buildGuild, buildGuildRoles } from '../../../fixtures/discord/guild-builder';
 import { buildGuildMember } from '../../../fixtures/discord/member-builder';
