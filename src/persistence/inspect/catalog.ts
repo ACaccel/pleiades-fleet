@@ -77,7 +77,7 @@ const SUMMARY_FIELDS: Readonly<Record<string, readonly string[]>> = {
   messages: ['author.username', 'content', 'createdTimestamp'],
   moderation_votes: ['kind', 'status', 'ends_at'],
   notificationthreads: ['route', 'thread_key', 'updated_at'],
-  replies: ['input', 'reply', 'created_by'],
+  replies: ['type', 'input', 'reply', 'created_by'],
   rollcalls: ['persona', 'closed', 'deadline'],
   temproles: ['role_name', 'expires_at'],
   threadmessagesources: ['thread_id', 'message_id', 'user_id'],

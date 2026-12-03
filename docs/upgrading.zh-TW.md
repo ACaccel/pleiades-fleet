@@ -14,6 +14,7 @@
 - **`npm run register` 的選項要放在 `--` 之後**（`npm run register -- -t nijika`）；被 npm 吃掉選項時指令會拒絕執行。它會像 bot 一樣驗證設定，並在搭配 `-t` 時採用 `PLEIADES_CONFIG_FILE`。
 - **MongoDB client。** 每個 bot 改為開一個 client，並在其上選用各 guild 的資料庫，不再每個 guild 各開一條連線；連線池上限由 `MONGO_MAX_POOL_SIZE`（預設 50）控制。`MONGO_URI` 不可指定資料庫：路徑不是 `/` 的 URI 會讓啟動失敗。
 - **防洪限制**（選用，皆有預設值）：Gopher 的 `llm_auto_reply` 新增 `forcedCooldownSeconds`（10）與 `maxConcurrent`（2）；Nijika 與 Tomori 的 `auto_reply` 新增 `/reply add` 用的 `maxRepliesPerMember`（50）與 `maxRepliesPerGuild`（1000）。已超過上限的既有項目會保留，只是不能再新增。
+- **回覆類型（不相容變更）。** `/reply add` 改用 `type`（關鍵字或隨機）取代 `[*]` 關鍵字；`/reply list` 改為可篩選、翻頁與刪除的私人面板，取代 `/reply delete`。請重新註冊 Tomori 與 Nijika，再以各 bot 的 `.env` 執行一次 [`reply-type.ts`](../tools/migration/README.zh-TW.md#一次性回覆類型)（先試跑，再加 `--apply`）；執行前隨機插話不會出現。Rollback 後已轉換的項目不會出現，關鍵字回覆照常運作。
 - **指令重新分組（不相容變更）。** 依下表更新每份 `config.json` 的 `commands`（未知名稱會讓啟動失敗），再重新註冊每個 bot（`npm run register`），Discord 上的舊名稱就會消失，指令說明也會依成員的用戶端語言顯示英文或繁體中文；已儲存的設定沿用原本的 key。`/giveaway delete` 與 `/role temp delete` 改名為 `cancel`；`/change_avatar` 預設為管理伺服器權限，沒有有效 `level_roles` 時不提供 `/level sync`，`/thread manager list` 移除了 `page` 選項。
 
 | 原本                          | 改為                           | `commands` 項目 |

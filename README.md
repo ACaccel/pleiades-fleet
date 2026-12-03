@@ -31,7 +31,7 @@ replies follow the server's language.
 - **Moderation.** `/vote timeout` button votes with timeouts or message bans, and [thread moderation](docs/guides/thread-moderation.md) with vote bans and DM-reviewed delegates.
 - **Announcements.** [`/announce`](docs/guides/announcements.md) previews, publishes or schedules Components V2 announcements with an optional image and role ping.
 - **Community tools.** Giveaways, activities and roll calls, temporary and self-service roles, MEE6 level roles and leaderboards, and [daily fun readings](docs/guides/fun-readings.md).
-- **Automatic replies.** Keyword, random, dice and special-reaction replies managed with `/reply`.
+- **Automatic replies.** Keyword, random, dice and special-reaction replies; members add them with `/reply add` and browse or delete their own in the private `/reply list` panel.
 - **Social media.** Previews for X, Facebook, Threads, Instagram, Reddit, Bilibili and Pixiv links, gallery readers in age-restricted channels, and `/feed` subscriptions to X, Bahamut and YouTube with keyword filters.
 - **LLM chat.** OpenAI, Anthropic, Gemini and xAI chat with per-model allowlists and usage limits through `/ai`.
 - **Message archive.** Live capture, resumable full backups and an optional periodic schedule, controlled through `/archive`.

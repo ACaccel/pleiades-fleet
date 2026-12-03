@@ -30,6 +30,12 @@ v1.2.0 and earlier are in the Git history of this file.
   `forcedCooldownSeconds` (10) and `maxConcurrent` (2); Nijika and Tomori `auto_reply`
   gain `maxRepliesPerMember` (50) and `maxRepliesPerGuild` (1000) for `/reply add`.
   Entries already over a cap stay; only new additions are refused.
+- **Reply types (breaking).** `/reply add` takes a `type` (keyword or random) instead
+  of the `[*]` keyword, and `/reply list` opens a private panel that filters, pages and
+  deletes, replacing `/reply delete`. Re-register Tomori and Nijika, then run
+  [`reply-type.ts`](../tools/migration/README.md#one-off-reply-types) once with each bot's
+  `.env` (dry run, then `--apply`); until then random interjections stay silent. A
+  rollback leaves converted entries silent and keyword entries working.
 - **Commands regrouped (breaking).** Update each `config.json` `commands` per the table
   (unknown names stop startup), then re-register every bot (`npm run register`); Discord
   drops the old names and shows descriptions in each member's client language (English or

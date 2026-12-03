@@ -196,29 +196,35 @@
     "description": "管理自動回覆",
     "subcommands": {
       "add": {
-        "description": "新增自動回覆:有人發出與關鍵字完全相同的訊息時,bot 會回覆",
+        "description": "新增自動回覆:關鍵字回覆或隨機插話",
         "options": {
-          "keyword": {
-            "description": "觸發用的完整訊息;填 [*] 代表隨機插話"
-          },
           "reply": {
             "description": "bot 要回覆的內容"
-          }
-        }
-      },
-      "delete": {
-        "description": "刪除某個關鍵字的自動回覆",
-        "options": {
+          },
           "keyword": {
-            "description": "關鍵字"
+            "description": "關鍵字回覆要對應的完整訊息(隨機插話請留空)"
+          },
+          "type": {
+            "description": "關鍵字回覆(預設)或隨機插話",
+            "choices": {
+              "keyword": "關鍵字",
+              "random": "隨機插話"
+            }
           }
         }
       },
       "list": {
-        "description": "列出自動回覆",
+        "description": "瀏覽自動回覆並刪除自己新增的",
         "options": {
           "keyword": {
-            "description": "只列出這個關鍵字(不填則列出全部)"
+            "description": "只看這個關鍵字"
+          },
+          "type": {
+            "description": "只看這種類型",
+            "choices": {
+              "keyword": "關鍵字",
+              "random": "隨機插話"
+            }
           }
         }
       }

@@ -13,6 +13,7 @@
     "tools/archive-benchmark/worker.ts",
     "tools/archive-benchmark/reobserve.ts",
     "tools/archive-benchmark/storage.ts",
+    "tools/migration/reply-type.ts",
     "src/bot/bot-files.ts!",
     "src/infra/graphics/canvas-font.ts!",
     "src/infra/graphics/canvas-emoji.ts!",

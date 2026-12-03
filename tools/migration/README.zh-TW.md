@@ -142,6 +142,10 @@ runtime 執行檔與各機器專屬的 systemd 部署狀態都不會複製。
 支援使用共用的 `admin` 驗證應用程式憑證的單機本機 MongoDB。Replica set、sharding、其他管理使用者與版本升級不在範圍內。
 資料庫 verify 比對的是筆數與 metadata，而非每份文件的內容；必須讓所有寫入者完全停止。
 
+## 一次性：回覆類型
+
+`reply-type.ts` 會把各伺服器資料庫中以 `[*]` 關鍵字儲存的自動回覆轉成隨機回覆：`node scripts/runtime.mjs exec ts-node tools/migration/reply-type.ts --mongo-env <bot 的 .env>` 只計數，加上 `--apply` 才轉換，重跑時不會再找到任何項目。
+
 ## 測試
 
 `npm run test:tools -- tools/migration` 會執行單元測試。隔離的 MongoDB drill（`mongo.integration.test.ts`）

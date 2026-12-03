@@ -175,6 +175,10 @@ credential is supported. Replica sets, sharding, other administrative users,
 and version upgrades are outside scope. Database verification compares counts
 and metadata, not each document's content; complete writer shutdown is required.
 
+## One-off: reply types
+
+`reply-type.ts` turns auto-replies stored with the `[*]` keyword into random replies in every guild database: `node scripts/runtime.mjs exec ts-node tools/migration/reply-type.ts --mongo-env <bot .env>` counts them, `--apply` converts, and a rerun finds nothing.
+
 ## Tests
 
 `npm run test:tools -- tools/migration` runs the unit tests. The isolated MongoDB

@@ -6,7 +6,6 @@ import ActivityList from '../../../src/handlers/commands/activity/actions/list';
 import ActivityCancel from '../../../src/handlers/commands/activity/actions/cancel';
 import ActivityRollCall from '../../../src/handlers/commands/activity/actions/rollcall';
 import AddReply from '../../../src/handlers/commands/reply/actions/add';
-import DeleteReply from '../../../src/handlers/commands/reply/actions/delete';
 import Feed from '../../../src/handlers/commands/feed';
 import FeedList from '../../../src/handlers/commands/feed/actions/list';
 import FeedSubscribe from '../../../src/handlers/commands/feed/actions/subscribe';
@@ -46,7 +45,6 @@ const families = [
     Root: Reply,
     actions: [
       { name: 'add', Action: AddReply },
-      { name: 'delete', Action: DeleteReply },
       { name: 'list', Action: ListReply },
     ],
   },

@@ -13,9 +13,17 @@ import { buildPluginContext } from '../../fixtures/runtime';
 
 const PINGING_REPLY = '@everyone <@&123456789012345678> <@123456789012345678>';
 
-const buildCtx = (findByInput: (input: string) => unknown) => {
+const buildCtx = (
+  findByInput: (input: string) => unknown,
+  sampleRandom: () => unknown = () => ok(undefined),
+) => {
   const registry = {
-    getRepos: () => ({ reply: { findByInput: async (input: string) => findByInput(input) } }),
+    getRepos: () => ({
+      reply: {
+        findByInput: async (input: string) => findByInput(input),
+        sampleRandom: async () => sampleRandom(),
+      },
+    }),
     getChannel: () => undefined,
     getRole: () => undefined,
     listGuildIds: () => [],
@@ -52,9 +60,12 @@ describe('auto-reply mention safety', () => {
     expect(send).toHaveBeenCalledWith({ content: PINGING_REPLY, allowedMentions: { parse: [] } });
   });
 
-  it('sends a random [*] reply with every mention disabled', async () => {
+  it('sends a random reply with every mention disabled', async () => {
     const send = vi.fn(async () => undefined);
-    const ctx = buildCtx((input) => ok(input === '[*]' ? [{ reply: PINGING_REPLY }] : []));
+    const ctx = buildCtx(
+      () => ok([]),
+      () => ok({ reply: PINGING_REPLY }),
+    );
     const plugin = createAutoReplyPlugin({ globalLuckyProbability: 1 });
 
     await deliver(plugin, ctx, message('unmatched', send));

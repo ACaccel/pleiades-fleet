@@ -6,7 +6,8 @@
  * never feedback-loop each other):
  *   - DB-backed reply lookup via `ReplyRepo.findByInput`; random pick
  *     when multiple replies match the same input.
- *   - Random DB-backed "[*]" replies at the configured probability.
+ *   - A random entry from the guild's `random` pool at the configured
+ *     probability.
  *   - `長髮男` regex reply.
  *   - `<count>d<sides>` dice expression with 1 ≤ count ≤ 100 and
  *     1 ≤ sides ≤ 2^30.
@@ -52,23 +53,31 @@ export const rollDice = (msg: string, t: BoundTranslate): string | null => {
   return `🎲 ${count}d${sides}: [${rolls.join(', ')}]`;
 };
 
+/** Where a reply comes from: keyword entries for `input`, or the random pool. */
+type ReplySource =
+  { readonly kind: 'keyword'; readonly input: string } | { readonly kind: 'random' };
+
 /**
- * Look up a reply for `input` from the per-guild ReplyRepo. Returns a
- * matching reply (uniformly random when multiple match), or `null`
- * when nothing matches. Repo failures propagate; the caller is
- * expected to catch and log.
+ * A reply from the per-guild ReplyRepo: one keyword entry answering the
+ * message (uniformly random when several match), or one entry of the
+ * random pool; `null` when there is none. Repo failures propagate; the
+ * caller is expected to catch and log.
  */
 const lookupReply = async (
   registry: GuildRegistry,
   guildId: string,
-  input: string,
+  source: ReplySource,
 ): Promise<string | null> => {
   const repos = registry.getRepos(guildId);
   if (repos === undefined) return null;
-  // findByInput returns Result<readonly ReplyDoc[], DatabaseError>.
+  if (source.kind === 'random') {
+    const sampled = await repos.reply.sampleRandom();
+    if (!sampled.ok) throw sampled.error;
+    return sampled.value?.reply ?? null;
+  }
   // An `err` is re-thrown so `safeLookup` catches it, logs through the
   // structured logger, and continues with the static behaviours.
-  const result = await repos.reply.findByInput(input);
+  const result = await repos.reply.findByInput(source.input);
   if (!result.ok) throw result.error;
   const results = result.value;
   if (results.length === 0) return null;
@@ -79,15 +88,14 @@ const lookupReply = async (
 const safeLookup = async (
   registry: GuildRegistry,
   guildId: string,
-  input: string,
+  source: ReplySource,
   logger: Logger,
-  context: string,
 ): Promise<string | null> => {
   try {
-    return await lookupReply(registry, guildId, input);
+    return await lookupReply(registry, guildId, source);
   } catch (err: unknown) {
     logger.error(
-      { err: toError(err), guildId, context },
+      { err: toError(err), guildId, context: source.kind },
       'auto-reply: reply lookup threw; continuing with static behaviours',
     );
     return null;
@@ -166,7 +174,12 @@ export const createAutoReplyPlugin = (
           const reply =
             preferences?.keywords === false
               ? null
-              : await safeLookup(registry, guildId, message.content, logger, 'direct');
+              : await safeLookup(
+                  registry,
+                  guildId,
+                  { kind: 'keyword', input: message.content },
+                  logger,
+                );
           if (reply !== null) {
             await send(() =>
               message.channel.send({ content: reply, allowedMentions: { parse: [] } }),
@@ -177,7 +190,7 @@ export const createAutoReplyPlugin = (
             (preferences?.random ?? true) &&
             Math.random() < (preferences?.probability ?? config.globalLuckyProbability)
           ) {
-            const randomReply = await safeLookup(registry, guildId, '[*]', logger, 'random');
+            const randomReply = await safeLookup(registry, guildId, { kind: 'random' }, logger);
             if (randomReply !== null) {
               await send(() =>
                 message.channel.send({ content: randomReply, allowedMentions: { parse: [] } }),

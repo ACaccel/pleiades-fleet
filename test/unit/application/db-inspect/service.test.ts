@@ -234,7 +234,7 @@ describe('query and paging', () => {
       total: { count: 3, capped: false },
       sort: { field: '_id', direction: -1 },
       unindexedFilter: false,
-      summaryFields: ['input', 'reply', 'created_by'],
+      summaryFields: ['type', 'input', 'reply', 'created_by'],
     });
     expect(page.condition).toBeUndefined();
     expect([...page.names]).toEqual([
@@ -430,10 +430,10 @@ describe('suggestions', () => {
     const fields = await h.service.suggestFields(GUILD, 'replies', '');
     expect(
       fields
-        .slice(0, 2)
+        .slice(0, 3)
         .map((field) => field.path)
         .sort(),
-    ).toEqual(['_id', 'input']);
+    ).toEqual(['_id', 'input', 'type']);
     expect((await h.service.suggestFields(GUILD, 'replies', 'creat')).map((f) => f.path)).toEqual([
       'created_by',
     ]);

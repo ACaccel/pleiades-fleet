@@ -91,6 +91,10 @@
     "already_exists": "The pair input: {{input}} reply: {{reply}} already exists!",
     "member_limit": "You already have {{max}} auto-replies in this server. Delete one before adding another.",
     "guild_limit": "This server has reached its limit of {{max}} auto-replies. Delete one before adding another.",
+    "added_random": "Added random reply: {{reply}}!",
+    "already_exists_random": "The random reply {{reply}} already exists!",
+    "keyword_required": "A keyword reply needs a keyword. To add a random interjection, choose the random type instead.",
+    "keyword_not_allowed": "Random replies have no keyword; leave the keyword empty.",
     "failed": "Hmm... adding it failed. Give it another try later! (error code: {{traceId}})"
   },
   "ai_whitelist": {
@@ -246,15 +250,6 @@
     "manager_only": "Only bot admins and members with Manage Server can change the bot's persona.",
     "cooldown": "The avatar was changed recently, and it applies to every server; try again {{at}}."
   },
-  "delete_reply": {
-    "failed": "Could not delete the auto-reply pair. (error code: {{traceId}})",
-    "record_not_found": "That reply record was not found.",
-    "select_placeholder": "Select the reply to delete",
-    "image_preview_header": "Image preview:\n",
-    "deleted": "Deleted reply: {{key}} => {{reply}}",
-    "not_found": "No auto-replies found for \"{{keyword}}\".",
-    "none_deletable": "You can only delete auto-replies you added; deleting others' needs Manage Messages."
-  },
   "help": {
     "failed": "Could not get the command list. (error code: {{traceId}})",
     "title": "Command Help",
@@ -340,12 +335,30 @@
     "card_gap": "Behind #{{rank}}",
     "card_gap_value": "{{xp}} XP"
   },
-  "list_reply": {
-    "failed": "Could not list the auto-reply pairs. (error code: {{traceId}})",
-    "not_found": "No replies found for input: {{keyword}}!",
-    "header": "Replies for input: {{keyword}}:\n",
-    "empty": "This server has no auto-replies yet.",
-    "keywords_header": "Auto-reply keywords ({{count}} replies; reply counts in parentheses):"
+  "reply_panel": {
+    "title": "Auto-replies",
+    "summary": "{{filter}} · {{count}} entries · page {{page}}/{{pages}}",
+    "filter_all": "All entries",
+    "filter_keyword": "Keyword replies",
+    "filter_random": "Random replies",
+    "filter_one": "Keyword {{keyword}}",
+    "entry_keyword": "🔑 **{{keyword}}**",
+    "entry_random": "🎲 **Random**",
+    "entry_meta": "Added by {{creator}} {{created}}",
+    "unknown_creator": "an unknown member",
+    "empty": "No auto-replies match.",
+    "delete": "Delete",
+    "confirm_question": "Delete this auto-reply?",
+    "confirm": "Delete it",
+    "cancel": "Keep it",
+    "notice_deleted": "✅ Deleted.",
+    "notice_gone": "That auto-reply was already deleted.",
+    "notice_forbidden": "You can only delete auto-replies you added; deleting others' needs Manage Messages.",
+    "notice_filter_gone": "That keyword has no auto-replies any more.",
+    "stale": "This menu is from an older version. Run /reply list again.",
+    "not_yours": "Only the member who opened this panel can use it.",
+    "unavailable": "The auto-reply store is unavailable right now. Try again later.",
+    "failed": "Could not show the auto-replies. (error code: {{traceId}})"
   },
   "role_message": {
     "no_permission": "You do not have permission to send a role-claim message.",

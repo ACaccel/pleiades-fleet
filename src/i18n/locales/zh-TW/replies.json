@@ -91,6 +91,10 @@
     "already_exists": "此配對 輸入:{{input}} 回覆:{{reply}} 已經存在!",
     "member_limit": "你在此伺服器已有 {{max}} 則自動回覆,請先刪除一則再新增。",
     "guild_limit": "此伺服器的自動回覆已達上限 {{max}} 則,請先刪除一則再新增。",
+    "added_random": "已新增隨機回覆:{{reply}}!",
+    "already_exists_random": "隨機回覆 {{reply}} 已經存在!",
+    "keyword_required": "關鍵字回覆需要填關鍵字;要新增隨機插話,請把類型選成隨機。",
+    "keyword_not_allowed": "隨機回覆沒有關鍵字,關鍵字請留空。",
     "failed": "唔...新增失敗了,稍後再試一次看看吧!(錯誤代碼:{{traceId}})"
   },
   "ai_whitelist": {
@@ -246,15 +250,6 @@
     "manager_only": "只有機器人管理員或擁有「管理伺服器」權限的成員可以更換機器人的人格",
     "cooldown": "頭像剛更換過,且會套用到所有伺服器,請在 {{at}} 再試"
   },
-  "delete_reply": {
-    "failed": "無法刪除訊息回覆配對 (錯誤代碼:{{traceId}})",
-    "record_not_found": "找不到該回覆紀錄",
-    "select_placeholder": "選擇要刪除的回覆",
-    "image_preview_header": "圖片預覽:\n",
-    "deleted": "已刪除回覆:{{key}} => {{reply}}",
-    "not_found": "找不到關鍵字「{{keyword}}」的自動回覆",
-    "none_deletable": "你只能刪除自己新增的自動回覆;需要管理訊息權限才能刪除別人的"
-  },
   "help": {
     "failed": "無法取得指令清單 (錯誤代碼:{{traceId}})",
     "title": "指令說明",
@@ -340,12 +335,30 @@
     "card_gap": "落後第 {{rank}} 名",
     "card_gap_value": "{{xp}} XP"
   },
-  "list_reply": {
-    "failed": "無法列出訊息回覆配對 (錯誤代碼:{{traceId}})",
-    "not_found": "找不到 輸入:{{keyword}} 的回覆!",
-    "header": "輸入:{{keyword}} 的回覆:\n",
-    "empty": "這個伺服器還沒有自動回覆",
-    "keywords_header": "自動回覆關鍵字(共 {{count}} 則回覆,括號內為回覆數):"
+  "reply_panel": {
+    "title": "自動回覆",
+    "summary": "{{filter}} · 共 {{count}} 則 · 第 {{page}}/{{pages}} 頁",
+    "filter_all": "全部",
+    "filter_keyword": "關鍵字回覆",
+    "filter_random": "隨機回覆",
+    "filter_one": "關鍵字 {{keyword}}",
+    "entry_keyword": "🔑 **{{keyword}}**",
+    "entry_random": "🎲 **隨機**",
+    "entry_meta": "{{creator}} 於 {{created}}新增",
+    "unknown_creator": "不明成員",
+    "empty": "沒有符合的自動回覆。",
+    "delete": "刪除",
+    "confirm_question": "要刪除這則自動回覆嗎?",
+    "confirm": "確定刪除",
+    "cancel": "保留",
+    "notice_deleted": "✅ 已刪除。",
+    "notice_gone": "這則自動回覆已經被刪除了。",
+    "notice_forbidden": "你只能刪除自己新增的自動回覆;需要管理訊息權限才能刪除別人的。",
+    "notice_filter_gone": "這個關鍵字已經沒有自動回覆了。",
+    "stale": "這個選單來自舊版本,請重新執行 /reply list。",
+    "not_yours": "只有開啟這個面板的成員可以操作。",
+    "unavailable": "自動回覆資料暫時無法使用,請稍後再試。",
+    "failed": "無法顯示自動回覆 (錯誤代碼:{{traceId}})"
   },
   "role_message": {
     "no_permission": "你沒有權限發送身分組領取訊息",

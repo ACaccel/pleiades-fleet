@@ -142,7 +142,12 @@ describe('guild-scoped automatic replies', () => {
     a.settings.autoReply.keywords = b.settings.autoReply.keywords = false;
     b.settings.autoReply.probability = 1;
     const registry = {
-      getRepos: () => ({ reply: { findByInput: async () => ok([{ reply: 'random' }]) } }),
+      getRepos: () => ({
+        reply: {
+          findByInput: async () => ok([]),
+          sampleRandom: async () => ok({ reply: 'random' }),
+        },
+      }),
     } as unknown as GuildRegistry;
     const ctx = buildPluginContext({ services: [[TOKENS.GuildRegistry, registry]] });
     const plugin = createAutoReplyPlugin({ globalLuckyProbability: 0 }, runtime([a, b]));

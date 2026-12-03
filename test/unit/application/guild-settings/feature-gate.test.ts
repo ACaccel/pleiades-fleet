@@ -22,6 +22,7 @@ describe('guild feature creation gates', () => {
     ['fun', 'gay', undefined, 'entertainment'],
     ['fun', 'score', undefined, 'entertainment'],
     ['talk', undefined, undefined, 'talk'],
+    ['reply', 'add', undefined, 'auto_reply'],
   ] as const)(
     'gates %s %s through its feature',
     (commandName, subcommand, subcommandGroup, expected) => {
@@ -41,7 +42,7 @@ describe('guild feature creation gates', () => {
     ['role', 'cancel', 'temp'],
     ['thread', 'allow', undefined],
     ['thread', 'remove', 'manager'],
-    ['reply', 'add', undefined],
+    ['reply', 'list', undefined],
     ['settings', undefined, undefined],
   ] as const)(
     'preserves cleanup and configuration path %s %s',

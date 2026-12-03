@@ -1,11 +1,11 @@
-/** Configuration schema and defaults for random DB-backed `[*]` replies. */
+/** Configuration schema and defaults for the auto-reply plugin and `/reply add` caps. */
 import { z } from 'zod';
 
 import { replyLimitsShape } from '../../core/config/reply-limits';
 
 const ConfigSchema = z
   .object({
-    /** Chance that any eligible message triggers the DB-backed `[*]` lookup. */
+    /** Chance that any eligible message draws an entry from the guild's random pool. */
     globalLuckyProbability: z
       .number()
       .min(0, 'globalLuckyProbability must be between 0 and 1')

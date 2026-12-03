@@ -1,69 +1,73 @@
-import type { ChatInputCommandInteraction } from 'discord.js';
-import { MessageFlags } from 'discord.js';
+import {
+  MessageFlags,
+  type AutocompleteInteraction,
+  type ChatInputCommandInteraction,
+} from 'discord.js';
 import type { BaseBot } from '@bot';
-import type { CommandAction, CommandOptions } from '../../command';
+import type { CommandAction, CommandOptions, CommandSuggestions } from '../../command';
 
 import { requireGuildRepos } from '../../../require-guild-repos';
 
 import { replyForError } from '../../../../infra/discord/reply-for-error';
 import { getOptionalString } from '../../../../infra/discord/options';
-import { paginateLines } from '../../../../infra/discord/paginate';
-import { sendPagedEphemeralReply } from '../../../../infra/discord/send-paged-reply';
-import type { ReplyDoc } from '../../../../persistence/schemas/reply.schema';
+import type { ReplyFilter } from '../../../../persistence/repositories/reply.repo';
+import { REPLY_TYPES } from '../../../../persistence/schemas/reply.schema';
+import { canDeleteReply } from '../shared/authority';
+import { loadReplyPanel } from '../shared/panel-load';
+import { buildReplyPanel } from '../shared/panel-view';
 
-/** One line per keyword with its reply count, most-used keywords first. */
-const keywordLines = (pairs: readonly ReplyDoc[]): string[] => {
-  const counts = new Map<string, number>();
-  for (const pair of pairs) counts.set(pair.input, (counts.get(pair.input) ?? 0) + 1);
-  return [...counts]
-    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
-    .map(([input, count]) => `> ${input} (${String(count)})`);
+/** A keyword narrows the panel to that keyword's entries, whatever `type` says. */
+const filterOf = (interaction: ChatInputCommandInteraction): ReplyFilter => {
+  const keyword = getOptionalString(interaction, 'keyword');
+  if (keyword !== undefined) return { type: 'keyword', input: keyword };
+  const type = getOptionalString(interaction, 'type');
+  return type === 'random' || type === 'keyword' ? { type } : {};
 };
 
+/**
+ * `/reply list`: the private manager panel. Every member may browse; the
+ * Delete buttons appear beside the entries the member may remove.
+ */
 export default class ReplyListAction implements CommandAction {
   public readonly options: CommandOptions = {
-    string: [{ name: 'keyword', required: false, maxLength: 100 }],
+    string: [
+      { name: 'keyword', required: false, maxLength: 100, autocomplete: true },
+      { name: 'type', required: false, choices: REPLY_TYPES.map((value) => ({ value })) },
+    ],
+  };
+
+  /** The guild's keywords containing what was typed. */
+  public autocomplete = async (
+    interaction: AutocompleteInteraction,
+    bot: BaseBot,
+  ): Promise<CommandSuggestions> => {
+    const repos = interaction.guildId === null ? undefined : bot.getRepos(interaction.guildId);
+    if (repos === undefined) return [];
+    const result = await repos.reply.listKeywords();
+    if (!result.ok) return [];
+    const typed = interaction.options.getFocused().toLowerCase();
+    return result.value
+      .filter((keyword) => keyword.length <= 100 && keyword.toLowerCase().includes(typed))
+      .map((keyword) => ({ name: keyword, value: keyword }));
   };
 
   public async execute(interaction: ChatInputCommandInteraction, bot: BaseBot): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.t(`replies:list_reply.${key}`, params);
     try {
-      const keyword = getOptionalString(interaction, 'keyword');
       const repos = await requireGuildRepos(bot, interaction);
       if (repos === null) return;
-      // A repo `err` is re-thrown into the surrounding catch.
-      const result =
-        keyword === undefined
-          ? await repos.reply.listAll()
-          : await repos.reply.findByInput(keyword);
-      if (!result.ok) throw result.error;
-      const pairs = result.value;
-      if (pairs.length === 0) {
-        await interaction.editReply({
-          content: keyword === undefined ? t('empty') : t('not_found', { keyword }),
-          allowedMentions: { parse: [] },
-        });
-        return;
-      }
-      const lines =
-        keyword === undefined
-          ? [t('keywords_header', { count: pairs.length }), ...keywordLines(pairs)]
-          : [
-              t('header', { keyword }).trimEnd(),
-              ...pairs.map((pair, i) => `> ${String(i + 1)}. ${pair.reply}`),
-            ];
-      await sendPagedEphemeralReply(interaction, paginateLines(lines), {
-        logger: bot.logger,
-        partialNotice: (failed) => bot.t('replies:common.pages_failed', { count: failed }),
+      const model = await loadReplyPanel(repos.reply, {
+        filter: filterOf(interaction),
+        page: 0,
+        canDelete: (createdBy) => canDeleteReply(interaction, bot, createdBy),
       });
+      await interaction.editReply(buildReplyPanel(bot.t, model));
     } catch (error) {
       await replyForError(
         interaction,
         bot,
         error,
-        'replies:list_reply.failed',
+        'replies:reply_panel.failed',
         interaction.guildId,
       );
     }

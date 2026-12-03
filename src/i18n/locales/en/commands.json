@@ -196,29 +196,35 @@
     "description": "Manage automatic replies",
     "subcommands": {
       "add": {
-        "description": "Add an auto-reply: the bot answers messages that exactly match the keyword",
+        "description": "Add an auto-reply: a keyword reply, or a random interjection",
         "options": {
-          "keyword": {
-            "description": "The exact message that triggers it; [*] means a random interjection"
-          },
           "reply": {
             "description": "What the bot replies with"
-          }
-        }
-      },
-      "delete": {
-        "description": "Delete a keyword's auto-replies",
-        "options": {
+          },
           "keyword": {
-            "description": "Keyword"
+            "description": "The exact message a keyword reply answers (leave empty for random)"
+          },
+          "type": {
+            "description": "Keyword reply (default) or random interjection",
+            "choices": {
+              "keyword": "Keyword",
+              "random": "Random interjection"
+            }
           }
         }
       },
       "list": {
-        "description": "List auto-replies",
+        "description": "Browse auto-replies and delete your own",
         "options": {
           "keyword": {
-            "description": "Only this keyword (omit to list every keyword)"
+            "description": "Only this keyword"
+          },
+          "type": {
+            "description": "Only this type",
+            "choices": {
+              "keyword": "Keyword",
+              "random": "Random interjection"
+            }
           }
         }
       }

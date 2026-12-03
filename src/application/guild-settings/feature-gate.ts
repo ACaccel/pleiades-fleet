@@ -34,6 +34,7 @@ export const featureForInteraction = (
       return undefined;
     }
     if (command === 'level') return action === 'detail' ? 'reports' : undefined;
+    if (command === 'reply') return action === 'add' ? 'auto_reply' : undefined;
     if (command === 'giveaway') return action === 'create' ? 'giveaways' : undefined;
     if (command === 'announce') return action === 'create' ? 'announcements' : undefined;
     if (command === 'role') {
