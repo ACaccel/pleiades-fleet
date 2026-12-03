@@ -28,7 +28,6 @@ import { ReplyCooldown } from './cooldown';
 import { toError } from '../../core/errors';
 
 const PLUGIN_ID = 'auto-reply';
-const PLUGIN_VERSION = '1.0.0';
 
 // i18n-ignore: trigger-matching keyword/regex, not user-facing prose.
 const LONG_HAIR_REGEX = /長髮男(?=\s|$)/;
@@ -108,7 +107,6 @@ export const createAutoReplyPlugin = (
 
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
 
     async init(ctx): Promise<void> {
       resolvedRegistry = ctx.resolve(TOKENS.GuildRegistry);

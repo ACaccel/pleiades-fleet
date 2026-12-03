@@ -40,7 +40,6 @@ import { resolveEventChannel, safeSend, type GuildEventsDeps } from './handlers/
 import { roleUpdateView } from './views';
 
 const PLUGIN_ID = 'guild-events';
-const PLUGIN_VERSION = '1.1.0';
 
 /**
  * How often the expired-cache sweep runs. Hourly is fine granularity
@@ -104,7 +103,6 @@ export const createGuildEventsPlugin = (
 
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
 
     async init(ctx): Promise<void> {
       const logger = ctx.resolve(TOKENS.Logger);

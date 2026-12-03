@@ -14,7 +14,6 @@
 export type {
   Plugin,
   PluginId,
-  PluginVersion,
   PluginEventSubscriptions,
   PluginEventContext,
   PluginInitContext,

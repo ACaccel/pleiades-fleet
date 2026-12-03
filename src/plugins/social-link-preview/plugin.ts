@@ -47,7 +47,6 @@ import { LateEmbedGuard } from './internal/late-embed-guard';
 import type { GuildSettingsRuntime } from '../../core/guild-settings';
 
 const PLUGIN_ID = 'social-link-preview';
-const PLUGIN_VERSION = '1.2.0';
 /** Staged pages are kept a day, about as long as Discord's signed attachment URLs last. */
 const STAGING_RETENTION_MS = 24 * 60 * 60 * 1000;
 
@@ -114,7 +113,6 @@ export const createSocialLinkPreviewPlugin = (
 
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
 
     async init(ctx): Promise<void> {
       resolvedPolicy = ctx.resolve(TOKENS.PermissionRankPolicy);

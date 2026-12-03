@@ -19,7 +19,6 @@ import { parseIdentitySyncConfig } from './config';
 import { runIdentitySync, type IdentitySyncState } from './internal/sync';
 
 const PLUGIN_ID = 'identity-sync';
-const PLUGIN_VERSION = '1.0.0';
 /** JobMap key for the daily re-check; cancelled on shutdown. */
 const JOB_KEY = 'identity-sync:daily';
 
@@ -30,7 +29,6 @@ export const createIdentitySyncPlugin = (rawConfig: unknown): Plugin => {
 
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
 
     async onReady(ctx): Promise<void> {
       if (!config.enabled) {

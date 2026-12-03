@@ -17,8 +17,7 @@ import { echoTranslator, silentLogger } from '../../../fixtures/runtime';
 
 const silent = silentLogger();
 
-const plugin = (p: Partial<Plugin> & { id: string }): Plugin =>
-  ({ version: '1.0.0', ...p }) as Plugin;
+const plugin = (p: Partial<Plugin> & { id: string }): Plugin => p;
 
 const buildHost = (plugins: readonly Plugin[]): LifecycleHost => {
   const registered = new Map<PluginId, RegisteredPlugin>();

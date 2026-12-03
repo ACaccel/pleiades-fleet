@@ -18,7 +18,6 @@ import {
 } from '../../application/bug-report/tickets';
 
 const PLUGIN_ID = 'bug-report';
-const PLUGIN_VERSION = '1.0.0';
 
 interface BugReportPluginOptions {
   /** The bot's raw `bug_report` config block. */
@@ -48,7 +47,6 @@ export const createBugReportPlugin = (options: BugReportPluginOptions): Plugin =
 
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
     async onReady(ctx): Promise<void> {
       const deps = depsFrom(ctx);
       if (deps !== undefined) await verifyHub(deps);

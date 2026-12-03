@@ -19,7 +19,6 @@ import {
 import { MongoDbInspectRepo } from '../../persistence/repositories/db-inspect.repo';
 
 const PLUGIN_ID = 'db-inspect';
-const PLUGIN_VERSION = '1.0.0';
 
 /** Names from the client cache; users not cached are fetched only when asked. */
 export const discordDirectoryFor = (client: Client): DiscordDirectory => ({
@@ -54,7 +53,6 @@ export const createDbInspectPlugin = (options: DbInspectPluginOptions): Plugin =
   let connection: InspectConnection | undefined;
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
     async init(ctx) {
       const open = options.open ?? openInspectConnection;
       const opened = await open(options.uri);

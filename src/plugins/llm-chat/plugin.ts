@@ -38,7 +38,6 @@ import { gateChatRequest, releaseChatRequest, SessionManager } from './internal'
 import { logError, type Logger } from '../../core/logger';
 
 const PLUGIN_ID = 'llm-chat';
-const PLUGIN_VERSION = '1.0.0';
 const PREWARM_PROVIDERS: LLMProviderName[] = ['xai', 'openai', 'anthropic', 'gemini'];
 const NO_MENTIONS = { parse: [] as const };
 const MAX_DISCORD_MESSAGE_LENGTH = 2000;
@@ -183,7 +182,6 @@ export const createLlmChatPlugin = (config: LlmChatPluginConfig): Plugin => {
 
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
 
     async init(ctx): Promise<void> {
       const env = ctx.resolve(TOKENS.Env);

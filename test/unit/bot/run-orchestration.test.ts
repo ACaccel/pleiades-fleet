@@ -316,7 +316,6 @@ describe('deployment startup readiness', () => {
     bot = new MinimalBot(fake.client, testEnv({ PLEIADES_READY_FILE: marker }), {});
     bot.use({
       id: 'broken',
-      version: '1.0.0',
       onReady: async () => {
         throw new Error('broken hook');
       },

@@ -44,7 +44,6 @@ import {
 } from './internal';
 
 const PLUGIN_ID = 'earthquake';
-const PLUGIN_VERSION = '2.0.0';
 
 /** The alert API is reached through a local reverse proxy only. */
 const LISTEN_HOST = '127.0.0.1';
@@ -99,7 +98,6 @@ export const createEarthquakePlugin = (
 
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
 
     async start(ctx): Promise<void> {
       if (alertPort === undefined || alertKey === undefined) {

@@ -62,7 +62,6 @@ describe('createDbInspectPlugin', () => {
   it('identifies itself', () => {
     const plugin = createDbInspectPlugin({ uri: 'mongodb://inspect' });
     expect(plugin.id).toBe('db-inspect');
-    expect(plugin.version).toBe('1.0.0');
   });
 
   it('opens the configured URI and registers the inspection service', async () => {

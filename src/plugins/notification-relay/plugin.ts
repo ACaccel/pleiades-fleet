@@ -35,7 +35,6 @@ import {
 import { buildNotificationApp, createNotificationRelay, parseNotificationRoutes } from './internal';
 
 const PLUGIN_ID = 'notification-relay';
-const PLUGIN_VERSION = '1.0.0';
 
 /** The API is for services on the same host only. */
 const LISTEN_HOST = '127.0.0.1';
@@ -79,7 +78,6 @@ export const createNotificationRelayPlugin = (
 
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
 
     async start(ctx): Promise<void> {
       if (port === undefined || apiKey === undefined) {
