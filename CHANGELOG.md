@@ -6,10 +6,207 @@ it shipped in, each entry closing with a link to the commit that made it.
 Entries describe what changed for a user or an operator, not how it was
 implemented, and are written in one pass when a release is cut. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); entries marked
-**breaking** need an operator action described in [`README.md`](README.md)
-or [`CONTRIBUTING.md`](CONTRIBUTING.md).
+**breaking** need an operator action, described in the release's
+"Upgrade notes" subsection.
 
 ## [Unreleased]
+
+## [1.3.0] - 2026-12-03
+
+### Added
+
+- Follow Bahamut boards and threads in `/feed`, including text posts by default ([2628f4f](https://github.com/ACaccel/pleiades-fleet/commit/2628f4f)).
+- Follow YouTube channels in `/feed` and edit each subscription's filters in a private editor that saves only on request (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([e2a73f1](https://github.com/ACaccel/pleiades-fleet/commit/e2a73f1)).
+- Let `/feed` keyword filters combine terms with AND, OR, NOT, parentheses and quoted literals (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([3b37941](https://github.com/ACaccel/pleiades-fleet/commit/3b37941)).
+- Preview Pixiv artwork links, through optional embed proxies ([8dc947e](https://github.com/ACaccel/pleiades-fleet/commit/8dc947e)).
+- Open E-Hentai galleries in the paged reader in age-restricted channels ([4de2a64](https://github.com/ACaccel/pleiades-fleet/commit/4de2a64)).
+- Enable the E-Hentai reader once on every stored server, so managers need not select it (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([89bea4b](https://github.com/ACaccel/pleiades-fleet/commit/89bea4b)).
+- Attach up to five files to `/talk` posts ([c789f83](https://github.com/ACaccel/pleiades-fleet/commit/c789f83)).
+- Show when a relayed Konata update happened, and flag updates delivered late ([f26284e](https://github.com/ACaccel/pleiades-fleet/commit/f26284e)).
+- Add a launcher and release build for the LCM deployment, so one bot runs from a read-only release ([658b8a5](https://github.com/ACaccel/pleiades-fleet/commit/658b8a5)).
+- Read a bot's `config.json`, data and transcripts from `PLEIADES_CONFIG_FILE`, `PLEIADES_DATA_DIR` and `LOG_DIR`, so a release directory can stay read-only ([4e844fc](https://github.com/ACaccel/pleiades-fleet/commit/4e844fc)).
+- Generate a configuration reference from the config schema ([26ddf45](https://github.com/ACaccel/pleiades-fleet/commit/26ddf45)).
+- Answer `GET /healthz` on each bot and post a notice in the debug channel when a plugin is disabled at startup ([59876f6](https://github.com/ACaccel/pleiades-fleet/commit/59876f6)).
+- Explain automatic features such as link previews, auto replies and earthquake notices in `/help`, and show managers the ones they could turn on ([59b80cb](https://github.com/ACaccel/pleiades-fleet/commit/59b80cb)).
+- Read stickers from forwarded messages in the sticker and emoji context menu ([354e277](https://github.com/ACaccel/pleiades-fleet/commit/354e277)).
+- Withdraw a link preview when its original message is deleted ([512fb34](https://github.com/ACaccel/pleiades-fleet/commit/512fb34)).
+- Let members delete the bot messages they triggered or were replied to from the message context menu ([79790b4](https://github.com/ACaccel/pleiades-fleet/commit/79790b4)).
+- Keep `/vote timeout` votes through restarts, and let their threshold follow recent channel activity ([c9a4d3e](https://github.com/ACaccel/pleiades-fleet/commit/c9a4d3e)).
+- Add `/thread voteban`, a member vote that bans someone from a thread (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([a3b9c0c](https://github.com/ACaccel/pleiades-fleet/commit/a3b9c0c)).
+- Expire thread vote bans after a server-configured length of 1 to 168 hours, 24 by default ([97efb2e](https://github.com/ACaccel/pleiades-fleet/commit/97efb2e)).
+- Let `/thread voteban` take its own ban length in hours ([6e4f0c2](https://github.com/ACaccel/pleiades-fleet/commit/6e4f0c2)).
+- Ban the messages of a vote's target when Discord cannot time them out, deleting what they send until the punishment ends ([c9cc650](https://github.com/ACaccel/pleiades-fleet/commit/c9cc650)).
+- Add `/announce` for scheduled announcements with a preview, role ping, editing and publish-now management (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([f2477d1](https://github.com/ACaccel/pleiades-fleet/commit/f2477d1)).
+- Add an announcements switch and publisher roles to the `/settings` panel ([759df19](https://github.com/ACaccel/pleiades-fleet/commit/759df19)).
+- Attach the bot's archived copies to message deletion logs, since Discord removes deleted files almost at once ([d75b818](https://github.com/ACaccel/pleiades-fleet/commit/d75b818)).
+- Show every photo, video and GIF of an X post in its preview card, and loop GIFs through an optional conversion service ([daebe18](https://github.com/ACaccel/pleiades-fleet/commit/daebe18)).
+- Let each server upload personas for `/change_avatar` and rotate the bot's server name and icon from `/settings`, off by default (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([3b91028](https://github.com/ACaccel/pleiades-fleet/commit/3b91028)).
+- Let `npm run register` take the bot name as a positional argument ([6482fbb](https://github.com/ACaccel/pleiades-fleet/commit/6482fbb)).
+- Add a Discord application setup guide ([272a574](https://github.com/ACaccel/pleiades-fleet/commit/272a574)).
+
+### Changed
+
+- Regroup commands into families such as `/fun`, `/level` and `/vote`, and describe them in each member's client language (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([859dabc](https://github.com/ACaccel/pleiades-fleet/commit/859dabc)).
+- Validate `config.json` and the environment at startup, rejecting unknown keys, misplaced blocks and bad values that were ignored before (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([26ddf45](https://github.com/ACaccel/pleiades-fleet/commit/26ddf45)).
+- Share one MongoDB client per bot, so `MONGO_URI` must not name a database and `MONGO_MAX_POOL_SIZE` caps its pool (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([26ddf45](https://github.com/ACaccel/pleiades-fleet/commit/26ddf45)).
+- Validate configs in `npm run register` as the bots do and refuse options npm consumed before `--` (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([26ddf45](https://github.com/ACaccel/pleiades-fleet/commit/26ddf45)).
+- Give `/reply add` a keyword or random type and manage replies in one private paged panel in place of `/reply delete` (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([1ed1037](https://github.com/ACaccel/pleiades-fleet/commit/1ed1037)).
+- Switch the `/reply list` type from a menu on the panel and label entries with a type tag and a quoted keyword ([15a1235](https://github.com/ACaccel/pleiades-fleet/commit/15a1235)).
+- Replace typed mention lists in role, roll-call and thread commands with role and member selects (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([0efc267](https://github.com/ACaccel/pleiades-fleet/commit/0efc267)).
+- Answer refusals of `/vote timeout`, `/reply add`, `/role panel`, `/level detail` and the sticker menu privately ([0efc267](https://github.com/ACaccel/pleiades-fleet/commit/0efc267)).
+- Show temporary-role claim messages as cards with the creator, expiry and a live holder count ([0efc267](https://github.com/ACaccel/pleiades-fleet/commit/0efc267)).
+- Move Nijika's earthquake delivery from `config.json` to `/settings`, as on Tomori (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([d731b2b](https://github.com/ACaccel/pleiades-fleet/commit/d731b2b)).
+- Answer Gopher mentions as replies without a ping and let the asker delete the answer (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([d731b2b](https://github.com/ACaccel/pleiades-fleet/commit/d731b2b)).
+- Let any member run `/level sync`, still limited by a ten-minute cooldown per server ([aae6f72](https://github.com/ACaccel/pleiades-fleet/commit/aae6f72)).
+- Make `/role temp cancel` autocomplete the active temporary roles a member may cancel ([72ab11c](https://github.com/ACaccel/pleiades-fleet/commit/72ab11c)).
+- Vote on `/vote timeout` with Yes/No/Cancel buttons on a card instead of reactions ([4b3ef00](https://github.com/ACaccel/pleiades-fleet/commit/4b3ef00)).
+- Limit cancelling a `/vote timeout` vote to its initiator and bot admins ([b071e90](https://github.com/ACaccel/pleiades-fleet/commit/b071e90)).
+- Send thread claims to each server's managers or chosen reviewers instead of the bot admins ([d629069](https://github.com/ACaccel/pleiades-fleet/commit/d629069)).
+- Refuse a thread claim when more than 25 reviewers qualify and ask the server to narrow them ([00f6ddd](https://github.com/ACaccel/pleiades-fleet/commit/00f6ddd)).
+- Page the `/thread manager list` view in place ([c53cc95](https://github.com/ACaccel/pleiades-fleet/commit/c53cc95)).
+- Redesign `/settings` as a tabbed panel that saves each form on submit, flags broken configuration and offers undo (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([f887465](https://github.com/ACaccel/pleiades-fleet/commit/f887465)).
+- Ping with a plain text line before each announcement card so mobile pushes show text ([5af1958](https://github.com/ACaccel/pleiades-fleet/commit/5af1958)).
+- Post event logs as cards in the server's language, with a jump button on edits and every image of a deleted message ([8721ef3](https://github.com/ACaccel/pleiades-fleet/commit/8721ef3)).
+- Show stickers and emoji in one gallery message from the context menu ([103e13d](https://github.com/ACaccel/pleiades-fleet/commit/103e13d)).
+- Show avatars from the context menu as one card with open-at-full-size buttons ([e229802](https://github.com/ACaccel/pleiades-fleet/commit/e229802)).
+- Send each `/traffic` report as one message with a gallery and links to the top messages ([0db367a](https://github.com/ACaccel/pleiades-fleet/commit/0db367a)).
+- Send early warnings as a text line plus a detail card, and CWA reports as one card with the map ([5cb0bb0](https://github.com/ACaccel/pleiades-fleet/commit/5cb0bb0)).
+- Render relayed notifications as cards that show the status and any late delivery ([78fe7fd](https://github.com/ACaccel/pleiades-fleet/commit/78fe7fd)).
+- Move bug-report tickets and replies to cards, and route reporter DMs by a marker ([7db2082](https://github.com/ACaccel/pleiades-fleet/commit/7db2082)).
+- Rebuild `/help` as paged views with a Details button for each command ([90195f4](https://github.com/ACaccel/pleiades-fleet/commit/90195f4)).
+- Show the role panel as a section per role with a toggle button, twelve roles to a message ([b0c8dc6](https://github.com/ACaccel/pleiades-fleet/commit/b0c8dc6)).
+- Show the level leaderboard and member card with avatars, ten ranks to a page ([44d3f27](https://github.com/ACaccel/pleiades-fleet/commit/44d3f27)).
+- Rebuild the `/feed list` panel so the list and filter editor share one message ([f83628a](https://github.com/ACaccel/pleiades-fleet/commit/f83628a)).
+- Show the gallery reader as one container with the page, tags and paging buttons ([5d63d77](https://github.com/ACaccel/pleiades-fleet/commit/5d63d77)).
+- Render `/activity` announcements as cards with longer participant lists and paged `/activity list` ([cdc4caa](https://github.com/ACaccel/pleiades-fleet/commit/cdc4caa)).
+- Send roll calls as a ping line plus a card that lists each member once with a check-in mark ([37a8f76](https://github.com/ACaccel/pleiades-fleet/commit/37a8f76)).
+- Show giveaways as cards that members enter with a button, ending the use of reaction entries ([b4cd454](https://github.com/ACaccel/pleiades-fleet/commit/b4cd454)).
+- Rebuild `/archive` panels and notices as cards with Stop, Resume and gap paging ([e2b560b](https://github.com/ACaccel/pleiades-fleet/commit/e2b560b)).
+- Rebuild `/db` views as cards with paging and a Details button, attaching long JSON as files ([416a94b](https://github.com/ACaccel/pleiades-fleet/commit/416a94b)).
+- Show `/ai status` and the whitelist as cards, with a Show full prompt button and in-place paging ([6179b10](https://github.com/ACaccel/pleiades-fleet/commit/6179b10)).
+- Post command logs as compact cards that never ping ([9e21015](https://github.com/ACaccel/pleiades-fleet/commit/9e21015)).
+- Send reboot and job-recovery notices as localized status cards ([7b506f1](https://github.com/ACaccel/pleiades-fleet/commit/7b506f1)).
+- Render thread claim review and vote cards as containers with their buttons inside ([da643fb](https://github.com/ACaccel/pleiades-fleet/commit/da643fb)).
+- Show thread vote cards as containers with the rule, tally and Yes/No/Cancel buttons ([c0bb1ce](https://github.com/ACaccel/pleiades-fleet/commit/c0bb1ce)).
+- Coalesce live card edits when members press buttons together, so busy giveaways, votes and sign-ups stay within Discord's edit limit ([b3a2862](https://github.com/ACaccel/pleiades-fleet/commit/b3a2862)).
+- Draw every custom link-preview card as a wide container with a gallery of up to ten media items ([97a6468](https://github.com/ACaccel/pleiades-fleet/commit/97a6468)).
+- Raise the `/traffic` emoji and sticker `top_n` limits to 100 and 30 ([b666b2f](https://github.com/ACaccel/pleiades-fleet/commit/b666b2f)).
+- Show a preview of the rated text, instead of a generic message link, in message scores ([2f7392d](https://github.com/ACaccel/pleiades-fleet/commit/2f7392d)).
+- Turn gallery pages faster by answering in one interaction and staging pages in growing batches ([3804e4c](https://github.com/ACaccel/pleiades-fleet/commit/3804e4c)).
+- Show the announcement above a social-feed card instead of inside it, so the card holds only the post ([e13f328](https://github.com/ACaccel/pleiades-fleet/commit/e13f328)).
+- Make `/fun gay` readings depend on the order of the two names ([8c2a6fe](https://github.com/ACaccel/pleiades-fleet/commit/8c2a6fe)).
+- Wait for MongoDB, up to `MONGO_READY_TIMEOUT_SECONDS`, before logging in to Discord, and exit for the supervisor to restart on timeout ([5534752](https://github.com/ACaccel/pleiades-fleet/commit/5534752)).
+- Run bots from compiled JavaScript and download chart fonts without Conda, cutting startup to about 1 s and memory to about 230 MB (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([508a244](https://github.com/ACaccel/pleiades-fleet/commit/508a244)).
+- Move the pinned runtime to Node.js 24.22.1 ([4ed4082](https://github.com/ACaccel/pleiades-fleet/commit/4ed4082)).
+- Make the `/feed` target option cover every platform, default X to all posts and drop the account alias (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([46901e5](https://github.com/ACaccel/pleiades-fleet/commit/46901e5)).
+- Bound each AI provider attempt to 60 seconds with one retry, and apply temperature only where the model accepts it ([b906c08](https://github.com/ACaccel/pleiades-fleet/commit/b906c08)).
+- Send outbound HTTP with Node's built-in `fetch` under one deadline per request, ignoring `HTTP_PROXY` and `HTTPS_PROXY` (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([6a4c80f](https://github.com/ACaccel/pleiades-fleet/commit/6a4c80f)).
+- Take over msg-archive ownership after a reboot or a reused process ID instead of refusing to start ([b30a6ea](https://github.com/ACaccel/pleiades-fleet/commit/b30a6ea)).
+- Show the cost of `claude-fable-5` in the AI usage footer ([72ab11c](https://github.com/ACaccel/pleiades-fleet/commit/72ab11c)).
+- Provide the human guides in English and Traditional Chinese, with agent notes beside the code ([f5a39367](https://github.com/ACaccel/pleiades-fleet/commit/f5a39367)).
+- Upgrade dependencies to current majors, including TypeScript 6, ESLint 10, Mongoose 9, Express 5, i18next 27, zod 4, openai 7 and Anthropic SDK 1, and move to Dependabot ([ae77fac](https://github.com/ACaccel/pleiades-fleet/commit/ae77fac)).
+- Upgrade Vitest and its coverage provider to 5 ([8f56d6e](https://github.com/ACaccel/pleiades-fleet/commit/8f56d6e)).
+- Label LCM as a separate project in the docs and keep upgrade steps in the changelog instead of `docs/upgrading.md` and `docs/decisions` ([272a574](https://github.com/ACaccel/pleiades-fleet/commit/272a574)).
+- Keep the Traditional Chinese docs in a `docs/zh-TW/` tree mirroring the English docs, with `README.zh-TW.md` still at the root ([cd44e96](https://github.com/ACaccel/pleiades-fleet/commit/cd44e96)).
+
+### Fixed
+
+- Stop the original message's own embed from reappearing beside the bot's link preview ([7757c88](https://github.com/ACaccel/pleiades-fleet/commit/7757c88)).
+- Upload X GIFs in custom cards instead of falling back to a thumbnail ([5d58c50](https://github.com/ACaccel/pleiades-fleet/commit/5d58c50)).
+- Reject vxTwitter's error page so sensitive posts fall through to the next proxy ([900566f](https://github.com/ACaccel/pleiades-fleet/commit/900566f)).
+- Serve original-size emoji and GIF stickers instead of 128 px thumbnails ([b028d51](https://github.com/ACaccel/pleiades-fleet/commit/b028d51)).
+- Restore `/traffic` reports on isolated archive databases and count comparison windows and public channel audiences correctly ([9d73980](https://github.com/ACaccel/pleiades-fleet/commit/9d73980)).
+- Keep the fatal error in the log when a bot fails at startup ([7c40bf7](https://github.com/ACaccel/pleiades-fleet/commit/7c40bf7)).
+- Keep the fatal error in the log on uncaught exceptions and forced shutdowns ([f661524](https://github.com/ACaccel/pleiades-fleet/commit/f661524)).
+- Keep msg-archive transcripts in the data directory when `LOG_DIR` is blank ([7fd89b0](https://github.com/ACaccel/pleiades-fleet/commit/7fd89b0)).
+- Post a giveaway result when its owner also won ([e530fba](https://github.com/ACaccel/pleiades-fleet/commit/e530fba)).
+- Cap giveaway winners at 50 so the winner ping can be sent ([c90ee41](https://github.com/ACaccel/pleiades-fleet/commit/c90ee41)).
+- Name the account in the log when a social-feed read fails ([ec61424](https://github.com/ACaccel/pleiades-fleet/commit/ec61424)).
+- Refuse a dynamic `/vote timeout` threshold without Read Message History, and reopen votes a restart interrupted mid-judgement ([ae28c7f](https://github.com/ACaccel/pleiades-fleet/commit/ae28c7f)).
+- Resume an interrupted full backup after shutdown instead of ending it as partial, and retry reading the saved result ([df8023c](https://github.com/ACaccel/pleiades-fleet/commit/df8023c)).
+- Stop sending sampling parameters that current Claude and gpt-5 models reject, and end thinking-model replies that returned no text ([b906c08](https://github.com/ACaccel/pleiades-fleet/commit/b906c08)).
+- Make the dice refusal match its check and translate it, and keep giveaway entrants when a member fetch fails ([f7e3fce](https://github.com/ACaccel/pleiades-fleet/commit/f7e3fce)).
+- Index reply lookups so auto-reply no longer scans every stored reply on each message ([4c33812](https://github.com/ACaccel/pleiades-fleet/commit/4c33812)).
+- Escape Markdown in persona and profile names shown in `/settings` ([72ab11c](https://github.com/ACaccel/pleiades-fleet/commit/72ab11c)).
+- Describe giveaway entry by button in `/help` ([72ab11c](https://github.com/ACaccel/pleiades-fleet/commit/72ab11c)).
+
+### Removed
+
+- Remove the repository's own systemd deployment system in favour of LCM release deployments (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([19b1cbd](https://github.com/ACaccel/pleiades-fleet/commit/19b1cbd)).
+- Remove `/random_restaurant` and its `random_restaurant` config and switches, since its upstream service no longer answers (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([4c33812](https://github.com/ACaccel/pleiades-fleet/commit/4c33812)).
+- Remove reaction votes, giveaway reaction entries, default thread-ban lengths, bot-admin claim review and `config.json` seeding of `/settings` (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([f748f68](https://github.com/ACaccel/pleiades-fleet/commit/f748f68)).
+- Remove the goodnight auto-reply reaction and ignore bot authors in every auto-reply ([7c8e572](https://github.com/ACaccel/pleiades-fleet/commit/7c8e572)).
+- Remove the account-wide `/change_avatar` and its `identity.json`, replaced by per-server personas (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([3b91028](https://github.com/ACaccel/pleiades-fleet/commit/3b91028)).
+
+### Security
+
+- Create data and log files readable only by their owner (**breaking** — see [Upgrade notes](#upgrade-notes-for-130)) ([83dd390](https://github.com/ACaccel/pleiades-fleet/commit/83dd390)).
+- Check resolved addresses on every link-preview fetch hop so redirects cannot reach private addresses ([83dd390](https://github.com/ACaccel/pleiades-fleet/commit/83dd390)).
+- Apply LLM auto-reply limits to mentions of the bot, and cap `/reply add` entries per member and per server ([83dd390](https://github.com/ACaccel/pleiades-fleet/commit/83dd390)).
+- Patch high-severity advisories in undici, body-parser and follow-redirects, and migrate to zod 4 for its fix ([12716fd](https://github.com/ACaccel/pleiades-fleet/commit/12716fd)).
+- Update Mongoose to clear three audit advisories ([32af6e8](https://github.com/ACaccel/pleiades-fleet/commit/32af6e8)).
+- Update `ws` to clear an unbounded-memory advisory ([feef474](https://github.com/ACaccel/pleiades-fleet/commit/feef474)).
+- Strip every nested layer of Bahamut markup from feed text ([87f63b0](https://github.com/ACaccel/pleiades-fleet/commit/87f63b0)).
+- Scan pushed commit ranges for secrets in the pre-push hook ([59876f6](https://github.com/ACaccel/pleiades-fleet/commit/59876f6)).
+
+### Upgrade notes for 1.3.0
+
+Operator actions for this release. Re-register every bot (`npm run register`) after deploying, because commands and options changed.
+
+#### Configuration and commands
+
+- Add `announce` to the `commands` of Tomori and Nijika for `/announce`, and `thread_moderation` and `thread` for `/thread voteban`.
+- Enable each feed platform you want (`bahamut`, `youtube`) in `social_feed.platforms`; omitted blocks stay off. `/feed` options are now `platform`, `target` and `channel`, and filters moved to a private editor. Stored subscriptions need no migration.
+- Save any stored feed keyword that contains a whole-word `and`/`or`/`not`, `&`, `|`, a leading `!` or balanced parentheses in quotes to keep a literal match; unquoted, it now parses as an expression.
+- Add `ehentai` to a `social_link_preview.providers` list if you set one.
+- Run `bin/start.cjs --check` for each instance before deploying. `config.json` is validated whole: unknown keys, blocks on bots that do not accept them (see the [reference](docs/reference/config.md)), an unsupported `language`, an unknown `timeZone` and a malformed `level_roles` now stop startup.
+- Name the bot positionally and put options after `--` (`npm run register nijika -- --dry-run`). The command refuses options npm consumed and honours `PLEIADES_CONFIG_FILE` when a bot is named.
+- Remove any database name from `MONGO_URI`; a path other than `/` stops startup. Each bot now shares one client, with its pool capped by `MONGO_MAX_POOL_SIZE` (default 50).
+- Optionally tune the new flood limits: Gopher `llm_auto_reply.forcedCooldownSeconds` (10) and `maxConcurrent` (2); Nijika and Tomori `auto_reply.maxRepliesPerMember` (50) and `maxRepliesPerGuild` (1000). Entries already over a cap stay; only new additions are refused.
+- Convert replies to types: `/reply add` takes `type` (keyword or random) instead of the `[*]` keyword, and `/reply list` replaces `/reply delete`. Re-register Tomori and Nijika, then run [`reply-type.ts`](tools/migration/README.md#one-off-reply-types) once with each bot's `.env` (dry run, then `--apply`). Until then random interjections stay silent; a rollback leaves converted entries silent and keyword entries working.
+- Re-register Tomori and Nijika for the member and role pickers: `/role panel roles`, `/activity rollcall users` and `/thread ban|allow users` are gone, and each now takes one `role` or `user` or opens a select form.
+- Move Nijika's earthquake delivery to `/settings`. Before deploying, run the [one-off tool](tools/migration/one-off/README.md#nijika-earthquake-routing) (dry run, then `--apply`), then delete `channels.earthquake` from Nijika's `config.json` and `guilds.<id>.roles` from every bot's (now rejected). Keep copies for a rollback.
+- Update each `config.json` `commands` list for the regrouped commands (unknown names stop startup), then re-register every bot. Stored settings keep their keys. `/giveaway delete` and `/role temp delete` became `cancel`, `/level sync` needs a valid `level_roles`, and `/thread manager list` lost `page`.
+
+  | Before                        | After                          | `commands` entry |
+  | ----------------------------- | ------------------------------ | ---------------- |
+  | `/gay`, `/give_score`         | `/fun gay`, `/fun score`       | `fun`            |
+  | `/level_detail`, `/role sync` | `/level detail`, `/level sync` | `level`          |
+  | `/ban_user`                   | `/vote timeout`                | `vote`           |
+  | `/roll_call`                  | `/activity rollcall`           | `activity`       |
+  | `/random_restaurant`          | removed; delete its block      | none             |
+
+#### Server settings schema
+
+- No action: Tomori and Nijika read settings version 11 and upgrade version 10 records on first read. Older records are refused, so upgrade from a release whose records are at version 10. Version 10 adds the `ehentai` provider once (managers may remove it); version 11 adds empty personas, profile rotation off and the `change_avatar` switch on.
+- Before any rollback, disable profile rotation (or the server keeps the last rotated name and icon), then restore the database from a backup taken before the upgrade or return to this release: earlier releases refuse newer settings records, so server settings stop loading.
+
+#### Behaviour changes
+
+- Let open `/vote timeout` votes finish before a rollback; an earlier release cannot judge button votes. `/vote timeout` (was `/ban_user`) now bans a target's messages when a timeout cannot reach them, which needs Manage Messages, and its votes and punishments survive restarts.
+- List `vote` only for Tomori and Nijika; it needs server settings, so listing it elsewhere stops startup and `guilds.<id>.roles.ban_user` is ignored. Optionally drop the `guildsettingsmigrations` collection in each bot's control database (named after its client ID), since `config.json` no longer seeds `/settings`.
+- Expect these legacy paths to be gone: a stored thread vote without its ban length is refused instead of banning 24 hours, editing an announcement published before the ping line drops its role mention, and replies to bug-report DMs from before the card format no longer route by `#<number>`.
+- Note that `/vote timeout`, `/reply add`, `/role panel`, `/level detail` and the sticker menu now answer refusals privately.
+- Expect temporary-role claim messages as cards; earlier ones keep working and convert on their next claim or expiry.
+- Expect `/thread voteban` bans to expire; bans from earlier vote passes stay until `/thread allow`.
+- Expect thread claims to go to each server's managers or listed reviewers instead of the bot admins, including requests earlier releases sent to them.
+- Tell members that giveaways use an entry button; 🎉 reactions no longer count. A draw whose entrants Discord cannot confirm waits five minutes and retries.
+- Re-register the bot, import the old personas with the [one-off tool](tools/migration/one-off/README.md#persona-import) and restart it after deploying: `/change_avatar` now changes the bot's avatar and nickname in the invoking server only, from personas each server's managers upload in `/settings`, and `identity.json` is gone. Every member may use it under the entertainment switch and a per-server cooldown (default 10 minutes).
+- Turn on server profile rotation (Tomori, Nijika) per server in `/settings` if wanted; it is off by default, needs the bot's Manage Server, keeps its state and the original icon under `<data>/guild-profiles/`, and should run on only one bot per server.
+- Add `menu_delete_msg` to Gopher's `commands` and run `npm run register gopher`, so the asker can delete Gopher's answers, which are now replies without a ping.
+- Run `chmod -R go-rwx` once, as the service user, on the existing `PLEIADES_DATA_DIR` and `LOG_DIR`; new data and log files are created `0700`/`0600`.
+- Expect msg-archive to start after a host reboot or a reused process ID instead of refusing, since it now treats its previous owner as stopped.
+- Expect link previews to fail on private addresses, which are now checked on every fetch hop.
+- Expect Claude models to ignore AI temperature (the SDK's API version rejects it) and OpenAI to apply it only to gpt-4, gpt-3.5 and chatgpt-4o. Provider attempts time out after 60 s with one retry.
+- Set a proxy elsewhere: outbound HTTP uses Node's built-in `fetch`, so `HTTP_PROXY` and `HTTPS_PROXY` are no longer honoured, each request has one deadline that also covers the response body, and requests without their own User-Agent send `node`.
+- Point LCM's health checks at `GET /healthz` on each bot's API port (msg-archive: `HEALTH_PORT` once granted one); see the [runbook](docs/ops/runbook.md#crash-loops-and-alerts). A plugin disabled at startup now posts a notice in each debug channel.
+- Expect Dependabot instead of Renovate, and `.env` files read by Node's parser (process variables win).
+
+#### Runtime
+
+- Run `bash scripts/setup-env.sh` once. `.nvmrc` pins the official Node.js 24.22.1 with npm 10.9.2 under `.runtime/`. Deploy through the [LCM release](docs/ops/deploy.md); the repository's own deployer is gone.
+- Rely on `npm run build:release`, which type-checks and compiles `src/` into `.release/dist/` for the launcher to run. `ts-node`, `typescript` and `tsconfig-paths` are now development dependencies only. Use `npm run build:check` in place of `typecheck:emit` and delete any stale `dist/` from checkouts.
+- Rerun setup so it downloads chart fonts into `.fonts/` without Conda (`CONDA_EXE` and `PLEIADES_CONDA_PREFIX` are ignored), then delete `.conda-fonts/`. Setup also removes `.runtime/` versions it installed for earlier pins. The LCM `fonts` input is unchanged.
 
 ## [1.2.0] - 2026-10-16
 
@@ -313,6 +510,7 @@ that rebuild:
 
 - Allowlist GHSA-r5fr-rjxr-66jc, which has no in-range remediation ([30e670c](https://github.com/ACaccel/pleiades-fleet/commit/30e670c)).
 
+[1.3.0]: https://github.com/ACaccel/pleiades-fleet/releases/tag/v1.3.0
 [1.2.0]: https://github.com/ACaccel/pleiades-fleet/releases/tag/v1.2.0
 [1.1.0]: https://github.com/ACaccel/pleiades-fleet/releases/tag/v1.1.0
 [1.0.0]: https://github.com/ACaccel/pleiades-fleet/releases/tag/v1.0.0

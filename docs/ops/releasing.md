@@ -28,7 +28,7 @@ majors (the override must stay on the major discord.js uses).
 1. Review `git log <last-tag>..HEAD` and write the changelog entries under the new
    version and date, with a fresh empty `[Unreleased]` section above them; the
    [release playbook](../playbooks/release.md) has the entry rules.
-2. Bump `version` in `package.json`, commit, push and wait for green CI.
-3. Tag `vX.Y.Z` on that commit, push the tag and publish the GitHub Release.
-4. Put operator actions and rollback impact in the release's `### Upgrade notes`
+2. Put operator actions and rollback impact in the release's `### Upgrade notes for X.Y.Z`
    subsection of the changelog; breaking commits carry a `BREAKING CHANGE:` footer.
+3. Bump `version` in `package.json`, commit, push and wait for green CI.
+4. Tag `vX.Y.Z` on that commit, push the tag and publish the GitHub Release.
