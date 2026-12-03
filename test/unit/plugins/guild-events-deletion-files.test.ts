@@ -232,7 +232,6 @@ describe('guild-events messageDelete card files', () => {
   const registryWith = (channel: Channel): GuildRegistry => ({
     getRepos: () => undefined,
     getChannel: (_guildId: string, name: string) => (name === 'event' ? channel : undefined),
-    getRole: () => undefined,
     listGuildIds: () => [],
   });
 

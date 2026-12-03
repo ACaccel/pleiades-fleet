@@ -5,7 +5,7 @@
  * message, so the build rules can change without touching BaseBot's
  * lifecycle code.
  */
-import type { Channel, Client, Guild, Role } from 'discord.js';
+import type { Channel, Client, Guild } from 'discord.js';
 
 import { logSystem, type Logger } from '../core/logger';
 
@@ -14,7 +14,7 @@ import type { Config, GuildInfo } from './index';
 export class GuildRegistrar {
   /**
    * @param client - the bot's Discord client; only the local guild /
-   *   channel / role caches are read.
+   *   channel caches are read.
    * @param clientId - the bot's client snowflake; used to look up the
    *   bot's own member entry so `GuildInfo.bot_name` can carry the
    *   per-guild display name.
@@ -29,7 +29,7 @@ export class GuildRegistrar {
 
   /**
    * Build a `GuildInfo` for a single guild from the live cache and
-   * the bot's static config. Best-effort: channel / role ids present
+   * the bot's static config. Best-effort: channel ids present
    * in `config` but missing from the live cache are silently omitted
    * from the returned record; handler code null-checks downstream.
    *
@@ -39,12 +39,10 @@ export class GuildRegistrar {
   public register(guild: Guild, config: Config): GuildInfo {
     const guildConfig = config.guilds?.[guild.id];
     const channels = this.resolveChannels(guild, guildConfig?.channels);
-    const roles = this.resolveRoles(guild, guildConfig?.roles);
     return {
       bot_name: guild.members.cache.get(this.clientId)?.displayName ?? '',
       guild,
       channels,
-      roles,
     };
   }
 
@@ -86,26 +84,6 @@ export class GuildRegistrar {
       const channel = this.client.channels.cache.get(id);
       if (channel !== undefined && 'guildId' in channel && channel.guildId === guild.id) {
         out[name] = channel;
-      }
-    }
-    return out;
-  }
-
-  /**
-   * Translate a `name → roleId` config map into a `name → Role` map
-   * by reading the guild's role cache. Missing ids drop out of the
-   * result so a handler never dereferences an `undefined` role.
-   */
-  private resolveRoles(
-    guild: Guild,
-    roleMap: Record<string, string> | undefined,
-  ): Record<string, Role> {
-    const out: Record<string, Role> = {};
-    if (roleMap === undefined) return out;
-    for (const [name, id] of Object.entries(roleMap)) {
-      const role = guild.roles.cache.get(id);
-      if (role !== undefined) {
-        out[name] = role;
       }
     }
     return out;

@@ -9,7 +9,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Client } from 'discord.js';
 
 import { TOKENS } from '../../../src/bot/tokens';
-import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import type { Translator } from '../../../src/core/i18n';
 import { createContainer } from '../../../src/core/ioc';
 import type { Logger } from '../../../src/core/logger';
@@ -47,10 +46,6 @@ const buildContext = (): { ctx: PluginRuntimeContext; info: ReturnType<typeof vi
     TOKENS.DiscordClient,
     () => ({ guilds: { cache: new Map() } }) as unknown as Client,
   );
-  container.registerSingleton(
-    TOKENS.GuildRegistry,
-    () => ({ getChannel: () => undefined }) as unknown as GuildRegistry,
-  );
   const ctx = {
     logger,
     translator: { t: (key: string) => key } as unknown as Translator,
@@ -60,13 +55,16 @@ const buildContext = (): { ctx: PluginRuntimeContext; info: ReturnType<typeof vi
   return { ctx, info };
 };
 
+/** Lifecycle tests deliver nothing, so no server settings are needed. */
+const NO_SETTINGS = { settings: undefined };
+
 describe('earthquake plugin report poller', () => {
   it('stays off without a CWA key and says so once', async () => {
     vi.useFakeTimers();
     const get = vi.mocked(fetchJson);
     get.mockClear();
     const fetchReports = vi.fn();
-    const plugin = createEarthquakePlugin({}, { fetchReports });
+    const plugin = createEarthquakePlugin({}, { settings: undefined, fetchReports });
     const { ctx, info } = buildContext();
 
     await plugin.onReady?.(ctx);
@@ -82,7 +80,10 @@ describe('earthquake plugin report poller', () => {
   it('polls with the configured key once a minute', async () => {
     vi.useFakeTimers();
     const fetchReports = vi.fn(async () => ({ reports: [], rejected: [] }));
-    const plugin = createEarthquakePlugin({ cwaApiKey: 'cwa-test-key' }, { fetchReports });
+    const plugin = createEarthquakePlugin(
+      { cwaApiKey: 'cwa-test-key' },
+      { settings: undefined, fetchReports },
+    );
     const { ctx } = buildContext();
 
     await plugin.onReady?.(ctx);
@@ -98,7 +99,10 @@ describe('earthquake plugin report poller', () => {
   it('clears the poll timer on shutdown', async () => {
     vi.useFakeTimers();
     const fetchReports = vi.fn(async () => ({ reports: [], rejected: [] }));
-    const plugin = createEarthquakePlugin({ cwaApiKey: 'cwa-test-key' }, { fetchReports });
+    const plugin = createEarthquakePlugin(
+      { cwaApiKey: 'cwa-test-key' },
+      { settings: undefined, fetchReports },
+    );
     const { ctx } = buildContext();
 
     await plugin.onReady?.(ctx);
@@ -113,7 +117,7 @@ describe('earthquake plugin report poller', () => {
   });
 
   it('tolerates shutdown before it ever started', async () => {
-    const plugin = createEarthquakePlugin({ cwaApiKey: 'cwa-test-key' });
+    const plugin = createEarthquakePlugin({ cwaApiKey: 'cwa-test-key' }, NO_SETTINGS);
     const { ctx } = buildContext();
 
     await expect(plugin.onShutdown?.(ctx)).resolves.toBeUndefined();
@@ -122,23 +126,25 @@ describe('earthquake plugin report poller', () => {
 
 describe('earthquake plugin alert API', () => {
   it('rejects a port without a long enough key', () => {
-    expect(() => createEarthquakePlugin({ alertPort: 4000 })).toThrow(/at least 32 characters/);
-    expect(() => createEarthquakePlugin({ alertPort: 4000, alertKey: 'e'.repeat(31) })).toThrow(
+    expect(() => createEarthquakePlugin({ alertPort: 4000 }, NO_SETTINGS)).toThrow(
       /at least 32 characters/,
     );
+    expect(() =>
+      createEarthquakePlugin({ alertPort: 4000, alertKey: 'e'.repeat(31) }, NO_SETTINGS),
+    ).toThrow(/at least 32 characters/);
   });
 
   it('rejects a malformed earthquake_alert block at composition', () => {
     expect(() =>
-      createEarthquakePlugin({ alertConfig: { ping_min_local_intensity: '8' } }),
+      createEarthquakePlugin({ alertConfig: { ping_min_local_intensity: '8' } }, NO_SETTINGS),
     ).toThrow(/earthquake_alert\.ping_min_local_intensity/);
-    expect(() => createEarthquakePlugin({ alertConfig: { extra: true } })).toThrow(
+    expect(() => createEarthquakePlugin({ alertConfig: { extra: true } }, NO_SETTINGS)).toThrow(
       /Invalid earthquake_alert config/,
     );
   });
 
   it('logs that it is disabled without a port and binds nothing', async () => {
-    const plugin = createEarthquakePlugin({ alertKey: 'e'.repeat(32) });
+    const plugin = createEarthquakePlugin({ alertKey: 'e'.repeat(32) }, NO_SETTINGS);
     const { ctx, info } = buildContext();
 
     await plugin.start?.(ctx);

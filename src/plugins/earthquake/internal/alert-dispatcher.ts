@@ -1,5 +1,5 @@
 /**
- * Delivers early-warning alerts to every guild's `earthquake` channel and
+ * Delivers early-warning alerts to every guild's opted-in alert channel and
  * folds the CWA's updated alerts for one quake into the first messages.
  *
  * An alert joins the open event when it arrives within
@@ -10,7 +10,7 @@
  * a Components V2 card with the details that pings nobody. An update edits
  * both, which never pings. The role is pinged from the operator's threshold
  * (`earthquake_alert.ping_min_local_intensity`): when an update is the
- * event's first alert at that threshold, each guild with an `earthquake` role
+ * event's first alert at that threshold, each guild with an alert role
  * also gets one short reply line that pings it.
  *
  * Time matters more than the pairing rule here: the line goes out first and
@@ -23,7 +23,6 @@
  */
 import { RESTJSONErrorCodes, type Client, type Message, type SendableChannels } from 'discord.js';
 
-import type { GuildRegistry } from '../../../bot/guild-registry';
 import type { Translator } from '../../../core/i18n';
 import { logError, type Logger } from '../../../core/logger';
 import type { Clock } from '../../../core/time';
@@ -92,13 +91,13 @@ type DispatchOutcome =
 
 export interface AlertDispatcherDeps {
   readonly client: Client;
-  readonly registry: Pick<GuildRegistry, 'getChannel' | 'getRole'>;
   readonly translator: Pick<Translator, 't'>;
   readonly clock: Clock;
   readonly logger: Logger;
-  /** Lowest local intensity that pings the guild's `earthquake` role. */
+  /** Lowest local intensity that pings the guild's alert role. */
   readonly pingThreshold: Intensity;
-  readonly settings?: GuildSettingsRuntime | undefined;
+  /** Each server's opt-in destination; without it nothing is delivered. */
+  readonly settings: GuildSettingsRuntime | undefined;
 }
 
 export interface AlertDispatcher {
@@ -111,7 +110,7 @@ const isUnknownMessage = (error: unknown): boolean =>
   (error as { code?: unknown }).code === RESTJSONErrorCodes.UnknownMessage;
 
 export const createAlertDispatcher = (deps: AlertDispatcherDeps): AlertDispatcher => {
-  const { client, registry, translator, logger, pingThreshold } = deps;
+  const { client, translator, logger, pingThreshold } = deps;
   let current: AlertEvent | undefined;
   let queue: Promise<unknown> = Promise.resolve();
 
@@ -197,7 +196,6 @@ export const createAlertDispatcher = (deps: AlertDispatcherDeps): AlertDispatche
     const deliverTo = async (guildId: string): Promise<void> => {
       const destination = await resolveEarthquakeDestination(
         client,
-        registry,
         guildId,
         'alerts',
         deps.settings,
@@ -225,7 +223,6 @@ export const createAlertDispatcher = (deps: AlertDispatcherDeps): AlertDispatche
           if (pingNow && roleId !== undefined) {
             const latest = await resolveEarthquakeDestination(
               client,
-              registry,
               guildId,
               'alerts',
               deps.settings,

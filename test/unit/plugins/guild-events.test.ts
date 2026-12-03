@@ -154,7 +154,6 @@ describe('guild-events disclosure gating by permission_rank', () => {
   const registryWith = (eventChannel: Channel): GuildRegistry => ({
     getRepos: () => undefined,
     getChannel: (_guildId: string, name: string) => (name === 'event' ? eventChannel : undefined),
-    getRole: () => undefined,
     listGuildIds: () => [],
   });
 

@@ -74,15 +74,14 @@ export class BaseBotGuildOnboardingPort implements GuildOnboardingPort {
   }
 
   /**
-   * Create the bot's `guildInfo` slot for a new guild: empty channel
-   * / role maps, with `bot_name` populated from the member cache.
+   * Create the bot's `guildInfo` slot for a new guild: an empty channel
+   * map, with `bot_name` populated from the member cache.
    */
   private initialiseGuildInfoSlot(guild: Guild): void {
     const slot: GuildInfo = {
       bot_name: guild.members.cache.get(this.bot.clientId)?.displayName ?? '',
       guild,
       channels: {},
-      roles: {},
     };
     this.bot.registerGuildSlotInternal(guild.id, slot);
   }

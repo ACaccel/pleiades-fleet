@@ -44,6 +44,16 @@ describe('bot config schema', () => {
     }
   });
 
+  it('rejects the retired guilds.<id>.roles map', () => {
+    const guild = { channels: { debug: '1' } };
+    expect(botConfigSchema('nijika').safeParse({ guilds: { '1': guild } }).success).toBe(true);
+    expect(
+      botConfigSchema('nijika').safeParse({
+        guilds: { '1': { ...guild, roles: { earthquake: '2' } } },
+      }).success,
+    ).toBe(false);
+  });
+
   it('accepts each block only on the bots registered for it', () => {
     for (const [key, block] of Object.entries(CONFIG_BLOCKS)) {
       for (const bot of BOT_NAMES) {

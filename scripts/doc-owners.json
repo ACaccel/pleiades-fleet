@@ -70,6 +70,10 @@
       "docs": ["docs/ops/local-setup.md", "docs/ops/deploy.md", "AGENTS.md"]
     },
     {
+      "paths": ["tools/migration/one-off/**"],
+      "docs": ["tools/migration/one-off/README.md"]
+    },
+    {
       "paths": ["tools/migration/**"],
       "docs": ["tools/migration/README.md"]
     },

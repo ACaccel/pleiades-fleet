@@ -14,7 +14,7 @@
 | Bot           | 執行                  | 必要環境變數                      | 角色                                                                              |
 | ------------- | --------------------- | --------------------------------- | --------------------------------------------------------------------------------- |
 | `nijika`      | `npm run nijika`      | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | 社群 bot：伺服器設定、連結預覽、訂閱、活動、地震警報、`/db`                       |
-| `tomori`      | `npm run tomori`      | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | 與 nijika 相同的社群 bot；地震通知需由各伺服器自行啟用                            |
+| `tomori`      | `npm run tomori`      | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | 與 nijika 相同的社群 bot，但沒有 `/db`                                            |
 | `konata`      | `npm run konata`      | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | 供白名單使用者使用的 LLM 聊天，以及本機通知轉發                                   |
 | `gopher`      | `npm run gopher`      | `TOKEN`, `CLIENT_ID`              | 自架的 LLM 自動回覆，以及每日頭像與暱稱同步；不使用資料庫                         |
 | `msg-archive` | `npm run msg-archive` | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | 唯一寫入[訊息封存](docs/guides/message-archive.zh-TW.md)的 bot；只提供 `/archive` |
@@ -33,7 +33,7 @@
 - **訊息封存。** 即時擷取、可續傳的完整備份，以及選用的定期排程，皆由 `/archive` 控制。
 - **活動報表。** 由封存資料產生、並依頻道可見度過濾的 [`/traffic`](docs/guides/message-archive.zh-TW.md#活動報表) 儀表板。
 - **事件鏡像。** 將訊息編輯、刪除與身分組異動發布到事件頻道，並保留被刪除的附件。
-- **地震警報。** Nijika 與 Tomori 提供本機呼叫端傳來的預警，以及 CWA 地震報告。
+- **地震警報。** Nijika 與 Tomori 提供本機呼叫端傳來的預警，以及 CWA 地震報告；由各伺服器在 `/settings` 自行啟用。
 - **維運工具。** 唯讀的 `/db` 檢視、konata 的通知轉發 API、指令記錄與 `/bug_report` 工單。
 
 ## 快速開始

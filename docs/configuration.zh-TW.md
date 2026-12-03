@@ -60,22 +60,19 @@
 | `commands`                    | 要提供的指令 ID；使用 `feed`、`thread` 這類分組根指令，不可寫子指令路徑        |
 | `disabled_command_routes`     | 不提供的分組指令路徑，例如 `fun gay` 或 `role temp create`，須屬於已列出的指令 |
 | `guilds.<id>.channels`        | 符號頻道名稱對應到頻道 ID                                                      |
-| `guilds.<id>.roles`           | 符號身分組名稱對應到身分組 ID                                                  |
 | `guilds.<id>.permission_rank` | [頻道隱私](#頻道隱私)等級與成員許可等級                                        |
 
 停用的路徑不會出現在 Discord 與 `/help`，舊註冊被呼叫時會私下拒絕；項目若不是已列出指令的路徑，啟動會失敗。變更任一欄位後，請[重新註冊指令](ops/local-setup.zh-TW.md#註冊-slash-command)。
 
-### 符號頻道與身分組
+### 符號頻道
 
-| 名稱         | 類型   | 使用者                                    |
-| ------------ | ------ | ----------------------------------------- |
-| `debug`      | 頻道   | 指令記錄、啟動通知、封存面板與通知        |
-| `event`      | 頻道   | 事件鏡像（編輯、刪除、成員與身分組異動）  |
-| `giveaway`   | 頻道   | `/giveaway create destination:configured` |
-| `earthquake` | 頻道   | Nijika 的預警與 CWA 報告                  |
-| `earthquake` | 身分組 | Nijika 在達到設定震度時，於預警中提及     |
+| 名稱       | 使用者                                    |
+| ---------- | ----------------------------------------- |
+| `debug`    | 指令記錄、啟動通知、封存面板與通知        |
+| `event`    | 事件鏡像（編輯、刪除、成員與身分組異動）  |
+| `giveaway` | `/giveaway create destination:configured` |
 
-缺少頻道對應時，該項輸出會被略過。Tomori 與 Nijika 不使用這裡的 `debug`、`event` 與 `giveaway` 頻道；請在 `/settings` 設定這些目的地。
+缺少頻道對應時，該項輸出會被略過。Tomori 與 Nijika 不使用這些頻道；請在 `/settings` 設定它們的目的地與地震通知。
 
 ## 功能區塊
 
@@ -104,7 +101,7 @@ schema 無法表達的注意事項：
 - **等級身分組依賴 MEE6。** `/level detail` 與 `/level sync` 透過非官方的 `mee6-levels-api` 套件讀取 MEE6 的公開排行榜。該端點沒有公開文件，輪詢過於頻繁的用戶端會被 MEE6 暫時封鎖，端點也可能在未事先通知的情況下變更或消失；屆時這兩個指令都會停止運作。
 - **圖庫閱讀器**（nhentai、wnacg、E-Hentai）只會在年齡限制頻道運作；`gallery.prefetchPages` 請保持適中，因為 E-Hentai 會封鎖速度過快的用戶端。
 - **封存政策**的變更只套用於新訊息，不會刪除已儲存的訊息。
-- **Gopher** 只在啟動時讀取一次 LLM 端點；變更後請重新啟動。
+- **Gopher** 只在啟動時讀取一次 LLM 端點；變更後請重新啟動。它的回答會以「回覆」觸發訊息的方式送出且不會提及對方；在 `commands` 列出 `menu_delete_msg`，觸發訊息的作者就能刪掉不恰當的回答。
 
 ## 頻道隱私
 

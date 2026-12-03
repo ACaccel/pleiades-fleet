@@ -34,12 +34,12 @@ everyone.
 The panel is one private message with four tabs. Rows the editor cannot change
 and features this deployment does not offer are hidden.
 
-| Tab        | Rows                                                                                                |
-| ---------- | --------------------------------------------------------------------------------------------------- |
-| Chat       | Automatic replies, social previews, `/talk`, entertainment                                          |
-| Moderation | Event mirroring, command logs, moderation votes, thread management, thread votes, announcements     |
-| Activities | Activities, giveaways, roll calls, temporary roles, role panels, reports                            |
-| Server     | Earthquake notifications (Tomori), editing access, language and time zone, output channels, history |
+| Tab        | Rows                                                                                            |
+| ---------- | ----------------------------------------------------------------------------------------------- |
+| Chat       | Automatic replies, social previews, `/talk`, entertainment                                      |
+| Moderation | Event mirroring, command logs, moderation votes, thread management, thread votes, announcements |
+| Activities | Activities, giveaways, roll calls, temporary roles, role panels, reports                        |
+| Server     | Earthquake notifications, editing access, language and time zone, output channels, history      |
 
 Each row shows 🟢 on, ⚪ off or 🟡 needs attention with a one-line summary. The
 **needs attention** list above the tabs collects every row that cannot work as
@@ -147,11 +147,11 @@ delete existing posts.
 
 ## Earthquake notifications
 
-Tomori only. One form holds the early-warning and CWA-report switches with a shared
-text or announcement channel; another holds an optional role. Both feeds start off.
-Only warnings at or above the deployment's intensity threshold mention the role;
-CWA reports never mention anyone. A feed the operator has not configured cannot be
-turned on. Nijika keeps its deployment-configured channel and role.
+One form holds the early-warning and CWA-report switches with a shared text or
+announcement channel; another holds an optional role. Both feeds start off. Only
+warnings at or above the deployment's intensity threshold mention the role; CWA
+reports never mention anyone. A feed the operator has not configured cannot be
+turned on.
 
 ## New servers and stored data
 

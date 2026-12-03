@@ -3,7 +3,7 @@
 # 地牛Wake Up! 強震警報轉發（Windows）
 
 地牛Wake Up! 收到符合門檻的強震即時警報時，會執行 `earthquake-alert.cmd`。腳本把警報透過
-Tailscale 以 HTTPS 送到 nijika，nijika 再發到各伺服器的 `earthquake` 頻道。
+Tailscale 以 HTTPS 送到 nijika，nijika 再發到各伺服器在 `/settings` 選定的頻道。
 
 ```text
 地牛Wake Up! → earthquake-alert.cmd → earthquake-alert.ps1
@@ -13,7 +13,7 @@ Tailscale 以 HTTPS 送到 nijika，nijika 再發到各伺服器的 `earthquake`
 
 伺服器端規則（啟用步驟見[維運手冊](../../../docs/ops/runbook.zh-TW.md#地震警報)）：
 
-- 每則即時警報都會發文；本地震度達到伺服器設定的門檻（預設 4 級）才標記伺服器的 `earthquake` 身分組。
+- 每則即時警報都會發文；本地震度達到伺服器設定的門檻（預設 4 級）才標記伺服器設定的警報身分組。
 - 同一個地震的更新警報會編輯原本的訊息；更新後第一次達到門檻時，另外回覆一則標記身分組的訊息。
 - App「測試」按鈕的固定範例值（下方「測試」一節）視為測試，只回報連線成功，不會發到 Discord；抵達時間早於 10 分鐘前的請求也一樣，用來擋下重送的舊請求。
 

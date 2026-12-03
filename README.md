@@ -15,7 +15,7 @@ system, with English and Traditional Chinese replies throughout.
 | Bot           | Run                   | Required environment              | Role                                                                                       |
 | ------------- | --------------------- | --------------------------------- | ------------------------------------------------------------------------------------------ |
 | `nijika`      | `npm run nijika`      | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | Community bot: server settings, previews, feeds, events, earthquake alerts, `/db`          |
-| `tomori`      | `npm run tomori`      | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | Community bot like nijika; earthquake delivery is opt-in per server                        |
+| `tomori`      | `npm run tomori`      | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | Community bot like nijika, without `/db`                                                   |
 | `konata`      | `npm run konata`      | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | LLM chat for whitelisted users and a local notification relay                              |
 | `gopher`      | `npm run gopher`      | `TOKEN`, `CLIENT_ID`              | Self-hosted LLM auto-replies and daily avatar/nickname sync; no database                   |
 | `msg-archive` | `npm run msg-archive` | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | The only [message archive](docs/guides/message-archive.md) writer; exposes only `/archive` |
@@ -37,7 +37,7 @@ replies follow the server's language.
 - **Message archive.** Live capture, resumable full backups and an optional periodic schedule, controlled through `/archive`.
 - **Activity reports.** [`/traffic`](docs/guides/message-archive.md#activity-reports) dashboards built from the archive and filtered by channel visibility.
 - **Event mirroring.** Message edits, deletions and role changes posted to an event channel, with deleted attachments kept.
-- **Earthquake alerts.** Early warnings from a local caller and CWA earthquake reports on Nijika and Tomori.
+- **Earthquake alerts.** Early warnings from a local caller and CWA earthquake reports on Nijika and Tomori, opt-in per server in `/settings`.
 - **Operator tools.** Read-only `/db` inspection, konata's notification relay API, command logs and `/bug_report` tickets.
 
 ## Quick start

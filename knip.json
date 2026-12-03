@@ -14,6 +14,7 @@
     "tools/archive-benchmark/reobserve.ts",
     "tools/archive-benchmark/storage.ts",
     "tools/migration/reply-type.ts",
+    "tools/migration/one-off/nijika-earthquake.ts",
     "src/bot/bot-files.ts!",
     "src/infra/graphics/canvas-font.ts!",
     "src/infra/graphics/canvas-emoji.ts!",

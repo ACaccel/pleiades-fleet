@@ -16,7 +16,7 @@
       }
     }
   },
-  "commands": ["help"],
+  "commands": ["help", "menu_delete_msg"],
   "llm_auto_reply": {
     "enabled": false,
     "probability": 0.05,

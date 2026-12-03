@@ -32,7 +32,6 @@ const buildCtx = () => {
   const registry: GuildRegistry = {
     getRepos: () => undefined,
     getChannel: () => undefined,
-    getRole: () => undefined,
     listGuildIds: () => [],
   };
   return buildPluginContext({ services: [[TOKENS.GuildRegistry, registry]] });

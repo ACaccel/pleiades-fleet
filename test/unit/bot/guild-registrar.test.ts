@@ -12,7 +12,7 @@ import { GuildRegistrar } from '../../../src/bot/guild-registrar';
 import type { Config } from '../../../src/bot/index';
 import { buildTextChannel } from '../../fixtures/discord/channel-builder';
 import { buildInertClient } from '../../fixtures/discord/client-builder';
-import { buildGuild, buildGuildRoles } from '../../fixtures/discord/guild-builder';
+import { buildGuild } from '../../fixtures/discord/guild-builder';
 import { silentLogger } from '../../fixtures/runtime';
 
 const silent = silentLogger();
@@ -32,11 +32,10 @@ const buildClient = (
 };
 
 describe('GuildRegistrar.register', () => {
-  it('populates channels and roles when the config is complete', () => {
+  it('populates channels when the config is complete', () => {
     const guild = buildGuild({
       id: 'g-1',
       members: [{ id: 'bot-1', displayName: 'Botty' }],
-      roles: buildGuildRoles({ roles: [{ id: 'r-mod', name: 'mod' }] }),
     });
     const channel = Object.assign(buildTextChannel({ id: 'c-logs', name: 'logs' }), {
       guildId: guild.id,
@@ -46,7 +45,6 @@ describe('GuildRegistrar.register', () => {
       guilds: {
         'g-1': {
           channels: { logs: 'c-logs' },
-          roles: { mod: 'r-mod' },
         },
       },
     };
@@ -56,14 +54,13 @@ describe('GuildRegistrar.register', () => {
 
     expect(info.bot_name).toBe('Botty');
     expect(info.channels).toEqual({ logs: channel });
-    expect(info.roles?.mod?.id).toBe('r-mod');
   });
 
   it('omits missing channels rather than throwing', () => {
     const guild = buildGuildWithBot('g-1');
     const client = buildClient([guild]);
     const config: Config = {
-      guilds: { 'g-1': { channels: { logs: 'nonexistent' }, roles: {} } },
+      guilds: { 'g-1': { channels: { logs: 'nonexistent' } } },
     };
 
     const registrar = new GuildRegistrar(client, 'bot-1', silent);
@@ -82,18 +79,17 @@ describe('GuildRegistrar.register', () => {
     ).toEqual({});
   });
 
-  it('returns empty channel / role maps when the guild has no config entry', () => {
+  it('returns an empty channel map when the guild has no config entry', () => {
     const guild = buildGuildWithBot('g-1');
     const client = buildClient([guild]);
     const registrar = new GuildRegistrar(client, 'bot-1', silent);
     const info = registrar.register(guild, {});
     expect(info.channels).toEqual({});
-    expect(info.roles).toEqual({});
   });
 
-  it('tolerates a guild entry that omits channels and roles entirely', () => {
+  it('tolerates a guild entry that omits channels entirely', () => {
     // The optional-channels contract: a `guilds.<id>` block may carry
-    // neither `channels` nor `roles`. The bot keeps every feature but has
+    // no `channels`. The bot keeps every feature but has
     // nothing to send to channel-bound side effects (debug / event mirror).
     const guild = buildGuildWithBot('g-1');
     const client = buildClient([guild]);
@@ -102,18 +98,6 @@ describe('GuildRegistrar.register', () => {
     expect(() => registrar.register(guild, config)).not.toThrow();
     const info = registrar.register(guild, config);
     expect(info.channels).toEqual({});
-    expect(info.roles).toEqual({});
-  });
-
-  it('omits a role whose id is not in the guild cache', () => {
-    const guild = buildGuildWithBot('g-1');
-    const client = buildClient([guild]);
-    const config: Config = {
-      guilds: { 'g-1': { channels: {}, roles: { ghost: 'r-missing' } } },
-    };
-    const registrar = new GuildRegistrar(client, 'bot-1', silent);
-    const info = registrar.register(guild, config);
-    expect(info.roles?.['ghost']).toBeUndefined();
   });
 
   it('does not call client.guilds.fetch or send any Discord message', () => {

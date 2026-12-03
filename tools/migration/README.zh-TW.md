@@ -162,3 +162,5 @@ MIGRATION_TEST_BIN_DIR=/tmp/pleiades-mongo/bin PATH="$PATH:/tmp/pleiades-mongo/b
 ```
 
 測試絕不使用正式環境資料庫或 bot 憑證。
+
+個別 release 的一次性 `/settings` 遷移見 [one-off](one-off/README.zh-TW.md)。

@@ -41,9 +41,10 @@ Each personality (`nijika`, `tomori`, `konata`, `gopher`, `msg-archive`) is its 
 process with a composition root under `src/bot/<bot>/` that extends
 [`BaseBot`](../src/bot/index.ts), selects plugins with `this.use(...)` and binds the
 services it needs. Shared behaviour is opt-in per bot through `config.json`
-(`commands`, feature blocks). Tomori and Nijika share the
-[guild settings](../src/bot/guild-settings.ts) factory; msg-archive alone binds the
-archive writer and control services.
+(`commands`, feature blocks). Tomori and Nijika extend
+[`CommunityBot`](../src/bot/community-bot.ts), one composition with the
+[guild settings](../src/bot/guild-settings.ts) factory; Nijika adds `/db`. msg-archive
+alone binds the archive writer and control services.
 
 ## Startup and shutdown
 

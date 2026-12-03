@@ -121,6 +121,9 @@ const makeTriggerMessage = (
     // discord.js `MessageMentions#has`; the fake reports the override.
     mentions: { has: () => overrides.mention ?? false },
     channel,
+    // The answer is a reply to the trigger; route it to the channel fake
+    // so every test observes one outlet.
+    reply: (payload: unknown) => (channel as { send: (value: unknown) => unknown }).send(payload),
   });
 
 // --- Pure helpers ----------------------------------------------------------
@@ -355,7 +358,11 @@ describe('runLlmAutoReply', () => {
     expect(sent).toBe(true);
     expect(reply).toHaveBeenCalledWith('Alice: a\nBob: b\nAlice: c\nBob: d');
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith({ content: '生成的回覆', allowedMentions: { parse: [] } });
+    expect(send).toHaveBeenCalledWith({
+      content: '生成的回覆',
+      allowedMentions: { parse: [], repliedUser: false },
+      failIfNotExists: false,
+    });
   });
 
   it('truncates an over-long LLM reply to the Discord limit before sending', async () => {
@@ -639,7 +646,11 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
 
     expect(reply).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith({ content: 'forced reply', allowedMentions: { parse: [] } });
+    expect(send).toHaveBeenCalledWith({
+      content: 'forced reply',
+      allowedMentions: { parse: [], repliedUser: false },
+      failIfNotExists: false,
+    });
   });
 
   it.each([

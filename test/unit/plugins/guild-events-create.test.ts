@@ -27,7 +27,6 @@ const silent = silentLogger();
 const emptyRegistry: GuildRegistry = {
   getRepos: () => undefined,
   getChannel: () => undefined,
-  getRole: () => undefined,
   listGuildIds: () => [],
 };
 

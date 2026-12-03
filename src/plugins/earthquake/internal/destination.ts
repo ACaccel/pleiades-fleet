@@ -1,5 +1,4 @@
 import { ChannelType, PermissionFlagsBits, type Client, type SendableChannels } from 'discord.js';
-import type { GuildRegistry } from '../../../bot/guild-registry';
 import type { GuildSettingsRuntime } from '../../../core/guild-settings';
 
 interface EarthquakeDestination {
@@ -7,23 +6,17 @@ interface EarthquakeDestination {
   readonly roleId: string | undefined;
 }
 
-/** Missing server preferences never fall back to deployment destinations. */
+/**
+ * The server's opted-in destination for `kind`, read from its `/settings`
+ * earthquake preferences. Missing settings deliver nothing.
+ */
 export const resolveEarthquakeDestination = async (
   client: Client,
-  registry: Pick<GuildRegistry, 'getChannel' | 'getRole'>,
   guildId: string,
   kind: 'alerts' | 'reports',
-  settings?: GuildSettingsRuntime,
+  settings: GuildSettingsRuntime | undefined,
 ): Promise<EarthquakeDestination | undefined> => {
-  if (settings === undefined) {
-    const channel = registry.getChannel(guildId, 'earthquake');
-    return channel?.isSendable()
-      ? {
-          channel,
-          roleId: kind === 'alerts' ? registry.getRole(guildId, 'earthquake')?.id : undefined,
-        }
-      : undefined;
-  }
+  if (settings === undefined) return undefined;
   const snapshot = settings.get(guildId);
   const preference = snapshot?.settings.earthquake;
   if (

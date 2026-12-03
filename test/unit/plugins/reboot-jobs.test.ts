@@ -106,7 +106,6 @@ class FakeGuildRepos {
 const buildRegistry = (repos: ReadonlyMap<string, FakeGuildRepos>): GuildRegistry => ({
   getRepos: (guildId) => repos.get(guildId)?.asRepos(),
   getChannel: () => undefined,
-  getRole: () => undefined,
   listGuildIds: () => [...repos.keys()],
 });
 
@@ -221,7 +220,6 @@ describe.each([
     const registry: GuildRegistry = {
       getRepos: () => undefined,
       getChannel: () => undefined,
-      getRole: () => undefined,
       listGuildIds: () => ['g-no-db'],
     };
     const ctx = buildCtx(registry, jobMap);

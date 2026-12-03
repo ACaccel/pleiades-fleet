@@ -4,10 +4,10 @@
  * a fixed clock. `onShutdown` releases the socket.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Channel, Client } from 'discord.js';
+import { ChannelType, type Client } from 'discord.js';
 
-import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import { TOKENS } from '../../../src/bot/tokens';
+import type { GuildSettingsRuntime, GuildSettingsSnapshot } from '../../../src/core/guild-settings';
 import type { HealthProbe } from '../../../src/core/http';
 import { createContainer } from '../../../src/core/ioc';
 import { createFakeClock } from '../../../src/core/time';
@@ -59,19 +59,39 @@ const start = async (
 ): Promise<Harness> => {
   const edit = vi.fn(async () => ({}));
   const send = vi.fn(async () => ({ edit, reply: vi.fn(async () => ({})), delete: vi.fn() }));
-  const channel = { isSendable: () => true, send } as unknown as Channel;
+  const channel = {
+    id: 'channel-1',
+    guildId: 'g1',
+    type: ChannelType.GuildText,
+    isSendable: () => true,
+    permissionsFor: () => ({ has: () => true }),
+    send,
+  };
+  const guild = {
+    id: 'g1',
+    channels: { fetch: async () => channel },
+    roles: { fetch: async () => ({ id: 'role-1', guild: { id: 'g1' } }) },
+    members: { me: {}, fetchMe: async () => ({}) },
+  };
   const client = {
     isReady: () => options.ready ?? true,
-    guilds: options.broken === true ? undefined : { cache: new Map([['g1', { id: 'g1' }]]) },
+    guilds: options.broken === true ? undefined : { cache: new Map([['g1', guild]]) },
   } as unknown as Client;
-  const registry = {
-    getChannel: () => channel,
-    getRole: () => ({ id: 'role-1' }),
-  } as unknown as GuildRegistry;
+  // The server opted into alerts in `/settings`.
+  const snapshot = {
+    settings: {
+      earthquake: {
+        alertsEnabled: true,
+        reportsEnabled: false,
+        channelId: 'channel-1',
+        roleId: 'role-1',
+      },
+    },
+  } as unknown as GuildSettingsSnapshot;
+  const settings: GuildSettingsRuntime = { get: () => snapshot, isEnabled: () => false };
 
   const container = createContainer();
   container.registerSingleton(TOKENS.DiscordClient, () => client);
-  container.registerSingleton(TOKENS.GuildRegistry, () => registry);
   const logger = silentLogger();
   const lines: unknown[][] = [];
   for (const level of ['info', 'warn', 'error'] as const) {
@@ -84,11 +104,10 @@ const start = async (
     clock: createFakeClock(NOW_SECONDS * 1000),
     resolve: container.resolve.bind(container),
   });
-  const plugin = createEarthquakePlugin({
-    alertPort: options.port ?? 0,
-    alertKey: KEY,
-    health: options.health,
-  });
+  const plugin = createEarthquakePlugin(
+    { alertPort: options.port ?? 0, alertKey: KEY, health: options.health },
+    { settings },
+  );
   await plugin.start?.(ctx);
   shutdown = async () => {
     await plugin.onShutdown?.(ctx);

@@ -264,7 +264,6 @@ const harness = (
       return guilds.get(guildId);
     },
     getChannel: () => undefined,
-    getRole: () => undefined,
   };
 
   const channels =

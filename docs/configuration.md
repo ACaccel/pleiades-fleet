@@ -66,25 +66,22 @@ paths; see [deployment](ops/deploy.md#instance-settings).
 | `commands`                    | Command IDs to expose; grouped roots such as `feed` or `thread`, never subcommand paths |
 | `disabled_command_routes`     | Routes of listed grouped commands to leave out, such as `fun gay` or `role temp create` |
 | `guilds.<id>.channels`        | Symbolic channel names mapped to channel IDs                                            |
-| `guilds.<id>.roles`           | Symbolic role names mapped to role IDs                                                  |
 | `guilds.<id>.permission_rank` | [Channel privacy](#channel-privacy) ranks and member clearance                          |
 
 A disabled route is missing from Discord and `/help`, and a stale registration of it is
 refused privately; an entry that names no route of a listed command stops startup. After
 changing either field, [register the commands again](ops/local-setup.md#registering-slash-commands).
 
-### Symbolic channels and roles
+### Symbolic channels
 
-| Name         | Kind    | Used by                                                       |
-| ------------ | ------- | ------------------------------------------------------------- |
-| `debug`      | channel | Command logs, startup notices, archive panels and notices     |
-| `event`      | channel | Event mirroring (edits, deletions, member and role changes)   |
-| `giveaway`   | channel | `/giveaway create destination:configured`                     |
-| `earthquake` | channel | Nijika's early warnings and CWA reports                       |
-| `earthquake` | role    | Pinged by Nijika's early warnings at the configured intensity |
+| Name       | Used by                                                     |
+| ---------- | ----------------------------------------------------------- |
+| `debug`    | Command logs, startup notices, archive panels and notices   |
+| `event`    | Event mirroring (edits, deletions, member and role changes) |
+| `giveaway` | `/giveaway create destination:configured`                   |
 
-A missing channel mapping skips that output. Tomori and Nijika ignore the `debug`,
-`event` and `giveaway` channels here; set those destinations in `/settings`.
+A missing channel mapping skips that output. Tomori and Nijika ignore these channels;
+set their destinations, and earthquake delivery, in `/settings`.
 
 ## Feature blocks
 
@@ -118,7 +115,9 @@ Notes that the schemas cannot express:
 - **Gallery readers** (nhentai, wnacg, E-Hentai) act only in age-restricted channels;
   keep `gallery.prefetchPages` modest because E-Hentai bans fast clients.
 - **Archive policy** changes apply to new messages only; they never delete stored ones.
-- **Gopher** reads its LLM endpoint once at startup; restart it after a change.
+- **Gopher** reads its LLM endpoint once at startup; restart it after a change. Its answers
+  reply to the triggering message without a ping; list `menu_delete_msg` in its `commands`
+  so that message's author can delete a bad answer.
 
 ## Channel privacy
 

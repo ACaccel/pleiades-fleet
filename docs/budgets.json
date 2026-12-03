@@ -65,6 +65,10 @@
       "max": 200,
       "bilingual": true
     },
+    "tools/migration/one-off/README.md": {
+      "max": 80,
+      "bilingual": true
+    },
     "tools/archive-benchmark/README.md": {
       "max": 150,
       "bilingual": true

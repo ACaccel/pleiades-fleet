@@ -6,10 +6,10 @@
  * `earthquake-plugin.test.ts`.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { MessageFlags, type Channel, type Client } from 'discord.js';
+import { ChannelType, MessageFlags, type Client } from 'discord.js';
 
 import fixture from '../../fixtures/earthquake/cwa-e-a0015-001.json';
-import type { GuildRegistry } from '../../../src/bot/guild-registry';
+import type { GuildSettingsRuntime, GuildSettingsSnapshot } from '../../../src/core/guild-settings';
 import { createDefaultTranslator, type Translator } from '../../../src/core/i18n';
 import type { Logger } from '../../../src/core/logger';
 import { HttpError, fetchJson } from '../../../src/infra/http';
@@ -322,25 +322,57 @@ describe('buildReportCard', () => {
 });
 
 describe('broadcastEarthquakeReport', () => {
-  const buildClient = (guildIds: readonly string[]): Client =>
-    ({ guilds: { cache: new Map(guildIds.map((id) => [id, { id }])) } }) as unknown as Client;
+  /** Guilds that opted into reports, each with its report channel's `send`. */
+  const harness = (sends: Readonly<Record<string, ReturnType<typeof vi.fn>>>, others: string[]) => {
+    const guildIds = [...Object.keys(sends), ...others];
+    const guild = (id: string) => ({
+      id,
+      channels: {
+        fetch: async () =>
+          sends[id] === undefined
+            ? null
+            : {
+                id: `channel-${id}`,
+                guildId: id,
+                type: ChannelType.GuildText,
+                isSendable: () => true,
+                permissionsFor: () => ({ has: () => true }),
+                send: sends[id],
+              },
+      },
+      members: { me: {}, fetchMe: async () => ({}) },
+    });
+    const snapshots = new Map(
+      guildIds.map((id) => [
+        id,
+        {
+          settings: {
+            earthquake: {
+              alertsEnabled: false,
+              reportsEnabled: sends[id] !== undefined,
+              channelId: sends[id] === undefined ? null : `channel-${id}`,
+              roleId: null,
+            },
+          },
+        } as unknown as GuildSettingsSnapshot,
+      ]),
+    );
+    const settings: GuildSettingsRuntime = {
+      get: (guildId) => snapshots.get(guildId),
+      isEnabled: () => false,
+    };
+    const client = {
+      guilds: { cache: new Map(guildIds.map((id) => [id, guild(id)])) },
+    } as unknown as Client;
+    return { client, settings };
+  };
 
-  it('posts to every guild with an earthquake channel, role or not, without pinging', async () => {
+  it('posts to every guild that opted into reports, without pinging', async () => {
     const send = vi.fn(async () => undefined);
-    const registry = {
-      getChannel: (guildId: string) =>
-        guildId === 'none' ? undefined : ({ isSendable: () => true, send } as unknown as Channel),
-      getRole: () => undefined,
-    } as unknown as GuildRegistry;
+    const { client, settings } = harness({ a: send, b: send }, ['none']);
     const { logger } = makeLogger();
 
-    await broadcastEarthquakeReport(
-      buildClient(['a', 'b', 'none']),
-      registry,
-      report(7),
-      translator,
-      logger,
-    );
+    await broadcastEarthquakeReport(client, report(7), translator, logger, settings);
 
     // One card per guild and no plain-text line: a report never pings.
     expect(send).toHaveBeenCalledTimes(2);
@@ -351,30 +383,26 @@ describe('broadcastEarthquakeReport', () => {
     });
   });
 
+  it('posts nothing without server settings', async () => {
+    const send = vi.fn(async () => undefined);
+    const { client } = harness({ a: send }, []);
+    const { logger } = makeLogger();
+
+    await broadcastEarthquakeReport(client, report(7), translator, logger, undefined);
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('isolates a per-guild failure', async () => {
     const sendOk = vi.fn(async () => undefined);
-    const registry = {
-      getChannel: (guildId: string) =>
-        ({
-          isSendable: () => true,
-          send:
-            guildId === 'bad'
-              ? async () => {
-                  throw new Error('Missing Permissions');
-                }
-              : sendOk,
-        }) as unknown as Channel,
-    } as unknown as GuildRegistry;
+    const sendBad = vi.fn(async () => {
+      throw new Error('Missing Permissions');
+    });
+    const { client, settings } = harness({ bad: sendBad, good: sendOk }, []);
     const { logger, error } = makeLogger();
 
     await expect(
-      broadcastEarthquakeReport(
-        buildClient(['bad', 'good']),
-        registry,
-        report(7),
-        translator,
-        logger,
-      ),
+      broadcastEarthquakeReport(client, report(7), translator, logger, settings),
     ).resolves.toBeUndefined();
     expect(sendOk).toHaveBeenCalledOnce();
     expect(error).toHaveBeenCalledOnce();

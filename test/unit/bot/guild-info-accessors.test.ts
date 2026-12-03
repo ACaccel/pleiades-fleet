@@ -149,7 +149,6 @@ describe('BaseBot container-backed accessors', () => {
     // Registered after the registry was built, so a stale snapshot fails here.
     expect(bot.guildRegistry.listGuildIds()).toEqual(['g-1']);
     expect(bot.guildRegistry.getChannel('g-1', 'event')).toBe(channel);
-    expect(bot.guildRegistry.getRole('g-1', 'staff')).toBeUndefined();
   });
 
   it('jobMap is the same map plugins resolve under TOKENS.JobMap', () => {

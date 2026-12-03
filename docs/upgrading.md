@@ -39,6 +39,10 @@ v1.2.0 and earlier are in the Git history of this file.
 - **Member and role pickers (breaking).** `/role panel roles`, `/activity rollcall
 users` and `/thread ban|allow users` are gone: each takes one `role`/`user` and,
   without one, opens a form with role or member selects. Re-register Tomori and Nijika.
+- **Nijika earthquake delivery moved to `/settings`**, as on Tomori. Before deploying, run
+  the [one-off tool](../tools/migration/one-off/README.md#nijika-earthquake-routing) (dry run,
+  then `--apply`), then delete `guilds.<id>.roles` (now rejected) and `channels.earthquake`
+  from Nijika's `config.json`. Keep a copy: a rollback needs those keys back.
 - **Commands regrouped (breaking).** Update each `config.json` `commands` per the table
   (unknown names stop startup), then re-register every bot (`npm run register`); Discord
   drops the old names and shows descriptions in each member's client language (English or
@@ -95,6 +99,8 @@ taken before the upgrade.
 - **Giveaways** use an entry button; 🎉 reactions no longer count as entries. A draw
   whose entrants Discord cannot confirm waits five minutes and tries again.
 - **`/change_avatar`** is limited to bot admins and Manage Server, once per ten minutes.
+- **Gopher** answers as a reply to the triggering message, without a ping. Add `menu_delete_msg`
+  to its `commands` and run `npm run register -- -t gopher` so that author can delete the answer.
 - **Owner-only files.** Data and log files are created `0700`/`0600`. Once after
   deploying, run `chmod -R go-rwx` on `PLEIADES_DATA_DIR` and `LOG_DIR` as the service
   user; a log reader running as another user needs the service group.

@@ -17,7 +17,7 @@
  * them down in reverse for `shutdown`. Subclasses extend by registering
  * plugins in their constructor and by overriding `eventBridgeSuppression`.
  */
-import type { Channel, Client, Guild, Role } from 'discord.js';
+import type { Channel, Client, Guild } from 'discord.js';
 import { Events } from 'discord.js';
 import type { Job } from 'node-schedule';
 
@@ -123,7 +123,6 @@ export interface GuildInfo {
   readonly bot_name: string;
   readonly guild: Guild;
   readonly channels?: Readonly<Record<string, Channel>>;
-  readonly roles?: Readonly<Record<string, Role>>;
   /** Per-guild repository bag built from the IoC container at connect time. */
   readonly repos?: Repos;
 }
@@ -619,7 +618,6 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     const guildRegistry: GuildRegistry = {
       getRepos: (guildId) => this.#guildInfo.get(guildId)?.repos,
       getChannel: (guildId, name) => this.getGuildInfo(guildId)?.channels?.[name],
-      getRole: (guildId, name) => this.#guildInfo.get(guildId)?.roles?.[name],
       listGuildIds: () => Array.from(this.#guildInfo.keys()),
     };
     this.container.registerSingleton(TOKENS.GuildRegistry, () => guildRegistry);

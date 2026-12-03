@@ -59,10 +59,6 @@ const guildConfigSchema = z
       .record(z.string(), z.string().min(1))
       .optional()
       .describe('Symbolic channel names (`debug`, `event`, `giveaway`) mapped to channel IDs'),
-    roles: z
-      .record(z.string(), z.string().min(1))
-      .optional()
-      .describe('Symbolic role names mapped to role IDs'),
     permission_rank: permissionRankConfigSchema
       .optional()
       .describe('Channel privacy ranks, member clearance and per-feature channel ceilings'),

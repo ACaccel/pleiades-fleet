@@ -16,6 +16,7 @@
 - **防洪限制**（選用，皆有預設值）：Gopher 的 `llm_auto_reply` 新增 `forcedCooldownSeconds`（10）與 `maxConcurrent`（2）；Nijika 與 Tomori 的 `auto_reply` 新增 `/reply add` 用的 `maxRepliesPerMember`（50）與 `maxRepliesPerGuild`（1000）。已超過上限的既有項目會保留，只是不能再新增。
 - **回覆類型（不相容變更）。** `/reply add` 改用 `type`（關鍵字或隨機）取代 `[*]` 關鍵字；`/reply list` 改為可篩選、翻頁與刪除的私人面板，取代 `/reply delete`。請重新註冊 Tomori 與 Nijika，再以各 bot 的 `.env` 執行一次 [`reply-type.ts`](../tools/migration/README.zh-TW.md#一次性回覆類型)（先試跑，再加 `--apply`）；執行前隨機插話不會出現。Rollback 後已轉換的項目不會出現，關鍵字回覆照常運作。
 - **成員與身分組選擇器（不相容變更）。** 移除 `/role panel roles`、`/activity rollcall users` 與 `/thread ban|allow users`：各指令改為只填一個 `role`／`user`，不填時開啟含身分組或成員選單的表單。請重新註冊 Tomori 與 Nijika。
+- **Nijika 的地震通知改由 `/settings` 設定**，與 Tomori 相同。部署前先執行[一次性工具](../tools/migration/one-off/README.zh-TW.md#nijika-地震通知路由)（先 dry run，再加 `--apply`），再從 Nijika 的 `config.json` 刪除 `guilds.<id>.roles`（現在會被拒絕）與 `channels.earthquake`。請保留一份副本：rollback 時需要把這些 key 加回去。
 - **指令重新分組（不相容變更）。** 依下表更新每份 `config.json` 的 `commands`（未知名稱會讓啟動失敗），再重新註冊每個 bot（`npm run register`），Discord 上的舊名稱就會消失，指令說明也會依成員的用戶端語言顯示英文或繁體中文；已儲存的設定沿用原本的 key。`/giveaway delete` 與 `/role temp delete` 改名為 `cancel`；`/change_avatar` 預設為管理伺服器權限，沒有有效 `level_roles` 時不提供 `/level sync`，`/thread manager list` 移除了 `page` 選項。
 
 | 原本                          | 改為                           | `commands` 項目 |
@@ -51,6 +52,7 @@ Tomori 與 Nijika 只讀取版本 10，並拒絕較舊的記錄；移除早期�
 - **討論串認領**改交給各伺服器的管理員或所列的審核者，不再交給 bot 管理員；較早 release 送給 bot 管理員的請求也一樣。
 - **抽獎**使用參加按鈕；🎉 表情符號不再計為參加。Discord 無法確認參加者時，抽獎會延後五分鐘再試。
 - **`/change_avatar`** 限 bot 管理員與具管理伺服器權限者使用，每十分鐘一次。
+- **Gopher** 的回答改為「回覆」觸發訊息，且不會提及對方。在它的 `commands` 加入 `menu_delete_msg` 並執行 `npm run register -- -t gopher`，觸發訊息的作者就能刪除該回答。
 - **檔案僅限擁有者存取。** 資料與 log 檔以 `0700`/`0600` 建立。部署後請以服務帳號對 `PLEIADES_DATA_DIR` 與 `LOG_DIR` 執行一次 `chmod -R go-rwx`；以其他帳號讀取 log 的程式需加入服務帳號的群組。
 - **封存擁有權。** 主機重新開機後，或舊的 process ID 被重複使用時，msg-archive 會把前一個擁有者視為已停止，不再拒絕啟動。
 - **連結預覽**在每一次抓取跳轉都會檢查解析後的位址；解析到私有位址的主機現在會失敗。

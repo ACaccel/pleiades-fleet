@@ -2,7 +2,7 @@
  * Outgoing-reply helpers for the LLM auto-reply plugin.
  *
  * Discord rejects a message whose content exceeds 2000 characters, so an
- * unbounded LLM reply would make `channel.send` throw and the reply would
+ * unbounded LLM reply would make `message.reply` throw and the reply would
  * silently fail. Per the single-message design (the reply is one message,
  * never split), an over-long reply is truncated with a trailing ellipsis
  * rather than chunked.

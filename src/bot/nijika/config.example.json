@@ -17,11 +17,7 @@
       "channels": {
         "debug": "YOUR_DEBUG_CHANNEL_ID",
         "event": "YOUR_EVENT_CHANNEL_ID",
-        "giveaway": "YOUR_GIVEAWAY_CHANNEL_ID",
-        "earthquake": "YOUR_EARTHQUAKE_CHANNEL_ID"
-      },
-      "roles": {
-        "earthquake": "YOUR_EARTHQUAKE_ROLE_ID"
+        "giveaway": "YOUR_GIVEAWAY_CHANNEL_ID"
       },
       "permission_rank": {
         "channels": {

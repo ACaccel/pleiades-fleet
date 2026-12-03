@@ -318,7 +318,6 @@ describe('msg-archive Gateway continuity', () => {
           registry: {
             getRepos: () => undefined,
             getChannel: () => undefined,
-            getRole: () => undefined,
             listGuildIds: () => ['1', '2'],
           },
           policy: ArchivePolicySchema.parse({ guildIds: ['1', '2'] }),

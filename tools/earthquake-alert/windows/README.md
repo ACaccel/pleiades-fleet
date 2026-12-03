@@ -4,7 +4,7 @@ English | [繁體中文](README.zh-TW.md)
 
 When 地牛Wake Up! receives a strong-earthquake early warning that meets its
 threshold, it runs `earthquake-alert.cmd`. The script sends the alert over
-Tailscale HTTPS to nijika, which posts it to each server's `earthquake` channel.
+Tailscale HTTPS to nijika, which posts it to the channel each server chose in `/settings`.
 
 ```text
 地牛Wake Up! → earthquake-alert.cmd → earthquake-alert.ps1
@@ -14,7 +14,7 @@ Tailscale HTTPS to nijika, which posts it to each server's `earthquake` channel.
 
 Server-side rules (setup steps are in the [runbook](../../../docs/ops/runbook.md#earthquake-alerts)):
 
-- Every live alert is posted; the server's `earthquake` role is pinged only when the local intensity reaches the server's threshold (default 4).
+- Every live alert is posted; the server's alert role is pinged only when the local intensity reaches the server's threshold (default 4).
 - Updates for the same earthquake edit the original messages; the first update that reaches the threshold also sends a reply that pings the role.
 - The app's test button sends fixed example values (see [Test](#test)), which count as a test: the request only reports success and posts nothing to Discord. Requests whose arrival time is more than 10 minutes old are treated the same way, which blocks replays.
 

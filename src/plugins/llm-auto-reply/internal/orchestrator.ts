@@ -6,8 +6,13 @@
  * Sequence: fetch the latest N messages -> require exactly N -> require they
  * form a tight burst within the window (skipped for an @-mention) -> build
  * the transcript (bot/blank lines dropped, the bot's mention stripped) ->
- * call the self-hosted LLM -> post one reply. Any short-circuit returns
- * silently; an LLM failure is logged but never surfaced to the channel.
+ * call the self-hosted LLM -> reply to the triggering message. Any
+ * short-circuit returns silently; an LLM failure is logged but never
+ * surfaced to the channel.
+ *
+ * The answer is a reply rather than a plain channel message so that its
+ * trigger's author can remove a bad answer with the delete message menu,
+ * which recognizes the author of the message a bot reply points at.
  *
  * Returns `true` iff a reply was actually posted, so the caller records the
  * per-channel cooldown only when a message really went out.
@@ -33,16 +38,19 @@ export interface RunLlmAutoReplyDeps {
   readonly clientId: string;
 }
 
-/** Mentions are stripped so an LLM-authored reply cannot ping @everyone/@role. */
-const NO_MENTIONS = { parse: [] as const };
+/**
+ * Nobody is pinged: an LLM-authored reply cannot ping @everyone or a role,
+ * and the reply does not ping the member it answers.
+ */
+const NO_MENTIONS = { parse: [] as const, repliedUser: false };
 
 export const runLlmAutoReply = async (
   deps: RunLlmAutoReplyDeps,
   message: Message,
 ): Promise<boolean> => {
   const channel = message.channel;
-  // The plugin already guarded `isSendable()`; re-narrow here so both
-  // `messages.fetch` and `send` are statically typed for this scope.
+  // The plugin already guarded `isSendable()`; re-narrow here so
+  // `messages.fetch` is statically typed for this scope.
   if (!channel.isTextBased() || !channel.isSendable()) return false;
 
   const fetched = await channel.messages
@@ -95,9 +103,15 @@ export const runLlmAutoReply = async (
     logError(deps.logger, message.guildId, result.error);
     return false;
   }
-  // A blank reply has nothing to post and would make `send` reject; an
+  // A blank reply has nothing to post and would make `reply` reject; an
   // over-long reply would too, so clamp it to Discord's per-message limit.
   if (result.value.trim().length === 0) return false;
-  await channel.send({ content: clampReply(result.value), allowedMentions: NO_MENTIONS });
+  // A trigger deleted while the LLM answered still gets its answer, as a
+  // plain message.
+  await message.reply({
+    content: clampReply(result.value),
+    allowedMentions: NO_MENTIONS,
+    failIfNotExists: false,
+  });
   return true;
 };

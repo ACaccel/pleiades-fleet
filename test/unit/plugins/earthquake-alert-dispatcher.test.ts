@@ -1,6 +1,6 @@
 /**
  * Early-warning delivery: a new quake posts a plain-text line and a V2 card
- * to every guild with an `earthquake` channel, pinging the role only from
+ * to every guild that opted into alerts in `/settings`, pinging the role only from
  * the line and only from the configured local intensity (default 4); updates
  * for the same quake edit both messages, and the first update to reach the
  * threshold pings once through a reply line. Racing alerts are serialized, a
@@ -8,9 +8,9 @@
  * failures stay isolated.
  */
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import { MessageFlags, RESTJSONErrorCodes, type Channel, type Client } from 'discord.js';
+import { ChannelType, MessageFlags, RESTJSONErrorCodes, type Client } from 'discord.js';
 
-import type { GuildRegistry } from '../../../src/bot/guild-registry';
+import type { GuildSettingsRuntime, GuildSettingsSnapshot } from '../../../src/core/guild-settings';
 import { createFakeClock } from '../../../src/core/time';
 import { EARTHQUAKE_REPORT_COLORS } from '../../../src/infra/discord/presentation-colors';
 import {
@@ -55,7 +55,7 @@ interface FakeGuild {
 const isCardPayload = (payload: unknown): boolean =>
   (payload as { flags?: unknown }).flags === MessageFlags.IsComponentsV2;
 
-const buildGuildChannel = (): { channel: Channel; guild: FakeGuild } => {
+const buildGuildChannel = (guildId: string): { channel: unknown; guild: FakeGuild } => {
   const messages: FakeMessage[] = [];
   const kinds: boolean[] = [];
   const send = vi.fn(async (payload: unknown) => {
@@ -69,7 +69,14 @@ const buildGuildChannel = (): { channel: Channel; guild: FakeGuild } => {
     return message;
   });
   return {
-    channel: { isSendable: () => true, send } as unknown as Channel,
+    channel: {
+      id: `channel-${guildId}`,
+      guildId,
+      type: ChannelType.GuildText,
+      isSendable: () => true,
+      permissionsFor: () => ({ has: () => true }),
+      send,
+    },
     guild: {
       send,
       messages,
@@ -89,23 +96,45 @@ interface Harness {
 
 /** Guild `a` has the channel and role, `b` the channel only, `c` neither. */
 const setup = (pingThreshold: Intensity = '4'): Harness => {
-  const a = buildGuildChannel();
-  const b = buildGuildChannel();
-  const channels: Record<string, Channel> = { a: a.channel, b: b.channel };
-  const registry: Pick<GuildRegistry, 'getChannel' | 'getRole'> = {
-    getChannel: (guildId) => channels[guildId],
-    getRole: (guildId) => (guildId === 'a' ? ({ id: 'role-a' } as never) : undefined),
+  const a = buildGuildChannel('a');
+  const b = buildGuildChannel('b');
+  const channels: Record<string, unknown> = { a: a.channel, b: b.channel };
+  // Each server's `/settings` earthquake preferences: `c` has not opted in.
+  const snapshots = new Map(
+    ['a', 'b', 'c'].map((id) => [
+      id,
+      {
+        settings: {
+          earthquake: {
+            alertsEnabled: id !== 'c',
+            reportsEnabled: false,
+            channelId: id === 'c' ? null : `channel-${id}`,
+            roleId: id === 'a' ? 'role-a' : null,
+          },
+        },
+      } as unknown as GuildSettingsSnapshot,
+    ]),
+  );
+  const settings: GuildSettingsRuntime = {
+    get: (guildId) => snapshots.get(guildId),
+    isEnabled: () => false,
   };
+  const fakeGuild = (id: string) => ({
+    id,
+    channels: { fetch: async () => channels[id] ?? null },
+    roles: { fetch: async (roleId: string) => ({ id: roleId, guild: { id } }) },
+    members: { me: {}, fetchMe: async () => ({}) },
+  });
   const clock = createFakeClock(1_800_000_000_000 - 20_000);
   const logger = spyLogger();
   const state = { ready: true };
   const client = {
     isReady: () => state.ready,
-    guilds: { cache: new Map(['a', 'b', 'c'].map((id) => [id, { id }])) },
+    guilds: { cache: new Map(['a', 'b', 'c'].map((id) => [id, fakeGuild(id)])) },
   } as unknown as Client;
   const dispatcher = createAlertDispatcher({
     client,
-    registry,
+    settings,
     translator: echoTranslatorWithParams(),
     clock,
     logger,

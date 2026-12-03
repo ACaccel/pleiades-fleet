@@ -7,8 +7,9 @@
  * `BaseBot.prototype.use`.
  *
  * It pins the earthquake plugin's wiring: the optional alert port and key
- * and the optional CWA key reach the factory, and the plugin is registered
- * whether or not any of them is set.
+ * and the optional CWA key reach the factory with the server settings that
+ * route deliveries, and the plugin is registered whether or not any of them
+ * is set.
  *
  * It pins the `/db` wiring: the db-inspect plugin is registered only when
  * `config.commands` lists `db`, and only with `MONGO_INSPECT_URI`.
@@ -241,14 +242,19 @@ describe('Nijika composition', () => {
   it('hands the earthquake plugin its alert port and key and the CWA key', () => {
     vi.mocked(createEarthquakePlugin).mockClear();
     const alertKey = 'e'.repeat(32);
-    buildNijika({}, { alertPort: 4000, alertKey, cwaApiKey: 'cwa-test-key' });
-    expect(createEarthquakePlugin).toHaveBeenCalledWith({
-      alertPort: 4000,
-      alertKey,
-      cwaApiKey: 'cwa-test-key',
-      alertConfig: undefined,
-      health: expect.any(HealthMonitor),
-    });
+    const bot = buildNijika({}, { alertPort: 4000, alertKey, cwaApiKey: 'cwa-test-key' });
+    expect(createEarthquakePlugin).toHaveBeenCalledWith(
+      {
+        alertPort: 4000,
+        alertKey,
+        cwaApiKey: 'cwa-test-key',
+        alertConfig: undefined,
+        health: expect.any(HealthMonitor),
+      },
+      // Each server opts in through `/settings`, as on Tomori.
+      { settings: bot.guildSettings },
+    );
+    expect(bot.guildSettings?.capabilities.earthquake).toEqual({ alerts: true, reports: true });
   });
 
   it('hands the earthquake plugin its earthquake_alert block and fails fast on a bad one', () => {
@@ -257,6 +263,7 @@ describe('Nijika composition', () => {
     buildNijika({ earthquake_alert: block });
     expect(createEarthquakePlugin).toHaveBeenCalledWith(
       expect.objectContaining({ alertConfig: block }),
+      expect.anything(),
     );
 
     expect(() => buildNijika({ earthquake_alert: { ping_min_local_intensity: '8' } })).toThrow(
@@ -266,14 +273,12 @@ describe('Nijika composition', () => {
 
   it('still registers the earthquake plugin with neither feed configured', () => {
     vi.mocked(createEarthquakePlugin).mockClear();
-    buildNijika();
-    expect(createEarthquakePlugin).toHaveBeenCalledWith({
-      alertPort: undefined,
-      alertKey: undefined,
-      cwaApiKey: undefined,
-      alertConfig: undefined,
-      health: expect.any(HealthMonitor),
-    });
+    const bot = buildNijika();
+    expect(createEarthquakePlugin).toHaveBeenCalledWith(
+      { alertConfig: undefined, health: expect.any(HealthMonitor) },
+      { settings: bot.guildSettings },
+    );
+    expect(bot.guildSettings?.capabilities.earthquake).toEqual({ alerts: false, reports: false });
     expect(collectRegisteredPluginIds()).toContain('earthquake');
   });
 

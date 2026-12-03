@@ -1,9 +1,9 @@
 /**
- * EarthquakePlugin — owns the two earthquake feeds for a guild's
- * `earthquake` channel:
+ * EarthquakePlugin — owns the two earthquake feeds, delivered to the channel
+ * each server chose in `/settings`:
  *   - early warnings: `POST /alerts` on a loopback HTTP API that the
  *     owner's warning app reaches through a caller script, posting a
- *     plain-text line that pings the guild's `earthquake` role from the
+ *     plain-text line that pings the server's alert role from the
  *     configured local intensity (`earthquake_alert.ping_min_local_intensity`,
  *     default 4), followed by a Components V2 card with the details;
  *   - the CWA significant earthquake report, polled from the open-data
@@ -67,8 +67,8 @@ interface EarthquakePluginConfig {
 
 /** Optional collaborators for tests. */
 interface EarthquakePluginDeps {
-  /** Tomori's persisted opt-in destinations; omitted for Nijika's static routing. */
-  readonly settings?: GuildSettingsRuntime | undefined;
+  /** Each server's `/settings` opt-in destinations; without them nothing is delivered. */
+  readonly settings: GuildSettingsRuntime | undefined;
   /** Replaces the CWA HTTP fetch; receives the configured key. */
   readonly fetchReports?: (apiKey: string) => Promise<ParsedReports>;
 }
@@ -80,7 +80,7 @@ interface EarthquakePluginDeps {
  */
 export const createEarthquakePlugin = (
   config: EarthquakePluginConfig,
-  deps: EarthquakePluginDeps = {},
+  deps: EarthquakePluginDeps,
 ): Plugin => {
   const { alertPort, alertKey, cwaApiKey } = config;
   const alertSettings = parseEarthquakeAlertConfig(config.alertConfig);
@@ -106,7 +106,6 @@ export const createEarthquakePlugin = (
       }
       const dispatcher = createAlertDispatcher({
         client: ctx.resolve(TOKENS.DiscordClient),
-        registry: ctx.resolve(TOKENS.GuildRegistry),
         translator: ctx.translator,
         clock: ctx.clock,
         logger: ctx.logger,
@@ -142,18 +141,10 @@ export const createEarthquakePlugin = (
         return;
       }
       const client = ctx.resolve(TOKENS.DiscordClient);
-      const registry = ctx.resolve(TOKENS.GuildRegistry);
       const poller = createReportPoller({
         fetchReports: () => fetchReports(cwaApiKey),
         publish: (report) =>
-          broadcastEarthquakeReport(
-            client,
-            registry,
-            report,
-            ctx.translator,
-            ctx.logger,
-            deps.settings,
-          ),
+          broadcastEarthquakeReport(client, report, ctx.translator, ctx.logger, deps.settings),
         logger: ctx.logger,
       });
       reportPolling = startReportPolling(poller, REPORT_POLL_INTERVAL_MS, ctx.logger);

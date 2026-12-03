@@ -147,7 +147,6 @@ export const buildArchiveWorker = (options: ArchiveWorkerFixtureOptions): Archiv
     registry: {
       getRepos: () => undefined,
       getChannel: () => options.channel as never,
-      getRole: () => undefined,
       listGuildIds: () => [ARCHIVE_GUILD_ID],
     },
     config: archiveRuntimeSchema.parse(options.config ?? {}),

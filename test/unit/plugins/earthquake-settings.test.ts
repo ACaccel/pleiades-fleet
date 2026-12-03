@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ChannelType, PermissionFlagsBits, type Client } from 'discord.js';
 
-import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import {
   FEATURES,
   defaultGuildSettings,
@@ -123,33 +122,26 @@ const setup = (preference: Partial<GuildSettings['earthquake']> = {}) => {
     isReady: () => true,
     guilds: { cache: new Map([[GUILD_ID, guild]]) },
   } as unknown as Client;
-  const registry = {
-    getChannel: vi.fn(() => b),
-    getRole: vi.fn(() => role),
-  } as unknown as GuildRegistry;
   const clock = createFakeClock(1_800_000_000_000);
   const logger = spyLogger();
   const translator = echoTranslatorWithParams();
   const dispatcher = createAlertDispatcher({
     client,
-    registry,
     settings,
     clock,
     logger,
     translator,
     pingThreshold: '4',
   });
-  const broadcast = () =>
-    broadcastEarthquakeReport(client, registry, REPORT, translator, logger, settings);
+  const broadcast = () => broadcastEarthquakeReport(client, REPORT, translator, logger, settings);
   const resolve = (kind: 'alerts' | 'reports' = 'alerts') =>
-    resolveEarthquakeDestination(client, registry, GUILD_ID, kind, settings);
+    resolveEarthquakeDestination(client, GUILD_ID, kind, settings);
   return {
     a,
     b,
     fetchChannel,
     fetchRole,
     role,
-    registry,
     settings,
     dispatcher,
     broadcast,
@@ -174,8 +166,6 @@ const ALERT_PAIR = 2;
 const expectNoOutput = (h: ReturnType<typeof setup>) => {
   expect(h.a.send).not.toHaveBeenCalled();
   expect(h.b.send).not.toHaveBeenCalled();
-  expect(h.registry.getChannel).not.toHaveBeenCalled();
-  expect(h.registry.getRole).not.toHaveBeenCalled();
 };
 
 describe('server earthquake destinations', () => {
