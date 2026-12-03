@@ -1,16 +1,23 @@
 /**
  * Mongoose connection helpers for integration suites.
  *
- * Each test should call `withFreshConnection(async (conn) => { ... })`
- * — the helper opens a mongoose connection to a database no other test
- * uses, runs the body, drops that database, and closes the connection.
- * Unique names are what let integration test files run in parallel
- * forks against the one shared memory-server without racing each
- * other's `dropDatabase` and index builds.
+ * Each test calls `withFreshConnection(async (conn) => { ... })`. Within one
+ * test file every call shares one client and one database no other file
+ * uses: the body gets a new connection object on that database (so models
+ * register afresh), and every collection is emptied afterwards, keeping the
+ * indexes. Building the 40-odd model indexes once per file instead of once
+ * per test is what keeps the integration project fast; unique per-file
+ * database names keep parallel forks apart. The database is dropped when the
+ * file finishes.
+ *
+ * A nested call (a second guild inside a test) gets a database of its own,
+ * as does a test using `withIsolatedConnection` because it needs a pristine
+ * database (collection listings, storage sizes) or closes its connection.
  */
 import { randomBytes, randomInt } from 'node:crypto';
 
 import mongoose, { type Connection } from 'mongoose';
+import { afterAll } from 'vitest';
 
 const requireMongoUri = (): string => {
   const uri = process.env.INTEGRATION_MONGO_URI;
@@ -41,7 +48,54 @@ const uniqueDbName = (): string => `it_${randomBytes(8).toString('hex')}`;
 export const uniqueGuildId = (): string =>
   `9${Array.from({ length: 17 }, () => randomInt(10)).join('')}`;
 
+let shared: Promise<Connection> | undefined;
+
+const sharedConnection = (): Promise<Connection> => {
+  shared ??= mongoose.createConnection(requireMongoUri(), { dbName: uniqueDbName() }).asPromise();
+  return shared;
+};
+
+afterAll(async () => {
+  if (shared === undefined) return;
+  const connection = await shared;
+  shared = undefined;
+  await connection.dropDatabase();
+  await connection.close();
+});
+
+/** Empty every collection, keeping collections and their indexes. */
+const clearCollections = async (connection: Connection): Promise<void> => {
+  const collections = await connection.db!.listCollections({ type: 'collection' }).toArray();
+  await Promise.all(
+    collections
+      .filter(({ name }) => !name.startsWith('system.'))
+      .map(({ name }) => connection.db!.collection(name).deleteMany({})),
+  );
+};
+
+/** Whether a test body currently holds the shared database. */
+let sharedInUse = false;
+
 export const withFreshConnection = async <T>(
+  body: (connection: Connection) => Promise<T>,
+): Promise<T> => {
+  // A nested or concurrent call stands for another guild: it needs its own database.
+  if (sharedInUse) return withIsolatedConnection(body);
+  sharedInUse = true;
+  try {
+    const base = await sharedConnection();
+    try {
+      return await body(base.useDb(base.name, { useCache: false }));
+    } finally {
+      await clearCollections(base);
+    }
+  } finally {
+    sharedInUse = false;
+  }
+};
+
+/** A connection to a database of its own, dropped and closed afterwards. */
+export const withIsolatedConnection = async <T>(
   body: (connection: Connection) => Promise<T>,
 ): Promise<T> => {
   const connection = await mongoose
@@ -64,4 +118,4 @@ export const withFreshConnection = async <T>(
  */
 export const withClosedConnection = <T>(
   build: (connection: Connection) => Promise<T>,
-): Promise<T> => withFreshConnection(build);
+): Promise<T> => withIsolatedConnection(build);

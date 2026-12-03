@@ -102,11 +102,13 @@ export const projects: TestProjectConfiguration[] = [
       // Test files run in parallel forks against the one
       // mongodb-memory-server started by globalSetup. **Contract**:
       // every integration `it()` that touches the database must reach
-      // it through `test/integration/helpers/mongo.ts` —
-      // `withFreshConnection`, or `withClosedConnection` for the
-      // closed-connection error path. Each call gets its own uniquely
-      // named database, dropped afterwards; that is the only thing
-      // keeping parallel files and sequential cases apart. A test that
+      // it through `test/integration/helpers/mongo.ts`. Each file gets
+      // its own uniquely named database: `withFreshConnection` reuses it
+      // and empties every collection after the test (indexes stay, so
+      // they are built once per file); `withIsolatedConnection` and
+      // `withClosedConnection` open and drop a database of their own,
+      // for tests that list collections, change indexes or close their
+      // connection. Unique names keep parallel files apart. A test that
       // needs another database (the production `MongoConnectionManager`
       // names databases after guild ids) must use unique names and
       // drop what it creates; one that needs server-wide state (fail

@@ -4,7 +4,7 @@ import { asGuildId } from '../../../src/core/ids';
 import { unwrap } from '../../../src/core/result';
 import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import { MongoGayStatsRepo } from '../../../src/persistence/repositories/gay-stats.repo';
-import { withFreshConnection } from '../helpers/mongo';
+import { withFreshConnection, withIsolatedConnection } from '../helpers/mongo';
 
 const DAY = 86_400_000;
 const START = Date.UTC(2026, 0, 1);
@@ -169,7 +169,8 @@ describe('MongoGayStatsRepo summaries', () => {
   });
 
   it('can summarize legacy archives without the hinted compound index', async () => {
-    await withFreshConnection(async (connection) => {
+    // Dropped indexes would outlive the test in the shared database.
+    await withIsolatedConnection(async (connection) => {
       const guild = await new StaticConnectionManager(connection).getConnection(asGuildId('1'));
       await connection.collection<ArchiveMessage>('messages').insertOne(message());
       const collection = connection.collection('messages');

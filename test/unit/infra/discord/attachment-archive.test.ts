@@ -1,8 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { existsSync, readdirSync, readFileSync, rmSync, promises as fsPromises } from 'fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  promises as fsPromises,
+} from 'fs';
+import { tmpdir } from 'node:os';
 import { Readable } from 'node:stream';
-import { resolve } from 'path';
+import { join, resolve } from 'path';
 
 import { archiveDeletedAttachment, archiveDeletedAttachments } from '../../../../src/infra/discord';
 import type { Logger } from '../../../../src/core/logger';
@@ -50,8 +58,18 @@ const requestedUrls = (): string[] =>
 
 const callCount = (fn: unknown): number => (fn as ReturnType<typeof vi.fn>).mock.calls.length;
 
+/** A data root of its own, so the helper never writes into the checkout's `data/`. */
+const DATA_DIR = mkdtempSync(join(tmpdir(), 'pleiades-attachment-archive-'));
+beforeAll(() => {
+  vi.stubEnv('PLEIADES_DATA_DIR', DATA_DIR);
+});
+afterAll(() => {
+  vi.unstubAllEnvs();
+  rmSync(DATA_DIR, { recursive: true, force: true });
+});
+
 /** Guild directory the helper writes under; removed wholesale after each case. */
-const GUILD_DIR = resolve('data/deleted_attachments/g-1');
+const GUILD_DIR = join(DATA_DIR, 'deleted_attachments/g-1');
 
 /** Message directory the helper writes into for guild `g-1`, message `m-1`. */
 const ARCHIVE_DIR = resolve(GUILD_DIR, 'm-1');
@@ -79,11 +97,9 @@ const findOnlyFileName = (): string => {
 };
 
 describe('archiveDeletedAttachment', () => {
-  // The helper mkdir's ./data/deleted_attachments/<guildId>/ before the
-  // download, so the real directory is created as a side effect of exercising
-  // the function. Remove it after each case so a unit run leaves no artifact
-  // in the working tree (`data/` is gitignored but should not be polluted).
-  // `force` tolerates an already-absent directory.
+  // The helper creates <data>/deleted_attachments/<guildId>/ before the
+  // download; remove it after each case so cases start empty. `force`
+  // tolerates an already-absent directory.
   afterEach(() => {
     rmSync(GUILD_DIR, { recursive: true, force: true });
   });

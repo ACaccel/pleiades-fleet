@@ -4,7 +4,7 @@ import type { ArchiveFullBackupJob, ArchiveJob } from '../../../src/core/archive
 import { MongoArchiveControlRepo } from '../../../src/persistence/repositories/archive-control.repo';
 import { MongoArchivePeriodicRunRepo } from '../../../src/persistence/repositories/archive-periodic-run.repo';
 import { MongoArchiveStorageUsageRepo } from '../../../src/persistence/repositories/archive-storage-usage.repo';
-import { withFreshConnection } from '../helpers/mongo';
+import { withFreshConnection, withIsolatedConnection } from '../helpers/mongo';
 
 const jobs = (connection: Connection) =>
   connection.collection<ArchiveJob & { _id: string }>('archive_jobs');
@@ -118,8 +118,9 @@ describe('archive storage usage repository', () => {
       expect(await repo.read()).toBeUndefined();
     }));
 
+  // Collection sizes count storage the shared database keeps after clearing.
   it('sums message and archive collections only', async () =>
-    withFreshConnection(async (connection) => {
+    withIsolatedConnection(async (connection) => {
       const repo = new MongoArchiveStorageUsageRepo(connection);
       await connection.collection('unrelated').insertOne({ value: 'x'.repeat(10_000) });
       expect(await repo.archiveBytes()).toBe(0);

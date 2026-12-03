@@ -16,7 +16,7 @@ import {
   filterFor,
   type InspectQuery,
 } from '../../../src/persistence/repositories/db-inspect.repo';
-import { withClosedConnection, withFreshConnection } from '../helpers/mongo';
+import { withClosedConnection, withIsolatedConnection } from '../helpers/mongo';
 
 const MAX_TIME_MS = 5_000;
 
@@ -41,7 +41,7 @@ const ids = (documents: readonly { readonly _id?: unknown }[]): unknown[] =>
 
 describe('MongoDbInspectRepo collections', () => {
   it('lists real collections by name with counts, without views or system collections', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       const db = nativeDb(connection);
       await db.collection('zeta').insertMany([{ a: 1 }, { a: 2 }, { a: 3 }]);
       await db.collection('alpha').insertOne({ a: 1 });
@@ -59,13 +59,13 @@ describe('MongoDbInspectRepo collections', () => {
   });
 
   it('returns an empty list for a database without collections', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       expect(unwrap(await repoOn(connection).listCollections())).toEqual([]);
     });
   });
 
   it('reports storage statistics per collection', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       const db = nativeDb(connection);
       await db.collection('items').createIndex({ name: 1 });
       await db.collection('items').insertMany([{ name: 'a' }, { name: 'b' }]);
@@ -84,7 +84,7 @@ describe('MongoDbInspectRepo collections', () => {
   });
 
   it('lists the key paths of every index', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       const items = nativeDb(connection).collection('items');
       await items.insertOne({ a: 1 });
       await items.createIndex({ channelId: 1, createdTimestamp: -1 }, { name: 'by_channel' });
@@ -99,7 +99,7 @@ describe('MongoDbInspectRepo collections', () => {
   });
 
   it('answers an index listing of a missing collection with an error result', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       const result = await repoOn(connection).indexes('no_such_collection');
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -123,7 +123,7 @@ describe('MongoDbInspectRepo.find', () => {
   };
 
   it('matches equality on strings, numbers and array elements', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await seed(connection);
       const repo = repoOn(connection);
       const run = async (field: string, value: string | number) =>
@@ -136,7 +136,7 @@ describe('MongoDbInspectRepo.find', () => {
   });
 
   it('matches substrings case-insensitively and treats metacharacters literally', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await seed(connection);
       const repo = repoOn(connection);
       const run = async (value: string) =>
@@ -153,7 +153,7 @@ describe('MongoDbInspectRepo.find', () => {
   });
 
   it('compares with gt and lt', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await seed(connection);
       const repo = repoOn(connection);
       const gt = unwrap(
@@ -168,7 +168,7 @@ describe('MongoDbInspectRepo.find', () => {
   });
 
   it('filters on whether a field is present', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await seed(connection);
       const repo = repoOn(connection);
       const present = unwrap(
@@ -183,7 +183,7 @@ describe('MongoDbInspectRepo.find', () => {
   });
 
   it('matches an ObjectId given by its hex string', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       const owner = new mongoose.mongo.ObjectId();
       await nativeDb(connection)
         .collection('items')
@@ -202,7 +202,7 @@ describe('MongoDbInspectRepo.find', () => {
   });
 
   it('sorts in both directions and pages with skip and limit', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await seed(connection);
       const repo = repoOn(connection);
       const descending = unwrap(
@@ -217,7 +217,7 @@ describe('MongoDbInspectRepo.find', () => {
   });
 
   it('returns an empty page for a collection that does not exist', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       expect(unwrap(await repoOn(connection).find(query({ collection: 'nothing' })))).toEqual([]);
     });
   });
@@ -225,7 +225,7 @@ describe('MongoDbInspectRepo.find', () => {
 
 describe('MongoDbInspectRepo.count', () => {
   it('estimates the whole collection when there is no condition', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await nativeDb(connection)
         .collection('items')
         .insertMany([{ n: 1 }, { n: 2 }, { n: 3 }]);
@@ -237,7 +237,7 @@ describe('MongoDbInspectRepo.count', () => {
   });
 
   it('counts matches exactly below the cap', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await nativeDb(connection)
         .collection('items')
         .insertMany([{ n: 1 }, { n: 2 }, { n: 3 }]);
@@ -251,7 +251,7 @@ describe('MongoDbInspectRepo.count', () => {
   });
 
   it('does not flag a count equal to the cap as capped', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await nativeDb(connection)
         .collection('items')
         .insertMany([{ n: 1 }, { n: 2 }]);
@@ -265,7 +265,7 @@ describe('MongoDbInspectRepo.count', () => {
   });
 
   it('clamps to the cap and flags more matches than were counted', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await nativeDb(connection)
         .collection('items')
         .insertMany([{ n: 1 }, { n: 2 }, { n: 3 }, { n: 4 }]);
@@ -281,7 +281,7 @@ describe('MongoDbInspectRepo.count', () => {
 
 describe('MongoDbInspectRepo.findById', () => {
   it('finds a document whose _id is a string', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await nativeDb(connection)
         .collection('items')
         .insertOne({ _id: '123456789012345678' as never, name: 'snowflake' });
@@ -291,7 +291,7 @@ describe('MongoDbInspectRepo.findById', () => {
   });
 
   it('finds a document whose _id is an ObjectId from its 24-hex string', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       const _id = new mongoose.mongo.ObjectId();
       await nativeDb(connection).collection('items').insertOne({ _id, name: 'oid' });
       const found = unwrap(await repoOn(connection).findById('items', _id.toHexString()));
@@ -300,7 +300,7 @@ describe('MongoDbInspectRepo.findById', () => {
   });
 
   it('finds a string _id that happens to look like an ObjectId', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       const hex = new mongoose.mongo.ObjectId().toHexString();
       await nativeDb(connection)
         .collection('items')
@@ -311,7 +311,7 @@ describe('MongoDbInspectRepo.findById', () => {
   });
 
   it('resolves to undefined when no document has that id', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await nativeDb(connection).collection('items').insertOne({ name: 'other' });
       const repo = repoOn(connection);
       expect(unwrap(await repo.findById('items', 'missing'))).toBeUndefined();
@@ -337,7 +337,7 @@ describe('MongoDbInspectRepo.topValues', () => {
   };
 
   it('orders values by frequency and skips missing and null values', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await seed(connection);
       const top = unwrap(
         await repoOn(connection).topValues('items', 'kind', { unwind: false, limit: 10 }),
@@ -351,7 +351,7 @@ describe('MongoDbInspectRepo.topValues', () => {
   });
 
   it('limits the number of values', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await seed(connection);
       const top = unwrap(
         await repoOn(connection).topValues('items', 'kind', { unwind: false, limit: 2 }),
@@ -361,7 +361,7 @@ describe('MongoDbInspectRepo.topValues', () => {
   });
 
   it('keeps only string values starting with the prefix, literally', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await seed(connection);
       await nativeDb(connection).collection('items').insertOne({ kind: 'a.x' });
       const repo = repoOn(connection);
@@ -377,7 +377,7 @@ describe('MongoDbInspectRepo.topValues', () => {
   });
 
   it('treats an empty prefix as no prefix', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await seed(connection);
       const top = unwrap(
         await repoOn(connection).topValues('items', 'kind', {
@@ -391,7 +391,7 @@ describe('MongoDbInspectRepo.topValues', () => {
   });
 
   it('counts array elements individually when asked to unwind', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       await seed(connection);
       const top = unwrap(
         await repoOn(connection).topValues('items', 'tags', { unwind: true, limit: 10 }),
@@ -431,7 +431,7 @@ describe('MongoDbInspectRepo failures', () => {
   });
 
   it('throws a TypeError for an unsafe field instead of returning a result', async () => {
-    await withFreshConnection(async (connection) => {
+    await withIsolatedConnection(async (connection) => {
       const repo = repoOn(connection);
       const unsafe = ['$where', 'a.$b', 'a..b', '', 'a b'];
       for (const field of unsafe) {

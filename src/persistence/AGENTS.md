@@ -33,6 +33,9 @@ a dry-run-first one-off script under `tools/`, never a startup migration.
   failure needs its own handling (a duplicate-key race, a programmer `TypeError`).
 - Integration-test every repository method against `mongodb-memory-server`
   (`withFreshConnection`), including concurrent-update races for conditional writes.
+  It shares one database per test file and empties it after each test; use
+  `withIsolatedConnection` when a test lists collections, changes indexes or closes
+  its connection.
 - Repositories that bypass `buildRepos`: `BugTicket` (hub guild, via
   `hubTicketStore`), the read-only `/db` client, and the archive factories.
 
