@@ -4,7 +4,6 @@
  * client and an in-memory thread store. `onShutdown` releases the socket.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Client } from 'discord.js';
 
 import { TOKENS } from '../../../src/bot/tokens';
 import { createContainer } from '../../../src/core/ioc';
@@ -15,6 +14,7 @@ import type {
 } from '../../../src/persistence/repositories/notification-thread.repo';
 import { createNotificationRelayPlugin } from '../../../src/plugins/notification-relay';
 import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const KEY = 'test-notify-key-0123456789abcdefghij';
 const GUILD = '123456789012345678';
@@ -64,10 +64,10 @@ const start = async (
     send,
     messages: { edit },
   };
-  const client = {
+  const client = buildFakeClient({
     isReady: () => options.ready ?? true,
     channels: { fetch: async () => channel },
-  } as unknown as Client;
+  });
   const rows = new Map<string, NotificationThreadMessage>();
   const repo: NotificationThreadRepo = {
     find: async (id) => {

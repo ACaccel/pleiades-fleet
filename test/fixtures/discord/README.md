@@ -74,10 +74,13 @@ minimum the SUT reads — no third-party mock libraries.
   ids, a human author, an empty attachment `Collection` and
   `partial: false`; `fields` overrides or extends them.
 - `client-builder.ts` — `buildInertClient()`, the pre-login `Client` a
-  composition-root test constructs a personality around.
-- `bot-fake.ts` — `buildFakeBot(fields)` plus
-  `echoTranslatorWithParams()`. Not a Discord type: a `BaseBot`
-  stand-in for handler tests.
+  composition-root test constructs a personality around, and
+  `buildFakeClient(fields)`, a `Client` carrying only the slice
+  (`channels.fetch`, `guilds.cache`, `rest`, ...) the code under test reads.
+- `bot-fake.ts` — `buildFakeBot(fields)`, `guildScopedRepos(guildId, repos, channels?)`
+  (the `getRepos` / `guildRegistry` pair for one guild, spread into the
+  bot's fields) and `echoTranslatorWithParams()`. Not a Discord type: a
+  `BaseBot` stand-in for handler tests.
 
 The sibling `test/fixtures/runtime.ts` holds the core runtime stand-ins
 every layer receives: `echoTranslator()`, `silentLogger()` (a real
@@ -85,6 +88,14 @@ logger at `silent`; use a spy when logs are asserted) and
 `buildPluginContext({ services, resolve, logger, translator, clock, eventName, registerInstance })`,
 one object satisfying every plugin lifecycle context. Unbound tokens and
 unexpected `registerInstance` calls throw.
+
+Other typed fakes live beside it: `test/fixtures/guild-registry.ts`
+(`buildGuildRegistry({ repos, channels, guildIds })`),
+`test/fixtures/guild-events-context.ts` (the guild-events plugin's
+container-backed context), `test/fixtures/temp-role-repo.ts`
+(`buildTempRoleRepos(overrides)`), and under `test/helpers/`
+`fake-job.ts` (`buildFakeJob()`) and `fake-node-schedule.ts` (a
+`node-schedule` mock that records each scheduled job).
 
 The sibling `test/fixtures/handler-barrel-stubs.ts` holds the five
 handler-barrel module stubs every test that boots a real `BaseBot`

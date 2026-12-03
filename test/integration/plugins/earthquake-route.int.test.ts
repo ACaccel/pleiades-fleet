@@ -4,7 +4,7 @@
  * a fixed clock. `onShutdown` releases the socket.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ChannelType, type Client } from 'discord.js';
+import { ChannelType } from 'discord.js';
 
 import { TOKENS } from '../../../src/bot/tokens';
 import type { GuildSettingsRuntime, GuildSettingsSnapshot } from '../../../src/core/guild-settings';
@@ -13,6 +13,7 @@ import { createContainer } from '../../../src/core/ioc';
 import { createFakeClock } from '../../../src/core/time';
 import { createEarthquakePlugin } from '../../../src/plugins/earthquake';
 import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const KEY = 'e'.repeat(32);
 const NOW_SECONDS = 1_800_000_000;
@@ -73,10 +74,10 @@ const start = async (
     roles: { fetch: async () => ({ id: 'role-1', guild: { id: 'g1' } }) },
     members: { me: {}, fetchMe: async () => ({}) },
   };
-  const client = {
+  const client = buildFakeClient({
     isReady: () => options.ready ?? true,
     guilds: options.broken === true ? undefined : { cache: new Map([['g1', guild]]) },
-  } as unknown as Client;
+  });
   // The server opted into alerts in `/settings`.
   const snapshot = {
     settings: {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { asGuildId } from '../../../src/core/ids';
 import { DatabaseError } from '../../../src/core/errors';
 import { isErr, unwrap } from '../../../src/core/result';
-import { StaticConnectionManager } from '../../helpers/static-connection-manager';
+import { StaticConnectionManager, repoBuilder } from '../../helpers/static-connection-manager';
 import {
   MongoUserApiSettingRepo,
   type UserApiSettingDefaults,
@@ -10,8 +10,7 @@ import {
 import { withClosedConnection, withFreshConnection } from '../helpers/mongo';
 
 const guildId = asGuildId('999999999999999999');
-const buildRepo = async (m: StaticConnectionManager): Promise<MongoUserApiSettingRepo> =>
-  new MongoUserApiSettingRepo(await m.getConnection(guildId));
+const buildRepo = repoBuilder(MongoUserApiSettingRepo, guildId);
 
 const defaults: UserApiSettingDefaults = {
   provider: 'openai',

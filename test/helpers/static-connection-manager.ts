@@ -56,3 +56,13 @@ export class StaticConnectionManager implements ConnectionManager {
     return { guildId, archiveOwner: 'msg-archive', connection: this.underlying, models };
   }
 }
+
+/**
+ * Builds a repository over the guild's connection: `repoBuilder(MongoXRepo,
+ * guildId)` returns the `buildRepo(manager)` an integration suite calls once
+ * per test.
+ */
+export const repoBuilder =
+  <R>(Repo: new (conn: GuildConnection) => R, guildId: GuildId) =>
+  async (manager: StaticConnectionManager): Promise<R> =>
+    new Repo(await manager.getConnection(guildId));

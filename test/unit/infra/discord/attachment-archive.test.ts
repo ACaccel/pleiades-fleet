@@ -13,8 +13,8 @@ import { Readable } from 'node:stream';
 import { join, resolve } from 'path';
 
 import { archiveDeletedAttachment, archiveDeletedAttachments } from '../../../../src/infra/discord';
-import type { Logger } from '../../../../src/core/logger';
 import { HttpError, fetchStream, type HttpRequestOptions } from '../../../../src/infra/http';
+import { spyLogger } from '../../../fixtures/runtime';
 
 vi.mock('../../../../src/infra/http', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
@@ -25,17 +25,6 @@ beforeEach(() => {
   // Each case starts with an empty call history and no leftover implementation.
   vi.mocked(fetchStream).mockReset();
 });
-
-const fakeLogger = (): Logger =>
-  ({
-    error: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    debug: vi.fn(),
-    trace: vi.fn(),
-    fatal: vi.fn(),
-    child: vi.fn(() => fakeLogger()),
-  }) as unknown as Logger;
 
 const attachmentNamed = (name: string) =>
   ({ name, url: `https://example.invalid/${name}` }) as never;
@@ -105,7 +94,7 @@ describe('archiveDeletedAttachment', () => {
   });
 
   it('logs warn and does not retry when the fetch fails with no proxy URL to fall back to', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async () => {
       throw new Error('upstream 404');
     });
@@ -115,7 +104,7 @@ describe('archiveDeletedAttachment', () => {
   });
 
   it('does not retry a proxy URL identical to the one that just failed', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async () => {
       throw httpError(404);
     });
@@ -132,7 +121,7 @@ describe('archiveDeletedAttachment', () => {
   });
 
   it('does not retry an empty proxy URL', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async () => {
       throw httpError(404);
     });
@@ -147,7 +136,7 @@ describe('archiveDeletedAttachment', () => {
   });
 
   it('logs error and never reaches the network when the archive directory cannot be created', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async () => ({ body: Readable.from(['payload']) }));
     vi.spyOn(fsPromises, 'mkdir').mockRejectedValueOnce(
       Object.assign(new Error('permission denied'), { code: 'EACCES' }),
@@ -161,7 +150,7 @@ describe('archiveDeletedAttachment', () => {
   });
 
   it('requests the download with a wall-clock deadline and a size ceiling', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async () => ({ body: Readable.from(['payload']) }));
 
     await archiveDeletedAttachment(logger, 'g-1', 'm-1', attachmentNamed('bounded.bin'));
@@ -178,7 +167,7 @@ describe('archiveDeletedAttachment', () => {
   });
 
   it('writes the streamed body to disk', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async () => ({ body: Readable.from(['hello ', 'world']) }));
 
     await archiveDeletedAttachment(logger, 'g-1', 'm-1', attachmentNamed('note.txt'));
@@ -188,7 +177,7 @@ describe('archiveDeletedAttachment', () => {
   });
 
   it('names the file <timestamp>_<name> inside a directory named for the message id', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async () => ({ body: Readable.from(['payload']) }));
 
     await archiveDeletedAttachment(logger, 'g-1', 'm-1', attachmentNamed('layout.png'));
@@ -198,7 +187,7 @@ describe('archiveDeletedAttachment', () => {
   });
 
   it('keeps a hostile message id inside the guild directory', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async () => ({ body: Readable.from(['payload']) }));
 
     await archiveDeletedAttachment(logger, 'g-1', '../../escape', attachmentNamed('x.png'));
@@ -207,7 +196,7 @@ describe('archiveDeletedAttachment', () => {
   });
 
   it('resolves (and removes the partial file) when the source stream errors mid-transfer', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async () => ({
       body: new Readable({
         read(): void {
@@ -240,7 +229,7 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
   });
 
   it('retries the proxy URL and archives the body when the primary URL is purged', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async (url) => {
       if (String(url).startsWith('https://cdn.invalid/')) throw httpError(404);
       return { body: Readable.from(['recovered']) };
@@ -256,7 +245,7 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
   });
 
   it('logs the expected purge race at info, not warn, when the fallback recovers the file', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async (url) => {
       if (String(url).startsWith('https://cdn.invalid/')) throw httpError(404);
       return { body: Readable.from(['recovered']) };
@@ -271,7 +260,7 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
   });
 
   it('logs at info when both ends 404 — the object is simply gone', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async () => {
       throw httpError(404);
     });
@@ -285,7 +274,7 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
   });
 
   it('logs at warn when the fallback fails with anything other than a 404', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async (url) => {
       throw String(url).startsWith('https://cdn.invalid/') ? httpError(404) : httpError(503);
     });
@@ -299,7 +288,7 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
   });
 
   it('logs at warn when a non-404 primary failure is rescued by the fallback', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async (url) => {
       if (String(url).startsWith('https://cdn.invalid/')) throw new Error('ECONNRESET');
       return { body: Readable.from(['recovered']) };
@@ -315,7 +304,7 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
   });
 
   it('logs at warn when the primary failure was never the purge race', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async () => {
       throw new Error('ECONNRESET');
     });
@@ -328,7 +317,7 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
   });
 
   it('does not retry a local write failure — a second fetch cannot fix the disk', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     setFetchStream(async () => ({
       body: new Readable({
         read(): void {
@@ -352,7 +341,7 @@ describe('archiveDeletedAttachments', () => {
   });
 
   it('bounds how many downloads run at once across a bulk delete', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     let inFlight = 0;
     let peak = 0;
     const held: (() => void)[] = [];

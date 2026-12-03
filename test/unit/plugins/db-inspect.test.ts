@@ -5,7 +5,6 @@
  * itself unavailable), and closes the connection exactly once on shutdown.
  * Also pins how Discord entity names are resolved from the client cache.
  */
-import type { Client } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DbInspectService } from '../../../src/application/db-inspect/service';
@@ -13,6 +12,7 @@ import { TOKENS } from '../../../src/bot/tokens';
 import type { InspectConnection } from '../../../src/infra/mongo/inspect-connection';
 import { createDbInspectPlugin, discordDirectoryFor } from '../../../src/plugins/db-inspect/plugin';
 import { buildPluginContext } from '../../fixtures/runtime';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 interface FakeClientData {
   readonly guilds?: Readonly<
@@ -41,14 +41,14 @@ const fakeClient = (data: FakeClientData = {}) => {
       },
     ]),
   );
-  const client = {
+  const client = buildFakeClient({
     guilds: { cache: guilds },
     channels: { cache: new Map(Object.entries(data.channels ?? {})) },
     users: {
       cache: new Map(Object.entries(data.users ?? {}).map(([id, username]) => [id, { username }])),
       fetch,
     },
-  } as unknown as Client;
+  });
   return { client, fetch };
 };
 

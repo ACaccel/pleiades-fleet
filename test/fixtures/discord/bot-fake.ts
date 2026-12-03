@@ -11,8 +11,11 @@
  * fields their handler actually reads, which doubles as documentation
  * of the handler's real dependency surface.
  */
+import type { Channel } from 'discord.js';
+
 import type { BaseBot } from '../../../src/bot';
 import type { TranslationParams, Translator } from '../../../src/core/i18n';
+import { buildGuildRegistry } from '../guild-registry';
 import { echoTranslator, spyLogger, type SpyLogger } from '../runtime';
 
 /**
@@ -49,4 +52,22 @@ export const buildFakeBot = (
   // Reads the translator at call time, so a test may swap it after building.
   bot['t'] ??= (key: string, params?: TranslationParams) => bot.translator.t(key, params);
   return { logger, bot: bot as unknown as BaseBot };
+};
+
+/**
+ * The `getRepos` / `guildRegistry` pair a handler reads for one guild:
+ * `repos` for `guildId` and nothing for any other id. Spread it into
+ * {@link buildFakeBot} fields. `repos: undefined` models a guild with no
+ * database hookup; `channels` answers the registry's configured channels.
+ */
+export const guildScopedRepos = (
+  guildId: string,
+  repos: unknown,
+  channels?: (guildId: string, name: string) => Channel | undefined,
+): Pick<Record<string, unknown>, 'getRepos' | 'guildRegistry'> => {
+  const scoped = (id: string): unknown => (id === guildId ? repos : undefined);
+  return {
+    getRepos: scoped,
+    guildRegistry: buildGuildRegistry({ repos: scoped, guildIds: [guildId], channels }),
+  };
 };

@@ -5,10 +5,11 @@
  * warming, and cleanup that deletes only this bot's expired messages.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { Collection, PermissionFlagsBits, type Client } from 'discord.js';
+import { Collection, PermissionFlagsBits } from 'discord.js';
 
 import { DiscordGalleryStaging } from '../../../../src/infra/discord/gallery-staging';
 import { spyLogger } from '../../../fixtures/runtime';
+import { buildFakeClient } from '../../../fixtures/discord/client-builder';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 1_800_000_000_000;
@@ -80,10 +81,10 @@ const build = (options: FakeOptions = {}) => {
       bulkDeleted.push(messages.map((message) => message.id));
     }),
   };
-  const client = {
+  const client = buildFakeClient({
     user: { id: 'self' },
     channels: { fetch: vi.fn(async () => channel) },
-  } as unknown as Client;
+  });
   const logger = spyLogger();
   const warm = vi.fn(async () => undefined);
   const staging = new DiscordGalleryStaging({

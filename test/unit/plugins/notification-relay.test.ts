@@ -24,6 +24,7 @@ import {
 import type { Notification } from '../../../src/plugins/notification-relay/internal/request';
 import { echoTranslator, spyLogger } from '../../fixtures/runtime';
 import { systemClock } from '../../../src/core/time';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const GUILD = '123456789012345678';
 const CHANNEL = '223456789012345678';
@@ -73,7 +74,7 @@ const buildClient = (
   ready = true,
 ): { client: Client; fetch: Mock } => {
   const fetch = vi.fn(async (id: string) => channels[id] ?? null);
-  return { client: { isReady: () => ready, channels: { fetch } } as unknown as Client, fetch };
+  return { client: buildFakeClient({ isReady: () => ready, channels: { fetch } }), fetch };
 };
 
 const keyOf = (id: NotificationThreadId): string => `${id.botId}/${id.route}/${id.threadKey}`;

@@ -11,7 +11,11 @@ import { giveawayJobKey } from '../../../src/application/giveaway/giveaway';
 import { err, ok } from '../../../src/core/result';
 import { databaseErrorFrom } from '../../../src/persistence/error-translator';
 import { handleGiveawayDeleteSelection } from '../../../src/handlers/commands/giveaway/shared/delete';
-import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
+import {
+  buildFakeBot,
+  echoTranslatorWithParams,
+  guildScopedRepos,
+} from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import {
   buildStringSelectInteraction,
@@ -55,7 +59,6 @@ interface BotOptions {
 
 const makeBot = (repos: ReturnType<typeof makeRepos>, options: BotOptions = {}) => {
   const bag = { giveaway: repos.giveaway };
-  const getRepos = (guildId: string) => (guildId === GUILD_ID ? bag : undefined);
   const guilds =
     options.knownGuild === false
       ? new Map()
@@ -63,13 +66,7 @@ const makeBot = (repos: ReturnType<typeof makeRepos>, options: BotOptions = {}) 
   return buildFakeBot({
     client: { guilds: { cache: guilds }, channels: { fetch: async () => null } },
     isAdmin: () => false,
-    getRepos,
-    guildRegistry: {
-      getRepos,
-      getChannel: () => undefined,
-      getRole: () => undefined,
-      listGuildIds: () => [],
-    },
+    ...guildScopedRepos(GUILD_ID, bag),
     jobMap: options.jobMap ?? new Map(),
     config: {},
     timeZone: 'UTC',

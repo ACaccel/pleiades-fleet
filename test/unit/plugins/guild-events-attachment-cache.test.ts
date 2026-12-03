@@ -37,36 +37,10 @@ import { Collection, type Message, type PartialMessage } from 'discord.js';
 import { logGuildEvent } from '@core/logger';
 import { archiveDeletedAttachments, createAttachmentCache } from '../../../src/infra/discord';
 import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
-import { createPermissionRankPolicy } from '../../../src/core/plugin';
-import type { GuildRegistry } from '../../../src/bot/guild-registry';
-import { createContainer } from '../../../src/core/ioc';
-import { TOKENS } from '../../../src/bot/tokens';
 import { createFakeClock, systemClock, type Clock } from '../../../src/core/time';
 import { buildMessage } from '../../fixtures/discord/message-builder';
-import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
-
-const silent = silentLogger();
-
-const emptyRegistry: GuildRegistry = {
-  getRepos: () => undefined,
-  getChannel: () => undefined,
-  listGuildIds: () => [],
-};
-
-const buildCtx = (clock: Clock = systemClock): ReturnType<typeof buildPluginContext> => {
-  const container = createContainer();
-  container.registerSingleton(TOKENS.Logger, () => silent);
-  container.registerSingleton(TOKENS.GuildRegistry, () => emptyRegistry);
-  container.registerSingleton(TOKENS.PermissionRankPolicy, () => createPermissionRankPolicy({}));
-  container.registerSingleton(TOKENS.GuildOnboardingPort, () => ({
-    onboardGuild: async () => ({
-      guildId: 'g1',
-      databaseConnected: true,
-      commandsRegistered: true,
-    }),
-  }));
-  return buildPluginContext({ logger: silent, clock, resolve: container.resolve.bind(container) });
-};
+import { buildGuildEventsContext } from '../../fixtures/guild-events-context';
+import type { buildPluginContext } from '../../fixtures/runtime';
 
 /** The host resolves dependencies in `init` before attaching subscriptions. */
 const initedPlugin = async (
@@ -77,7 +51,7 @@ const initedPlugin = async (
   ctx: ReturnType<typeof buildPluginContext>;
 }> => {
   const plugin = createGuildEventsPlugin(rawConfig);
-  const ctx = buildCtx(clock);
+  const ctx = buildGuildEventsContext({ clock });
   await plugin.init?.(ctx);
   return { plugin, ctx };
 };
@@ -420,6 +394,6 @@ describe('guild-events TTL sweep lifecycle', () => {
     // The contract in `core/plugin/types.ts`: onShutdown may run
     // without a successful init, so it must not touch resolved state.
     const plugin = createGuildEventsPlugin();
-    await expect(plugin.onShutdown?.(buildCtx())).resolves.toBeUndefined();
+    await expect(plugin.onShutdown?.(buildGuildEventsContext())).resolves.toBeUndefined();
   });
 });

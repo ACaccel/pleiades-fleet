@@ -1,16 +1,5 @@
-/* eslint-disable import-x/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const scheduled: Array<{ when: Date; run: () => void; cancel: ReturnType<typeof vi.fn> }> = [];
-vi.mock('node-schedule', () => ({
-  default: {
-    scheduleJob: (when: Date, run: () => void) => {
-      const job = { when, run, cancel: vi.fn() };
-      scheduled.push(job);
-      return job;
-    },
-  },
-}));
+import { scheduled } from '../../../helpers/fake-node-schedule';
 
 import type { ModerationVoteDeps } from '../../../../src/application/moderation-vote/deps';
 import {
@@ -24,13 +13,19 @@ import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import type { ModerationVote } from '../../../../src/persistence/repositories/moderation-vote.repo';
 
-type TimeoutVote = Extract<ModerationVote, { readonly kind: 'timeout' }>;
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 import { MemberPunishments } from '../../../../src/application/moderation-vote/member-punishments';
 import { batchAwareMemberFetch } from '../../../fixtures/discord/member-builder';
 import { v2Text } from '../../../fixtures/v2-card';
+
+vi.mock(
+  'node-schedule',
+  async () => (await import('../../../helpers/fake-node-schedule')).fakeNodeSchedule,
+);
+
+type TimeoutVote = Extract<ModerationVote, { readonly kind: 'timeout' }>;
 
 const GUILD = 'g1';
 const NOW = 10_000_000;

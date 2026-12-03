@@ -26,6 +26,7 @@ import { archiveBackupNotifiers } from '../../src/plugins/message-backup/runtime
 import { ArchiveWorker } from '../../src/plugins/message-backup/runtime/worker';
 import type { ArchiveWorkerOptions } from '../../src/plugins/message-backup/runtime/worker-context';
 import { echoTranslator, silentLogger } from '../fixtures/runtime';
+import { buildFakeClient } from '../fixtures/discord/client-builder';
 
 /**
  * Writer repositories whose inbox does not cache empty claims. Suites edit inbox
@@ -131,14 +132,14 @@ export const buildArchiveWorker = (options: ArchiveWorkerFixtureOptions): Archiv
     ...(options.patch === undefined ? {} : { patch: options.patch }),
     ...(options.delete === undefined ? {} : { delete: options.delete }),
   };
-  const client = {
+  const client = buildFakeClient({
     channels: { cache: new Map() },
     guilds: {
       fetch: async () =>
         ({ id: ARCHIVE_GUILD_ID, channels: { cache: new Map() } }) as unknown as Guild,
     },
     rest,
-  } as unknown as Client;
+  });
   const logger = silentLogger();
   const translator = options.translator ?? echoTranslator();
   const worker = new ArchiveWorker({

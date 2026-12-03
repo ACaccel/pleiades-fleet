@@ -8,7 +8,7 @@ import { createAutoReplyPlugin } from '../../../src/plugins/auto-reply';
 import { ok } from '../../../src/core/result/result';
 import { TOKENS } from '../../../src/bot/tokens';
 import type { Plugin } from '../../../src/core/plugin';
-import type { GuildRegistry } from '../../../src/bot/guild-registry';
+import { buildGuildRegistry } from '../../fixtures/guild-registry';
 import { buildPluginContext } from '../../fixtures/runtime';
 
 const PINGING_REPLY = '@everyone <@&123456789012345678> <@123456789012345678>';
@@ -17,16 +17,14 @@ const buildCtx = (
   findByInput: (input: string) => unknown,
   sampleRandom: () => unknown = () => ok(undefined),
 ) => {
-  const registry = {
-    getRepos: () => ({
+  const registry = buildGuildRegistry({
+    repos: () => ({
       reply: {
         findByInput: async (input: string) => findByInput(input),
         sampleRandom: async () => sampleRandom(),
       },
     }),
-    getChannel: () => undefined,
-    listGuildIds: () => [],
-  } as unknown as GuildRegistry;
+  });
   return buildPluginContext({ services: [[TOKENS.GuildRegistry, registry]] });
 };
 

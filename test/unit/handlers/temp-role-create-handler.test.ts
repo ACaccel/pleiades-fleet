@@ -9,9 +9,12 @@ import type { Job } from 'node-schedule';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageFlags, type Channel, type Guild } from 'discord.js';
 
-import { ok } from '../../../src/core/result';
 import { handleTempRoleCreate } from '../../../src/handlers/commands/role/shared/temp-role-create';
-import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
+import {
+  buildFakeBot,
+  echoTranslatorWithParams,
+  guildScopedRepos,
+} from '../../fixtures/discord/bot-fake';
 import { buildGuild, buildGuildRoles } from '../../fixtures/discord/guild-builder';
 import { buildSendableChannel } from '../../fixtures/discord/channel-builder';
 import {
@@ -19,19 +22,11 @@ import {
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
 import { cardButtonIds } from '../../fixtures/discord/v2-card';
+import { buildTempRoleRepos } from '../../fixtures/temp-role-repo';
 import { expectV2Payload, texts } from '../../helpers/v2-message';
 
 const GUILD_ID = 'guild-1';
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-const makeRepos = () => ({
-  tempRole: {
-    create: vi.fn().mockResolvedValue(ok({ role_id: 'role-1' })),
-    findByRoleId: vi.fn().mockResolvedValue(ok(undefined)),
-    deleteByRoleId: vi.fn().mockResolvedValue(ok(true)),
-    listAll: vi.fn().mockResolvedValue(ok([])),
-  },
-});
 
 /** Guild plus its role spies, so assertions skip the Discord type. */
 const makeGuild = (roleCount: number) => {
@@ -48,19 +43,11 @@ const scheduledJobs = new Map<string, Job>();
  * reads it through the registry the bridge hands it, so that is what
  * the stub empties.
  */
-const makeBot = (repos: ReturnType<typeof makeRepos>, hasRepos = true) => {
-  const lookup = (guildId: string): unknown =>
-    hasRepos && guildId === GUILD_ID ? repos : undefined;
+const makeBot = (repos: ReturnType<typeof buildTempRoleRepos>, hasRepos = true) => {
   return buildFakeBot({
     client: { guilds: { cache: new Map() }, channels: { fetch: vi.fn() } },
     translator: echoTranslatorWithParams(),
-    getRepos: lookup,
-    guildRegistry: {
-      getRepos: lookup,
-      getChannel: () => undefined,
-      getRole: () => undefined,
-      listGuildIds: () => [],
-    },
+    ...guildScopedRepos(GUILD_ID, hasRepos ? repos : undefined),
     jobMap: scheduledJobs,
   }).bot;
 };
@@ -92,7 +79,7 @@ afterEach(() => {
 
 describe('handleTempRoleCreate', () => {
   it('creates the role, posts the claim message, and removes the ephemeral ack', async () => {
-    const repos = makeRepos();
+    const repos = buildTempRoleRepos();
     const { guild, roles } = makeGuild(10);
     const { channel, send } = makeChannel(true);
     const { interaction, sink } = makeInteraction(guild, channel, {
@@ -142,7 +129,7 @@ describe('handleTempRoleCreate', () => {
   });
 
   it('defaults to a 30-day lifetime when days is omitted', async () => {
-    const repos = makeRepos();
+    const repos = buildTempRoleRepos();
     const { guild } = makeGuild(10);
     const { channel } = makeChannel(true);
     const { interaction, sink } = makeInteraction(guild, channel, { name: 'Notify' });
@@ -157,7 +144,7 @@ describe('handleTempRoleCreate', () => {
   });
 
   it('rejects a blank name without creating a role', async () => {
-    const repos = makeRepos();
+    const repos = buildTempRoleRepos();
     const { guild, roles } = makeGuild(10);
     const { channel, send } = makeChannel(true);
     const { interaction, sink } = makeInteraction(guild, channel, { name: '   ', days: 7 });
@@ -171,7 +158,7 @@ describe('handleTempRoleCreate', () => {
   });
 
   it('rejects a duration above the hard cap without creating a role', async () => {
-    const repos = makeRepos();
+    const repos = buildTempRoleRepos();
     const { guild, roles } = makeGuild(10);
     const { channel } = makeChannel(true);
     const { interaction, sink } = makeInteraction(guild, channel, { name: 'Notify', days: 31 });
@@ -185,7 +172,7 @@ describe('handleTempRoleCreate', () => {
   });
 
   it('reports the role limit and creates nothing when the guild is full', async () => {
-    const repos = makeRepos();
+    const repos = buildTempRoleRepos();
     const { guild, roles } = makeGuild(250);
     const { channel } = makeChannel(true);
     const { interaction, sink } = makeInteraction(guild, channel, {
@@ -201,7 +188,7 @@ describe('handleTempRoleCreate', () => {
   });
 
   it('reports guild_not_found when invoked outside a guild', async () => {
-    const repos = makeRepos();
+    const repos = buildTempRoleRepos();
     const { channel } = makeChannel(true);
     const { interaction, sink } = makeInteraction(null, channel, { name: 'Notify', days: 7 });
 
@@ -211,7 +198,7 @@ describe('handleTempRoleCreate', () => {
   });
 
   it('reports the database-not-found copy when the guild has no repos', async () => {
-    const repos = makeRepos();
+    const repos = buildTempRoleRepos();
     const { guild, roles } = makeGuild(10);
     const { channel } = makeChannel(true);
     const { interaction, sink } = makeInteraction(guild, channel, { name: 'Notify', days: 7 });
@@ -222,7 +209,7 @@ describe('handleTempRoleCreate', () => {
   });
 
   it('rejects when the invoking channel is not sendable', async () => {
-    const repos = makeRepos();
+    const repos = buildTempRoleRepos();
     const { guild, roles } = makeGuild(10);
     const { channel } = makeChannel(false);
     const { interaction, sink } = makeInteraction(guild, channel, { name: 'Notify', days: 7 });

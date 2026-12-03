@@ -1,7 +1,7 @@
 import { ChannelType, PermissionFlagsBits, type Guild } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Logger } from '../../../src/core/logger';
+import { spyLogger } from '../../fixtures/runtime';
 import { collectChannels } from '../../../src/plugins/message-backup/internal/collect-channels';
 import {
   discoverGuild,
@@ -184,7 +184,7 @@ describe('complete guild discovery', () => {
     };
     const get = vi.fn();
     const guild = { id: 'guild', channels, client: { rest: { get } } } as unknown as Guild;
-    const logger = { error: vi.fn(), child: () => logger } as unknown as Logger;
+    const logger = spyLogger();
     const result = await collectChannels(guild, logger);
     expect(result.complete).toBe(true);
     expect(result.channels.map((item) => item.id)).toEqual(['1']);
@@ -198,7 +198,7 @@ describe('complete guild discovery', () => {
     controller.abort();
     const channels = { fetch: vi.fn(), fetchActiveThreads: vi.fn() };
     const guild = { id: 'guild', channels } as unknown as Guild;
-    const logger = { error: vi.fn(), child: () => logger } as unknown as Logger;
+    const logger = spyLogger();
     const result = await collectChannels(guild, logger, { signal: controller.signal });
     expect(result.complete).toBe(false);
     expect(result.gaps[0]?.reason).toContain('cancelled');
@@ -224,7 +224,7 @@ describe('complete guild discovery', () => {
       fetchActiveThreads: vi.fn(async () => ({ threads: new Map() })),
     };
     const guild = { id: 'guild', channels } as unknown as Guild;
-    const logger = { error: vi.fn(), child: () => logger } as unknown as Logger;
+    const logger = spyLogger();
     const result = await collectChannels(guild, logger, { signal: controller.signal });
     expect(result.complete).toBe(false);
     expect(archived).toHaveBeenCalledTimes(1);
@@ -265,7 +265,7 @@ describe('complete guild discovery', () => {
         },
       },
     } as unknown as Guild;
-    const logger = { error: vi.fn(), child: () => logger } as unknown as Logger;
+    const logger = spyLogger();
     const result = await collectChannels(guild, logger);
     expect(result.channels.map((channel) => channel.id)).toEqual(['1', '2']);
     expect(channels.fetchActiveThreads).toHaveBeenCalledTimes(1);

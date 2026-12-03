@@ -29,6 +29,8 @@ import { buildGuild, buildGuildRoles } from '../../fixtures/discord/guild-builde
 import { buildSendableChannel } from '../../fixtures/discord/channel-builder';
 import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import { buildPluginContext, echoTranslator, silentLogger } from '../../fixtures/runtime';
+import { buildTempRoleRepos } from '../../fixtures/temp-role-repo';
+import { buildFakeJob } from '../../helpers/fake-job';
 import { expectV2Payload, texts, topLevel } from '../../helpers/v2-message';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -40,26 +42,7 @@ const BASE_NOW = 4_102_444_800_000; // 2100-01-01T00:00:00Z
 const silent = silentLogger();
 const translator = echoTranslator();
 
-/** A scheduled job reduced to the one method the plugin calls on it. */
-const makeFakeJob = (): Job => ({ cancel: vi.fn() }) as unknown as Job;
-
 const dbErr = () => err(databaseErrorFrom(new Error('boom'), { operation: 'test' }));
-
-interface FakeReposOverrides {
-  create?: ReturnType<typeof vi.fn>;
-  findByRoleId?: ReturnType<typeof vi.fn>;
-  deleteByRoleId?: ReturnType<typeof vi.fn>;
-  listAll?: ReturnType<typeof vi.fn>;
-}
-
-const makeRepos = (overrides: FakeReposOverrides = {}) => ({
-  tempRole: {
-    create: overrides.create ?? vi.fn().mockResolvedValue(ok({ role_id: 'role-1' })),
-    findByRoleId: overrides.findByRoleId ?? vi.fn().mockResolvedValue(ok(undefined)),
-    deleteByRoleId: overrides.deleteByRoleId ?? vi.fn().mockResolvedValue(ok(true)),
-    listAll: overrides.listAll ?? vi.fn().mockResolvedValue(ok([])),
-  },
-});
 
 /**
  * Guild / channel stand-ins for the create path. The spies come back
@@ -120,7 +103,7 @@ afterEach(() => {
 
 describe('createTempRole', () => {
   it('returns role_limit at the guild role ceiling and creates no role', async () => {
-    const deps = makeDeps({ repos: makeRepos() });
+    const deps = makeDeps({ repos: buildTempRoleRepos() });
     const { guild, roles } = makeGuild(MAX_GUILD_ROLES);
     const { channel } = makeChannel(true);
 
@@ -156,7 +139,7 @@ describe('createTempRole', () => {
   });
 
   it('refuses a member who already has the most active temp roles', async () => {
-    const repos = makeRepos({
+    const repos = buildTempRoleRepos({
       listAll: vi.fn().mockResolvedValue(
         ok([
           { creator_id: 'u1', role_name: '🔔 Existing one' },
@@ -185,7 +168,7 @@ describe('createTempRole', () => {
     const guild = buildGuild({ id: 'g1', roles });
     const { channel } = makeChannel(true);
 
-    const outcome = await createTempRole(makeDeps({ repos: makeRepos() }), {
+    const outcome = await createTempRole(makeDeps({ repos: buildTempRoleRepos() }), {
       guild,
       channel,
       creatorId: 'u1',
@@ -200,7 +183,7 @@ describe('createTempRole', () => {
 
   it('enforces the member cap across concurrent creates', async () => {
     const stored: { creator_id: string; role_name: string }[] = [];
-    const repos = makeRepos({
+    const repos = buildTempRoleRepos({
       listAll: vi.fn(async () => ok([...stored])),
       create: vi.fn(async (doc: { creator_id: string; role_name: string }) => {
         stored.push(doc);
@@ -224,7 +207,7 @@ describe('createTempRole', () => {
 
   it('rejects concurrent duplicate names even before a client cache catches up', async () => {
     const stored: { creator_id: string; role_name: string }[] = [];
-    const repos = makeRepos({
+    const repos = buildTempRoleRepos({
       listAll: vi.fn(async () => ok([...stored])),
       create: vi.fn(async (doc: { creator_id: string; role_name: string }) => {
         stored.push(doc);
@@ -253,7 +236,7 @@ describe('createTempRole', () => {
   });
 
   it('releases the guild creation queue after a failed request', async () => {
-    const deps = makeDeps({ repos: makeRepos() });
+    const deps = makeDeps({ repos: buildTempRoleRepos() });
     const { guild, roles } = makeGuild(10);
     const { channel } = makeChannel(true);
     roles.create.mockRejectedValueOnce(new Error('Discord unavailable'));
@@ -282,7 +265,7 @@ describe('createTempRole', () => {
   });
 
   it('creates a permission-less mentionable role, persists it, and schedules expiry', async () => {
-    const repos = makeRepos();
+    const repos = buildTempRoleRepos();
     const deps = makeDeps({ repos });
     const { guild, roles } = makeGuild(10);
     const { channel, send } = makeChannel(true);
@@ -321,7 +304,7 @@ describe('createTempRole', () => {
   });
 
   it('deletes the orphan role when the announcement fails', async () => {
-    const repos = makeRepos();
+    const repos = buildTempRoleRepos();
     const deps = makeDeps({ repos });
     const { guild, roles } = makeGuild(10);
     const { channel } = makeChannel(false); // not sendable -> announce returns null
@@ -341,7 +324,7 @@ describe('createTempRole', () => {
   });
 
   it('rolls back the role + message and rethrows when persistence fails', async () => {
-    const repos = makeRepos({ create: vi.fn().mockResolvedValue(dbErr()) });
+    const repos = buildTempRoleRepos({ create: vi.fn().mockResolvedValue(dbErr()) });
     const deps = makeDeps({ repos });
     const { guild, roles } = makeGuild(10);
     const { channel, message } = makeChannel(true);
@@ -363,7 +346,7 @@ describe('createTempRole', () => {
   });
 
   it('maps a Discord max-roles rejection to role_limit', async () => {
-    const repos = makeRepos();
+    const repos = buildTempRoleRepos();
     const deps = makeDeps({ repos });
     const { guild, roles } = makeGuild(10); // cache lags below the ceiling
     const { channel } = makeChannel(true);
@@ -387,7 +370,7 @@ describe('createTempRole', () => {
 });
 
 describe('expireTempRole', () => {
-  const makeExpiringDeps = (overrides: FakeReposOverrides = {}) => {
+  const makeExpiringDeps = (overrides: Parameters<typeof buildTempRoleRepos>[0] = {}) => {
     const editableMessage = { edit: vi.fn().mockResolvedValue(undefined) };
     const guild = {
       id: 'g1',
@@ -404,7 +387,7 @@ describe('expireTempRole', () => {
         ]),
       },
     };
-    const repos = makeRepos(overrides);
+    const repos = buildTempRoleRepos(overrides);
     const deps = makeDeps({ repos, guilds: new Map([['g1', guild]]) });
     return { deps, repos, guild, editableMessage };
   };
@@ -419,7 +402,7 @@ describe('expireTempRole', () => {
     const { deps, repos, guild, editableMessage } = makeExpiringDeps({
       findByRoleId: vi.fn().mockResolvedValue(ok(doc)),
     });
-    const fakeJob = makeFakeJob();
+    const fakeJob = buildFakeJob();
     deps.jobMap.set(tempRoleJobKey('role-1'), fakeJob);
 
     await expireTempRole(deps, 'g1', 'role-1');
@@ -465,7 +448,7 @@ describe('expireTempRole', () => {
       findByRoleId: vi.fn().mockResolvedValue(ok(undefined)),
     });
     guild.roles.delete.mockRejectedValue(new Error('missing permissions'));
-    const fakeJob = makeFakeJob();
+    const fakeJob = buildFakeJob();
     deps.jobMap.set(tempRoleJobKey('role-1'), fakeJob);
 
     await expect(expireTempRole(deps, 'g1', 'role-1')).resolves.toBe(false);
@@ -475,9 +458,9 @@ describe('expireTempRole', () => {
   });
 
   it('keeps tracking when the guild is unavailable', async () => {
-    const repos = makeRepos();
+    const repos = buildTempRoleRepos();
     const deps = makeDeps({ repos, guilds: new Map() });
-    const fakeJob = makeFakeJob();
+    const fakeJob = buildFakeJob();
     deps.jobMap.set(tempRoleJobKey('role-1'), fakeJob);
 
     await expect(expireTempRole(deps, 'g1', 'role-1')).resolves.toBe(false);
@@ -498,7 +481,7 @@ describe('expireTempRole', () => {
       roles: { delete: vi.fn().mockResolvedValue(undefined) },
       channels: { cache: new Map() },
     };
-    const repos = makeRepos({ findByRoleId: vi.fn().mockResolvedValue(ok(doc)) });
+    const repos = buildTempRoleRepos({ findByRoleId: vi.fn().mockResolvedValue(ok(doc)) });
     const deps = makeDeps({ repos, guilds: new Map([['g1', guild]]) });
 
     await expect(expireTempRole(deps, 'g1', 'role-1')).resolves.toBe(true);
@@ -509,7 +492,7 @@ describe('expireTempRole', () => {
 
 describe('rebootTempRoleJobs', () => {
   it('rebuilds expiry jobs only for the recovered guild', async () => {
-    const repos = makeRepos({
+    const repos = buildTempRoleRepos({
       listAll: vi
         .fn()
         .mockResolvedValue(ok([{ role_id: 'recovered-role', expires_at: BASE_NOW + MS_PER_DAY }])),
@@ -548,7 +531,7 @@ describe('rebootTempRoleJobs', () => {
       role_name: 'Past',
       expires_at: BASE_NOW - 10_000,
     };
-    const repos = makeRepos({
+    const repos = buildTempRoleRepos({
       listAll: vi.fn().mockResolvedValue(ok([future, past])),
       findByRoleId: vi.fn().mockResolvedValue(ok(past)),
     });
@@ -579,7 +562,7 @@ describe('rebootTempRoleJobs', () => {
 
   it('notifies the debug channel when listAll keeps failing', async () => {
     const debugSend = vi.fn().mockResolvedValue(undefined);
-    const repos = makeRepos({ listAll: vi.fn().mockRejectedValue(new Error('db down')) });
+    const repos = buildTempRoleRepos({ listAll: vi.fn().mockRejectedValue(new Error('db down')) });
     const deps = makeDeps({
       repos,
       listGuildIds: ['g1'],
@@ -641,7 +624,7 @@ describe('cancelTempRole', () => {
   const doc = { role_id: 'role-1', creator_id: 'creator', channel_id: 'c', message_id: 'm' };
 
   it('lets the authority check refuse the requester', async () => {
-    const repos = makeRepos({ findByRoleId: vi.fn().mockResolvedValue(ok(doc)) });
+    const repos = buildTempRoleRepos({ findByRoleId: vi.fn().mockResolvedValue(ok(doc)) });
 
     const outcome = await cancelTempRole(makeDeps({ repos }), 'g1', 'role-1', () => false);
 
@@ -650,16 +633,21 @@ describe('cancelTempRole', () => {
   });
 
   it('reports a role that is not a temp role', async () => {
-    const outcome = await cancelTempRole(makeDeps({ repos: makeRepos() }), 'g1', 'x', () => true);
+    const outcome = await cancelTempRole(
+      makeDeps({ repos: buildTempRoleRepos() }),
+      'g1',
+      'x',
+      () => true,
+    );
 
     expect(outcome).toEqual({ status: 'not_temp_role' });
   });
 
   it('retains the row and expiry job when Discord rejects cancellation', async () => {
-    const repos = makeRepos({ findByRoleId: vi.fn().mockResolvedValue(ok(doc)) });
+    const repos = buildTempRoleRepos({ findByRoleId: vi.fn().mockResolvedValue(ok(doc)) });
     const { guild, roles } = makeGuild(10);
     const deps = makeDeps({ repos, guilds: new Map([['g1', guild]]) });
-    const fakeJob = makeFakeJob();
+    const fakeJob = buildFakeJob();
     deps.jobMap.set(tempRoleJobKey('role-1'), fakeJob);
     const error = new Error('Missing Permissions');
     roles.delete.mockRejectedValueOnce(error);
@@ -673,9 +661,9 @@ describe('cancelTempRole', () => {
   });
 
   it('retains tracking state when the guild is unavailable', async () => {
-    const repos = makeRepos({ findByRoleId: vi.fn().mockResolvedValue(ok(doc)) });
+    const repos = buildTempRoleRepos({ findByRoleId: vi.fn().mockResolvedValue(ok(doc)) });
     const deps = makeDeps({ repos });
-    const fakeJob = makeFakeJob();
+    const fakeJob = buildFakeJob();
     deps.jobMap.set(tempRoleJobKey('role-1'), fakeJob);
 
     await expect(cancelTempRole(deps, 'g1', 'role-1', () => true)).rejects.toThrow(
@@ -687,10 +675,10 @@ describe('cancelTempRole', () => {
   });
 
   it('finishes cancellation when Discord reports the role already removed', async () => {
-    const repos = makeRepos({ findByRoleId: vi.fn().mockResolvedValue(ok(doc)) });
+    const repos = buildTempRoleRepos({ findByRoleId: vi.fn().mockResolvedValue(ok(doc)) });
     const { guild, roles } = makeGuild(10);
     const deps = makeDeps({ repos, guilds: new Map([['g1', guild]]) });
-    const fakeJob = makeFakeJob();
+    const fakeJob = buildFakeJob();
     deps.jobMap.set(tempRoleJobKey('role-1'), fakeJob);
     const error = Object.create(DiscordAPIError.prototype) as DiscordAPIError;
     (error as { code: number }).code = 10011;
@@ -706,7 +694,7 @@ describe('cancelTempRole', () => {
   });
 
   it('expires the role when the requester may cancel it', async () => {
-    const repos = makeRepos({ findByRoleId: vi.fn().mockResolvedValue(ok(doc)) });
+    const repos = buildTempRoleRepos({ findByRoleId: vi.fn().mockResolvedValue(ok(doc)) });
 
     const { guild, roles } = makeGuild(10);
     const outcome = await cancelTempRole(

@@ -15,6 +15,7 @@ import { echoTranslator } from '../../../fixtures/runtime';
 import type { Translator } from '../../../../src/core/i18n';
 import type { InspectField } from '../../../../src/persistence/inspect/catalog';
 import { ofType, texts, topLevel } from '../../../helpers/v2-message';
+import { buildFakeClient } from '../../../fixtures/discord/client-builder';
 
 export const ADMIN_ID = 'admin-1';
 export const GUILD_ID = '100000000000000001';
@@ -63,9 +64,9 @@ export const markedTranslator = (): Translator => ({
 
 /** The part of a `Client` the handlers read: the guild cache, as ID to name. */
 export const fakeClient = (guilds: Readonly<Record<string, string>> = {}): Client =>
-  ({
+  buildFakeClient({
     guilds: { cache: new Map(Object.entries(guilds).map(([id, name]) => [id, { name }])) },
-  }) as unknown as Client;
+  });
 
 /**
  * Give `interaction` the `client` the handlers read guild names from;

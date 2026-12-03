@@ -14,30 +14,13 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
-import { createContainer } from '../../../src/core/ioc';
-import { TOKENS } from '../../../src/bot/tokens';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
-import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
+import { buildGuildEventsContext } from '../../fixtures/guild-events-context';
+import type { buildPluginContext } from '../../fixtures/runtime';
 import type { GuildOnboardingPort, GuildOnboardingResult } from '../../../src/core/plugin';
-import type { GuildRegistry } from '../../../src/bot/guild-registry';
-import { createPermissionRankPolicy } from '../../../src/core/plugin';
 
-const silent = silentLogger();
-
-const emptyRegistry: GuildRegistry = {
-  getRepos: () => undefined,
-  getChannel: () => undefined,
-  listGuildIds: () => [],
-};
-
-const buildEventContext = (port: GuildOnboardingPort): ReturnType<typeof buildPluginContext> => {
-  const container = createContainer();
-  container.registerSingleton(TOKENS.Logger, () => silent);
-  container.registerSingleton(TOKENS.GuildOnboardingPort, () => port);
-  container.registerSingleton(TOKENS.GuildRegistry, () => emptyRegistry);
-  container.registerSingleton(TOKENS.PermissionRankPolicy, () => createPermissionRankPolicy({}));
-  return buildPluginContext({ logger: silent, resolve: container.resolve.bind(container) });
-};
+const buildEventContext = (port: GuildOnboardingPort): ReturnType<typeof buildPluginContext> =>
+  buildGuildEventsContext({ onboarding: port });
 
 /**
  * The host resolves a plugin's dependencies in `init` and only then

@@ -38,35 +38,12 @@ import { Readable } from 'node:stream';
 import { archiveDeletedAttachments, createAttachmentCache } from '../../../src/infra/discord';
 import { fetchStream } from '../../../src/infra/http';
 import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
-import { createPermissionRankPolicy } from '../../../src/core/plugin';
-import type { GuildRegistry } from '../../../src/bot/guild-registry';
-import { createContainer } from '../../../src/core/ioc';
-import { TOKENS } from '../../../src/bot/tokens';
 import { buildMessage } from '../../fixtures/discord/message-builder';
-import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
+import { buildGuildEventsContext } from '../../fixtures/guild-events-context';
+import type { buildPluginContext } from '../../fixtures/runtime';
+import { silentLogger } from '../../fixtures/runtime';
 
 const silent = silentLogger();
-
-const emptyRegistry: GuildRegistry = {
-  getRepos: () => undefined,
-  getChannel: () => undefined,
-  listGuildIds: () => [],
-};
-
-const buildCtx = (): ReturnType<typeof buildPluginContext> => {
-  const container = createContainer();
-  container.registerSingleton(TOKENS.Logger, () => silent);
-  container.registerSingleton(TOKENS.GuildRegistry, () => emptyRegistry);
-  container.registerSingleton(TOKENS.PermissionRankPolicy, () => createPermissionRankPolicy({}));
-  container.registerSingleton(TOKENS.GuildOnboardingPort, () => ({
-    onboardGuild: async () => ({
-      guildId: 'g1',
-      databaseConnected: true,
-      commandsRegistered: true,
-    }),
-  }));
-  return buildPluginContext({ logger: silent, resolve: container.resolve.bind(container) });
-};
 
 type AttachmentStub = { id: string; name: string; url: string; contentType: string | null };
 
@@ -127,7 +104,7 @@ describe('guild-events attachment cache round trip', () => {
         statfs: () => Promise.resolve({ bavail: 1024 * 1024, bsize: 4096 }),
       }),
     });
-    const ctx = buildCtx();
+    const ctx = buildGuildEventsContext();
     await plugin.init?.(ctx);
     return { plugin, ctx };
   };

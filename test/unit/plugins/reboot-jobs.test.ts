@@ -19,6 +19,7 @@ import { DatabaseError } from '../../../src/core/errors';
 import { err, ok, type Result } from '../../../src/core/result';
 import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import type { Repos } from '../../../src/persistence/repositories';
+import { buildGuildRegistry } from '../../fixtures/guild-registry';
 import { buildPluginContext } from '../../fixtures/runtime';
 import { expectV2Payload, texts } from '../../helpers/v2-message';
 import { CardRefreshCoalescer } from '../../../src/core/scheduling';
@@ -103,11 +104,11 @@ class FakeGuildRepos {
   }
 }
 
-const buildRegistry = (repos: ReadonlyMap<string, FakeGuildRepos>): GuildRegistry => ({
-  getRepos: (guildId) => repos.get(guildId)?.asRepos(),
-  getChannel: () => undefined,
-  listGuildIds: () => [...repos.keys()],
-});
+const buildRegistry = (repos: ReadonlyMap<string, FakeGuildRepos>): GuildRegistry =>
+  buildGuildRegistry({
+    repos: (guildId) => repos.get(guildId)?.asRepos(),
+    guildIds: [...repos.keys()],
+  });
 
 /**
  * Build the plugin runtime context. The Discord client's guild cache is
@@ -217,11 +218,7 @@ describe.each([
   });
 
   it('skips a guild that has no database hookup yet', async () => {
-    const registry: GuildRegistry = {
-      getRepos: () => undefined,
-      getChannel: () => undefined,
-      listGuildIds: () => ['g-no-db'],
-    };
+    const registry = buildGuildRegistry({ guildIds: ['g-no-db'] });
     const ctx = buildCtx(registry, jobMap);
 
     await expect(create().onReady?.(ctx)).resolves.toBeUndefined();

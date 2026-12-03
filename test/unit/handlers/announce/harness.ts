@@ -9,7 +9,11 @@ import {
   GUILD_ID,
   type GuildHarnessOptions,
 } from '../../../fixtures/announcement';
-import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
+import {
+  buildFakeBot,
+  echoTranslatorWithParams,
+  guildScopedRepos,
+} from '../../../fixtures/discord/bot-fake';
 import {
   buildButtonInteraction,
   buildChatInputInteraction,
@@ -41,12 +45,7 @@ export const handlerHarness = (
             get: () => ({ settings: { announcements: { publisherRoleIds: [] } } }),
             isEnabled: () => options.enabled ?? true,
           },
-    getRepos: (guildId: string) => (guildId === GUILD_ID ? repos : undefined),
-    guildRegistry: {
-      getRepos: (guildId: string) => (guildId === GUILD_ID ? repos : undefined),
-      getChannel: () => undefined,
-      listGuildIds: () => [GUILD_ID],
-    },
+    ...guildScopedRepos(GUILD_ID, repos),
     jobMap: new Map(),
     isAdmin: (userId: string) => (options.admins ?? [AUTHOR_ID]).includes(userId),
     timeZone: 'Asia/Taipei',

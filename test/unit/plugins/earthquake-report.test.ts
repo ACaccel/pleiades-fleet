@@ -6,7 +6,7 @@
  * `earthquake-plugin.test.ts`.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ChannelType, MessageFlags, type Client } from 'discord.js';
+import { ChannelType, MessageFlags } from 'discord.js';
 
 import fixture from '../../fixtures/earthquake/cwa-e-a0015-001.json';
 import type { GuildSettingsRuntime, GuildSettingsSnapshot } from '../../../src/core/guild-settings';
@@ -40,6 +40,7 @@ import {
   intensityRank,
   summariseCountyIntensities,
 } from '../../../src/plugins/earthquake/internal/report-card';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 let translator: Translator;
 
@@ -361,9 +362,9 @@ describe('broadcastEarthquakeReport', () => {
       get: (guildId) => snapshots.get(guildId),
       isEnabled: () => false,
     };
-    const client = {
+    const client = buildFakeClient({
       guilds: { cache: new Map(guildIds.map((id) => [id, guild(id)])) },
-    } as unknown as Client;
+    });
     return { client, settings };
   };
 

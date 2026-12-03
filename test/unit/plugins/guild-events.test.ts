@@ -36,12 +36,12 @@ import {
   type PermissionRankPolicy,
 } from '../../../src/core/plugin';
 import type { GuildRegistry } from '../../../src/bot/guild-registry';
-import { createContainer } from '../../../src/core/ioc';
-import { TOKENS } from '../../../src/bot/tokens';
 import { buildSendableChannel } from '../../fixtures/discord/channel-builder';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import { buildMessage } from '../../fixtures/discord/message-builder';
-import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
+import { buildGuildEventsContext } from '../../fixtures/guild-events-context';
+import { buildGuildRegistry } from '../../fixtures/guild-registry';
+import { buildPluginContext } from '../../fixtures/runtime';
 import { messageUpdateView, type EventPayload } from '../../../src/plugins/guild-events/views';
 import { ofType, texts, topLevel } from '../../helpers/v2-message';
 
@@ -149,28 +149,10 @@ describe('handleGuildCreate', () => {
  * (fire regardless of rank).
  */
 describe('guild-events disclosure gating by permission_rank', () => {
-  const silent = silentLogger();
-
-  const registryWith = (eventChannel: Channel): GuildRegistry => ({
-    getRepos: () => undefined,
-    getChannel: (_guildId: string, name: string) => (name === 'event' ? eventChannel : undefined),
-    listGuildIds: () => [],
-  });
-
-  const buildCtx = (registry: GuildRegistry, policy: PermissionRankPolicy) => {
-    const container = createContainer();
-    container.registerSingleton(TOKENS.Logger, () => silent);
-    container.registerSingleton(TOKENS.GuildRegistry, () => registry);
-    container.registerSingleton(TOKENS.PermissionRankPolicy, () => policy);
-    container.registerSingleton(TOKENS.GuildOnboardingPort, () => ({
-      onboardGuild: async () => ({
-        guildId: 'g1',
-        databaseConnected: true,
-        commandsRegistered: true,
-      }),
-    }));
-    return buildPluginContext({ logger: silent, resolve: container.resolve.bind(container) });
-  };
+  const registryWith = (eventChannel: Channel): GuildRegistry =>
+    buildGuildRegistry({
+      channels: (_guildId, name) => (name === 'event' ? eventChannel : undefined),
+    });
 
   /**
    * The host resolves a plugin's dependencies in `init` and only then
@@ -182,13 +164,13 @@ describe('guild-events disclosure gating by permission_rank', () => {
     policy: PermissionRankPolicy,
   ): Promise<{
     plugin: ReturnType<typeof createGuildEventsPlugin>;
-    ctx: ReturnType<typeof buildCtx>;
+    ctx: ReturnType<typeof buildGuildEventsContext>;
   }> => {
     // These cases are about rank gating, not caching. Disabling the
     // cache keeps them on the download path they were written for and
     // stops them reading the developer's real `data/` tree.
     const plugin = createGuildEventsPlugin({ attachment_cache: { enabled: false } });
-    const ctx = buildCtx(registry, policy);
+    const ctx = buildGuildEventsContext({ registry, policy });
     await plugin.init?.(ctx);
     return { plugin, ctx };
   };

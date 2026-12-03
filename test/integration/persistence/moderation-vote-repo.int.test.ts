@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { asGuildId } from '../../../src/core/ids';
 import { DatabaseError } from '../../../src/core/errors';
 import { isErr, unwrap } from '../../../src/core/result';
-import { StaticConnectionManager } from '../../helpers/static-connection-manager';
+import { StaticConnectionManager, repoBuilder } from '../../helpers/static-connection-manager';
 import {
   MODERATION_VOTE_RETENTION_MS,
   MongoModerationVoteRepo,
@@ -12,8 +12,7 @@ import { withClosedConnection, withFreshConnection } from '../helpers/mongo';
 
 const guildId = asGuildId('999999999999999999');
 const botId = 'bot-1';
-const buildRepo = async (m: StaticConnectionManager): Promise<MongoModerationVoteRepo> =>
-  new MongoModerationVoteRepo(await m.getConnection(guildId));
+const buildRepo = repoBuilder(MongoModerationVoteRepo, guildId);
 
 type NewTimeoutVote = Extract<NewModerationVote, { readonly kind: 'timeout' }>;
 type NewThreadBanVote = Extract<NewModerationVote, { readonly kind: 'thread_ban' }>;

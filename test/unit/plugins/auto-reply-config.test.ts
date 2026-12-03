@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAutoReplyPlugin } from '../../../src/plugins/auto-reply';
 import { parseAutoReplyConfig } from '../../../src/plugins/auto-reply/config';
 import { TOKENS } from '../../../src/bot/tokens';
-import type { GuildRegistry } from '../../../src/bot/guild-registry';
+import { buildGuildRegistry } from '../../fixtures/guild-registry';
 import { buildPluginContext } from '../../fixtures/runtime';
 
 describe('parseAutoReplyConfig', () => {
@@ -29,12 +29,7 @@ describe('parseAutoReplyConfig', () => {
 
 /** Minimal event context: only the guild registry is resolved. */
 const buildCtx = () => {
-  const registry: GuildRegistry = {
-    getRepos: () => undefined,
-    getChannel: () => undefined,
-    listGuildIds: () => [],
-  };
-  return buildPluginContext({ services: [[TOKENS.GuildRegistry, registry]] });
+  return buildPluginContext({ services: [[TOKENS.GuildRegistry, buildGuildRegistry()]] });
 };
 
 const messageFrom = (authorId: string, send: ReturnType<typeof vi.fn>) =>

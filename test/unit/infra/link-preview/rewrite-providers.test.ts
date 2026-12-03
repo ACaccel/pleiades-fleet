@@ -46,7 +46,7 @@ import type {
   OgClient,
   OpenGraphMeta,
 } from '../../../../src/infra/link-preview';
-import type { Logger } from '../../../../src/core/logger';
+import { spyLogger } from '../../../fixtures/runtime';
 
 const u = (href: string): URL => new URL(href);
 
@@ -65,18 +65,7 @@ const makeOgClient = (
   return { client: { fetch } as unknown as OgClient, fetch };
 };
 
-const makeLogger = (): Logger => {
-  const logger = {
-    error: vi.fn(),
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-    trace: vi.fn(),
-    fatal: vi.fn(),
-    child: vi.fn(() => logger),
-  };
-  return logger as unknown as Logger;
-};
+const makeLogger = spyLogger;
 
 const emptyClient = (): OgClient => makeOgClient({}).client;
 

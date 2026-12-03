@@ -1,6 +1,7 @@
-import { ChannelType, type Client, type Guild } from 'discord.js';
+import { ChannelType, type Guild } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../../../src/core/logger';
+import { spyLogger } from '../../fixtures/runtime';
 import { collectChannels } from '../../../src/plugins/message-backup/internal/collect-channels';
 import type { ArchiveHistoryCheckpoint as HistoryCheckpoint } from '../../../src/core/archive/types';
 import type { HistoryHooks } from '../../../src/plugins/message-backup/runtime/history-hooks';
@@ -8,6 +9,7 @@ import { scanArchiveHistory } from '../../../src/plugins/message-backup/runtime/
 import { historyBefore } from '../../../src/plugins/message-backup/flow/history-boundary';
 import { ArchivePipelineBudget } from '../../../src/plugins/message-backup/flow/pipeline';
 import { ArchiveBackpressureError, ArchiveCapacityError } from '../../../src/core/archive/errors';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 vi.mock('../../../src/plugins/message-backup/internal/collect-channels', () => ({
   collectChannels: vi.fn(),
@@ -22,10 +24,10 @@ function fixture(ids = ['10']) {
     liveChannelIds: new Set(ids),
   } as any);
   const get = vi.fn(async (_route: string) => [] as Record<string, unknown>[]);
-  const client = {
+  const client = buildFakeClient({
     rest: { get },
     channels: { fetch: vi.fn(async () => null) },
-  } as unknown as Client;
+  });
   const signal = new AbortController();
   const consume = vi.fn(async () => undefined);
   const progress = vi.fn(async () => undefined);
@@ -45,9 +47,8 @@ function fixture(ids = ['10']) {
     request: async (_key, read) => read(),
     progress,
   };
-  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const run = () =>
-    scanArchiveHistory({ id: 'guild' } as Guild, client, logger as unknown as Logger, hooks);
+  const logger = spyLogger();
+  const run = () => scanArchiveHistory({ id: 'guild' } as Guild, client, logger, hooks);
   return { run, hooks, get, consume, progress, checkpoints, signal, client, logger };
 }
 

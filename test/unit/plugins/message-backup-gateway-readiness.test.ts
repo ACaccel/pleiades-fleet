@@ -1,12 +1,13 @@
-import { Collection, Status, WebSocketShard, type Client } from 'discord.js';
+import { Collection, Status, WebSocketShard } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 import { clientGatewayReadiness } from '../../../src/plugins/message-backup/runtime/gateway-readiness';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const client = (
   managerStatus: Status,
   shards: { status: Status; lastPingTimestamp: number; sessionId?: string }[],
 ) =>
-  ({
+  buildFakeClient({
     ws: {
       status: managerStatus,
       shards: new Collection(
@@ -20,7 +21,7 @@ const client = (
         ]),
       ),
     },
-  }) as unknown as Client;
+  });
 
 describe('client Gateway readiness', () => {
   it('confirms through the oldest acknowledged heartbeat, or now before the first', () => {
@@ -98,9 +99,9 @@ describe('client Gateway readiness', () => {
         shardCount: 1,
       },
     });
-    const ready = {
+    const ready = buildFakeClient({
       ws: { status: Status.Ready, shards: new Collection([[0, shard]]) },
-    } as unknown as Client;
+    });
     expect(clientGatewayReadiness(ready).sessions()).toEqual(new Map([[0, 'login']]));
   });
 });

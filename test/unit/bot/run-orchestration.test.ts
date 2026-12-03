@@ -41,6 +41,7 @@ import { TOKENS } from '../../../src/bot/tokens';
 import type { Repos } from '../../../src/persistence/repositories';
 import { ServiceReadiness } from '../../../src/bot/service-readiness';
 import { testEnv } from './fixtures';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 /** Build a minimal Discord.js Client fake usable by BaseBot.run(). */
 interface RunFakeClient {
@@ -72,7 +73,7 @@ const buildRunFakeClient = (
     arr.push(fn);
     listeners.set(event, arr);
   };
-  const client = {
+  const client = buildFakeClient({
     user: fakeUser,
     isReady: () => true,
     guilds: { cache: guildCache },
@@ -98,7 +99,7 @@ const buildRunFakeClient = (
       if (idx >= 0) arr.splice(idx, 1);
       return client;
     },
-  } as unknown as Client;
+  });
   return {
     client,
     listeners,

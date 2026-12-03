@@ -9,7 +9,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Client } from 'discord.js';
 
 import { TOKENS } from '../../../../src/bot/tokens';
 import type { GuildSettings, GuildSettingsSnapshot } from '../../../../src/core/guild-settings';
@@ -17,6 +16,7 @@ import { createFakeClock } from '../../../../src/core/time';
 import { GuildImageStore } from '../../../../src/infra/guild-images/store';
 import { createProfileRotationPlugin } from '../../../../src/plugins/profile-rotation';
 import { buildPluginContext, spyLogger } from '../../../fixtures/runtime';
+import { buildFakeClient } from '../../../fixtures/discord/client-builder';
 
 const BOT = '100000000000000001';
 const GUILD = '200000000000000001';
@@ -65,7 +65,7 @@ const setup = async (options: { readonly manage?: boolean; readonly icon?: boole
     members: { me: { permissions: { has: () => options.manage ?? true } } },
     edit,
   };
-  const client = { guilds: { cache: new Map([[GUILD, guild]]) } } as unknown as Client;
+  const client = buildFakeClient({ guilds: { cache: new Map([[GUILD, guild]]) } });
   const clock = createFakeClock(START);
   const logger = spyLogger();
   const ctx = buildPluginContext({ clock, logger, services: [[TOKENS.DiscordClient, client]] });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ChannelType, PermissionFlagsBits, type Client } from 'discord.js';
+import { ChannelType, PermissionFlagsBits } from 'discord.js';
 
 import {
   FEATURES,
@@ -17,6 +17,7 @@ import type { CwaReport } from '../../../src/plugins/earthquake/internal/cwa-rep
 import { resolveEarthquakeDestination } from '../../../src/plugins/earthquake/internal/destination';
 import { echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { spyLogger } from '../../fixtures/runtime';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const GUILD_ID = '100000000000000001';
 const OTHER_GUILD_ID = '100000000000000002';
@@ -118,10 +119,10 @@ const setup = (preference: Partial<GuildSettings['earthquake']> = {}) => {
     roles: { fetch: fetchRole },
     members: { me: member, fetchMe: vi.fn(async () => member) },
   };
-  const client = {
+  const client = buildFakeClient({
     isReady: () => true,
     guilds: { cache: new Map([[GUILD_ID, guild]]) },
-  } as unknown as Client;
+  });
   const clock = createFakeClock(1_800_000_000_000);
   const logger = spyLogger();
   const translator = echoTranslatorWithParams();

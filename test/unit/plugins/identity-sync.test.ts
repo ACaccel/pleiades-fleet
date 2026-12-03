@@ -16,6 +16,7 @@ import {
 } from '../../../src/plugins/identity-sync/internal/sync';
 import { TOKENS } from '../../../src/bot/tokens';
 import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const silent = silentLogger();
 
@@ -51,11 +52,11 @@ const makeClient = (opts: FakeOpts = {}) => {
     displayAvatarURL: () => 'https://cdn.invalid/a.png',
   };
   const fetchUser = vi.fn(async () => user);
-  const client = {
+  const client = buildFakeClient({
     user: opts.loggedIn === false ? null : { setAvatar },
     users: { fetch: fetchUser },
     guilds: { cache: new Map([['g1', guild]]) },
-  } as unknown as Client;
+  });
   return { client, setAvatar, setNickname, fetchUser, fetchMember };
 };
 
@@ -192,7 +193,7 @@ describe('runIdentitySync (resilience + toggles)', () => {
   };
 
   const clientWith = (guilds: ReadonlyArray<readonly [string, Guild]>, setAvatar = vi.fn()) =>
-    ({
+    buildFakeClient({
       user: { setAvatar },
       users: {
         fetch: vi.fn(async () => ({
@@ -202,7 +203,7 @@ describe('runIdentitySync (resilience + toggles)', () => {
         })),
       },
       guilds: { cache: new Map(guilds) },
-    }) as unknown as Client;
+    });
 
   it('isolates a per-guild nickname failure so other guilds still update', async () => {
     const badNick = vi.fn(async () => {

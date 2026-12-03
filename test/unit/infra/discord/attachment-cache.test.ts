@@ -23,6 +23,7 @@ import { Readable } from 'node:stream';
 import { createAttachmentCache } from '../../../../src/infra/discord';
 import type { Logger } from '../../../../src/core/logger';
 import { fetchStream, type HttpRequestOptions } from '../../../../src/infra/http';
+import { spyLogger } from '../../../fixtures/runtime';
 
 vi.mock('../../../../src/infra/http', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
@@ -33,17 +34,6 @@ beforeEach(() => {
   // Each case starts with an empty call history and no leftover implementation.
   vi.mocked(fetchStream).mockReset();
 });
-
-const fakeLogger = (): Logger =>
-  ({
-    error: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    debug: vi.fn(),
-    trace: vi.fn(),
-    fatal: vi.fn(),
-    child: vi.fn(() => fakeLogger()),
-  }) as unknown as Logger;
 
 const setFetchStream = (
   impl: (url: string, options: HttpRequestOptions) => Promise<{ readonly body: Readable }>,
@@ -110,7 +100,7 @@ describe('createAttachmentCache', () => {
       minFreeDiskMb: FLOOR_MB,
       cacheRoot,
       archiveRoot,
-      logger: fakeLogger(),
+      logger: spyLogger(),
       statfs: volumeWith(10 * FLOOR_MB * MB),
       ...overrides,
     });
@@ -150,7 +140,7 @@ describe('createAttachmentCache', () => {
     });
 
     it('swallows a download failure so a bad attachment never disturbs the message flow', async () => {
-      const logger = fakeLogger();
+      const logger = spyLogger();
       setFetchStream(async () => {
         throw new Error('cdn refused');
       });
@@ -334,7 +324,7 @@ describe('createAttachmentCache', () => {
     });
 
     it('keeps the cache entry when one file could not be moved out', async () => {
-      const logger = fakeLogger();
+      const logger = spyLogger();
       const cache = makeCache({ logger });
       await cache.store('g-1', 'm-1', [attachment(A1, 'one.png'), attachment(A2, 'two.png')]);
       vi.spyOn(fs.promises, 'link').mockRejectedValueOnce(
@@ -351,7 +341,7 @@ describe('createAttachmentCache', () => {
     });
 
     it('reports an unreadable cache entry as a warn, not as a silent miss', async () => {
-      const logger = fakeLogger();
+      const logger = spyLogger();
       vi.spyOn(fs.promises, 'readdir').mockRejectedValueOnce(
         Object.assign(new Error('permission denied'), { code: 'EACCES' }),
       );
@@ -372,7 +362,7 @@ describe('createAttachmentCache', () => {
     const fetchCalls = (): number => vi.mocked(fetchStream).mock.calls.length;
 
     it('skips the download entirely while the volume is below the floor', async () => {
-      const logger = fakeLogger();
+      const logger = spyLogger();
       const cache = makeCache({ logger, statfs: volumeWith(FLOOR_BYTES - BLOCK_SIZE) });
 
       await cache.store('g-1', 'm-1', [attachment(A1, 'pic.png'), attachment(A2, 'n.txt')]);
@@ -406,7 +396,7 @@ describe('createAttachmentCache', () => {
     });
 
     it('warns once for the pause, not once per attachment or per message', async () => {
-      const logger = fakeLogger();
+      const logger = spyLogger();
       const cache = makeCache({ logger, statfs: volumeWith(0) });
 
       await cache.store('g-1', 'm-1', [
@@ -426,7 +416,7 @@ describe('createAttachmentCache', () => {
     });
 
     it('logs the resume once when space comes back, and pauses again only on the next crossing', async () => {
-      const logger = fakeLogger();
+      const logger = spyLogger();
       let free = 0;
       const cache = makeCache({ logger, statfs: volume(() => free) });
 
@@ -445,7 +435,7 @@ describe('createAttachmentCache', () => {
     });
 
     it('keeps caching when the volume cannot be inspected, and says so once', async () => {
-      const logger = fakeLogger();
+      const logger = spyLogger();
       const cache = makeCache({
         logger,
         statfs: () => Promise.reject(Object.assign(new Error('denied'), { code: 'EACCES' })),
@@ -464,7 +454,7 @@ describe('createAttachmentCache', () => {
     it('announces once when the volume becomes readable again', async () => {
       // The operator's only signal that the floor went from unenforced
       // back to enforced. Without it, a probe outage reads as permanent.
-      const logger = fakeLogger();
+      const logger = spyLogger();
       let broken = true;
       const cache = makeCache({
         logger,
@@ -486,7 +476,7 @@ describe('createAttachmentCache', () => {
     it('fails open on a probe that rejects with something other than an Error', async () => {
       // The probe is an injected seam; reading `.code` off a rejected
       // string would throw from inside the handler meant to absorb it.
-      const logger = fakeLogger();
+      const logger = spyLogger();
       // The cast is the point: a real seam can reject with anything, and
       // the type says otherwise.
       const cache = makeCache({ logger, statfs: () => Promise.reject('nope' as unknown as Error) });
@@ -499,7 +489,7 @@ describe('createAttachmentCache', () => {
     });
 
     it('probes the nearest existing ancestor before the cache root exists', async () => {
-      const logger = fakeLogger();
+      const logger = spyLogger();
       const probed: string[] = [];
       const cache = makeCache({
         logger,
@@ -525,7 +515,7 @@ describe('createAttachmentCache', () => {
     it('gives up at the filesystem root rather than walking forever', async () => {
       // Terminates on `parent === candidate`. Without that guard an
       // every-path-ENOENT probe spins instead of failing open.
-      const logger = fakeLogger();
+      const logger = spyLogger();
       const cache = makeCache({
         logger,
         statfs: () => Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })),
@@ -541,7 +531,7 @@ describe('createAttachmentCache', () => {
       // `messageCreate` is fire-and-forget, so probes overlap. The
       // transition has to be decided once across the whole burst, not
       // once per caller that observes the same reading.
-      const logger = fakeLogger();
+      const logger = spyLogger();
       const cache = makeCache({ logger, statfs: volumeWith(0) });
 
       await Promise.all([
@@ -632,7 +622,7 @@ describe('createAttachmentCache', () => {
     });
 
     it('warns and keeps going when one entry cannot be inspected', async () => {
-      const logger = fakeLogger();
+      const logger = spyLogger();
       const cache = makeCache({ ttlHours: 1, logger });
       const now = Date.now();
       await cache.store('g-1', 'bad', [attachment(A1, 'a.png')]);

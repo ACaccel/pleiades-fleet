@@ -9,7 +9,11 @@ import { ComponentType, MessageFlags, PermissionFlagsBits } from 'discord.js';
 
 import { ok } from '../../../src/core/result';
 import { handleGiveawayDeletePrompt } from '../../../src/handlers/commands/giveaway/shared/delete';
-import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
+import {
+  buildFakeBot,
+  echoTranslatorWithParams,
+  guildScopedRepos,
+} from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import {
   buildChatInputInteraction,
@@ -43,16 +47,9 @@ const makeBot = (
   repos: ReturnType<typeof makeRepos>,
   extra: Readonly<Record<string, unknown>> = {},
 ) => {
-  const getRepos = (guildId: string) => (guildId === GUILD_ID ? repos : undefined);
   return buildFakeBot({
     client: { guilds: { cache: new Map([[GUILD_ID, {}]]) } },
-    getRepos,
-    guildRegistry: {
-      getRepos,
-      getChannel: () => undefined,
-      getRole: () => undefined,
-      listGuildIds: () => [],
-    },
+    ...guildScopedRepos(GUILD_ID, repos),
     jobMap: new Map(),
     config: {},
     timeZone: 'UTC',

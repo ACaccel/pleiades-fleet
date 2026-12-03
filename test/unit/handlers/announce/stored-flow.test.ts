@@ -1,17 +1,6 @@
-/* eslint-disable import-x/first */
 import type { ModalBuilder } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const scheduled: Array<{ when: Date; run: () => void; cancel: ReturnType<typeof vi.fn> }> = [];
-vi.mock('node-schedule', () => ({
-  default: {
-    scheduleJob: (when: Date, run: () => void) => {
-      const job = { when, run, cancel: vi.fn() };
-      scheduled.push(job);
-      return job;
-    },
-  },
-}));
+import { scheduled } from '../../../helpers/fake-node-schedule';
 
 import announce from '../../../../src/handlers/commands/announce';
 import { handleAnnounceInteraction } from '../../../../src/handlers/announce-panel/interaction';
@@ -32,6 +21,11 @@ import zhCommands from '../../../../src/i18n/locales/zh-TW/commands.json';
 import zhErrors from '../../../../src/i18n/locales/zh-TW/errors.json';
 import zhReplies from '../../../../src/i18n/locales/zh-TW/replies.json';
 import { componentsOf, handlerHarness, json, textOf } from './harness';
+
+vi.mock(
+  'node-schedule',
+  async () => (await import('../../../helpers/fake-node-schedule')).fakeNodeSchedule,
+);
 
 afterEach(() => {
   scheduled.length = 0;

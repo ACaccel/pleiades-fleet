@@ -11,11 +11,11 @@
 /* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import type { Guild } from 'discord.js';
-import type { Job } from 'node-schedule';
 
 import { buildTextChannel } from '../../fixtures/discord/channel-builder';
 import { buildInertClient } from '../../fixtures/discord/client-builder';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
+import { buildFakeJob } from '../../helpers/fake-job';
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
 
 vi.mock('@cmd', () => barrelStubs.cmd);
@@ -155,7 +155,7 @@ describe('BaseBot container-backed accessors', () => {
     const bot = buildBot();
     expect(bot.jobMap).toBe(bot.container.resolve(TOKENS.JobMap));
 
-    bot.jobMap.set('job-1', {} as unknown as Job);
+    bot.jobMap.set('job-1', buildFakeJob());
     expect(bot.container.resolve(TOKENS.JobMap).get('job-1')).toBeDefined();
   });
 

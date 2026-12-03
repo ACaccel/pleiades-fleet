@@ -1,17 +1,6 @@
-/* eslint-disable import-x/first */
 import { MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const scheduled: Array<{ when: Date; run: () => void; cancel: ReturnType<typeof vi.fn> }> = [];
-vi.mock('node-schedule', () => ({
-  default: {
-    scheduleJob: (when: Date, run: () => void) => {
-      const job = { when, run, cancel: vi.fn() };
-      scheduled.push(job);
-      return job;
-    },
-  },
-}));
+import { scheduled } from '../../../helpers/fake-node-schedule';
 
 import {
   cancelAnnouncement,
@@ -28,6 +17,11 @@ import {
 } from '../../../../src/application/announcement/service';
 import { announcementFixture, AUTHOR_ID, GUILD_ID, ROLE_ID } from '../../../fixtures/announcement';
 import { NOW, serviceHarness } from './harness';
+
+vi.mock(
+  'node-schedule',
+  async () => (await import('../../../helpers/fake-node-schedule')).fakeNodeSchedule,
+);
 
 afterEach(() => {
   scheduled.length = 0;

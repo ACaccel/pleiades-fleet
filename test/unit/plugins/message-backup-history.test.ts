@@ -1,10 +1,11 @@
-import type { Client, Guild } from 'discord.js';
+import type { Guild } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { HistoryHooks } from '../../../src/plugins/message-backup/runtime/history-hooks';
 import { scanArchiveHistory } from '../../../src/plugins/message-backup/runtime/history-scan';
 import { incrementalLowerBound } from '../../../src/plugins/message-backup/runtime/history-source';
 import { collectChannels } from '../../../src/plugins/message-backup/internal/collect-channels';
 import { createLogger } from '../../../src/core/logger';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 vi.mock('../../../src/plugins/message-backup/internal/collect-channels', () => ({
   collectChannels: vi.fn(),
 }));
@@ -31,7 +32,7 @@ const setup = () => {
   const get = vi.fn(async () => [{ id: '101' }]);
   return {
     get,
-    client: { rest: { get } } as unknown as Client,
+    client: buildFakeClient({ rest: { get } }),
     guild: {} as Guild,
     logger: createLogger({ level: 'silent', pretty: false }),
   };

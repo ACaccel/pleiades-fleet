@@ -18,7 +18,11 @@ import { MessageFlags, type Channel } from 'discord.js';
 
 import { ok } from '../../../src/core/result';
 import { handleGiveawayCreate } from '../../../src/handlers/commands/giveaway/shared/create';
-import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
+import {
+  buildFakeBot,
+  echoTranslatorWithParams,
+  guildScopedRepos,
+} from '../../fixtures/discord/bot-fake';
 import { buildSendableChannel } from '../../fixtures/discord/channel-builder';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import {
@@ -60,16 +64,9 @@ const makeBot = (
   options: BotOptions = {},
 ) => {
   const getChannel = vi.fn(() => options.configuredChannel);
-  const getRepos = (guildId: string) => (guildId === GUILD_ID ? repos : undefined);
   const { bot, logger } = buildFakeBot({
     client: { guilds: { cache: new Map([[GUILD_ID, {}]]) } },
-    getRepos,
-    guildRegistry: {
-      getRepos,
-      getChannel,
-      getRole: () => undefined,
-      listGuildIds: () => [],
-    },
+    ...guildScopedRepos(GUILD_ID, repos, getChannel),
     jobMap,
     translator: echoTranslatorWithParams(),
     ...(options.connectionManager === undefined

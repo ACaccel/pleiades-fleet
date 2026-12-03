@@ -1,11 +1,12 @@
-import { Status, type Client } from 'discord.js';
-import { describe, expect, it, vi } from 'vitest';
+import { Status } from 'discord.js';
+import { describe, expect, it } from 'vitest';
 
 import { BotHealth, gatewayConnected } from '../../../src/bot/bot-health';
-import type { Logger } from '../../../src/core/logger';
+import { spyLogger } from '../../fixtures/runtime';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const client = (ready: boolean, shards: Status[]) =>
-  ({
+  buildFakeClient({
     isReady: () => ready,
     ws: {
       shards: {
@@ -13,7 +14,7 @@ const client = (ready: boolean, shards: Status[]) =>
           shards.every((status) => test({ status })),
       },
     },
-  }) as unknown as Client;
+  });
 
 describe('bot health', () => {
   it('counts the gateway as connected only while ready with every shard ready', () => {
@@ -23,11 +24,10 @@ describe('bot health', () => {
   });
 
   it('listens on the health port until stopped', async () => {
-    const info = vi.fn();
+    const logger = spyLogger();
     const health = new BotHealth(client(true, [Status.Ready]));
-    const logger = { info } as unknown as Logger;
     await health.start(0, logger);
-    const line = String(info.mock.calls.at(-1)?.at(-1));
+    const line = String(logger.info.mock.calls.at(-1)?.at(-1));
     const port = /listening on 127\.0\.0\.1:(\d+)\/healthz/.exec(line)?.[1];
     const url = `http://127.0.0.1:${port}/healthz`;
     expect((await fetch(url)).status).toBe(503);
@@ -39,7 +39,7 @@ describe('bot health', () => {
 
   it('only samples the event loop without a port', async () => {
     const health = new BotHealth(client(true, [Status.Ready]));
-    await health.start(undefined, { info: vi.fn() } as unknown as Logger);
+    await health.start(undefined, spyLogger());
     health.monitor.markReady();
     expect(health.monitor.report().healthy).toBe(true);
     await health.stop();

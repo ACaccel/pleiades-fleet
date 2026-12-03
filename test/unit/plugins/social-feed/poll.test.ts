@@ -40,6 +40,7 @@ import { createFakeClock } from '../../../../src/core/time';
 import { ok, err } from '../../../../src/core/result';
 import { DatabaseError, FeedError } from '../../../../src/core/errors';
 import type { FeedPreview } from '../../../../src/infra/social-feed';
+import { buildFakeClient } from '../../../fixtures/discord/client-builder';
 
 const ACCOUNT = 'someaccount';
 const GUILD = 'guild-1';
@@ -195,7 +196,7 @@ const makeChannel = (send: SendSpy, sendable = true): Channel =>
  * holds it, so a stored id can never address another guild's channel.
  */
 const makeClient = (guildChannels: ReadonlyMap<string, ReadonlyMap<string, Channel>>): Client =>
-  ({
+  buildFakeClient({
     guilds: {
       cache: {
         get: (guildId: string) => {
@@ -206,7 +207,7 @@ const makeClient = (guildChannels: ReadonlyMap<string, ReadonlyMap<string, Chann
         },
       },
     },
-  }) as unknown as Client;
+  });
 
 interface HarnessInput {
   readonly platformOverrides?: Partial<FeedPlatform>;

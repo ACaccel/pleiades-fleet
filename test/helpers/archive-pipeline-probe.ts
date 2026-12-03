@@ -2,13 +2,14 @@ import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { ChannelType, type Client, type Guild, type GuildBasedChannel } from 'discord.js';
+import { ChannelType, type Guild, type GuildBasedChannel } from 'discord.js';
 
 import type { Logger } from '../../src/core/logger';
 import { ArchivePipelineBudget } from '../../src/plugins/message-backup/flow/pipeline';
 import { ArchiveScheduler } from '../../src/plugins/message-backup/flow/scheduler';
 import type { ArchiveHistoryCheckpoint as HistoryCheckpoint } from '../../src/core/archive/types';
 import { scanArchiveHistory } from '../../src/plugins/message-backup/runtime/history-scan';
+import { buildFakeClient } from '../fixtures/discord/client-builder';
 
 interface ProbeOptions {
   concurrency: number;
@@ -89,10 +90,10 @@ export async function runArchivePipelineProbe(options: ProbeOptions) {
       restActive -= 1;
     }
   };
-  const client = {
+  const client = buildFakeClient({
     rest: { get },
     channels: { fetch: async (id: string) => channels.get(id) ?? null },
-  } as unknown as Client;
+  });
   Object.assign(guild, {
     client,
     channels: {

@@ -8,7 +8,7 @@
  * failures stay isolated.
  */
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import { ChannelType, MessageFlags, RESTJSONErrorCodes, type Client } from 'discord.js';
+import { ChannelType, MessageFlags, RESTJSONErrorCodes } from 'discord.js';
 
 import type { GuildSettingsRuntime, GuildSettingsSnapshot } from '../../../src/core/guild-settings';
 import { createFakeClock } from '../../../src/core/time';
@@ -24,6 +24,7 @@ import type {
 } from '../../../src/plugins/earthquake/internal/alert-request';
 import { echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { spyLogger } from '../../fixtures/runtime';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const ALERT: EarthquakeAlert = {
   epicenterLat: 23.85,
@@ -128,10 +129,10 @@ const setup = (pingThreshold: Intensity = '4'): Harness => {
   const clock = createFakeClock(1_800_000_000_000 - 20_000);
   const logger = spyLogger();
   const state = { ready: true };
-  const client = {
+  const client = buildFakeClient({
     isReady: () => state.ready,
     guilds: { cache: new Map(['a', 'b', 'c'].map((id) => [id, fakeGuild(id)])) },
-  } as unknown as Client;
+  });
   const dispatcher = createAlertDispatcher({
     client,
     settings,

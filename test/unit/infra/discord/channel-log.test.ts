@@ -1,22 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { sendChannelLog } from '../../../../src/infra/discord';
-import type { Logger } from '../../../../src/core/logger';
-
-const fakeLogger = (): Logger =>
-  ({
-    error: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    debug: vi.fn(),
-    trace: vi.fn(),
-    fatal: vi.fn(),
-    child: vi.fn(() => fakeLogger()),
-  }) as unknown as Logger;
+import { spyLogger } from '../../../fixtures/runtime';
 
 describe('sendChannelLog', () => {
   it('returns immediately when channel is undefined or not sendable', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     await sendChannelLog(logger, undefined, 'hi');
     await sendChannelLog(logger, { isSendable: () => false } as never, 'hi');
     expect((logger.error as ReturnType<typeof vi.fn>).mock.calls.length).toBe(0);
@@ -30,7 +19,7 @@ describe('sendChannelLog', () => {
   });
 
   it('logs structured error on send failure', async () => {
-    const logger = fakeLogger();
+    const logger = spyLogger();
     const channel = {
       isSendable: () => true,
       send: vi.fn(async () => {

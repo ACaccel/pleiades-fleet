@@ -3,6 +3,7 @@ import type { Job } from 'node-schedule';
 
 import { JobManager } from '../../../../src/core/scheduling';
 import { silentLogger } from '../../../fixtures/runtime';
+import { buildFakeJob } from '../../../helpers/fake-job';
 import { GuildLocaleContext } from '../../../../src/core/i18n';
 
 // `JobManager` is a keyed wrapper around `node-schedule`. The scheduler
@@ -15,9 +16,6 @@ vi.mock('node-schedule', () => ({
   },
 }));
 
-/** Build a minimal fake `Job` whose `cancel()` can be asserted on. */
-const fakeJob = (): Job => ({ cancel: vi.fn() }) as unknown as Job;
-
 afterEach(() => {
   scheduleJobMock.mockReset();
 });
@@ -29,7 +27,7 @@ describe('JobManager', () => {
       language: 'en',
       timeZone: guildId === 'a' ? zone : 'UTC',
     }));
-    scheduleJobMock.mockImplementation(() => fakeJob());
+    scheduleJobMock.mockImplementation(() => buildFakeJob());
     const manager = new JobManager(new Map(), silentLogger());
     const observed: string[] = [];
     scope.run('a', () =>
@@ -50,7 +48,7 @@ describe('JobManager', () => {
     expect(scope.current.timeZone).toBe('UTC');
   });
   it('schedules a job, stores it under the key and returns it', () => {
-    const job = fakeJob();
+    const job = buildFakeJob();
     scheduleJobMock.mockReturnValue(job);
     const jobs = new Map<string, Job>();
     const manager = new JobManager(jobs, silentLogger());
@@ -67,7 +65,7 @@ describe('JobManager', () => {
   });
 
   it('schedules a recurring job from a cron expression under the key', () => {
-    const job = fakeJob();
+    const job = buildFakeJob();
     scheduleJobMock.mockReturnValue(job);
     const jobs = new Map<string, Job>();
     const manager = new JobManager(jobs, silentLogger());
@@ -81,8 +79,8 @@ describe('JobManager', () => {
   });
 
   it('scheduleRecurring replaces an existing job under the same key', () => {
-    const first = fakeJob();
-    const second = fakeJob();
+    const first = buildFakeJob();
+    const second = buildFakeJob();
     const jobs = new Map<string, Job>();
     const manager = new JobManager(jobs, silentLogger());
 
@@ -95,8 +93,8 @@ describe('JobManager', () => {
   });
 
   it('replaces an existing job registered under the same key', () => {
-    const first = fakeJob();
-    const second = fakeJob();
+    const first = buildFakeJob();
+    const second = buildFakeJob();
     const jobs = new Map<string, Job>();
     const manager = new JobManager(jobs, silentLogger());
 
@@ -109,7 +107,7 @@ describe('JobManager', () => {
   });
 
   it('cancels a stored job, removes it and reports success', () => {
-    const job = fakeJob();
+    const job = buildFakeJob();
     const jobs = new Map<string, Job>([['k', job]]);
     const manager = new JobManager(jobs, silentLogger());
 
@@ -127,7 +125,7 @@ describe('JobManager', () => {
   });
 
   it('exposes get / has for stored jobs', () => {
-    const job = fakeJob();
+    const job = buildFakeJob();
     const jobs = new Map<string, Job>([['k', job]]);
     const manager = new JobManager(jobs, silentLogger());
 
@@ -143,7 +141,7 @@ describe('JobManager', () => {
     let fire: () => void = () => {};
     scheduleJobMock.mockImplementation((_when: unknown, cb: () => void) => {
       fire = cb;
-      return fakeJob();
+      return buildFakeJob();
     });
     const logger = silentLogger();
     const error = vi.spyOn(logger, 'error');
@@ -163,7 +161,7 @@ describe('JobManager', () => {
     let fire: () => void = () => {};
     scheduleJobMock.mockImplementation((_when: unknown, cb: () => void) => {
       fire = cb;
-      return fakeJob();
+      return buildFakeJob();
     });
     const logger = silentLogger();
     const error = vi.spyOn(logger, 'error');

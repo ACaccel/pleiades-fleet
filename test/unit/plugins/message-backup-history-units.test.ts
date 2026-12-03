@@ -1,4 +1,4 @@
-import { ChannelType, type Client, type Guild, type GuildBasedChannel } from 'discord.js';
+import { ChannelType, type Guild, type GuildBasedChannel } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import { createLogger } from '../../../src/core/logger';
 import type { ArchiveHistoryCheckpoint as HistoryCheckpoint } from '../../../src/core/archive/types';
@@ -10,6 +10,7 @@ import {
   initialHistoryCheckpoint,
   parseHistoryPage,
 } from '../../../src/plugins/message-backup/runtime/history-source';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const logger = createLogger({ level: 'silent', pretty: false });
 const channel = (id: string): GuildBasedChannel => ({ id }) as unknown as GuildBasedChannel;
@@ -192,7 +193,7 @@ describe('revalidateKnownSource', () => {
       retry: { attempts: 1, baseMs: 1, maxMs: 1 },
       hooks: { signal, knownChannelIds: ['10'] },
     });
-    const client = { channels: { fetch: vi.fn(fetch) } } as unknown as Client;
+    const client = buildFakeClient({ channels: { fetch: vi.fn(fetch) } });
     const hooks = {
       signal,
       revalidated,

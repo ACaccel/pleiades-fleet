@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MessageFlags, type Client, type SendableChannels } from 'discord.js';
+import { MessageFlags, type SendableChannels } from 'discord.js';
 import type { Translator } from '../../../src/core/i18n';
 import { archiveJobProgress } from '../../../src/core/archive/progress';
 import type { ArchiveFullBackupJob } from '../../../src/core/archive/types';
@@ -17,6 +17,7 @@ import type {
 } from '../../../src/core/archive/schedule';
 import type { ArchiveScheduleRepo } from '../../../src/persistence/repositories/archive-schedule.repo';
 import { expectV2Payload, texts, topLevel } from '../../helpers/v2-message';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const translator = { t: (key: string) => key } as Translator;
 const NOW = 1_000_000;
@@ -182,7 +183,7 @@ describe('full-backup panel publisher', () => {
       releasePanel: vi.fn(async () => undefined),
       markPanelDelivered: vi.fn(async () => undefined),
     } satisfies ArchiveBackupPanelStore;
-    const client = { rest: { patch } } as unknown as Client;
+    const client = buildFakeClient({ rest: { patch } });
     return { jobs, patch, notifiers: archiveBackupNotifiers(client, translator)(jobs) };
   };
 

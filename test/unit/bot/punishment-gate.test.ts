@@ -5,7 +5,7 @@
  * compose with thread moderation.
  */
 import { Events, MessageFlags } from 'discord.js';
-import type { Client, ClientEvents } from 'discord.js';
+import type { ClientEvents } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MemberPunishments } from '../../../src/application/moderation-vote/member-punishments';
@@ -19,6 +19,7 @@ import { ok } from '../../../src/core/result';
 import { systemClock } from '../../../src/core/time';
 import { areAutoRepliesSuppressed } from '../../../src/infra/discord/suppressed-auto-replies';
 import { echoTranslator, spyLogger } from '../../fixtures/runtime';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const GUILD = 'g1';
 const TARGET = 'target';
@@ -30,13 +31,13 @@ const setup = (options: { threadModeration?: boolean } = {}) => {
   const punishments = new MemberPunishments(() => now);
   const logger = spyLogger();
   const listeners = new Map<string, Array<(...args: unknown[]) => unknown>>();
-  const client = {
+  const client = buildFakeClient({
     on: (event: string, fn: (...args: unknown[]) => unknown) => {
       listeners.set(event, [...(listeners.get(event) ?? []), fn]);
       return client;
     },
     off: () => client,
-  } as unknown as Client;
+  });
   const fire = async (event: keyof ClientEvents, ...args: unknown[]): Promise<void> => {
     for (const fn of listeners.get(event) ?? []) await fn(...args);
   };

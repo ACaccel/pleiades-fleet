@@ -12,24 +12,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { err, ok } from '../../../src/core/result';
 import { databaseErrorFrom } from '../../../src/persistence/error-translator';
 import temp_role from '../../../src/handlers/commands/role/actions/temp-create';
-import { buildFakeBot } from '../../fixtures/discord/bot-fake';
+import { buildFakeBot, guildScopedRepos } from '../../fixtures/discord/bot-fake';
 import { buildGuild, buildGuildRoles } from '../../fixtures/discord/guild-builder';
 import { buildSendableChannel } from '../../fixtures/discord/channel-builder';
 import {
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
+import { buildTempRoleRepos } from '../../fixtures/temp-role-repo';
 
 const GUILD_ID = 'guild-1';
 
-const makeRepos = (createResult: unknown) => ({
-  tempRole: {
-    create: vi.fn().mockResolvedValue(createResult),
-    findByRoleId: vi.fn().mockResolvedValue(ok(undefined)),
-    deleteByRoleId: vi.fn().mockResolvedValue(ok(true)),
-    listAll: vi.fn().mockResolvedValue(ok([])),
-  },
-});
+const makeRepos = (createResult: unknown) =>
+  buildTempRoleRepos({ create: vi.fn().mockResolvedValue(createResult) });
 
 const makeGuild = () => {
   const roles = buildGuildRoles({ roleCount: 10 });
@@ -41,16 +36,9 @@ const makeChannel = () => buildSendableChannel().channel;
 const scheduledJobs = new Map<string, Job>();
 
 const makeBot = (repos: ReturnType<typeof makeRepos>) => {
-  const lookup = (guildId: string): unknown => (guildId === GUILD_ID ? repos : undefined);
   return buildFakeBot({
     client: { guilds: { cache: new Map() }, channels: { fetch: vi.fn() } },
-    getRepos: lookup,
-    guildRegistry: {
-      getRepos: lookup,
-      getChannel: () => undefined,
-      getRole: () => undefined,
-      listGuildIds: () => [],
-    },
+    ...guildScopedRepos(GUILD_ID, repos),
     jobMap: scheduledJobs,
   }).bot;
 };

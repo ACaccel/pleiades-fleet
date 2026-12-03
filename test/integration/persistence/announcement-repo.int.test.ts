@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { asGuildId } from '../../../src/core/ids';
 import { DatabaseError } from '../../../src/core/errors';
 import { isErr, unwrap } from '../../../src/core/result';
-import { StaticConnectionManager } from '../../helpers/static-connection-manager';
+import { StaticConnectionManager, repoBuilder } from '../../helpers/static-connection-manager';
 import {
   ANNOUNCEMENT_ATTENTION_RETENTION_MS,
   ANNOUNCEMENT_RETENTION_MS,
@@ -14,8 +14,7 @@ import { withClosedConnection, withFreshConnection } from '../helpers/mongo';
 const guildId = asGuildId('999999999999999999');
 const botId = 'bot-1';
 const DAY = 24 * 60 * 60 * 1000;
-const buildRepo = async (m: StaticConnectionManager): Promise<MongoAnnouncementRepo> =>
-  new MongoAnnouncementRepo(await m.getConnection(guildId));
+const buildRepo = repoBuilder(MongoAnnouncementRepo, guildId);
 
 const post = (overrides: Partial<NewAnnouncement> = {}): NewAnnouncement => ({
   id: 'post-1',

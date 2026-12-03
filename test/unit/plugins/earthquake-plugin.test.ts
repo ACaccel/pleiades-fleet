@@ -6,7 +6,6 @@
  * `test/integration/plugins/earthquake-route.int.test.ts`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Client } from 'discord.js';
 
 import { TOKENS } from '../../../src/bot/tokens';
 import type { Translator } from '../../../src/core/i18n';
@@ -17,6 +16,7 @@ import { systemClock } from '../../../src/core/time';
 import { fetchJson } from '../../../src/infra/http';
 import type * as Http from '../../../src/infra/http';
 import { createEarthquakePlugin } from '../../../src/plugins/earthquake';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const POLL_INTERVAL_MS = 60_000;
 
@@ -42,9 +42,8 @@ const buildContext = (): { ctx: PluginRuntimeContext; info: ReturnType<typeof vi
     child: () => logger,
   } as unknown as Logger;
   const container = createContainer();
-  container.registerSingleton(
-    TOKENS.DiscordClient,
-    () => ({ guilds: { cache: new Map() } }) as unknown as Client,
+  container.registerSingleton(TOKENS.DiscordClient, () =>
+    buildFakeClient({ guilds: { cache: new Map() } }),
   );
   const ctx = {
     logger,

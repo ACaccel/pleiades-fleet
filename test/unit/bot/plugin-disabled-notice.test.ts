@@ -3,13 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GuildInfo } from '../../../src/bot';
 import { notifyDisabledPlugins } from '../../../src/bot/plugin-disabled-notice';
 import type { Translator } from '../../../src/core/i18n';
-import type { Logger } from '../../../src/core/logger';
+import { spyLogger } from '../../fixtures/runtime';
 import type { DisabledPlugin } from '../../../src/core/plugin';
 
-const logger = (): Logger => {
-  const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), child: () => log };
-  return log as unknown as Logger;
-};
+const logger = spyLogger;
 const translator = {
   t: (key: string, params?: Record<string, unknown>) => `${key} ${JSON.stringify(params ?? {})}`,
 } as unknown as Translator;

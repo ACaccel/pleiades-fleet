@@ -4,7 +4,7 @@ import { DatabaseError } from '../../../src/core/errors';
 import { asGuildId } from '../../../src/core/ids';
 import { isErr, isOk, unwrap } from '../../../src/core/result';
 import { type GuildConnection } from '../../../src/infra/mongo/connection-manager';
-import { StaticConnectionManager } from '../../helpers/static-connection-manager';
+import { StaticConnectionManager, repoBuilder } from '../../helpers/static-connection-manager';
 import {
   MongoFeedSubscriptionRepo,
   type FeedSubscriptionUpsertInput,
@@ -20,8 +20,7 @@ const guildId = asGuildId('999999999999999999');
 /** Collection backing the `FeedSubscription` model, per mongoose pluralisation. */
 const COLLECTION = 'feedsubscriptions';
 
-const buildRepo = async (m: StaticConnectionManager): Promise<MongoFeedSubscriptionRepo> =>
-  new MongoFeedSubscriptionRepo(await m.getConnection(guildId));
+const buildRepo = repoBuilder(MongoFeedSubscriptionRepo, guildId);
 
 const openGuild = (connection: Connection): Promise<GuildConnection> =>
   new StaticConnectionManager(connection).getConnection(guildId);

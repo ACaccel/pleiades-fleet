@@ -25,3 +25,12 @@ export const buildInertClient = (input: BuildInertClientInput = {}): Client =>
     off: () => undefined,
     destroy: () => undefined,
   }) as unknown as Client;
+
+/**
+ * `Client` stand-in carrying only `fields`: the slice a test's code reads
+ * (`channels.fetch`, `guilds.cache`, `rest`, ...). Like `buildFakeBot`,
+ * the one cast to `Client` lives here, so call sites pass what the code
+ * under test touches and nothing else.
+ */
+export const buildFakeClient = (fields: Readonly<Record<string, unknown>> = {}): Client =>
+  fields as unknown as Client;

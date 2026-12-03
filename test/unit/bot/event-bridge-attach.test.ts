@@ -22,6 +22,7 @@ vi.mock('@select-menu', () => barrelStubs.selectMenu);
 
 import { BaseBot, type Config } from '../../../src/bot/index';
 import { testEnv } from './fixtures';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 interface BridgeFakeClient {
   readonly client: Client;
@@ -36,7 +37,7 @@ const buildBridgeFakeClient = (): BridgeFakeClient => {
     arr.push(fn);
     listeners.set(event, arr);
   };
-  const client = {
+  const client = buildFakeClient({
     user: { id: 'bot-1', username: 'Botty' },
     guilds: { cache: new Map() },
     channels: { cache: new Map() },
@@ -52,7 +53,7 @@ const buildBridgeFakeClient = (): BridgeFakeClient => {
       return client;
     },
     off: () => client,
-  } as unknown as Client;
+  });
   return {
     client,
     listeners,

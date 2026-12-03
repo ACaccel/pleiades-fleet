@@ -7,7 +7,7 @@ import {
   type GuildSettingsRuntime,
   type GuildSettingsSnapshot,
 } from '../../../src/core/guild-settings';
-import type { GuildRegistry } from '../../../src/bot/guild-registry';
+import { buildGuildRegistry } from '../../fixtures/guild-registry';
 import { TOKENS } from '../../../src/bot/tokens';
 import { ok } from '../../../src/core/result';
 import { buildMessage } from '../../fixtures/discord/message-builder';
@@ -41,11 +41,11 @@ const setup = async (settings: GuildSettingsRuntime, raw: unknown = {}) => {
   const find = vi.fn(async (_guildId: string, input: string) =>
     ok(input === 'hello' ? [{ reply: 'stored' }] : []),
   );
-  const registry = {
-    getRepos: (guildId: string) => ({
+  const registry = buildGuildRegistry({
+    repos: (guildId) => ({
       reply: { findByInput: (input: string) => find(guildId, input) },
     }),
-  } as unknown as GuildRegistry;
+  });
   const ctx = buildPluginContext({ services: [[TOKENS.GuildRegistry, registry]] });
   const plugin = createAutoReplyPlugin(raw, settings);
   await plugin.init?.(ctx);
@@ -141,14 +141,14 @@ describe('guild-scoped automatic replies', () => {
     const b = snapshot(guildB);
     a.settings.autoReply.keywords = b.settings.autoReply.keywords = false;
     b.settings.autoReply.probability = 1;
-    const registry = {
-      getRepos: () => ({
+    const registry = buildGuildRegistry({
+      repos: () => ({
         reply: {
           findByInput: async () => ok([]),
           sampleRandom: async () => ok({ reply: 'random' }),
         },
       }),
-    } as unknown as GuildRegistry;
+    });
     const ctx = buildPluginContext({ services: [[TOKENS.GuildRegistry, registry]] });
     const plugin = createAutoReplyPlugin({ globalLuckyProbability: 0 }, runtime([a, b]));
     await plugin.init?.(ctx);
