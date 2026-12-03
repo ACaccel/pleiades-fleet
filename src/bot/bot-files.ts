@@ -8,8 +8,9 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
+import { parseEnv } from 'node:util';
 
-import { readBotConfigFile } from '../core/config';
+import { loadEnv, readBotConfigFile, type Env } from '../core/config';
 
 import { parseBotConfig, type BotConfig, type BotName } from './config-schema';
 
@@ -19,8 +20,34 @@ import { parseBotConfig, type BotConfig, type BotName } from './config-schema';
  * error: the typed env schema decides whether what is present suffices.
  */
 export const loadBotEnvFile = (name: string): void => {
-  const file = `./src/bot/${name}/.env`;
+  const file = defaultBotEnvFile(name);
   if (existsSync(file)) process.loadEnvFile(file);
+};
+
+/** The personality's `.env`, relative to the working directory (the project root). */
+const defaultBotEnvFile = (name: string): string => `./src/bot/${name}/.env`;
+
+/**
+ * The personality's validated env for a tool that serves several bots in one
+ * process (`npm run register`): its `.env` parsed on its own rather than loaded
+ * into `process.env`, where the first bot's keys would win for every later
+ * one. Without a `.env`, the process environment is used.
+ *
+ * @throws {EnvLoadError} when the result fails the env schema.
+ */
+export const loadBotEnvFor = (name: string): Env => {
+  const file = defaultBotEnvFile(name);
+  return loadEnv({
+    requireDb: false,
+    exitOnFailure: false,
+    ...(existsSync(file) ? { source: parseEnv(readFileSync(file, 'utf8')) } : {}),
+  });
+};
+
+/** `PLEIADES_CONFIG_FILE`, when set: one bot's config, wherever it lives. */
+export const configFileOverride = (): string | undefined => {
+  const file = readBotConfigFile('');
+  return file === '' ? undefined : file;
 };
 
 /**

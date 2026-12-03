@@ -83,7 +83,7 @@ spec:
 - **更新與 rollback。** LCM 從 `main` 重新建置並保留先前的 release。rollback 只還原程式碼與相依套件，
   不還原設定、資料庫寫入或 Discord 訊息；rollback 前請先查看[升級說明](../upgrading.zh-TW.md)。
 - **新指令。** 指令必須先列入該執行個體的 `config.json`、重新啟動執行個體，並從擁有相同 `commands`
-  與 `CLIENT_ID` 的 checkout 執行 `npm run register -t <bot>`，才會出現在 Discord。
+  與 `CLIENT_ID` 的 checkout 執行 `npm run register -- -t <bot>`，才會出現在 Discord。
 - **重新啟動與 log。** 使用 `systemctl restart <service>@<instance>` 與
   `journalctl -u <service>@<instance>`。設定變更需要重新啟動。
 - **資料庫。** MongoDB 備份由 LCM 負責；參閱 [runbook](runbook.zh-TW.md)。

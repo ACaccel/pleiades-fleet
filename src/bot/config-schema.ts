@@ -36,6 +36,9 @@ import { threadModerationConfigSchema } from './thread-moderation';
 export const BOT_NAMES = ['gopher', 'konata', 'msg-archive', 'nijika', 'tomori'] as const;
 export type BotName = (typeof BOT_NAMES)[number];
 
+export const isBotName = (name: string): name is BotName =>
+  (BOT_NAMES as readonly string[]).includes(name);
+
 /** The bots with a `/settings` panel and the features it governs. */
 const SETTINGS_BOTS = ['nijika', 'tomori'] as const;
 

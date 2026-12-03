@@ -27,6 +27,9 @@ v1.2.0 and earlier are in the Git history of this file.
   [reference](reference/config.md)), an unsupported `language`, an unknown `timeZone`
   and a malformed `level_roles`, which used to be ignored or only logged. Check each
   instance with `--check` before deploying.
+- **`npm run register` options go after `--`** (`npm run register -- -t nijika`); the
+  command refuses options npm consumed. It validates configs like the bots do and
+  honours `PLEIADES_CONFIG_FILE` with `-t`.
 - **MongoDB client.** Each bot opens one client and selects each guild's database on it,
   instead of one connection per guild; `MONGO_MAX_POOL_SIZE` (default 50) caps its pool.
   `MONGO_URI` must not name a database: a URI with a path other than `/` stops startup.

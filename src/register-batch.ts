@@ -14,8 +14,8 @@ import path from 'path';
 import { toError } from './core/errors';
 
 /** Per-bot files registration needs; a bot missing either is skipped. */
-export const BOT_CONFIG_FILE = 'config.json';
-export const BOT_ENV_FILE = '.env';
+const BOT_CONFIG_FILE = 'config.json';
+const BOT_ENV_FILE = '.env';
 
 /**
  * A directory under `src/bot/` is a bot personality when it carries an

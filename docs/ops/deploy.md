@@ -89,7 +89,7 @@ The host grants the build an input `fonts` holding the two font files
   rollback restores code and dependencies, not configuration, database writes or
   Discord messages; check [upgrade notes](../upgrading.md) before rolling back.
 - **New commands.** A command reaches Discord only after it is in the instance's
-  `config.json`, the instance restarts, and `npm run register -t <bot>` runs from a
+  `config.json`, the instance restarts, and `npm run register -- -t <bot>` runs from a
   checkout with the same `commands` and `CLIENT_ID`.
 - **Restart and logs.** `systemctl restart <service>@<instance>` and
   `journalctl -u <service>@<instance>`. Configuration changes need a restart.

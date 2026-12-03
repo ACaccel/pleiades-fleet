@@ -79,12 +79,13 @@ npm run nijika   # or tomori, konata, gopher, msg-archive
 註冊與執行、部署是分開的。
 
 ```bash
-npm run register                                  # every bot with config.json and .env
-npm run register -t nijika --dry-run              # preview names and descriptions
-npm run register -t nijika --dev-guild <guild_id> # one test guild, applies at once
-npm run register -t nijika                        # global
+npm run register                                     # every bot with config.json and .env
+npm run register -- -t nijika --dry-run              # preview names and descriptions
+npm run register -- -t nijika --dev-guild <guild_id> # one test guild, applies at once
+npm run register -- -t nijika                        # global
 ```
 
+- 選項要放在 `--` 之後；否則 npm 會吃掉它們，指令會拒絕執行。它會像 bot 一樣載入並驗證各 bot 的設定；設定了 `PLEIADES_CONFIG_FILE` 時，請用 `-t` 指定 bot。
 - **全域註冊會移除每個 guild 中屬於該 guild 的指令。** 加上 `--keep-guild-commands`
   可保留它們，或用 `--cleanup-guild-commands` 只做移除。
 - 全域變更最多可能需要一小時才會出現。

@@ -56,8 +56,8 @@ Edit `config.json` with your Discord IDs and commands, and create
 of version control.
 
 ```bash
-npm run register -t nijika --dry-run   # preview the commands
-npm run register -t nijika             # register one bot
+npm run register -- -t nijika --dry-run # preview the commands
+npm run register -- -t nijika           # register one bot
 npm run nijika
 ```
 
