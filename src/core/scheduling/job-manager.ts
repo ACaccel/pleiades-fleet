@@ -22,13 +22,11 @@ import { toError } from '../errors';
 export class JobManager {
   /**
    * @param jobs   Caller-owned registry of live jobs, keyed by job key.
-   * @param logger Sink for callback failures. Optional so existing
-   *   call sites compile, but a manager without one silently drops
-   *   every job failure — pass the owner's logger.
+   * @param logger Sink for callback failures, tagged with the job key.
    */
   constructor(
     private readonly jobs: Map<string, Job>,
-    private readonly logger?: Logger,
+    private readonly logger: Logger,
   ) {}
 
   /**
@@ -75,7 +73,7 @@ export class JobManager {
   }
 
   private report(key: string, err: unknown): void {
-    this.logger?.error({ err: toError(err), job: key }, 'scheduled job failed');
+    this.logger.error({ err: toError(err), job: key }, 'scheduled job failed');
   }
 
   /**

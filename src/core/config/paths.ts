@@ -5,10 +5,12 @@
  * the original deployment used, so a launch from the project root behaves as
  * before. A read-only release (working directory `/opt/<svc>/current`) points
  * the writable ones and the operator-supplied files elsewhere through the
- * environment instead. Like {@link readCanvasFontDirectory}, this module reads
- * the environment directly because it lives in `core/config`.
+ * environment instead. It runs before `loadEnv`, so it reads the raw
+ * environment through {@link processEnvironment}.
  */
 import * as path from 'node:path';
+
+import { processEnvironment } from './env';
 
 /** Writable data root used when `PLEIADES_DATA_DIR` is unset. */
 const DEFAULT_DATA_DIRECTORY = 'data';
@@ -26,7 +28,7 @@ const requireAbsolute = (name: string, value: string): string => {
  * images). Relative to the working directory unless `PLEIADES_DATA_DIR` names
  * an absolute directory.
  */
-export const readDataDirectory = (source: NodeJS.ProcessEnv = process.env): string => {
+export const readDataDirectory = (source: NodeJS.ProcessEnv = processEnvironment()): string => {
   const configured = source.PLEIADES_DATA_DIR;
   return configured === undefined
     ? DEFAULT_DATA_DIRECTORY
@@ -41,7 +43,7 @@ export const readDataDirectory = (source: NodeJS.ProcessEnv = process.env): stri
  * logs to the journal stays inside its writable state, else `logs` relative
  * to the working directory.
  */
-export const readLogDirectory = (source: NodeJS.ProcessEnv = process.env): string => {
+export const readLogDirectory = (source: NodeJS.ProcessEnv = processEnvironment()): string => {
   const configured = source.LOG_DIR?.trim();
   if (configured) return configured;
   return source.PLEIADES_DATA_DIR === undefined
@@ -55,7 +57,7 @@ export const readLogDirectory = (source: NodeJS.ProcessEnv = process.env): strin
  */
 export const readBotConfigFile = (
   fallback: string,
-  source: NodeJS.ProcessEnv = process.env,
+  source: NodeJS.ProcessEnv = processEnvironment(),
 ): string => {
   const configured = source.PLEIADES_CONFIG_FILE;
   return configured === undefined ? fallback : requireAbsolute('PLEIADES_CONFIG_FILE', configured);

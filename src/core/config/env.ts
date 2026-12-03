@@ -373,6 +373,14 @@ const handleFailure = (issues: readonly z.core.$ZodIssue[], exitOnFailure: boole
 };
 
 /**
+ * The process environment for the readers that run before or without
+ * {@link loadEnv}: the bootstrap logger and the deployment path helpers. They
+ * parse leniently and leave validation to `loadEnv`; nothing else reads the
+ * environment directly.
+ */
+export const processEnvironment = (): NodeJS.ProcessEnv => process.env;
+
+/**
  * Pino numeric level mapping. We emit numeric levels here so the
  * bootstrap NDJSON line is wire-compatible with downstream pino logs
  * and a single aggregator parser can read both.

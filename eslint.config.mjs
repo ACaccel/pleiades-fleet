@@ -44,7 +44,7 @@ const layerImportPattern = (layers, message) => ({
   message,
 });
 
-/** `no-restricted-syntax` selectors that keep raw `process.env` reads in core/config. */
+/** `no-restricted-syntax` selectors that keep raw `process.env` reads in core/config/env.ts. */
 const PROCESS_ENV_SELECTORS = [
   {
     selector: "MemberExpression[object.object.name='process'][object.property.name='env']",
@@ -135,7 +135,7 @@ export default defineConfig(
       '@typescript-eslint/explicit-module-boundary-types': 'error',
     },
   },
-  // Hard rule: only src/core/config may read process.env directly.
+  // Hard rule: only src/core/config/env.ts may read process.env directly.
   // Everywhere else must import the typed Env from `core/config`.
   // `tools/` is in scope too: an ops CLI reaching for a raw env var is
   // the same defect, and the two legitimate writes (forcing `LOG_DIR`
@@ -143,7 +143,7 @@ export default defineConfig(
   // explanatory inline disable.
   {
     files: ['src/**/*.ts', 'test/**/*.ts', 'tools/**/*.ts'],
-    ignores: ['src/core/config/**'],
+    ignores: ['src/core/config/env.ts'],
     rules: {
       'no-restricted-syntax': ['error', ...PROCESS_ENV_SELECTORS],
     },
@@ -155,7 +155,7 @@ export default defineConfig(
   // repeat the process.env selectors above.
   {
     files: ['src/**/*.ts'],
-    ignores: ['src/core/config/**', 'src/persistence/**', 'src/infra/mongo/**'],
+    ignores: ['src/core/config/env.ts', 'src/persistence/**', 'src/infra/mongo/**'],
     rules: {
       'no-restricted-syntax': ['error', ...PROCESS_ENV_SELECTORS, RAW_COLLECTION_SELECTOR],
     },

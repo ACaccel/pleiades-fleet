@@ -44,13 +44,10 @@ export const logError = (
 /**
  * Bot-scoped info-level log for operator-facing system messages.
  *
- * `msg` is passed as the pino headline argument (not in a binding
- * object). The prior shape — `info({ msg }, 'system')` — collided with
- * pino's `messageKey` default (`'msg'`), so the binding silently
- * overrode the literal headline and the pretty output lost the
- * operator-supplied text. Passing `msg` positionally avoids the
- * collision and keeps the headline visible in both pretty and JSON
- * sinks. `bot` is ambient via the logger's base bindings, so there is
+ * `msg` is passed as the pino headline argument, not in a binding
+ * object: a `{ msg }` binding collides with pino's `messageKey` default
+ * (`'msg'`) and would override the headline, losing the operator text in
+ * the pretty output. `bot` is ambient via the logger's base bindings, so there is
  * no `child({ bot })` rebind here.
  */
 export const logSystem = (logger: Logger | undefined, msg: string): void => {

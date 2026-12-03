@@ -193,7 +193,7 @@ export const expireTempRole = async (
 
   const deleteResult = await repos.tempRole.deleteByRoleId(roleId);
   if (!deleteResult.ok) throw deleteResult.error;
-  new JobManager(deps.jobMap).cancel(tempRoleJobKey(roleId));
+  new JobManager(deps.jobMap, deps.logger).cancel(tempRoleJobKey(roleId));
   return true;
 };
 
@@ -369,7 +369,7 @@ export const cancelTempRole = async (
   await markMessageExpired(deps, guild, found.value);
   const deleted = await repos.tempRole.deleteByRoleId(roleId);
   if (!deleted.ok) throw deleted.error;
-  new JobManager(deps.jobMap).cancel(tempRoleJobKey(roleId));
+  new JobManager(deps.jobMap, deps.logger).cancel(tempRoleJobKey(roleId));
   return { status: 'cancelled' };
 };
 
