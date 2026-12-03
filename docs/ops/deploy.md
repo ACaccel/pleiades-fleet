@@ -30,8 +30,9 @@ same build.
 ## Launcher
 
 `node bin/start.cjs [--check] [<bot>]` starts `src/bot/<bot>/index.ts` through
-`ts-node` without type checking. The bot is the argument or `PLEIADES_BOT`; an
-unknown name exits with code 2. It defaults `NODE_ENV` to `production` and
+`ts-node` without type checking. The bot is the argument or `PLEIADES_BOT`; a name
+without a `src/bot/<bot>/index.ts` exits with code 2. The launcher and the release
+build read the bot list from those directories ([`bin/bots.cjs`](../../bin/bots.cjs)). It defaults `NODE_ENV` to `production` and
 `PLEIADES_FONT_DIR` to `<release>/fonts`. `--check` loads the code, fonts and
 config, prints `ok <bot>` and exits without connecting to Discord.
 

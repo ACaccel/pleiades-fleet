@@ -28,7 +28,7 @@ npm run build:release   # Node 24 and npm on PATH, network access; no Conda, no 
 ## Launcher
 
 `node bin/start.cjs [--check] [<bot>]` 透過 `ts-node`（不做型別檢查）啟動
-`src/bot/<bot>/index.ts`。bot 由引數或 `PLEIADES_BOT` 指定；未知名稱會以 exit code 2 結束。
+`src/bot/<bot>/index.ts`。bot 由引數或 `PLEIADES_BOT` 指定；沒有 `src/bot/<bot>/index.ts` 的名稱會以 exit code 2 結束。launcher 與 release 建置都從這些目錄取得 bot 清單（[`bin/bots.cjs`](../../bin/bots.cjs)）。
 它會把 `NODE_ENV` 預設為 `production`，`PLEIADES_FONT_DIR` 預設為 `<release>/fonts`。
 `--check` 會載入程式碼、字型與設定，印出 `ok <bot>` 後結束，不會連線到 Discord。
 
