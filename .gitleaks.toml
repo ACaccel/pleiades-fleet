@@ -1,6 +1,6 @@
 # gitleaks configuration: extends the default ruleset, ignoring placeholder
-# strings in example / template files. CI runs gitleaks on PR + push;
-# pre-commit hook (Phase 7) runs it locally.
+# strings in example / template files. CI runs gitleaks on PR + push; the
+# pre-push hook runs it on the pushed commits when gitleaks is installed.
 [extend]
 useDefault = true
 

@@ -34,7 +34,7 @@ ESLint enforces the layer boundaries in [architecture](docs/architecture.md#laye
 - Owner docs, `config.example.json` files and upgrade notes are updated (see playbooks).
 - Commit to `main` as `<type>(<scope>): <subject>` (`feat|fix|refactor|chore|docs|test`) with a why-body; use a PR only for large or risky work.
 - After pushing, `gh run list --branch main` shows the CI run green; fix red at once.
-- gitleaks and CodeQL run only on GitHub; a verified gitleaks false positive goes in `.gitleaksignore` by fingerprint with a reason.
+- gitleaks runs in CI and, when installed, in the pre-push hook; CodeQL runs only on GitHub. A verified gitleaks false positive goes in `.gitleaksignore` by fingerprint with a reason.
 
 ## Before editing X, read Y
 
