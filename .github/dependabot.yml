@@ -19,6 +19,11 @@ updates:
       # Must match the Node 24 runtime pinned in .nvmrc.
       - dependency-name: '@types/node'
         versions: ['>=25']
+      # The security override pins every copy to one undici; it must stay on
+      # the major discord.js depends on, and npm rejects a direct spec that
+      # differs from the override.
+      - dependency-name: undici
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types:
