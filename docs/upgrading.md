@@ -20,8 +20,9 @@ v1.2.0 and earlier are in the Git history of this file.
   expression; save it in quotes to keep a literal match.
 - **E-Hentai readers.** A `social_link_preview.providers` list must include `ehentai`.
 - **Re-register** every bot after deploying (`npm run register`): commands were added,
-  removed and changed (`/change_avatar` now defaults to Manage Server, and
-  `/role sync` is hidden on bots without valid `level_roles`).
+  removed and changed (`/change_avatar` now defaults to Manage Server,
+  `/role sync` is hidden on bots without valid `level_roles`, and
+  `/thread manager list` lost its `page` option).
 - **`config.json` is validated whole.** Startup (and `bin/start.cjs --check`) rejects
   an unknown key, a block on a bot that does not accept it (see the
   [reference](reference/config.md)), an unsupported `language`, an unknown `timeZone`

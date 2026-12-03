@@ -385,9 +385,6 @@
             "options": {
               "thread": {
                 "description": "只列出此討論串（省略時列出全伺服器）"
-              },
-              "page": {
-                "description": "頁碼（每頁 20 筆設定）"
               }
             }
           }

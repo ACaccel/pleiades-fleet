@@ -67,7 +67,7 @@ bot 管理員可以直接管理代理管理者：
 ```text
 /thread manager add thread:<thread> user:@Replacement
 /thread manager remove thread:<thread> user:@Replacement
-/thread manager list [thread:<thread>] [page:<n>]
+/thread manager list [thread:<thread>]
 ```
 
 擁有者與代理管理者不能再轉授權限。移除代理管理者時，也會一併拒絕他們待審的申請。清單是私人的，並在原訊息中翻頁。

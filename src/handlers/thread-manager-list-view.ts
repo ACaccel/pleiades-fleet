@@ -1,7 +1,7 @@
 /**
  * The `/thread manager list` panel: one private container per page of
- * delegated-manager assignments, paged in place by the `thread_managers`
- * buttons. The command's `page` option only picks the first page shown.
+ * delegated-manager assignments, opened on the first page and paged in
+ * place by the `thread_managers` buttons, like `/thread list`.
  */
 import { ContainerBuilder, type Guild } from 'discord.js';
 import type { BaseBot } from '@bot';
@@ -52,7 +52,7 @@ export const decodeThreadManagersId = (
   return { threadId: match[1] === 'all' ? undefined : match[1], page: Number(match[2]) };
 };
 
-export const managerListPageCount = (count: number): number =>
+const managerListPageCount = (count: number): number =>
   Math.max(1, Math.ceil(count / THREAD_MANAGERS_PAGE_SIZE));
 
 /** One page, clamped into range, mentioning nobody. */

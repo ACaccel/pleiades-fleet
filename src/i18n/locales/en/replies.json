@@ -1135,7 +1135,6 @@
     "list_header": "Banned by this bot in this thread: {{count}} users (page {{page}}/{{pages}}).",
     "list_entry_until": "{{user}} until {{until}}",
     "list_empty": "This bot has no banned users in this thread.",
-    "list_invalid_page": "Enter a page number between 1 and {{pages}}.",
     "list_failed": "Could not read the thread ban list. Please try again later. (ID: {{traceId}})",
     "list_previous": "Previous",
     "list_next": "Next",

@@ -385,9 +385,6 @@
             "options": {
               "thread": {
                 "description": "Only list this thread (omit for the whole server)"
-              },
-              "page": {
-                "description": "Page number (20 assignments per page)"
               }
             }
           }
