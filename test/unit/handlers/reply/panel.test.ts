@@ -1,6 +1,7 @@
 /**
  * The private `/reply list` panel: the command opens it on the first page,
- * and its buttons page, ask, delete and cancel in place. Delete buttons
+ * its type menu switches between all, keyword and random entries, and its
+ * buttons page, ask, delete and cancel in place. Delete buttons
  * appear only beside entries the viewer may remove, and a confirmed
  * deletion rechecks that authority against the stored entry.
  */
@@ -9,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import ListReply from '../../../../src/handlers/commands/reply/actions/list';
 import reply_panel from '../../../../src/handlers/buttons/reply_panel';
+import reply_panel_filter from '../../../../src/handlers/select-menus/reply_panel_filter';
 import {
   decodeFilter,
   decodePanelId,
@@ -21,6 +23,7 @@ import {
   buildAutocompleteInteraction,
   buildButtonInteraction,
   buildChatInputInteraction,
+  buildStringSelectInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
 import { buildMessage } from '../../../fixtures/discord/message-builder';
@@ -95,6 +98,37 @@ const press = async (
   };
 };
 
+const choose = async (
+  rows: readonly StoredReply[],
+  value: string,
+  who: { userId?: string; opener?: string; fail?: Failure } = {},
+) => {
+  const { bot } = setup(rows, who.fail);
+  const sink = newInteractionSink();
+  await new reply_panel_filter().execute(
+    buildStringSelectInteraction({
+      customId: 'reply_panel_filter',
+      values: [value],
+      sink,
+      userId: who.userId ?? 'author',
+      message: buildMessage({ interactionMetadata: { user: { id: who.opener ?? 'author' } } }),
+    }),
+    bot,
+  );
+  const body = sink.editReplies[0] as { components: unknown[] } | undefined;
+  return { sink, text: body === undefined ? '' : cardText(body.components), body };
+};
+
+/** The type menu's options as `[value, default]` pairs. */
+const menuOptions = (components: readonly unknown[]): [string, boolean][] => {
+  const json = JSON.stringify(components.map((c) => (c as { toJSON: () => unknown }).toJSON()));
+  const menu = JSON.parse(json)[0].components.find(
+    (c: { type: number }) => c.type === ComponentType.ActionRow,
+  ).components[0] as { custom_id: string; options: { value: string; default?: boolean }[] };
+  expect(menu.custom_id).toBe('reply_panel_filter');
+  return menu.options.map((o) => [o.value, o.default === true]);
+};
+
 const own = keywordEntry('hi', 'hello there', 'author', 3);
 const theirs = keywordEntry('hi', 'not mine', 'someone', 2);
 const random = randomEntry('surprise', 'someone', 1);
@@ -132,16 +166,27 @@ describe('/reply list', () => {
     expect(ids).toHaveLength(3);
   });
 
-  it('narrows to one keyword or one type', async () => {
+  it('narrows to one keyword and adds it to the type menu, preselected', async () => {
     const keyword = await open([random, theirs, own, keywordEntry('bye', 'see you')], {
       keyword: 'hi',
     });
     expect(keyword.text).toContain('"count":2');
     expect(keyword.text).not.toContain('see you');
+    expect(menuOptions(keyword.body.components)).toEqual([
+      ['all', false],
+      ['keyword', false],
+      ['random', false],
+      [encodeFilter({ type: 'keyword', input: 'hi' }), true],
+    ]);
+  });
 
-    const randomOnly = await open([random, theirs], { type: 'random' });
-    expect(randomOnly.text).toContain('"count":1');
-    expect(randomOnly.text).toContain('surprise');
+  it('opens on every entry with the type menu set to all', async () => {
+    const { body } = await open([random, own]);
+    expect(menuOptions(body.components)).toEqual([
+      ['all', true],
+      ['keyword', false],
+      ['random', false],
+    ]);
   });
 
   it('pages eight entries at a time with in-place controls', async () => {
@@ -302,6 +347,53 @@ describe('reply_panel buttons', () => {
     expect(JSON.stringify(body.components.map((c) => c.toJSON()))).toContain(
       `"type":${String(ComponentType.Section)}`,
     );
+  });
+});
+
+describe('reply_panel_filter menu', () => {
+  it('switches to random replies on the first page', async () => {
+    const { sink, text, body } = await choose([random, theirs, own], 'random');
+
+    expect(sink.deferUpdates).toHaveLength(1);
+    expect(text).toContain('"count":1');
+    expect(text).toContain('surprise');
+    expect(text).not.toContain('hello there');
+    expect(menuOptions(body!.components)).toEqual([
+      ['all', false],
+      ['keyword', false],
+      ['random', true],
+    ]);
+  });
+
+  it('switches to keyword replies', async () => {
+    const { text } = await choose([random, theirs, own], 'keyword');
+
+    expect(text).toContain('"count":2');
+    expect(text).not.toContain('surprise');
+  });
+
+  it('reports a store failure privately without touching the panel', async () => {
+    const { sink } = await choose([own], 'random', { fail: 'find' });
+
+    expect(sink.editReplies).toEqual([]);
+    expect(sink.followUps[0]?.content).toMatch(/^replies:reply_panel\.failed:/u);
+    expect(sink.followUps[0]?.flags).toBe(MessageFlags.Ephemeral);
+  });
+
+  it.each([
+    ['an unknown value', 'bogus', {}, 'stale'],
+    ['someone else’s panel', 'random', { userId: 'intruder' }, 'not_yours'],
+  ])('refuses %s privately', async (_label, value, who, key) => {
+    const { sink } = await choose([own], value, who);
+
+    expect(sink.replies).toEqual([
+      {
+        content: `replies:reply_panel.${key}`,
+        allowedMentions: { parse: [] },
+        flags: MessageFlags.Ephemeral,
+      },
+    ]);
+    expect(sink.editReplies).toEqual([]);
   });
 });
 

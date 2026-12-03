@@ -1,13 +1,13 @@
 /**
- * The private `/reply list` panel: one container holding a page of
- * entries, each with its type, creator and creation time, and a Delete
- * button beside the entries the viewer may remove. Delete asks inline;
- * every press re-renders the same message.
+ * The private `/reply list` panel: one container holding a type menu and a
+ * page of entries, each with its type, creator and creation time, and a
+ * Delete button beside the entries the viewer may remove. Delete asks
+ * inline; every press re-renders the same message.
  *
  * Bounded for Components V2: a page holds {@link REPLY_PANEL_PAGE_SIZE}
- * three-component sections plus the header, the question row and the
- * page row (at most 35 components), and previews are clipped so the text
- * stays far below 4000 characters. Nothing in it pings.
+ * three-component sections plus the header, the type menu, the question
+ * row and the page row (at most 37 components), and previews are clipped
+ * so the text stays far below 4000 characters. Nothing in it pings.
  */
 import { ButtonStyle, ContainerBuilder, escapeMarkdown, time, TimestampStyles } from 'discord.js';
 
@@ -24,6 +24,7 @@ import {
 } from '../../../../infra/discord/v2';
 import type { ReplyFilter } from '../../../../persistence/repositories/reply.repo';
 import { replyTypeOf, type ReplyDoc } from '../../../../persistence/schemas/reply.schema';
+import { buildFilterMenu } from './panel-filter-menu';
 import { encodePanelId, type EncodedFilter } from './panel-state';
 
 export const REPLY_PANEL_PAGE_SIZE = 8;
@@ -94,7 +95,8 @@ export const buildReplyPanel = (
           pages: model.pageCount,
         })}`,
       ),
-    );
+    )
+    .addActionRowComponents(buildFilterMenu(t, model.filter, model.encodedFilter));
   if (model.notice !== undefined)
     container.addTextDisplayComponents(textBlock(t(`replies:reply_panel.notice_${model.notice}`)));
   if (model.items.length === 0)

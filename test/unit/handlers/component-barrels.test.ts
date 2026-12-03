@@ -116,6 +116,7 @@ describe('select-menu barrel', () => {
       'feed_panel',
       'giveaway_delete',
       'help_category',
+      'reply_panel_filter',
       'settings',
     ]);
   });

@@ -10,7 +10,7 @@ import type { DatabaseError } from '../../../../core/errors';
 import { decodeFilter, encodeFilter, isKeywordFilter, type EncodedFilter } from './panel-state';
 import { REPLY_PANEL_PAGE_SIZE, type PanelModel, type PanelNotice } from './panel-view';
 
-interface PanelRequest {
+export interface PanelRequest {
   /** A filter chosen by the command, or one carried by a button. */
   readonly filter: ReplyFilter | EncodedFilter;
   readonly page: number;

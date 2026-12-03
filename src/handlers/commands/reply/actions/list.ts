@@ -11,17 +11,14 @@ import { requireGuildRepos } from '../../../require-guild-repos';
 import { replyForError } from '../../../../infra/discord/reply-for-error';
 import { getOptionalString } from '../../../../infra/discord/options';
 import type { ReplyFilter } from '../../../../persistence/repositories/reply.repo';
-import { REPLY_TYPES } from '../../../../persistence/schemas/reply.schema';
 import { canDeleteReply } from '../shared/authority';
 import { loadReplyPanel } from '../shared/panel-load';
 import { buildReplyPanel } from '../shared/panel-view';
 
-/** A keyword narrows the panel to that keyword's entries, whatever `type` says. */
+/** A keyword opens the panel on that keyword's entries; the panel's menu switches type. */
 const filterOf = (interaction: ChatInputCommandInteraction): ReplyFilter => {
   const keyword = getOptionalString(interaction, 'keyword');
-  if (keyword !== undefined) return { type: 'keyword', input: keyword };
-  const type = getOptionalString(interaction, 'type');
-  return type === 'random' || type === 'keyword' ? { type } : {};
+  return keyword === undefined ? {} : { type: 'keyword', input: keyword };
 };
 
 /**
@@ -30,10 +27,7 @@ const filterOf = (interaction: ChatInputCommandInteraction): ReplyFilter => {
  */
 export default class ReplyListAction implements CommandAction {
   public readonly options: CommandOptions = {
-    string: [
-      { name: 'keyword', required: false, maxLength: 100, autocomplete: true },
-      { name: 'type', required: false, choices: REPLY_TYPES.map((value) => ({ value })) },
-    ],
+    string: [{ name: 'keyword', required: false, maxLength: 100, autocomplete: true }],
   };
 
   /** The guild's keywords containing what was typed. */

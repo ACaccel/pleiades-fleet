@@ -1,6 +1,7 @@
 /**
  * State of the private `/reply list` panel, carried in its button custom
- * IDs: `reply_panel|<filter>|<page>|<op>|<target>`.
+ * IDs: `reply_panel|<filter>|<page>|<op>|<target>`. The type menu
+ * (`reply_panel_filter`) carries an encoded filter as each option value.
  *
  * A keyword can fill a custom ID on its own, so a keyword filter travels
  * as a short digest that the press resolves against the guild's keywords.
@@ -56,6 +57,9 @@ export const decodeFilter = (
   const input = keywords.find((keyword) => digest(keyword) === wanted);
   return input === undefined ? 'gone' : { type: 'keyword', input };
 };
+
+/** Whether `value` is an encoded filter, as a menu value must be. */
+export const isPanelFilter = (value: string): value is EncodedFilter => FILTER.test(value);
 
 /** Whether `encoded` names one keyword, which the press must resolve. */
 export const isKeywordFilter = (encoded: EncodedFilter): boolean =>

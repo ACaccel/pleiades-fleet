@@ -218,13 +218,6 @@
         "options": {
           "keyword": {
             "description": "Only this keyword"
-          },
-          "type": {
-            "description": "Only this type",
-            "choices": {
-              "keyword": "Keyword",
-              "random": "Random interjection"
-            }
           }
         }
       }

@@ -218,13 +218,6 @@
         "options": {
           "keyword": {
             "description": "只看這個關鍵字"
-          },
-          "type": {
-            "description": "只看這種類型",
-            "choices": {
-              "keyword": "關鍵字",
-              "random": "隨機插話"
-            }
           }
         }
       }

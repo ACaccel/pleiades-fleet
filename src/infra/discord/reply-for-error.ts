@@ -51,9 +51,9 @@ export interface ErrorReplyOptions {
    */
   readonly privateAfterPublicReply?: boolean;
   /**
-   * A button press already acknowledged (for example with `deferUpdate`)
-   * sends the error as a private follow-up instead of editing the message
-   * the button sits on, so a rejected press never changes a shared panel.
+   * A button press or menu choice already acknowledged (for example with
+   * `deferUpdate`) sends the error as a private follow-up instead of editing
+   * the message it sits on, so a rejected press never changes a shared panel.
    */
   readonly followUpOnButton?: boolean;
   /**
@@ -81,7 +81,11 @@ const sendUserChannel = async (
       await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
       return;
     }
-    if (acknowledged && options.followUpOnButton === true && interaction.isButton()) {
+    if (
+      acknowledged &&
+      options.followUpOnButton === true &&
+      (interaction.isButton() || interaction.isStringSelectMenu())
+    ) {
       await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
       return;
     }
