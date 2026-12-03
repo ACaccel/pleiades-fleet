@@ -6,11 +6,17 @@
  */
 import { dailyAverage, heroOf, tCount, trendOf } from './activity-common';
 import { busiestTile, heatmapOf } from './activity-sections';
-import { formatCount, formatPercent, renderPersonDashboard } from './dashboard';
+import {
+  formatCount,
+  formatPercent,
+  renderPersonDashboard,
+  type PersonDashboard,
+} from './dashboard';
 import { rangeLabel } from './labels';
 import { cachedBotIds, channelRecordsOf } from './names';
 import { personSections, type PersonData } from './person-sections';
 import { channelColumn, channelRow } from './rankings';
+import { altRankingOf, rankingAlt, summaryAlt } from './alt-text';
 import { dashboardReply } from './reply';
 import { failed, type TrafficContext, type TrafficOutcome } from './run';
 
@@ -71,7 +77,7 @@ export const buildPersonReport = async (
   const records = channelRecordsOf(context.records);
   const sections = await personSections(context, data);
   const heatmap = heatmapOf(t, period, report.heatmap, `${K}.heatmap.title_person`);
-  const images = renderPersonDashboard({
+  const model: PersonDashboard = {
     hero: heroOf(t, summary.messages, previous, [
       dailyAverage(t, summary.messages, period),
       {
@@ -104,15 +110,18 @@ export const buildPersonReport = async (
       channelRow(context, records, row, { forumTag: false }),
     ),
     ...(heatmap === undefined ? {} : { heatmap }),
-  });
+  };
+  const images = renderPersonDashboard(model);
+  const range = rangeLabel(t, period.range);
   return dashboardReply(
     {
-      title: t(`${K}.person.title`, {
-        user: subject.displayName,
-        range: rangeLabel(t, period.range),
-      }),
+      title: t(`${K}.person.title`, { user: subject.displayName, range }),
       image: images.summary,
-      details: images.details,
+      imageAlt: summaryAlt(t, range, model.hero, model.trend),
+      details: {
+        image: images.details,
+        alt: rankingAlt(t, [altRankingOf(model.partners), altRankingOf(model.channels)]),
+      },
     },
     t,
   );

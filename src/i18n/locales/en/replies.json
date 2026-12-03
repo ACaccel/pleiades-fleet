@@ -277,7 +277,7 @@
     "admin_only": "Bot admins only",
     "unknown_command": "No command named \"{{name}}\".",
     "details": {
-      "activity": "`create` opens a form (title, description, start time, sign-up deadline, capacity) and posts the activity here; the optional `role` limits who can join. Members join or withdraw with buttons; participants are pinged when sign-ups close and when it starts. The organizer or a moderator can close sign-ups, start a roll call from the post, or `cancel` it. `rollcall` calls `users`, a `role`, or an `activity`'s participants (up to 50; no @everyone). Called members press Check in; when the `deadline` passes or the caller closes it, absentees are listed. A roll call taken from an activity shows its attendance on the activity post.",
+      "activity": "`create` opens a form (title, description, start time, sign-up deadline, capacity) and posts the activity here; the optional `role` limits who can join. Members join or withdraw with buttons; participants are pinged when sign-ups close and when it starts. The organizer or a moderator can close sign-ups, start a roll call from the post, or `cancel` it. `rollcall` calls a `user`, a `role` or an `activity`'s participants; without any of them, a form picks up to 25 members and 25 roles (up to 50 called; no @everyone). Called members press Check in; when the `deadline` passes or the caller closes it, absentees are listed. A roll call taken from an activity shows its attendance on the activity post.",
       "ai": "Chatting needs a whitelist entry from an admin; `settings` picks the model, temperature and system prompt, and `status` shows them.",
       "archive": "Bot admins only, in the debug channel: manage full and periodic backups.",
       "vote": "`timeout`: Tomori and Nijika use this server’s vote settings: a fixed threshold, or a dynamic one from the share of distinct members who posted in this channel during the last 24 hours (at least 2 votes). Only current eligible human voters count, and the vote survives bot restarts; one ending more than 5 minutes before the bot came back is cancelled. Punishments last 1–5 minutes: a Discord timeout when the bot may apply one, otherwise the bot deletes the member’s messages in this server; either way the bot ignores their commands until it ends. Bots and bot admins cannot be voted on. Other personalities retain their existing defaults.",
@@ -293,8 +293,8 @@
       "menu_get_sticker": "Shows a message's stickers and custom emoji, including forwarded ones, with links to the files.",
       "menu_give_score": "Scores a message for fun; each message keeps its score for the day.",
       "menu_delete_msg": "Deletes a message this bot sent. Available to the member who triggered it, the member it replies to, members who manage messages and bot admins; messages with feature buttons (other than page turns) are left to the last two. In DMs, any bot message can be deleted.",
-      "reply": "After `add`, the bot answers any message **exactly** matching the keyword; the keyword `[*]` makes the bot interject at random. Replies never ping anyone. `delete` removes your own pairs; members who manage messages can remove any.",
-      "role": "`panel` posts role buttons (requires Manage Roles; only ordinary roles below you and the bot); `temp` creates notification roles that expire, up to three active per member; `cancel` deletes one early.",
+      "reply": "A `keyword` reply (the default `type`) answers any message **exactly** matching its keyword; a `random` reply has no keyword and the bot interjects with one at random. Replies never ping anyone. `list` opens a private panel to filter, browse and delete your own entries; members who manage messages can delete any.",
+      "role": "`panel` posts role buttons (requires Manage Roles; only ordinary roles below you and the bot): `role` offers one at once, otherwise a form picks up to 25; `temp` creates notification roles that expire, up to three active per member; `cancel` deletes one early.",
       "talk": "Signed as \"display name(username)\" by default; `channel` posts elsewhere, but only where you can post yourself. Members and roles can be pinged, @everyone/@here cannot. `anonymous` posts unsigned, bot admins only. `file1`–`file5` attach up to five files of at most 20 MB each; `content` is optional when a file is attached.",
       "thread": "`ban`/`allow`/`list` run inside a thread for its owner, delegates and bot admins; `voteban` lets any member who can see the thread start a vote to ban one member there; `claim` requests delegated management; `manager` is for bot admins.",
       "traffic": "Counts activity in channels you can see; `user` is private by default, the others public, and `visibility` changes either.",
@@ -362,18 +362,19 @@
   },
   "role_message": {
     "no_permission": "You do not have permission to send a role-claim message.",
-    "format_error": "Format error! regex: match(/^<@&\\d+>(\\s*<@&\\d+>)*$/)",
     "no_valid_id": "Please provide at least one valid role ID.",
     "prompt": "Please choose the roles you want to claim:",
     "failed": "Could not send the role-claim message. (error code: {{traceId}})",
     "role_not_found": "No role found with ID {{id}}. Please verify the ID is correct.",
     "role_not_assignable": "Role <@&{{id}}> cannot be offered: it must sit below both your highest role and the bot's, and carry no moderation permission.",
     "toggle": "Claim / remove",
-    "too_many": "A panel offers at most {{max}} roles."
+    "too_many": "A panel offers at most {{max}} roles.",
+    "modal_title": "Role panel",
+    "modal_roles": "Roles to offer",
+    "modal_roles_hint": "Pick up to {{max}} roles; each gets a claim / remove button."
   },
   "roll_call": {
-    "format_error": "Format error! Mention users or roles with @ (e.g. @user1 @role1).",
-    "no_valid_id": "Please provide at least one valid user ID.",
+    "no_valid_id": "Choose at least one member or role to call.",
     "sent": "Roll call sent!",
     "failed": "Could not run the roll call. (error code: {{traceId}})",
     "user_not_found": "No user found with ID {{id}}. Please verify the ID is correct.",
@@ -404,7 +405,12 @@
     "not_found": "That roll call no longer exists.",
     "close_forbidden": "Only the caller or members who manage events or messages can close it.",
     "closed": "Roll call closed.",
-    "already_closed": "This roll call has already closed."
+    "already_closed": "This roll call has already closed.",
+    "modal_title": "Roll call",
+    "modal_users": "Members to call",
+    "modal_roles": "Roles to call",
+    "modal_hint": "Each role calls its members; bots are skipped.",
+    "invalid_form": "This form could not be read. Run /activity rollcall again."
   },
   "talk": {
     "tag_warning": "{{displayName}} ({{username}}), you naughty one — I caught you tagging everyone.",
@@ -639,6 +645,12 @@
       "rest_one": "{{number}} more, {{uses}} uses",
       "rest_other": "{{number}} more, {{uses}} uses",
       "unused_title": "Stickers nobody used"
+    },
+    "alt": {
+      "headline": "{{metric}}, {{range}}: {{total}} total, peak {{peak}} ({{peakCount}})",
+      "headline_flat": "{{metric}}, {{range}}: {{total}} total",
+      "ranking": "{{title}}: {{entries}}.",
+      "none": "none"
     }
   },
   "update_role": {
@@ -938,11 +950,17 @@
     "failed": "Hmm... that activity action failed. Give it another try later! (error code: {{traceId}})"
   },
   "temp_role": {
-    "created": "🔔 Temporary notification role {{role}} created! It will be deleted automatically at {{expiry}}. Use the button below to claim or remove the role.",
+    "card_title": "### Temporary notification role {{role}}",
+    "card_creator": "Created by {{creator}}",
+    "card_expiry": "Deleted {{relative}} ({{at}})",
+    "card_holders_one": "{{count}} member holds it",
+    "card_holders_other": "{{count}} members hold it",
+    "card_hint": "Claim the role to be notified when someone mentions it; press again to remove it.",
+    "expired": "⌛ The temporary notification role \"{{role}}\" has expired and was deleted.",
+    "cancelled": "Temporary role deleted.",
     "recovery_title": "Temporary role schedule recovery failed",
     "recovery_effect": "Temporary roles may not expire until the next restart",
     "button_label": "Claim / remove role",
-    "expired": "⌛ The temporary notification role \"{{role}}\" has expired and was deleted.",
     "at_role_limit": "This server has reached its role limit ({{max}}); a new temporary role cannot be created.",
     "invalid_duration": "The lifetime must be an integer between 1 and {{max}} days.",
     "missing_name": "Please provide a role name.",
@@ -953,7 +971,8 @@
     "list_empty": "There are no active temporary roles.",
     "list_header": "Active temporary roles ({{count}}):",
     "list_line": "{{role}}: expires {{expiry}}, created by {{creator}}",
-    "cancelled": "Temporary role deleted.",
+    "list_stale": "This list is from an older version. Run /role temp list again.",
+    "list_not_yours": "Only the member who opened this list can page it.",
     "not_temp_role": "That is not a temporary role.",
     "cancel_forbidden": "Only its creator or a member who manages roles can delete it."
   },
@@ -1135,7 +1154,7 @@
     "disabled": "Thread moderation is not enabled for this bot.",
     "thread_only": "Use this command inside the thread you want to manage.",
     "forbidden": "Only this thread owner, an approved manager, or this bot's configured admins can manage restrictions.",
-    "invalid_users": "Enter 1–20 unique user mentions or user IDs, separated by spaces or commas.",
+    "invalid_users": "Choose 1–20 members.",
     "missing_permissions": "This bot needs View Channel and Manage Messages permissions in this thread before you can restrict members.",
     "protected_user": "Owners, delegated managers, configured admins and bots cannot be banned. No restrictions were changed.",
     "unknown_member": "One or more users could not be found in this server. No restrictions were changed.",
@@ -1214,7 +1233,10 @@
     "claim_no_reviewers": "This server has nobody who can review management claims. Ask a server manager to set claim reviewers under Thread Management in `/settings`.",
     "claim_too_many_managers": "This server has more than {{max}} managers, too many to notify. Ask a server manager to set claim reviewers or reviewer roles under Thread Management in `/settings` first.",
     "claim_too_many_reviewers": "More than {{max}} people currently qualify as claim reviewers, too many to notify. Ask a server manager to narrow the claim reviewers or reviewer roles under Thread Management in `/settings`.",
-    "claim_reviewer_only": "Only this server's current claim reviewers can review this request."
+    "claim_reviewer_only": "Only this server's current claim reviewers can review this request.",
+    "modal_title_ban": "Restrict members in this thread",
+    "modal_title_allow": "Restore members in this thread",
+    "modal_users": "Members (up to {{max}})"
   },
   "thread_vote": {
     "title": "Thread ban vote",

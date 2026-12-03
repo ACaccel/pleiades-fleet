@@ -1,4 +1,4 @@
-import type { ChatInputCommandInteraction, GuildMember } from 'discord.js';
+import { MessageFlags, type ChatInputCommandInteraction, type GuildMember } from 'discord.js';
 import type { BaseBot } from '@bot';
 import type { CommandAction, CommandOptions } from '../../command';
 
@@ -19,8 +19,9 @@ export default class VoteTimeoutAction implements CommandAction {
     integer: [{ name: 'duration', required: false, min: 1, max: 5 }],
   };
 
+  /** Refusals stay private; only the vote card, posted in the channel, is public. */
   public async execute(interaction: ChatInputCommandInteraction, bot: BaseBot): Promise<void> {
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       const guildId = interaction.guildId;
       const settings = bot.guildSettings;

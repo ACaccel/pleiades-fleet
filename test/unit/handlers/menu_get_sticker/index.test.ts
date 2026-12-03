@@ -40,11 +40,14 @@ const run = async (
   const editReply = vi.fn(options.editReply ?? (async (_payload: Payload) => undefined));
   const followUp = vi.fn(async (_payload: Payload) => undefined);
   const deleteReply = vi.fn(async () => undefined);
+  const reply = vi.fn(async (_payload: Payload) => undefined);
+  const deferReply = vi.fn(async () => undefined);
   const interaction = {
     guildId: 'g-1',
     deferred: true,
     replied: false,
-    deferReply: vi.fn(async () => undefined),
+    deferReply,
+    reply,
     editReply,
     followUp,
     deleteReply,
@@ -56,7 +59,7 @@ const run = async (
   } as unknown as MessageContextMenuCommandInteraction;
   const { bot } = buildFakeBot({ translator: options.translator ?? echoTranslatorWithParams() });
   await new MenuGetSticker().execute(interaction, bot);
-  return { editReply, followUp, deleteReply };
+  return { editReply, followUp, deleteReply, reply, deferReply };
 };
 
 const K = 'replies:menu_get_sticker';
@@ -100,9 +103,11 @@ describe('menu_get_sticker', () => {
     expect(texts(components).at(-1)).toBe(`-# ${K}.more_omitted:{"count":10}`);
   });
 
-  it('answers a message without media in plain text', async () => {
-    const { editReply } = await run('just text', []);
-    expect(editReply.mock.calls[0]?.[0]).toEqual({ content: `${K}.not_found` });
+  it('answers a message without media privately, before any public deferral', async () => {
+    const { editReply, reply, deferReply } = await run('just text', []);
+    expect(reply.mock.calls[0]?.[0]).toEqual({ content: `${K}.not_found`, flags: 64 });
+    expect(deferReply).not.toHaveBeenCalled();
+    expect(editReply).not.toHaveBeenCalled();
   });
 
   it('replaces a failed V2 reply with a private follow-up instead of editing text into it', async () => {

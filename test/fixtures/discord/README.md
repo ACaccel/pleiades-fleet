@@ -25,7 +25,7 @@ minimum the SUT reads — no third-party mock libraries.
 - `interaction-builder.ts` — `buildChatInputInteraction({ commandName, userId, username, guildId, guild, member, options, channels, users, channel, memberPermissions, subcommand, subcommandGroup, sink })`,
   `buildButtonInteraction({ customId, userId, guildId, guild, message, channel, member, memberPermissions, sink })`,
   `buildAutocompleteInteraction({ commandName, userId, guild, options, channel, subcommand, subcommandGroup, focusedOption, focused, respondError, sink })`,
-  `buildModalSubmitInteraction({ customId, userId, guildId, guild, channel, textInputs, selectValues, sink })`,
+  `buildModalSubmitInteraction({ customId, userId, guildId, guild, channel, member, memberPermissions, textInputs, selectValues, selects, sink })`,
   `buildStringSelectInteraction({ customId, values, userId, guildId, guild, memberPermissions, channelMessages, sink })`
   and `buildUserContextMenuInteraction({ commandName, targetUser, targetMember, guildId, sink })`.
   The sink records `defers`, `replies`, `editReplies`, `updates`,
@@ -36,6 +36,8 @@ minimum the SUT reads — no third-party mock libraries.
   except the autocomplete one shares one reply surface (`deferReply`,
   `reply`, `editReply`, `followUp`, `deleteReply`), so none needs a
   per-test patch for them.
+  `selects` backs a modal's `fields.fields` with typed user, role or
+  other select values, so a test can submit a forged component type.
   `memberPermissions` is a flag list `memberPermissions.has` answers
   from; omitted, it is `null`, as outside a guild; the button builder
   takes it too. `users` backs `options.getUser` (entries carry `id` plus

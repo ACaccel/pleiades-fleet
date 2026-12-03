@@ -23,7 +23,13 @@ const hot = (count: number, length: number): HotMessages => ({
 
 const build = (messages: HotMessages) => {
   const reply = dashboardReply(
-    { title: 'T', image: Buffer.from('a'), details: Buffer.from('b'), hot: messages },
+    {
+      title: 'T',
+      image: Buffer.from('a'),
+      imageAlt: 'summary',
+      details: { image: Buffer.from('b'), alt: 'details' },
+      hot: messages,
+    },
     t,
   );
   if (reply.kind !== 'reply') throw new Error('Expected dashboard reply');
@@ -58,5 +64,23 @@ describe('dashboardReply limits', () => {
     const sections = ofType(components, ComponentType.Section);
     expect(sections.length).toBe(4);
     expect(texts(components).at(-1)).toBe('-# replies:traffic.hot.more{"count":2}');
+  });
+
+  it('describes each image, clipped to the 1024-character limit', () => {
+    const reply = dashboardReply(
+      {
+        title: 'T',
+        image: Buffer.from('a'),
+        imageAlt: 'x'.repeat(2000),
+        details: { image: Buffer.from('b'), alt: 'Top members: Ann (3)' },
+      },
+      t,
+    );
+    if (reply.kind !== 'reply') throw new Error('Expected dashboard reply');
+    const items = ofType(expectV2Payload(reply.payload), ComponentType.MediaGallery).map(
+      (gallery) => gallery.items?.[0]?.description,
+    );
+    expect(items[0]).toHaveLength(1024);
+    expect(items[1]).toBe('Top members: Ann (3)');
   });
 });

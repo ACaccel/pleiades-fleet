@@ -15,6 +15,7 @@
 - **MongoDB client。** 每個 bot 改為開一個 client，並在其上選用各 guild 的資料庫，不再每個 guild 各開一條連線；連線池上限由 `MONGO_MAX_POOL_SIZE`（預設 50）控制。`MONGO_URI` 不可指定資料庫：路徑不是 `/` 的 URI 會讓啟動失敗。
 - **防洪限制**（選用，皆有預設值）：Gopher 的 `llm_auto_reply` 新增 `forcedCooldownSeconds`（10）與 `maxConcurrent`（2）；Nijika 與 Tomori 的 `auto_reply` 新增 `/reply add` 用的 `maxRepliesPerMember`（50）與 `maxRepliesPerGuild`（1000）。已超過上限的既有項目會保留，只是不能再新增。
 - **回覆類型（不相容變更）。** `/reply add` 改用 `type`（關鍵字或隨機）取代 `[*]` 關鍵字；`/reply list` 改為可篩選、翻頁與刪除的私人面板，取代 `/reply delete`。請重新註冊 Tomori 與 Nijika，再以各 bot 的 `.env` 執行一次 [`reply-type.ts`](../tools/migration/README.zh-TW.md#一次性回覆類型)（先試跑，再加 `--apply`）；執行前隨機插話不會出現。Rollback 後已轉換的項目不會出現，關鍵字回覆照常運作。
+- **成員與身分組選擇器（不相容變更）。** 移除 `/role panel roles`、`/activity rollcall users` 與 `/thread ban|allow users`：各指令改為只填一個 `role`／`user`，不填時開啟含身分組或成員選單的表單。請重新註冊 Tomori 與 Nijika。
 - **指令重新分組（不相容變更）。** 依下表更新每份 `config.json` 的 `commands`（未知名稱會讓啟動失敗），再重新註冊每個 bot（`npm run register`），Discord 上的舊名稱就會消失，指令說明也會依成員的用戶端語言顯示英文或繁體中文；已儲存的設定沿用原本的 key。`/giveaway delete` 與 `/role temp delete` 改名為 `cancel`；`/change_avatar` 預設為管理伺服器權限，沒有有效 `level_roles` 時不提供 `/level sync`，`/thread manager list` 移除了 `page` 選項。
 
 | 原本                          | 改為                           | `commands` 項目 |
@@ -44,6 +45,8 @@ Tomori 與 Nijika 只讀取版本 10，並拒絕較舊的記錄；移除早期�
 
 - **`/vote timeout`**（原 `/ban_user`）改用是／否按鈕；當禁言無法套用到目標時，會改為封鎖其訊息，封鎖訊息需要管理訊息權限。投票與處罰都會儲存，重新啟動後仍保留。rollback 之前請讓進行中的投票結束：較早的 release 無法判定按鈕投票。
 - **移除舊版相容。** `vote` 需要伺服器設定（Tomori、Nijika），在其他 bot 列出會讓啟動失敗；`guilds.<id>.roles.ban_user` 不再使用。缺少封鎖時長的已儲存討論串投票會被拒絕，不再以 24 小時處理。編輯在提及訊息出現前發布的公告時，不再保留其身分組提及。回覆卡片格式之前的問題回報私訊時，不再依 `#<編號>` 轉送。`config.json` 不再為 `/settings` 帶入初始值，因此可以刪除各 bot 控制資料庫（以其 client ID 命名）中的 `guildsettingsmigrations` collection。
+- **私下拒絕。** `/vote timeout`、`/reply add`、`/role panel`、`/level detail` 與貼圖選單的拒絕訊息只有發起者看得到；公開的只有結果本身。
+- **暫時身分組領取訊息**改為卡片，顯示建立者、到期時間與即時領取人數；舊的領取訊息照常運作，並在下次有人領取或到期時轉換。
 - **討論串投票封鎖**現在會到期；先前投票通過的封鎖會持續到 `/thread allow`。
 - **討論串認領**改交給各伺服器的管理員或所列的審核者，不再交給 bot 管理員；較早 release 送給 bot 管理員的請求也一樣。
 - **抽獎**使用參加按鈕；🎉 表情符號不再計為參加。Discord 無法確認參加者時，抽獎會延後五分鐘再試。

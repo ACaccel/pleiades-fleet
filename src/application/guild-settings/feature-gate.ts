@@ -17,6 +17,8 @@ const commandFeatures: Readonly<Record<string, GuildFeature>> = {
   // Modal IDs.
   activity_create: 'activities',
   giveaway_create: 'giveaways',
+  role_panel: 'role_panels',
+  rollcall_targets: 'roll_call',
 };
 
 /** Creation gates preserve participation, closure, unblock and expiry paths. */
@@ -51,6 +53,8 @@ export const featureForInteraction = (
   }
   if (interaction.isContextMenuCommand()) return commandId ? commandFeatures[commandId] : undefined;
   if (interaction.isModalSubmit()) {
+    if (decodeId(interaction.customId, 'thread_users', 1)?.[0] === 'ban')
+      return 'thread_management';
     return commandFeatures[customIdPrefix(interaction.customId)];
   }
   if (interaction.isButton()) {

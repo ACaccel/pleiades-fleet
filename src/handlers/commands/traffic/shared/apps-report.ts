@@ -24,6 +24,7 @@ import {
 } from './dashboard';
 import { rangeLabel } from './labels';
 import { memberName, resolveUserNames } from './names';
+import { altRankingOf, rankingAlt, summaryAlt } from './alt-text';
 import { dashboardReply } from './reply';
 import { failed, type TrafficContext, type TrafficOutcome } from './run';
 
@@ -103,14 +104,16 @@ export const buildAppsReport = async (
       `${K}.heatmap.more_uses`,
     );
     const name = memberName(guild, applicationId, row ?? {}, t(`${K}.unknown_member`));
-    const image = renderAppSingleDashboard({
+    const single = {
       hero: hero([users, { label: t(`${K}.apps.share`), value: share }]),
       types: { title: t(`${K}.apps.types_title`), rows: appTypeRows(t, row) },
       trend: usageTrend(t, period, usage, before),
       members,
       ...(appHeatmap === undefined ? {} : { heatmap: appHeatmap }),
-    });
-    return dashboardReply({ title: t(`${K}.app.title`, { app: name, range }), image }, t);
+    };
+    const image = renderAppSingleDashboard(single);
+    const imageAlt = `${summaryAlt(t, range, single.hero, single.trend)} ${rankingAlt(t, [altRankingOf(members)])}`;
+    return dashboardReply({ title: t(`${K}.app.title`, { app: name, range }), image, imageAlt }, t);
   }
 
   const unknown = t(`${K}.unknown_member`);
@@ -123,11 +126,17 @@ export const buildAppsReport = async (
       breakdown: appBreakdown(t, row),
     })),
   );
-  const image = renderAppsDashboard({
+  const dashboard = {
     hero: hero([users, { label: t(`${K}.apps.apps`), value: formatCount(usage.apps.length) }]),
     ranking: { title: t(`${K}.apps.ranking_title`), legend: appTypeLegend(t), rows },
     trend: usageTrend(t, period, usage, before),
     members,
-  });
-  return dashboardReply({ title: t(`${K}.apps.title`, { range }), image }, t);
+  };
+  const image = renderAppsDashboard(dashboard);
+  const ranking = {
+    title: dashboard.ranking.title,
+    rows: rows.map((app) => ({ name: app.name, value: app.segments.reduce((a, b) => a + b, 0) })),
+  };
+  const imageAlt = `${summaryAlt(t, range, dashboard.hero, dashboard.trend)} ${rankingAlt(t, [ranking])}`;
+  return dashboardReply({ title: t(`${K}.apps.title`, { range }), image, imageAlt }, t);
 };

@@ -1,28 +1,27 @@
-import { MessageFlags, PermissionFlagsBits, type ChatInputCommandInteraction } from 'discord.js';
+import {
+  MessageFlags,
+  PermissionFlagsBits,
+  type ChatInputCommandInteraction,
+  type ModalSubmitInteraction,
+} from 'discord.js';
 import type { BaseBot } from '@bot';
 import { canManageThread } from '../../../thread-shared/moderation-access';
 import { buildThreadListReply } from '../../../thread-shared/list-view';
 import { logError } from '@core/logger';
 import { replyForError } from '../../../../infra/discord/reply-for-error';
 
-const MAX_USERS = 20;
+/** Members one ban or allow may name, as the form's user select allows. */
+export const MAX_THREAD_USERS = 20;
 
-const parseUsers = (input: string): string[] | undefined => {
-  const tokens = input.trim().split(/[\s,]+/u);
-  const ids: string[] = [];
-  for (const token of tokens) {
-    const match = /^(?:<@!?(\d{17,20})>|(\d{17,20}))$/u.exec(token);
-    const id = match?.[1] ?? match?.[2];
-    if (id === undefined || BigInt(id) > 18_446_744_073_709_551_615n) return undefined;
-    if (!ids.includes(id)) ids.push(id);
-  }
-  return ids.length > 0 && ids.length <= MAX_USERS ? ids : undefined;
-};
-
+/**
+ * Ban or allow `userIds` in the invoking thread, or list its bans. Shared by
+ * the `/thread` actions and the member form they open; every answer is private.
+ */
 export const executeThreadModeration = async (
-  interaction: ChatInputCommandInteraction,
+  interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
   bot: BaseBot,
   blocked: boolean | 'list',
+  userIds: readonly string[] = [],
 ): Promise<void> => {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const reply = async (key: string, count?: number): Promise<void> => {
@@ -55,8 +54,7 @@ export const executeThreadModeration = async (
       await listThreadRestrictions(interaction, bot, interaction.guild.id, thread.id);
       return;
     }
-    const userIds = parseUsers(interaction.options.getString('users', true));
-    if (userIds === undefined) {
+    if (userIds.length === 0 || userIds.length > MAX_THREAD_USERS) {
       await reply('invalid_users');
       return;
     }
@@ -121,7 +119,7 @@ export const executeThreadModeration = async (
 };
 
 const listThreadRestrictions = async (
-  interaction: ChatInputCommandInteraction,
+  interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
   bot: BaseBot,
   guildId: string,
   threadId: string,

@@ -253,13 +253,13 @@
         }
       },
       "rollcall": {
-        "description": "Call members, a role or an activity's participants; called members check in with a button",
+        "description": "Call an activity, a member or a role; omit all three to pick several in a form",
         "options": {
           "role": {
-            "description": "Role to call"
+            "description": "Call this role's members"
           },
-          "users": {
-            "description": "Members to call; mention one or more"
+          "user": {
+            "description": "Call this member"
           },
           "activity": {
             "description": "Call this activity's participants"
@@ -337,18 +337,18 @@
     "description": "Manage threads",
     "subcommands": {
       "ban": {
-        "description": "Restrict users in this thread for this bot",
+        "description": "Restrict members in this thread for this bot",
         "options": {
-          "users": {
-            "description": "1–20 user mentions or IDs, separated by spaces or commas"
+          "user": {
+            "description": "Restrict this member; omit to pick up to 20 in a form"
           }
         }
       },
       "allow": {
-        "description": "Restore users’ rights in this thread for this bot",
+        "description": "Restore members’ rights in this thread for this bot",
         "options": {
-          "users": {
-            "description": "1–20 user mentions or IDs, separated by spaces or commas"
+          "user": {
+            "description": "Restore this member; omit to pick up to 20 in a form"
           }
         }
       },
@@ -629,8 +629,8 @@
       "panel": {
         "description": "Post a role-claim panel (requires Manage Roles)",
         "options": {
-          "roles": {
-            "description": "Roles to offer; mention one or more"
+          "role": {
+            "description": "Offer only this role; omit to pick up to 25 in a form"
           }
         }
       }

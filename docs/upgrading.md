@@ -36,6 +36,9 @@ v1.2.0 and earlier are in the Git history of this file.
   [`reply-type.ts`](../tools/migration/README.md#one-off-reply-types) once with each bot's
   `.env` (dry run, then `--apply`); until then random interjections stay silent. A
   rollback leaves converted entries silent and keyword entries working.
+- **Member and role pickers (breaking).** `/role panel roles`, `/activity rollcall
+users` and `/thread ban|allow users` are gone: each takes one `role`/`user` and,
+  without one, opens a form with role or member selects. Re-register Tomori and Nijika.
 - **Commands regrouped (breaking).** Update each `config.json` `commands` per the table
   (unknown names stop startup), then re-register every bot (`npm run register`); Discord
   drops the old names and shows descriptions in each member's client language (English or
@@ -82,6 +85,10 @@ taken before the upgrade.
   Replies to bug-report DMs from before the card format no longer route by `#<number>`.
   `config.json` no longer seeds `/settings`, so the `guildsettingsmigrations`
   collection in each bot's control database (named after its client ID) may be dropped.
+- **Private refusals.** `/vote timeout`, `/reply add`, `/role panel`, `/level detail` and
+  the sticker menu answer refusals only to the requester; the public output is the result itself.
+- **Temporary-role claim messages** are cards with the creator, expiry and a live holder
+  count; earlier claim messages keep working and convert on their next claim or expiry.
 - **Thread vote bans** now expire; bans from earlier vote passes stay until `/thread allow`.
 - **Thread claims** go to each server's managers or listed reviewers instead of the
   bot admins, including requests sent to bot admins by earlier releases.

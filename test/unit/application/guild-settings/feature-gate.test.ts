@@ -54,6 +54,14 @@ describe('guild feature creation gates', () => {
       ).toBeUndefined();
     },
   );
+  it.each([
+    ['role_panel', 'role_panels'],
+    ['rollcall_targets|-', 'roll_call'],
+    ['thread_users|ban', 'thread_management'],
+    ['thread_users|allow', undefined],
+  ] as const)('gates the %s form like its command', (customId, expected) => {
+    expect(featureForInteraction(buildModalSubmitInteraction({ customId }))).toBe(expected);
+  });
   it('gates both a forged creation modal and old report pagination', () => {
     expect(
       featureForInteraction(

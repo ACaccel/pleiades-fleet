@@ -35,7 +35,8 @@ describe('embed presentation', () => {
       {
         title: 'Server activity',
         image: Buffer.from('overview'),
-        details: Buffer.from('details'),
+        imageAlt: 'overview',
+        details: { image: Buffer.from('details'), alt: 'details' },
       },
       (key) => key,
     );

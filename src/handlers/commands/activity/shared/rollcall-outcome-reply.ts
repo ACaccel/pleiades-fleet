@@ -16,8 +16,6 @@ interface OutcomeReply {
  */
 export const rollCallOutcomeReply = (outcome: RollCallFailure): OutcomeReply => {
   switch (outcome.status) {
-    case 'format_error':
-      return { key: 'replies:roll_call.format_error' };
     case 'everyone_not_allowed':
       return { key: 'replies:roll_call.everyone_not_allowed' };
     case 'user_not_found':

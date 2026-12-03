@@ -253,13 +253,13 @@
         }
       },
       "rollcall": {
-        "description": "點名成員、身分組或活動參加者,被點到的人按按鈕簽到",
+        "description": "點名活動、成員或身分組;三者都不填則在表單中選擇多位",
         "options": {
           "role": {
-            "description": "要點名的身分組"
+            "description": "點名這個身分組的成員"
           },
-          "users": {
-            "description": "要點名的成員,直接 @ 提及,可以多個"
+          "user": {
+            "description": "點名這位成員"
           },
           "activity": {
             "description": "點名這個活動的參加者"
@@ -337,18 +337,18 @@
     "description": "管理討論串",
     "subcommands": {
       "ban": {
-        "description": "透過此 bot 禁止指定使用者在此討論串發言、使用指令及觸發 bot",
+        "description": "透過此 bot 禁止指定成員在此討論串發言、使用指令及觸發 bot",
         "options": {
-          "users": {
-            "description": "1–20 位使用者的提及或 ID，以空白或逗號分隔"
+          "user": {
+            "description": "限制這位成員;不填則在表單中最多選 20 位"
           }
         }
       },
       "allow": {
-        "description": "透過此 bot 恢復指定使用者在此討論串發言、使用指令及觸發 bot 的權利",
+        "description": "透過此 bot 恢復指定成員在此討論串發言、使用指令及觸發 bot 的權利",
         "options": {
-          "users": {
-            "description": "1–20 位使用者的提及或 ID，以空白或逗號分隔"
+          "user": {
+            "description": "恢復這位成員;不填則在表單中最多選 20 位"
           }
         }
       },
@@ -629,8 +629,8 @@
       "panel": {
         "description": "發送身分組領取面板(需要管理身分組權限)",
         "options": {
-          "roles": {
-            "description": "要放上面板的身分組,直接 @ 提及,可以多個"
+          "role": {
+            "description": "只放這個身分組;不填則在表單中最多選 25 個"
           }
         }
       }

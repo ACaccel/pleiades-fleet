@@ -32,8 +32,8 @@ Per-feature rules: [`src/handlers/AGENTS.md`](../../handlers/AGENTS.md#mention-s
 
 ## Live cards
 
-Cards that change on every button press (giveaways, activities, roll calls, vote
-cards) never edit directly from the press, because Discord allows about five edits
+Cards that change on every button press (giveaways, activities, roll calls, votes,
+temp-role claims) never edit directly from the press, because Discord allows about five edits
 per five seconds per channel:
 
 1. The press stores its change and answers privately at once.
@@ -55,6 +55,6 @@ carry the state too.
 
 ## Other helpers
 
-The [HTTP client](../http/index.ts), [`fetchCdnBytes`](image-download.ts) for CDN
-media, [paged replies](send-paged-reply.ts), [option readers](options.ts), and
+[HTTP client](../http/index.ts), [`fetchCdnBytes`](image-download.ts), [option readers](options.ts),
+[modal selects](modal-select.ts) (members and roles are picked, never typed as mentions),
 [`isSelfAssignableRole`](self-assignable-role.ts), rechecked on every role-button click.

@@ -1,92 +1,38 @@
-import type { ChatInputCommandInteraction, GuildMember, Role } from 'discord.js';
+import type { ChatInputCommandInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import type { CommandAction, CommandOptions } from '../../command';
-import { requireCapture } from '../../../../core/regex-capture';
-import { v2Edit, v2Message } from '../../../../infra/discord/v2';
-import { MAX_PANEL_ROLES, buildRolePanels } from '../shared/panel-view';
 
-import { canOfferRole, isSelfAssignableRole } from '../../../../infra/discord/self-assignable-role';
 import { replyForError } from '../../../../infra/discord/reply-for-error';
-import { getRequiredString } from '../../../../infra/discord/options';
+import { getOptionalString } from '../../../../infra/discord/options';
+import { buildRolePanelModal } from '../shared/panel-modal';
+import { checkPanelRoles, panelAuthor, postRolePanel, refusePanel } from '../shared/panel-roles';
+
+/**
+ * `/role panel`: post a self-service role panel. With `role`, the panel
+ * offers that role at once; without, a form picks up to 25 roles.
+ */
 export default class RolePanelAction implements CommandAction {
-  public readonly options: CommandOptions = {
-    string: [
-      {
-        name: 'roles',
-        required: true,
-      },
-    ],
-  };
+  public readonly options: CommandOptions = { role: [{ name: 'role', required: false }] };
 
   public async execute(interaction: ChatInputCommandInteraction, bot: BaseBot): Promise<void> {
-    await interaction.deferReply();
     try {
-      const guild = interaction.guild;
-      if (!guild) {
-        await interaction.editReply({
-          content: bot.t('errors:command.guild_not_found'),
-        });
+      if (interaction.guild === null) {
+        await refusePanel(interaction, bot, 'errors:command.guild_not_found');
         return;
       }
-      const member = interaction.member as GuildMember;
-      if (!member.permissions.has('ManageRoles')) {
-        await interaction.editReply({
-          content: bot.t('replies:role_message.no_permission'),
-        });
+      const member = panelAuthor(interaction);
+      if (member === undefined) {
+        await refusePanel(interaction, bot, 'replies:role_message.no_permission');
         return;
       }
-
-      // Verify IDs format and existence
-      const roles = getRequiredString(interaction, 'roles');
-      if (!roles || !roles.match(/^<@&\d+>(\s*<@&\d+>)*$/)) {
-        await interaction.editReply({
-          content: bot.t('replies:role_message.format_error'),
-        });
+      const roleId = getOptionalString(interaction, 'role');
+      if (roleId === undefined) {
+        await interaction.showModal(buildRolePanelModal(bot.t));
         return;
       }
-      // A role named twice would put two buttons with one custom ID in a message.
-      const roleIds = [
-        ...new Set(
-          Array.from(roles.matchAll(/<@&(\d+)>/g)).map((match) => requireCapture(match, 1)),
-        ),
-      ];
-      if (roleIds.length > MAX_PANEL_ROLES) {
-        await interaction.editReply({
-          content: bot.t('replies:role_message.too_many', { max: MAX_PANEL_ROLES }),
-        });
-        return;
-      }
-      const validRoles: Role[] = [];
-      for (const roleId of roleIds) {
-        const role = guild.roles.cache.get(roleId);
-        if (!role) {
-          await interaction.editReply({
-            content: bot.t('replies:role_message.role_not_found', { id: roleId }),
-          });
-          return;
-        }
-        if (!isSelfAssignableRole(role, guild.members.me) || !canOfferRole(role, member)) {
-          await interaction.editReply({
-            content: bot.t('replies:role_message.role_not_assignable', { id: roleId }),
-            allowedMentions: { parse: [] },
-          });
-          return;
-        }
-        validRoles.push(role);
-      }
-      if (validRoles.length === 0) {
-        await interaction.editReply({
-          content: bot.t('replies:role_message.no_valid_id'),
-        });
-        return;
-      }
-
-      const [first = [], ...rest] = buildRolePanels(validRoles, {
-        prompt: bot.t('replies:role_message.prompt'),
-        toggle: bot.t('replies:role_message.toggle'),
-      });
-      await interaction.editReply(v2Edit(first));
-      for (const panel of rest) await interaction.followUp(v2Message(panel));
+      const checked = checkPanelRoles(interaction, member, [roleId]);
+      if (!checked.ok) await refusePanel(interaction, bot, checked.key, checked.params);
+      else await postRolePanel(interaction, bot, checked.roles);
     } catch (error) {
       await replyForError(
         interaction,

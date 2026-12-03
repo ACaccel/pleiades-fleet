@@ -413,6 +413,13 @@ describe('/traffic subcommands', () => {
       seen.length = 0;
       const { replies } = await run(options, fakeStatsRepo(), t);
       expect(titleOf(replies[0])).toBe(`replies:traffic.${report}.title`);
+      // Every chart carries a description for readers who cannot see it.
+      const descriptions = ofType(topLevel(replies[0] ?? {}), ComponentType.MediaGallery).map(
+        (gallery) => gallery.items?.[0]?.description ?? '',
+      );
+      expect(descriptions.length, report).toBeGreaterThan(0);
+      for (const description of descriptions)
+        expect(description, report).toMatch(/^replies:traffic\.alt\./u);
       const title = seen.find((call) => call.key === `replies:traffic.${report}.title`);
       expect(title?.params?.range, report).toBe(
         'replies:traffic.range.' + (report === 'emoji' || report === 'sticker' ? '30d' : '7d'),

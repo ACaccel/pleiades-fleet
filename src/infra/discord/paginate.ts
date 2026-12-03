@@ -1,12 +1,10 @@
 /**
  * Packs rendered lines into Discord-sendable pages.
  *
- * The companion of {@link sendPagedEphemeralReply}: that helper decides
- * how pages are delivered, this one decides where they end. Shared
- * because two commands now build a listing this way (`/feed list` and
- * `/feed subscribe`'s per-account report) and a page that overflows the
- * message limit is rejected outright — losing the whole page, not its
- * tail — so the rule is worth stating once.
+ * Used by the feed panel's save report, whose pages go out as separate
+ * private notices; a page that overflows the message limit is rejected
+ * outright — losing the whole page, not its tail — so the rule is worth
+ * stating once. Lists that page in place use `pageWindow` instead.
  *
  * No discord.js types: the only thing borrowed from Discord is the
  * limit, which makes this testable as plain string work.

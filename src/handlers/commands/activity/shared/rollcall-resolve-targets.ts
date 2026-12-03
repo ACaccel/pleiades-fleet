@@ -1,7 +1,5 @@
 import type { GuildMember } from 'discord.js';
 
-import { requireCapture } from '../../../../core/regex-capture';
-
 /**
  * Maximum unique (non-bot) members a single `/activity rollcall` may target after
  * role expansion and de-duplication, matching the project's feature-ceiling
@@ -16,42 +14,11 @@ export interface MemberLike {
   readonly id: string;
 }
 
-/** Mention IDs parsed from the raw `users` option, split by kind and
- *  de-duplicated while preserving first-seen order within each kind. */
-interface ParsedMentions {
-  readonly userIds: string[];
-  readonly roleIds: string[];
+/** The members and roles a roll call names, each de-duplicated in order. */
+export interface RollCallSelection {
+  readonly userIds: readonly string[];
+  readonly roleIds: readonly string[];
 }
-
-// Whole-string shape: whitespace-separated user (`<@id>` / `<@!id>` nickname
-// form) or role (`<@&id>`) mentions, and nothing else.
-const ROLL_CALL_MENTIONS_PATTERN = /^<@[!&]?\d+>(\s*<@[!&]?\d+>)*$/;
-// Per-token capture: group 1 is the discriminator (`&` = role), group 2 the id.
-const MENTION_TOKEN_PATTERN = /<@(!|&)?(\d+)>/g;
-
-/**
- * Parse the raw `users` string into de-duplicated user and role IDs, or
- * `null` when it is not a clean sequence of user/role mentions (the handler
- * maps that to a format error). Pure: unit-testable without a client.
- */
-export const parseRollCallMentions = (raw: string): ParsedMentions | null => {
-  if (!ROLL_CALL_MENTIONS_PATTERN.test(raw)) {
-    return null;
-  }
-
-  const userIds = new Set<string>();
-  const roleIds = new Set<string>();
-  for (const match of raw.matchAll(MENTION_TOKEN_PATTERN)) {
-    const id = requireCapture(match, 2);
-    if (match[1] === '&') {
-      roleIds.add(id);
-    } else {
-      userIds.add(id);
-    }
-  }
-
-  return { userIds: [...userIds], roleIds: [...roleIds] };
-};
 
 /**
  * Member-lookup seam injected by the handler so the resolver stays pure and
@@ -66,10 +33,9 @@ export interface MemberSource<M extends MemberLike = GuildMember> {
   membersOfRole(roleId: string): M[];
 }
 
-/** Discriminated result of resolving the `users` option into members. */
+/** Discriminated result of resolving the chosen members and roles. */
 export type ResolveTargetsOutcome<M extends MemberLike = GuildMember> =
   | { readonly status: 'ok'; readonly members: M[] }
-  | { readonly status: 'format_error' }
   | { readonly status: 'everyone_not_allowed' }
   | { readonly status: 'user_not_found'; readonly id: string }
   | { readonly status: 'role_no_members'; readonly id: string }
@@ -77,22 +43,17 @@ export type ResolveTargetsOutcome<M extends MemberLike = GuildMember> =
   | { readonly status: 'too_many'; readonly count: number; readonly max: number };
 
 /**
- * Resolve the raw `users` option into a de-duplicated member list, expanding
- * each role mention to its members. Direct user mentions keep their typed
- * order and come first; role members follow in role-mention order; a member
- * referenced more than once appears once. The first specific failure (format,
- * `@everyone`, unresolved user, empty/unknown role) wins over the size cap.
+ * Resolve the chosen members and roles into a de-duplicated member list,
+ * expanding each role to its members. Chosen members keep their order and
+ * come first; role members follow in role order; a member named more than
+ * once appears once. The first specific failure (`@everyone`, unresolved
+ * user, empty/unknown role) wins over the size cap.
  */
 export const resolveRollCallTargets = <M extends MemberLike>(
-  raw: string,
+  parsed: RollCallSelection,
   source: MemberSource<M>,
   maxTargets: number,
 ): ResolveTargetsOutcome<M> => {
-  const parsed = parseRollCallMentions(raw);
-  if (!parsed) {
-    return { status: 'format_error' };
-  }
-
   // `@everyone` / `@here` is the role whose id equals the guild id.
   if (parsed.roleIds.includes(source.guildId)) {
     return { status: 'everyone_not_allowed' };

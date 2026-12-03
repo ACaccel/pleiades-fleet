@@ -465,6 +465,17 @@ interface BuildModalSubmitInteractionInput {
   readonly textInputs?: Readonly<Record<string, string>>;
   /** Submitted string-select values, keyed by component custom ID. */
   readonly selectValues?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Submitted user, role or other selects, keyed by component custom ID;
+   * `fields.fields` answers them with the component type the client sent.
+   */
+  readonly selects?: Readonly<
+    Record<string, { readonly type: number; readonly values: readonly string[] }>
+  >;
+  /** The submitter's guild profile; `null` by default. */
+  readonly member?: GuildMember | null;
+  /** Flags the submitter holds; omitted means `memberPermissions` is `null`. */
+  readonly memberPermissions?: readonly bigint[];
   readonly sink?: InteractionMockSink;
 }
 
@@ -479,10 +490,18 @@ export const buildModalSubmitInteraction = (
   const sink = input.sink ?? newSink();
   const textInputs = input.textInputs ?? {};
   const selectValues = input.selectValues ?? {};
+  const selects = new Map(
+    Object.entries(input.selects ?? {}).map(([customId, select]) => [
+      customId,
+      { customId, type: select.type, values: select.values },
+    ]),
+  );
   const guild =
     input.guild ?? (input.guildId === null ? null : buildGuild({ id: input.guildId ?? 'g-1' }));
   return withReplies(sink, {
     message: input.message,
+    member: input.member ?? null,
+    memberPermissions: memberPermissionsFrom(input.memberPermissions),
     isFromMessage: () => input.message !== undefined,
     isModalSubmit: () => true,
     deferUpdate: async () => {
@@ -501,6 +520,7 @@ export const buildModalSubmitInteraction = (
     createdTimestamp: input.createdTimestamp ?? Date.now(),
     locale: 'zh-TW',
     fields: {
+      fields: selects,
       getTextInputValue: (id: string) => textInputs[id] ?? missingField(id),
       getStringSelectValues: (id: string) => selectValues[id] ?? missingField(id),
     },

@@ -11,13 +11,13 @@ The thread's creator, an approved delegated manager or a bot admin can run, insi
 the thread:
 
 ```text
-/thread ban users:@Alice @Bob
-/thread allow users:@Alice @Bob
+/thread ban user:@Alice
+/thread allow user:@Alice
 /thread list
 ```
 
-- `users` takes mentions or user IDs, at most 20 per command. An invalid target
-  rejects the whole batch. Replies are private and ping nobody.
+- Without `user`, `ban` and `allow` open a form to pick up to 20 members. An invalid
+  target rejects the whole batch. Replies are private and ping nobody.
 - Owners, delegated managers, bot admins and bots cannot be banned. Discord's
   Administrator permission alone does not grant these commands.
 - A ban deletes the member's new messages in the thread, refuses their commands and

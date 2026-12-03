@@ -14,7 +14,7 @@
  * one-shot expiry jobs are ephemeral and rebuilt on every boot
  * (`rebootTempRoleJobs`), exactly like the giveaway scheduler.
  */
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, DiscordAPIError } from 'discord.js';
+import { DiscordAPIError } from 'discord.js';
 import type { Channel, Guild, Message, Role } from 'discord.js';
 
 import type { ScheduledCardDeps } from '../scheduled-card-deps';
@@ -23,12 +23,12 @@ import { logError } from '../../core/logger';
 import { retryWithBackoff } from '@core/retry';
 import { JobManager } from '@core/scheduling';
 import type { Clock } from '../../core/time';
-import type { TempRoleDoc } from '../../persistence/schemas/temp-role.schema';
-import { encodeId } from '../../infra/discord/custom-id';
+import { v2Message } from '../../infra/discord/v2';
 import { opsRecoveryFailedMessage } from '../ops/status-notice';
+import { closeClaimCard, renderClaimCard } from './claim-card';
 
-/** Temp roles have no live card, so they take a clock in place of the card refresher. */
-export type TempRoleDeps = Omit<ScheduledCardDeps<'tempRole'>, 'cardRefresher'> & {
+/** The claim card is a live card; expiry runs on the injected clock. */
+export type TempRoleDeps = ScheduledCardDeps<'tempRole'> & {
   readonly clock: Clock;
 };
 
@@ -58,9 +58,6 @@ const AUDIT_REASON_EXPIRE = 'Temporary notification role expired';
 
 export const tempRoleJobKey = (roleId: string): string => `temp-role:${roleId}`;
 
-/** Discord renders `<t:unix:f>` in each viewer's own locale and timezone. */
-const discordTimestamp = (epochMs: number): string => `<t:${Math.floor(epochMs / 1000)}:f>`;
-
 /** Outcome of {@link createTempRole}; the handler maps it to i18n copy. */
 type CreateTempRoleOutcome =
   | { readonly status: 'created'; readonly roleId: string; readonly expiresAt: number }
@@ -87,31 +84,25 @@ interface CreateTempRoleArgs {
 const TEMP_ROLE_PREFIX = '🔔 ';
 
 /**
- * Post the claim message carrying the self-service toggle button. The
- * button reuses the existing `toggle_role|<roleId>` custom id so the
- * `toggle_role` button handler grants / revokes the role on click.
- * Returns the sent `Message`, or `null` when the channel is not
- * sendable.
+ * Post the claim card carrying the self-service toggle button, which the
+ * `toggle_role` handler serves as on `/role panel`. Returns the sent
+ * `Message`, or `null` when the channel is not sendable.
  */
 const announceTempRole = async (
   channel: Channel,
   role: Role,
+  creatorId: string,
   expiresAt: number,
   deps: TempRoleDeps,
 ): Promise<Message | null> => {
   if (!channel.isSendable()) return null;
-  const t = bindTranslator(deps.translator);
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(encodeId('toggle_role', role.id))
-      .setLabel(t('replies:temp_role.button_label'))
-      .setStyle(ButtonStyle.Primary),
-  );
-  const content = t('replies:temp_role.created', {
-    role: `<@&${role.id}>`,
-    expiry: discordTimestamp(expiresAt),
+  const card = renderClaimCard(bindTranslator(deps.translator), {
+    roleId: role.id,
+    creatorId,
+    expiresAt,
+    holders: 0,
   });
-  return (await channel.send({ content, components: [row] })) ?? null;
+  return (await channel.send(v2Message(card))) ?? null;
 };
 
 /** Discord's "Unknown Role": the role is already gone. */
@@ -134,29 +125,6 @@ const deleteRoleQuietly = async (
       return true;
     logError(deps.logger, guild.id, error);
     return false;
-  }
-};
-
-/** Edit the claim message to its expired state and strip the button. */
-const markMessageExpired = async (
-  deps: TempRoleDeps,
-  guild: Guild,
-  doc: TempRoleDoc,
-): Promise<void> => {
-  try {
-    const channel =
-      guild.channels.cache.get(doc.channel_id) ??
-      (await deps.client.channels.fetch(doc.channel_id).catch(() => null));
-    if (!channel || !channel.isTextBased()) return;
-    const message = await channel.messages.fetch(doc.message_id).catch(() => null);
-    if (!message) return;
-    const t = bindTranslator(deps.translator);
-    await message.edit({
-      content: t('replies:temp_role.expired', { role: doc.role_name }),
-      components: [],
-    });
-  } catch (error) {
-    logError(deps.logger, guild.id, error);
   }
 };
 
@@ -185,7 +153,7 @@ export const expireTempRole = async (
 
   const guild = deps.client.guilds.cache.get(guildId);
   if (!guild || !(await deleteRoleQuietly(deps, guild, roleId))) return false;
-  if (doc) await markMessageExpired(deps, guild, doc);
+  if (doc) await closeClaimCard(deps, guild, doc, 'expired');
 
   const deleteResult = await repos.tempRole.deleteByRoleId(roleId);
   if (!deleteResult.ok) throw deleteResult.error;
@@ -267,7 +235,7 @@ const createTempRoleUnlocked = async (
     throw error;
   }
 
-  const message = await announceTempRole(channel, role, expiresAt, deps);
+  const message = await announceTempRole(channel, role, creatorId, expiresAt, deps);
   if (message === null) {
     await deleteRoleQuietly(deps, guild, role.id);
     return { status: 'announce_failed' };
@@ -362,7 +330,7 @@ export const cancelTempRole = async (
     if (!(error instanceof DiscordAPIError && Number(error.code) === DISCORD_UNKNOWN_ROLE))
       throw error;
   }
-  await markMessageExpired(deps, guild, found.value);
+  await closeClaimCard(deps, guild, found.value, 'cancelled');
   const deleted = await repos.tempRole.deleteByRoleId(roleId);
   if (!deleted.ok) throw deleted.error;
   new JobManager(deps.jobMap, deps.logger).cancel(tempRoleJobKey(roleId));

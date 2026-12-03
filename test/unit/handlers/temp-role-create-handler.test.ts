@@ -18,6 +18,8 @@ import {
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
+import { cardButtonIds } from '../../fixtures/discord/v2-card';
+import { expectV2Payload, texts } from '../../helpers/v2-message';
 
 const GUILD_ID = 'guild-1';
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -108,13 +110,15 @@ describe('handleTempRoleCreate', () => {
     );
     // The claim message carries a toggle button bound to the new role.
     expect(send).toHaveBeenCalledTimes(1);
-    const claim = send.mock.calls[0]?.[0] as {
-      content: string;
-      components: { toJSON: () => { components: { custom_id: string }[] } }[];
+    const claim = send.mock.calls[0]?.[0] as Parameters<typeof expectV2Payload>[0] & {
+      allowedMentions?: unknown;
     };
-    expect(claim.content).toContain('replies:temp_role.created');
-    expect(claim.content).toContain('<@&role-1>');
-    expect(claim.components[0]?.toJSON().components[0]?.custom_id).toBe('toggle_role|role-1');
+    const card = expectV2Payload(claim);
+    expect(claim.allowedMentions).toEqual({ parse: [] });
+    expect(texts(card).join('\n')).toContain('replies:temp_role.card_title:{"role":"<@&role-1>"}');
+    expect(texts(card).join('\n')).toContain('"creator":"<@user-1>"');
+    expect(texts(card).join('\n')).toContain('replies:temp_role.card_holders:{"count":0}');
+    expect(cardButtonIds(claim.components ?? [])).toEqual(['toggle_role|role-1']);
     // The row lets a reboot rebuild the expiry, and a job is armed now.
     const stored = repos.tempRole.create.mock.calls[0]?.[0] as {
       expires_at: number;

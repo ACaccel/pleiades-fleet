@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  ComponentType,
   MessageFlags,
   PermissionFlagsBits,
   type ActionRowBuilder,
@@ -11,10 +12,12 @@ import type { ThreadBlock } from '../../../src/persistence/repositories/thread-m
 import ThreadBan from '../../../src/handlers/commands/thread/actions/ban';
 import ThreadAllow from '../../../src/handlers/commands/thread/actions/allow';
 import ThreadList from '../../../src/handlers/commands/thread/actions/list';
+import thread_users from '../../../src/handlers/modals/thread_users';
 import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import {
   buildChatInputInteraction,
+  buildModalSubmitInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
 
@@ -29,8 +32,8 @@ const ADMIN = '100000000000000004';
 interface BuildOptions {
   /** Who runs the command; the thread owner by default. */
   readonly actor?: string;
-  /** The raw `users` option. */
-  readonly users?: string;
+  /** The `user` option when one member, else the members chosen in the form. */
+  readonly users?: readonly string[];
   /** Whether the command runs inside a thread. */
   readonly inThread?: boolean;
 }
@@ -83,7 +86,12 @@ const build = (opts: BuildOptions = {}) => {
   });
   const guild = buildGuild({ id: 'guild' });
   Object.assign(guild.members, { fetchMe, fetch: fetchMember });
-  const channel = { id: 'thread', isThread: () => opts.inThread ?? true, fetch: fetchThread };
+  const channel = {
+    id: 'thread',
+    ownerId: OWNER,
+    isThread: () => opts.inThread ?? true,
+    fetch: fetchThread,
+  };
   const sink = newInteractionSink();
   const interaction = buildChatInputInteraction({
     userId: opts.actor ?? OWNER,
@@ -92,14 +100,33 @@ const build = (opts: BuildOptions = {}) => {
     sink,
   });
   const getInteger = vi.fn().mockReturnValue(null);
+  const users = opts.users ?? [TARGET];
   Object.assign(interaction.options, {
-    getString: () => opts.users ?? TARGET,
+    getUser: () => (users.length === 1 ? { id: users[0] } : null),
     getInteger,
   });
+  /** Submit the member form with `users` (or `values`) as `type`. */
+  const submit = async (
+    action: string,
+    values: readonly string[] = users,
+    type: number = ComponentType.UserSelect,
+  ) =>
+    new thread_users().execute(
+      buildModalSubmitInteraction({
+        customId: `thread_users|${action}`,
+        userId: opts.actor ?? OWNER,
+        guild,
+        channel: channel as never,
+        selects: { users: { type, values } },
+        sink,
+      }),
+      bot,
+    );
   return {
     bot,
     logger,
     interaction,
+    submit,
     sink,
     blocked,
     timed,
@@ -126,9 +153,9 @@ const expectReply = (f: Built, key: string): void => {
 
 describe('thread moderation commands', () => {
   it('allows the refreshed thread owner to ban several distinct users in this bot only', async () => {
-    const f = build({ users: `<@${TARGET}> <@!${OTHER}>,${TARGET}` });
+    const f = build({ users: [TARGET, OTHER, TARGET] });
     f.blocked.clear();
-    await new ThreadBan().execute(f.interaction, f.bot);
+    await f.submit('ban');
     expect(f.sink.defers).toEqual([{ flags: MessageFlags.Ephemeral }]);
     expect(f.fetchThread).toHaveBeenCalledOnce();
     expect(f.has).toHaveBeenCalledWith([
@@ -204,8 +231,8 @@ describe('thread moderation commands', () => {
   it.each([OWNER, ADMIN])(
     'rejects an entire batch containing protected user %s',
     async (protectedId) => {
-      const f = build({ users: `${TARGET} ${protectedId}` });
-      await new ThreadBan().execute(f.interaction, f.bot);
+      const f = build({ users: [TARGET, protectedId] });
+      await f.submit('ban');
       expectReply(f, 'protected_user');
       expect(f.setBlocked).not.toHaveBeenCalled();
     },
@@ -220,17 +247,51 @@ describe('thread moderation commands', () => {
   });
 
   it.each([
-    '',
-    '123',
-    `<@&${TARGET}>`,
-    `${TARGET} invalid`,
-    '99999999999999999999',
-    Array.from({ length: 21 }, (_, i) => String(100000000000000000n + BigInt(i))).join(' '),
-  ])('rejects invalid input: %s', async (input) => {
-    const f = build({ users: input });
-    await new ThreadBan().execute(f.interaction, f.bot);
-    expectReply(f, 'invalid_users');
+    ['an empty selection', [], ComponentType.UserSelect],
+    ['a value that is not a snowflake', ['123'], ComponentType.UserSelect],
+    ['a forged role select', [TARGET], ComponentType.RoleSelect],
+    [
+      'more than twenty members',
+      Array.from({ length: 21 }, (_, i) => String(100000000000000000n + BigInt(i))),
+      ComponentType.UserSelect,
+    ],
+  ])('rejects %s from the form', async (_label, values, type) => {
+    const f = build();
+    await f.submit('ban', values, type);
+    const reply = f.sink.replies.at(-1) ?? f.sink.editReplies.at(-1);
+    expect(reply?.content).toBe('replies:thread_moderation.invalid_users');
     expect(f.setBlocked).not.toHaveBeenCalled();
+  });
+
+  it('refuses a forged form action', async () => {
+    const f = build();
+    await f.submit('purge');
+    expect(f.sink.replies.at(-1)?.content).toBe('replies:thread_moderation.invalid_users');
+    expect(f.setBlocked).not.toHaveBeenCalled();
+  });
+
+  it('opens the member form without a user for someone who may manage the thread', async () => {
+    const f = build({ users: [] });
+    await new ThreadBan().execute(f.interaction, f.bot);
+    const modal = (f.sink.modals[0] as { toJSON: () => { custom_id: string } }).toJSON();
+    expect(modal.custom_id).toBe('thread_users|ban');
+    expect(f.setBlocked).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a member who may not manage the thread', { actor: OTHER }, 'forbidden'],
+    ['use outside a thread', { inThread: false }, 'thread_only'],
+  ] as const)('refuses %s before opening the form', async (_label, opts, key) => {
+    const f = build({ users: [], ...opts });
+    await new ThreadAllow().execute(f.interaction, f.bot);
+    expect(f.sink.modals).toEqual([]);
+    expect(f.sink.replies).toEqual([
+      {
+        content: `replies:thread_moderation.${key}`,
+        allowedMentions: { parse: [] },
+        flags: MessageFlags.Ephemeral,
+      },
+    ]);
   });
 
   it('requires a thread', async () => {

@@ -15,6 +15,7 @@ import {
 } from './dashboard';
 import { customEmojiLabel, customEmojiUrl } from './emoji-art';
 import { rangeLabel } from './labels';
+import { rankingAlt } from './alt-text';
 import { dashboardReply } from './reply';
 import { failed, type TrafficContext, type TrafficOutcome } from './run';
 import { countTile, rankUsage, UNUSED_ART_LIMIT, type UsageOrder } from './usage-ranking';
@@ -126,6 +127,12 @@ export const buildEmojiReport = async (
         order: t(`${K}.order.${filters.order}`),
       }),
       image,
+      imageAlt: rankingAlt(t, [
+        {
+          title: t(`${K}.emoji.ranking_title`, { n: shown.length }),
+          rows: shown.map((row) => ({ name: row.label, value: total(row) })),
+        },
+      ]),
     },
     t,
   );

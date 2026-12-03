@@ -9,12 +9,12 @@ Tomori 與 Nijika 可以在單一討論串或論壇貼文中封鎖成員。封�
 討論串的建立者、經核准的代理管理者或 bot 管理員，可以在討論串內執行：
 
 ```text
-/thread ban users:@Alice @Bob
-/thread allow users:@Alice @Bob
+/thread ban user:@Alice
+/thread allow user:@Alice
 /thread list
 ```
 
-- `users` 可填入提及或使用者 ID，每個指令最多 20 位。只要有一個對象無效，整批都會被拒絕。回覆是私人的，不會提及任何人。
+- 不填 `user` 時，`ban` 與 `allow` 會開啟表單，最多可選 20 位成員。只要有一個對象無效，整批都會被拒絕。回覆是私人的，不會提及任何人。
 - 擁有者、代理管理者、bot 管理員和 bot 不能被封鎖。單靠 Discord 的管理員權限，並不能使用這些指令。
 - 封鎖會刪除該成員在討論串內的新訊息，拒絕他們使用指令與按鈕，也讓自動回覆和連結預覽不再對他們作出反應。既有的訊息會保留；解除封鎖也不會恢復已刪除的訊息。
 - `/thread ban` 會一直封鎖，直到執行 `/thread allow`。`/thread list` 顯示目前的封鎖，每頁 20 筆，並標示每項投票封鎖何時結束。

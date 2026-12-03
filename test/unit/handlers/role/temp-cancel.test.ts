@@ -2,6 +2,7 @@ import { MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import TempRoleDelete from '../../../../src/handlers/commands/role/actions/temp-cancel';
 import { err, ok } from '../../../../src/core/result';
+import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import { buildFakeBot } from '../../../fixtures/discord/bot-fake';
 import {
@@ -47,6 +48,7 @@ const build = ({
     },
     guildRegistry: { getRepos },
     jobMap,
+    cardRefresher: new CardRefreshCoalescer({ intervalMs: 0 }),
     isAdmin: (id: string) => admin && id === userId,
   });
   const sink = newInteractionSink();

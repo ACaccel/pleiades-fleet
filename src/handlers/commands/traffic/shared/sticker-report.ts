@@ -8,6 +8,7 @@ import { StickerFormatType } from 'discord.js';
 import { tCount } from './activity-common';
 import { STICKER_RANK_LIMIT, formatCount, renderStickerDashboard } from './dashboard';
 import { rangeLabel } from './labels';
+import { rankingAlt } from './alt-text';
 import { dashboardReply } from './reply';
 import { failed, type TrafficContext, type TrafficOutcome } from './run';
 import { countTile, rankUsage, UNUSED_ART_LIMIT, type UsageOrder } from './usage-ranking';
@@ -90,6 +91,12 @@ export const buildStickerReport = async (
         order: t(`${K}.order.${order}`),
       }),
       image,
+      imageAlt: rankingAlt(t, [
+        {
+          title: t(`${K}.sticker.ranking_title`),
+          rows: shown.map((row) => ({ name: row.name, value: row.uses })),
+        },
+      ]),
     },
     t,
   );

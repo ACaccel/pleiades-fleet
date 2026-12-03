@@ -5,7 +5,7 @@
  */
 /* eslint-disable import-x/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ComponentType } from 'discord.js';
+import { ComponentType, MessageFlags } from 'discord.js';
 
 const { fetchMee6Leaderboard } = vi.hoisted(() => ({ fetchMee6Leaderboard: vi.fn() }));
 vi.mock('../../../../src/handlers/commands/level/shared/leaderboard', () => ({
@@ -60,6 +60,28 @@ const run = async (options: { rank?: number; member?: MemberOption } = {}) => {
   });
   await new LevelDetail().execute(interaction, bot);
   return sink.editReplies[0] as SentReply;
+};
+
+/** A refusal replaces the public deferral with a private follow-up. */
+const runRefused = async (options: { rank?: number; member?: MemberOption } = {}) => {
+  const sink = newInteractionSink();
+  const { bot } = buildFakeBot({ translator: echoTranslatorWithParams() });
+  const interaction = buildChatInputInteraction({
+    sink,
+    userId: 'invoker',
+    options: options.rank === undefined ? {} : { rank: options.rank },
+  });
+  const member = options.member;
+  Object.assign(interaction.options, {
+    getUser: (name: string) => (name === 'member' && member ? { id: member.id } : null),
+    getMember: () => null,
+  });
+  await new LevelDetail().execute(interaction, bot);
+  expect(sink.editReplies).toEqual([]);
+  expect(sink.deletes).toEqual(['@original']);
+  expect(sink.followUps).toHaveLength(1);
+  expect(sink.followUps[0]?.flags).toBe(MessageFlags.Ephemeral);
+  return sink.followUps[0] as SentReply;
 };
 
 /** The V2 message the command edited in, as its flattened components. */
@@ -138,7 +160,7 @@ describe('/level detail leaderboard', () => {
   it('answers out_of_range past the end of the leaderboard', async () => {
     fetchMee6Leaderboard.mockResolvedValue(board(1));
 
-    const reply = await run({ rank: 5 });
+    const reply = await runRefused({ rank: 5 });
 
     expect(reply.content).toBe('replies:level_detail.out_of_range:{"total":1}');
   });
@@ -146,13 +168,13 @@ describe('/level detail leaderboard', () => {
   it('answers empty when nobody is ranked', async () => {
     fetchMee6Leaderboard.mockResolvedValue([]);
 
-    expect((await run()).content).toBe('replies:level_detail.empty');
+    expect((await runRefused()).content).toBe('replies:level_detail.empty');
   });
 
   it('answers unavailable when MEE6 cannot be read', async () => {
     fetchMee6Leaderboard.mockRejectedValue(new Error('403'));
 
-    expect((await run()).content).toBe('replies:level_detail.unavailable');
+    expect((await runRefused()).content).toBe('replies:level_detail.unavailable');
   });
 
   it('answers failed with a trace id on an unexpected error', async () => {
@@ -203,7 +225,7 @@ describe('/level detail member', () => {
   it('answers not_ranked without pinging the member', async () => {
     fetchMee6Leaderboard.mockResolvedValue(board(3));
 
-    const reply = await run({ member: { id: 'absent' } });
+    const reply = await runRefused({ member: { id: 'absent' } });
 
     expect(reply.content).toBe('replies:level_detail.not_ranked:{"member":"<@absent>"}');
     expect(reply.allowedMentions).toEqual({ parse: [] });

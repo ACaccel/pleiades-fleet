@@ -1,5 +1,5 @@
 import type { MessageContextMenuCommandInteraction, ContextMenuCommandType } from 'discord.js';
-import { ApplicationCommandType } from 'discord.js';
+import { ApplicationCommandType, MessageFlags } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { Command } from '@cmd';
 
@@ -23,21 +23,18 @@ export default class menu_get_sticker extends Command {
     interaction: MessageContextMenuCommandInteraction,
     bot: BaseBot,
   ): Promise<void> {
-    await interaction.deferReply();
     const t = (key: string, params?: Record<string, string | number>): string =>
       bot.t(`replies:menu_get_sticker.${key}`, params);
-    // Once the V2 reply has been tried, an error must not edit `content` into it.
-    let replied = false;
+    const message = interaction.targetMessage;
+    // A forwarded message carries its media only in its snapshots.
+    const items = collectMedia([message, ...message.messageSnapshots.values()]);
+    if (items.length === 0) {
+      // Nothing to show publicly, so only the requester learns it.
+      await interaction.reply({ content: t('not_found'), flags: MessageFlags.Ephemeral });
+      return;
+    }
+    await interaction.deferReply();
     try {
-      const message = interaction.targetMessage;
-      // A forwarded message carries its media only in its snapshots.
-      const items = collectMedia([message, ...message.messageSnapshots.values()]);
-      if (items.length === 0) {
-        await interaction.editReply({ content: t('not_found') });
-        return;
-      }
-
-      replied = true;
       await interaction.editReply(mediaReply(items, t));
     } catch (error) {
       await replyForError(
@@ -46,7 +43,8 @@ export default class menu_get_sticker extends Command {
         error,
         'replies:menu_get_sticker.failed',
         interaction.guildId,
-        { privateAfterPublicReply: replied },
+        // An error must never edit `content` into the V2 reply.
+        { privateAfterPublicReply: true },
       );
     }
   }

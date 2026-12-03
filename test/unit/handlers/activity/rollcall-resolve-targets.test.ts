@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ROLL_CALL_MAX_TARGETS,
-  parseRollCallMentions,
   resolveRollCallTargets,
   type MemberLike,
   type MemberSource,
@@ -15,8 +14,8 @@ import {
 /** Minimal member stub; the resolver only reads `id`. */
 const member = (id: string): MemberLike => ({ id });
 
-const userMention = (id: string): string => `<@${id}>`;
-const roleMention = (id: string): string => `<@&${id}>`;
+/** The members and roles chosen in the form. */
+const pick = (userIds: string[], roleIds: string[] = []) => ({ userIds, roleIds });
 
 interface SourceFixture {
   readonly guildId?: string;
@@ -37,40 +36,6 @@ const makeSource = (fixture: SourceFixture): MemberSource<MemberLike> => {
 
 const ids = (members: readonly MemberLike[]): string[] => members.map((m) => m.id);
 
-describe('parseRollCallMentions', () => {
-  it('returns null for free-form text with no mentions', () => {
-    expect(parseRollCallMentions('hello world')).toBeNull();
-    expect(parseRollCallMentions('')).toBeNull();
-    expect(parseRollCallMentions('@someone')).toBeNull();
-  });
-
-  it('parses a single user mention', () => {
-    expect(parseRollCallMentions('<@123>')).toEqual({ userIds: ['123'], roleIds: [] });
-  });
-
-  it('treats the <@!id> nickname form as a user mention', () => {
-    expect(parseRollCallMentions('<@!123>')).toEqual({ userIds: ['123'], roleIds: [] });
-  });
-
-  it('parses a single role mention', () => {
-    expect(parseRollCallMentions('<@&456>')).toEqual({ userIds: [], roleIds: ['456'] });
-  });
-
-  it('splits mixed user and role mentions and preserves first-seen order', () => {
-    expect(parseRollCallMentions('<@1>   <@&2>\t<@3>')).toEqual({
-      userIds: ['1', '3'],
-      roleIds: ['2'],
-    });
-  });
-
-  it('de-duplicates repeated user and role IDs within each kind', () => {
-    expect(parseRollCallMentions('<@1> <@1> <@&2> <@&2>')).toEqual({
-      userIds: ['1'],
-      roleIds: ['2'],
-    });
-  });
-});
-
 describe('resolveRollCallTargets', () => {
   const baseFixture: SourceFixture = {
     guildId: '999',
@@ -83,18 +48,9 @@ describe('resolveRollCallTargets', () => {
     },
   };
 
-  it('rejects malformed input with format_error', () => {
+  it('resolves chosen members in order', () => {
     const outcome = resolveRollCallTargets(
-      'nonsense',
-      makeSource(baseFixture),
-      ROLL_CALL_MAX_TARGETS,
-    );
-    expect(outcome.status).toBe('format_error');
-  });
-
-  it('resolves direct user mentions in typed order', () => {
-    const outcome = resolveRollCallTargets(
-      `${userMention('1')} ${userMention('2')}`,
+      pick(['1', '2']),
       makeSource(baseFixture),
       ROLL_CALL_MAX_TARGETS,
     );
@@ -104,7 +60,7 @@ describe('resolveRollCallTargets', () => {
 
   it('expands a role to its members', () => {
     const outcome = resolveRollCallTargets(
-      roleMention('10'),
+      pick([], ['10']),
       makeSource(baseFixture),
       ROLL_CALL_MAX_TARGETS,
     );
@@ -114,7 +70,7 @@ describe('resolveRollCallTargets', () => {
 
   it('blocks @everyone (role id equal to the guild id)', () => {
     const outcome = resolveRollCallTargets(
-      roleMention('999'),
+      pick([], ['999']),
       makeSource(baseFixture),
       ROLL_CALL_MAX_TARGETS,
     );
@@ -123,7 +79,7 @@ describe('resolveRollCallTargets', () => {
 
   it('reports user_not_found with the offending id', () => {
     const outcome = resolveRollCallTargets(
-      `${userMention('1')} ${userMention('7')}`,
+      pick(['1', '7']),
       makeSource(baseFixture),
       ROLL_CALL_MAX_TARGETS,
     );
@@ -132,7 +88,7 @@ describe('resolveRollCallTargets', () => {
 
   it('reports role_no_members for a non-existent role', () => {
     const outcome = resolveRollCallTargets(
-      roleMention('77'),
+      pick([], ['77']),
       makeSource(baseFixture),
       ROLL_CALL_MAX_TARGETS,
     );
@@ -141,7 +97,7 @@ describe('resolveRollCallTargets', () => {
 
   it('reports role_no_members for a role with no callable members', () => {
     const outcome = resolveRollCallTargets(
-      roleMention('30'),
+      pick([], ['30']),
       makeSource(baseFixture),
       ROLL_CALL_MAX_TARGETS,
     );
@@ -150,7 +106,7 @@ describe('resolveRollCallTargets', () => {
 
   it('de-duplicates a member referenced both directly and via a role', () => {
     const outcome = resolveRollCallTargets(
-      `${userMention('2')} ${roleMention('20')}`,
+      pick(['2'], ['20']),
       makeSource(baseFixture),
       ROLL_CALL_MAX_TARGETS,
     );
@@ -160,7 +116,7 @@ describe('resolveRollCallTargets', () => {
 
   it('de-duplicates a member shared across two roles', () => {
     const outcome = resolveRollCallTargets(
-      `${roleMention('10')} ${roleMention('40')}`,
+      pick([], ['10', '40']),
       makeSource(baseFixture),
       ROLL_CALL_MAX_TARGETS,
     );
@@ -170,7 +126,7 @@ describe('resolveRollCallTargets', () => {
 
   it('merges users and roles under the cap', () => {
     const outcome = resolveRollCallTargets(
-      `${userMention('1')} ${roleMention('10')}`,
+      pick(['1'], ['10']),
       makeSource(baseFixture),
       ROLL_CALL_MAX_TARGETS,
     );
@@ -179,23 +135,19 @@ describe('resolveRollCallTargets', () => {
   });
 
   it('accepts a final count exactly at the cap', () => {
-    const outcome = resolveRollCallTargets(roleMention('10'), makeSource(baseFixture), 2);
+    const outcome = resolveRollCallTargets(pick([], ['10']), makeSource(baseFixture), 2);
     expect(outcome.status).toBe('ok');
   });
 
   it('rejects a final count over the cap with too_many', () => {
-    const outcome = resolveRollCallTargets(roleMention('10'), makeSource(baseFixture), 1);
+    const outcome = resolveRollCallTargets(pick([], ['10']), makeSource(baseFixture), 1);
     expect(outcome).toEqual({ status: 'too_many', count: 2, max: 1 });
   });
 
   it('prefers a specific failure over the size cap', () => {
     // '7' is unknown; even though the role would also blow a cap of 1, the
     // specific user_not_found must win.
-    const outcome = resolveRollCallTargets(
-      `${userMention('7')} ${roleMention('10')}`,
-      makeSource(baseFixture),
-      1,
-    );
+    const outcome = resolveRollCallTargets(pick(['7'], ['10']), makeSource(baseFixture), 1);
     expect(outcome).toEqual({ status: 'user_not_found', id: '7' });
   });
 });
@@ -206,7 +158,6 @@ describe('rollCallOutcomeReply', () => {
     key: string;
     params?: Record<string, string | number>;
   }> = [
-    { outcome: { status: 'format_error' }, key: 'replies:roll_call.format_error' },
     { outcome: { status: 'everyone_not_allowed' }, key: 'replies:roll_call.everyone_not_allowed' },
     {
       outcome: { status: 'user_not_found', id: '7' },

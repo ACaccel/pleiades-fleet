@@ -178,6 +178,7 @@ describe('ban_user preconditions', () => {
 
     await new BanUser().execute(interaction, bot);
 
+    expect(sink.defers).toEqual([{ flags: MessageFlags.Ephemeral }]);
     expect(sink.editReplies).toEqual([{ content: 'replies:ban_user.cannot_ban_bot' }]);
     expect(sink.deletes).toEqual([]);
     expect(send).not.toHaveBeenCalled();
@@ -341,6 +342,7 @@ describe('guild-configured moderation votes', () => {
         targetIsAdmin: true,
       });
       await new BanUser().execute(interaction, bot);
+      expect(sink.defers).toEqual([{ flags: MessageFlags.Ephemeral }]);
       expect(sink.editReplies).toEqual([{ content: 'replies:ban_user.cannot_ban_admin' }]);
       expect(send).not.toHaveBeenCalled();
     },

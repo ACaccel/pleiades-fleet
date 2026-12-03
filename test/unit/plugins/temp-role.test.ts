@@ -6,7 +6,7 @@
  * handler-registry or real Discord / Mongo wiring.
  */
 import type { Job } from 'node-schedule';
-import { DiscordAPIError } from 'discord.js';
+import { DiscordAPIError, MessageFlags } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { err, ok } from '../../../src/core/result';
@@ -29,7 +29,7 @@ import { buildGuild, buildGuildRoles } from '../../fixtures/discord/guild-builde
 import { buildSendableChannel } from '../../fixtures/discord/channel-builder';
 import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import { buildPluginContext, echoTranslator, silentLogger } from '../../fixtures/runtime';
-import { expectV2Payload, texts } from '../../helpers/v2-message';
+import { expectV2Payload, texts, topLevel } from '../../helpers/v2-message';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 // A fixed point well in the real future so node-schedule (which runs on
@@ -103,6 +103,7 @@ const makeDeps = (opts: MakeDepsOpts = {}): TempRoleDeps => {
     jobMap,
     logger: silent,
     translator,
+    cardRefresher: new CardRefreshCoalescer({ intervalMs: 0 }),
     clock: opts.clock ?? createFakeClock(BASE_NOW),
   } as unknown as TempRoleDeps;
 };
@@ -426,7 +427,16 @@ describe('expireTempRole', () => {
     expect(fakeJob.cancel).toHaveBeenCalledTimes(1);
     expect(deps.jobMap.has(tempRoleJobKey('role-1'))).toBe(false);
     expect(guild.roles.delete).toHaveBeenCalledWith('role-1', expect.any(String));
-    expect(editableMessage.edit).toHaveBeenCalledWith(expect.objectContaining({ components: [] }));
+    const edit = editableMessage.edit.mock.calls[0]?.[0] as {
+      content: string;
+      flags: number;
+      components: unknown[];
+    };
+    // A legacy plain-text claim message converts: its content is cleared.
+    expect(edit).toMatchObject({ content: '', flags: MessageFlags.IsComponentsV2 });
+    const closed = topLevel(edit);
+    expect(texts(closed)).toEqual(['replies:temp_role.expired']);
+    expect(JSON.stringify(closed)).not.toContain('toggle_role');
     expect(repos.tempRole.deleteByRoleId).toHaveBeenCalledWith('role-1');
   });
 

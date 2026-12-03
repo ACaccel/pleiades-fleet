@@ -9,11 +9,17 @@ import type { ActivityHeatmap } from '../../../../persistence/repositories/archi
 
 import { dailyAverage, heroOf, trendOf } from './activity-common';
 import { busiestTile, heatmapOf, retentionTiles } from './activity-sections';
-import { formatCount, renderChannelDashboard, type RankingColumn } from './dashboard';
+import {
+  formatCount,
+  renderChannelDashboard,
+  type RankingColumn,
+  type ChannelDashboard,
+} from './dashboard';
 import { rangeLabel, weekdayLabels, weekdayOf } from './labels';
 import { channelName, channelRecordsOf } from './names';
 import type { Period } from './period';
 import { channelColumn, channelRow, memberColumn, topMessages } from './rankings';
+import { altRankingOf, rankingAlt, summaryAlt } from './alt-text';
 import { dashboardReply } from './reply';
 import { failed, type TrafficContext, type TrafficOutcome } from './run';
 import { contentSection, serverInteractions } from './server-sections';
@@ -99,7 +105,7 @@ export const buildChannelReport = async (
       )
     : weekdayAverages(t, period, report.heatmap);
   const heatmap = heatmapOf(t, period, report.heatmap);
-  const images = renderChannelDashboard({
+  const model: ChannelDashboard = {
     hero: heroOf(t, summary.messages, previous, [
       dailyAverage(t, summary.messages, period),
       { label: t(`${K}.active_members`), value: formatCount(summary.activeMembers) },
@@ -111,17 +117,23 @@ export const buildChannelReport = async (
     members: memberColumn(context, `${K}.members_title`, report.authors),
     breakdown,
     ...(heatmap === undefined ? {} : { heatmap }),
-  });
+  };
+  const images = renderChannelDashboard(model);
   const hot = topMessages(context, report.topMessages);
+  const range = rangeLabel(t, period.range);
   return dashboardReply(
     {
       title: t(`${K}.channel.title`, {
         channel: name,
         threads: threads.length > 0 ? t(`${K}.channel.with_threads`) : '',
-        range: rangeLabel(t, period.range),
+        range,
       }),
       image: images.summary,
-      details: images.details,
+      imageAlt: summaryAlt(t, range, model.hero, model.trend),
+      details: {
+        image: images.details,
+        alt: rankingAlt(t, [altRankingOf(model.members), altRankingOf(model.breakdown)]),
+      },
       ...(hot === undefined ? {} : { hot }),
     },
     t,

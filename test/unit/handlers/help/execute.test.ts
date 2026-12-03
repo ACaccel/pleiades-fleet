@@ -114,7 +114,7 @@ describe('/help execute', () => {
       const reply = sink.editReplies[0];
       const text = texts(shown(reply)).join('\n');
       expect(text).toContain('## /thread');
-      expect(text).toContain('`users` (required)');
+      expect(text).toContain('`user` (optional)');
       expect(text.includes('**/thread manager add**')).toBe(isAdmin);
       if (isAdmin) expect(text).toContain('Bot admins only');
       // A direct lookup returns to the overview.

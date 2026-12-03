@@ -1,4 +1,4 @@
-import type { ChatInputCommandInteraction, User } from 'discord.js';
+import { MessageFlags, type ChatInputCommandInteraction, type User } from 'discord.js';
 import type { BaseBot } from '@bot';
 import type { CommandAction, CommandOptions } from '../../command';
 
@@ -13,6 +13,8 @@ import { buildLeaderboardReply, buildMemberCard } from '../shared/detail-view';
 /**
  * The MEE6 leaderboard as a paged V2 message, or one member's level card.
  * `member` wins over `rank` when both are given, as `/help` documents.
+ * Only the leaderboard or card is public: every other answer replaces the
+ * public deferral with a private message.
  */
 export default class LevelDetailAction implements CommandAction {
   public readonly options: CommandOptions = {
@@ -23,11 +25,14 @@ export default class LevelDetailAction implements CommandAction {
   public async execute(interaction: ChatInputCommandInteraction, bot: BaseBot): Promise<void> {
     await interaction.deferReply();
     const t = bot.t;
-    const answer = async (key: string, params?: Record<string, string | number>) =>
-      interaction.editReply({
+    const answer = async (key: string, params?: Record<string, string | number>) => {
+      await interaction.deleteReply();
+      await interaction.followUp({
         content: t(`replies:level_detail.${key}`, params),
         allowedMentions: { parse: [] },
+        flags: MessageFlags.Ephemeral,
       });
+    };
     try {
       const guildId = interaction.guildId;
       if (guildId === null) return;
@@ -44,7 +49,9 @@ export default class LevelDetailAction implements CommandAction {
 
       const user = interaction.options.getUser('member');
       if (user !== null) {
-        await this.replyWithCard(interaction, leaderboard, user, t);
+        const index = leaderboard.findIndex((player) => player.id === user.id);
+        if (index === -1) await answer('not_ranked', { member: `<@${user.id}>` });
+        else await this.replyWithCard(interaction, leaderboard, index, user, t);
         return;
       }
       const rank = getOptionalNumber(interaction, 'rank');
@@ -79,17 +86,10 @@ export default class LevelDetailAction implements CommandAction {
   private async replyWithCard(
     interaction: ChatInputCommandInteraction,
     leaderboard: readonly Mee6Player[],
+    index: number,
     user: User,
     t: BoundTranslate,
   ): Promise<void> {
-    const index = leaderboard.findIndex((player) => player.id === user.id);
-    if (index === -1) {
-      await interaction.editReply({
-        content: t('replies:level_detail.not_ranked', { member: `<@${user.id}>` }),
-        allowedMentions: { parse: [] },
-      });
-      return;
-    }
     // An uncached member resolves to raw API data without avatar helpers;
     // the user's own avatar is then current, unlike MEE6's stored copy.
     const resolved = interaction.options.getMember('member');

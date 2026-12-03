@@ -2,9 +2,9 @@
  * Delivery of the save outcome pages as V2 notices.
  *
  * The first page replaces the editor; the rest follow privately. Each page
- * is isolated as in `sendPagedEphemeralReply`: a page that fails is logged
- * and skipped, the others still go out, and the gap is reported with one
- * more follow-up. Nothing here edits text onto the V2 message.
+ * is isolated: a page that fails is logged and skipped, the others still go
+ * out, and the gap is reported with one more follow-up. Nothing here edits
+ * text onto the V2 message.
  */
 import { MessageFlags } from 'discord.js';
 import { logError, logSystem, ops, type Logger } from '../../core/logger';

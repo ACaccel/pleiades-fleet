@@ -119,6 +119,7 @@ cause, such as a lost permission or revoked token, before raising concurrency.
 ## Activity reports
 
 `/traffic` reads the archive and replies with dashboard images; any bot can enable it.
+Each image carries a short description (the total, its peak and the top entries).
 
 | Subcommand                                    | Shows                                                              |
 | --------------------------------------------- | ------------------------------------------------------------------ |

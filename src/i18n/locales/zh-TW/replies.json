@@ -277,7 +277,7 @@
     "admin_only": "僅 bot 管理員",
     "unknown_command": "找不到指令「{{name}}」",
     "details": {
-      "activity": "`create` 在目前頻道發起活動並開啟表單(標題、說明、開始時間、報名截止、人數上限),選填 `role` 限定只有該身分組能報名。成員按按鈕報名或取消;截止時會通知參加者,有開始時間的話開始時也會提醒。發起人或管理員可以在活動訊息上結束報名、發起點名,或用 `cancel` 取消活動。`rollcall` 點名 `users`、`role` 或某個 `activity` 的參加者(上限 50 人,不能點 @everyone)。被點到的人按「簽到」;`deadline` 到期或發起人按「結束點名」後會列出缺席者。從活動發起的點名,出席人數會顯示在活動訊息上。",
+      "activity": "`create` 在目前頻道發起活動並開啟表單(標題、說明、開始時間、報名截止、人數上限),選填 `role` 限定只有該身分組能報名。成員按按鈕報名或取消;截止時會通知參加者,有開始時間的話開始時也會提醒。發起人或管理員可以在活動訊息上結束報名、發起點名,或用 `cancel` 取消活動。`rollcall` 點名一位 `user`、一個 `role` 或某個 `activity` 的參加者;三者都不填則在表單中最多選 25 位成員與 25 個身分組(總共最多 50 人,不能點 @everyone)。被點到的人按「簽到」;`deadline` 到期或發起人按「結束點名」後會列出缺席者。從活動發起的點名,出席人數會顯示在活動訊息上。",
       "ai": "與 AI 對話需要先被管理員加入白名單;`settings` 設定模型、溫度與系統提示,`status` 查看目前設定。",
       "archive": "僅限 bot 管理員在除錯頻道使用,管理完整備份與日常備份。",
       "vote": "`timeout`:Tomori 與 Nijika 依照此伺服器的投票設定：固定票數，或依本頻道近 24 小時內不重複發言人數的比例計算的動態門檻（最少 2 票）。只計算目前符合資格的真人成員，bot 重啟後投票會繼續；若重啟時已逾期超過 5 分鐘，該投票會取消。處置時間為 1–5 分鐘：機器人能禁言時使用 Discord 禁言，否則改為刪除該成員在此伺服器的新訊息；兩種情況下機器人都會忽略對方的指令直到處置結束。bot 與 bot 管理員不能被投票。其他人格維持既有預設值。",
@@ -293,8 +293,8 @@
       "menu_get_sticker": "顯示訊息中的貼圖與自訂表情(包含轉發的訊息),並提供原始檔連結。",
       "menu_give_score": "純娛樂,幫一則訊息打 0-10 分,同一則訊息當天分數固定。",
       "menu_delete_msg": "刪除這個 bot 發的訊息。觸發那則訊息的人、被它回覆的人、能管理訊息的成員與 bot 管理員可以使用；帶有功能按鈕(翻頁除外)的訊息只有後兩者能刪。私訊中可以刪除任何 bot 訊息。",
-      "reply": "`add` 新增後,有人發出與關鍵字**完全相同**的訊息時 bot 會回覆;關鍵字填 `[*]` 代表 bot 偶爾隨機插話。回覆內容不會 tag 任何人。`delete` 只能刪除自己新增的回覆,能管理訊息的成員可刪除全部。",
-      "role": "`panel` 張貼身分組領取按鈕(需管理身分組權限,只能放低於你和 bot 的一般身分組);`temp` 建立會自動過期的通知身分組,每人同時最多 3 個;`cancel` 可提前刪除。",
+      "reply": "`type` 預設為關鍵字回覆:有人發出與關鍵字**完全相同**的訊息時 bot 會回覆;隨機回覆沒有關鍵字,bot 會偶爾隨機用它插話。回覆內容不會 tag 任何人。`list` 開啟私人面板,可篩選、瀏覽並刪除自己新增的回覆,能管理訊息的成員可刪除全部。",
+      "role": "`panel` 張貼身分組領取按鈕(需管理身分組權限,只能放低於你和 bot 的一般身分組):填 `role` 直接放一個,不填則在表單中最多選 25 個;`temp` 建立會自動過期的通知身分組,每人同時最多 3 個;`cancel` 可提前刪除。",
       "talk": "預設會署名「暱稱(帳號)」;`channel` 可以發到其他頻道,但你本人必須能在該頻道發言。可以 tag 成員與身分組,不能 @everyone/@here。`anonymous` 不署名發送,僅限 bot 管理員。`file1`–`file5` 最多可附五個檔案,每個最大 20 MB;有附檔案時 `content` 可省略。",
       "thread": "`ban`/`allow`/`list` 在討論串內由擁有者、代理管理者或 bot 管理員使用;`voteban` 讓看得到討論串的成員發起投票，禁止一位成員在此發言;`claim` 申請成為代理管理者;`manager` 僅 bot 管理員。",
       "traffic": "統計看得到的頻道活動;`user` 預設只有你看得到,其他子命令預設公開,可用 `visibility` 調整。",
@@ -362,18 +362,19 @@
   },
   "role_message": {
     "no_permission": "你沒有權限發送身分組領取訊息",
-    "format_error": "格式錯誤!regex: match(/^<@&\\d+>(\\s*<@&\\d+>)*$/)",
     "no_valid_id": "請至少提供一個有效的身分組ID",
     "prompt": "請選擇你要領取的身分組:",
     "failed": "無法發送身分組領取訊息 (錯誤代碼:{{traceId}})",
     "role_not_found": "找不到ID為 {{id}} 的身分組, 請確認ID是否正確",
     "role_not_assignable": "身分組 <@&{{id}}> 無法放上面板：它必須低於你和機器人的最高身分組，且不能含管理類權限。",
     "toggle": "領取 / 移除",
-    "too_many": "一次最多只能放 {{max}} 個身分組"
+    "too_many": "一次最多只能放 {{max}} 個身分組",
+    "modal_title": "身分組面板",
+    "modal_roles": "要放上面板的身分組",
+    "modal_roles_hint": "最多選 {{max}} 個身分組,每個都會有領取 / 移除按鈕。"
   },
   "roll_call": {
-    "format_error": "格式錯誤!請用 @ 提及使用者或身分組 (例如 @user1 @role1)",
-    "no_valid_id": "請至少提供一個有效的使用者ID",
+    "no_valid_id": "請至少選擇一位要點名的成員或一個身分組",
     "sent": "點名已發送!",
     "failed": "無法進行點名 (錯誤代碼:{{traceId}})",
     "user_not_found": "找不到ID為 {{id}} 的使用者, 請確認ID是否正確",
@@ -404,7 +405,12 @@
     "not_found": "找不到這次點名",
     "close_forbidden": "只有發起人或能管理活動/訊息的成員可以結束點名",
     "closed": "點名已結束",
-    "already_closed": "這次點名已經結束了"
+    "already_closed": "這次點名已經結束了",
+    "modal_title": "點名",
+    "modal_users": "要點名的成員",
+    "modal_roles": "要點名的身分組",
+    "modal_hint": "身分組會點名其所有成員,bot 會被略過。",
+    "invalid_form": "無法讀取這份表單,請重新執行 /activity rollcall。"
   },
   "talk": {
     "tag_warning": "{{displayName}}({{username}})好壞喔被我抓到你在 tag 所有人",
@@ -639,6 +645,12 @@
       "rest_one": "其餘 {{number}} 個合計 {{uses}} 次",
       "rest_other": "其餘 {{number}} 個合計 {{uses}} 次",
       "unused_title": "沒有人用的貼圖"
+    },
+    "alt": {
+      "headline": "{{metric}},{{range}}:共 {{total}},高峰 {{peak}}({{peakCount}})",
+      "headline_flat": "{{metric}},{{range}}:共 {{total}}",
+      "ranking": "{{title}}:{{entries}}。",
+      "none": "無"
     }
   },
   "update_role": {
@@ -938,11 +950,17 @@
     "failed": "唔...活動操作失敗了,稍後再試一次看看吧!(錯誤代碼:{{traceId}})"
   },
   "temp_role": {
-    "created": "🔔 暫時通知身分組 {{role}} 已建立!將於 {{expiry}} 自動刪除。點下方按鈕領取或取消身分組。",
+    "card_title": "### 暫時通知身分組 {{role}}",
+    "card_creator": "建立者:{{creator}}",
+    "card_expiry": "{{relative}}刪除({{at}})",
+    "card_holders_one": "{{count}} 位成員已領取",
+    "card_holders_other": "{{count}} 位成員已領取",
+    "card_hint": "領取後,有人提及這個身分組時你會收到通知;再按一次即可移除。",
+    "expired": "⌛ 暫時通知身分組「{{role}}」已到期並被刪除。",
+    "cancelled": "暫時通知身分組已刪除",
     "recovery_title": "限時身分組排程復原失敗",
     "recovery_effect": "限時身分組在下次重開機前可能不會自動移除",
     "button_label": "領取 / 取消身分組",
-    "expired": "⌛ 暫時通知身分組「{{role}}」已到期並被刪除。",
     "at_role_limit": "本伺服器的身分組數量已達上限 ({{max}}),無法建立新的暫時身分組。",
     "invalid_duration": "存活天數必須是 1 到 {{max}} 之間的整數。",
     "missing_name": "請提供身分組名稱。",
@@ -953,7 +971,8 @@
     "list_empty": "目前沒有進行中的暫時通知身分組",
     "list_header": "進行中的暫時通知身分組(共 {{count}} 個):",
     "list_line": "{{role}}:{{expiry}}到期,建立者 {{creator}}",
-    "cancelled": "暫時通知身分組已刪除",
+    "list_stale": "這份清單來自舊版本,請重新執行 /role temp list。",
+    "list_not_yours": "只有開啟這份清單的成員可以翻頁。",
     "not_temp_role": "這不是暫時通知身分組",
     "cancel_forbidden": "只有建立者或能管理身分組的成員可以刪除它"
   },
@@ -1135,7 +1154,7 @@
     "disabled": "此 bot 尚未啟用討論串管理功能。",
     "thread_only": "請在要管理的討論串內使用此指令。",
     "forbidden": "只有此討論串的串主、已授權代理管理者或此 bot 設定的管理員可以管理限制。",
-    "invalid_users": "請輸入 1–20 位不重複使用者的提及或 ID，以空白或逗號分隔。",
+    "invalid_users": "請選擇 1–20 位成員。",
     "missing_permissions": "此 bot 必須具備此討論串的「檢視頻道」與「管理訊息」權限，才能限制成員。",
     "protected_user": "無法限制串主、代理管理者、此 bot 設定的管理員或 bot。本次未變更任何限制。",
     "unknown_member": "在此伺服器找不到部分使用者。本次未變更任何限制。",
@@ -1214,7 +1233,10 @@
     "claim_no_reviewers": "這個伺服器目前沒有可以審核討論串管理權申請的人。請伺服器管理者在 `/settings` 的「討論串管理」設定申請審核人。",
     "claim_too_many_managers": "這個伺服器的管理者超過 {{max}} 人，無法逐一通知。請伺服器管理者先在 `/settings` 的「討論串管理」設定申請審核人或審核身分組。",
     "claim_too_many_reviewers": "目前的申請審核人超過 {{max}} 人，無法逐一通知。請伺服器管理者在 `/settings` 的「討論串管理」縮小申請審核人或審核身分組的範圍。",
-    "claim_reviewer_only": "只有這個伺服器目前的申請審核人可以審核這份申請。"
+    "claim_reviewer_only": "只有這個伺服器目前的申請審核人可以審核這份申請。",
+    "modal_title_ban": "限制此討論串的成員",
+    "modal_title_allow": "恢復此討論串的成員",
+    "modal_users": "成員(最多 {{max}} 位)"
   },
   "thread_vote": {
     "title": "討論串投票禁言",

@@ -22,11 +22,12 @@ import { default as Handler_14 } from './level_page';
 import { default as Handler_15 } from './reply_panel';
 import { default as Handler_16 } from './roll_call';
 import { default as Handler_17 } from './settings';
-import { default as Handler_18 } from './thread_claim';
-import { default as Handler_19 } from './thread_list';
-import { default as Handler_20 } from './thread_managers';
-import { default as Handler_21 } from './thread_vote';
-import { default as Handler_22 } from './toggle_role';
+import { default as Handler_18 } from './temp_role_list';
+import { default as Handler_19 } from './thread_claim';
+import { default as Handler_20 } from './thread_list';
+import { default as Handler_21 } from './thread_managers';
+import { default as Handler_22 } from './thread_vote';
+import { default as Handler_23 } from './toggle_role';
 export const BUTTON_REGISTRY = {
   activity: Handler_0,
   ai_prompt: Handler_1,
@@ -46,9 +47,10 @@ export const BUTTON_REGISTRY = {
   reply_panel: Handler_15,
   roll_call: Handler_16,
   settings: Handler_17,
-  thread_claim: Handler_18,
-  thread_list: Handler_19,
-  thread_managers: Handler_20,
-  thread_vote: Handler_21,
-  toggle_role: Handler_22,
+  temp_role_list: Handler_18,
+  thread_claim: Handler_19,
+  thread_list: Handler_20,
+  thread_managers: Handler_21,
+  thread_vote: Handler_22,
+  toggle_role: Handler_23,
 } as const satisfies Readonly<Record<string, new () => ButtonHandler>>;

@@ -44,7 +44,7 @@ describe('/role', () => {
       expect.arrayContaining([
         expect.objectContaining({
           name: 'panel',
-          options: [expect.objectContaining({ name: 'roles', type: 3, required: true })],
+          options: [expect.objectContaining({ name: 'role', type: 8, required: false })],
         }),
         expect.objectContaining({
           name: 'temp',

@@ -63,7 +63,10 @@ describe('modal barrel', () => {
       'feed_panel',
       'gallery_page',
       'giveaway_create',
+      'role_panel',
+      'rollcall_targets',
       'settings',
+      'thread_users',
     ]);
   });
 
