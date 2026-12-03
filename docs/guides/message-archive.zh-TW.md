@@ -22,7 +22,7 @@ bot 離線期間所做的編輯只會保留最後一個版本，離線期間被�
 
 1. 在 `backup_server` 列出伺服器，在 `commands` 加入 `archive`，並對應 `guilds.<id>.channels.debug`；bot 在該頻道需要檢視頻道、傳送訊息與嵌入連結的權限。
 2. 把所有操作人員加入 msg-archive 的 `admin` 清單。伺服器擁有者與具備「管理伺服器」權限的成員不會自動納入。
-3. 以 `npm run register -- -t msg-archive` 註冊（它一律只會開放 `/archive`）。
+3. 以 `npm run register msg-archive` 註冊（它一律只會開放 `/archive`）。
 4. 執行一次完整備份，然後啟用定期排程。
 
 每個指令與按鈕都會檢查 `admin` 清單、伺服器、debug 頻道，以及 bot 是否為 msg-archive。其他人會收到私人的拒絕訊息，共用面板也不會改變。面板在 debug 頻道中是公開的，不會提及任何人，也絕不顯示訊息內容。

@@ -17,7 +17,7 @@ files and running registration without asking first.
    then read `journalctl -u pleiades@<bot>.service` for startup errors.
 4. **Register commands** from a checkout whose `src/bot/<bot>/config.json` lists the
    same `commands` and whose `.env` has the same `CLIENT_ID`:
-   `npm run register -- -t <bot>` (or `npm run register` for every bot).
+   `npm run register <bot>` (or `npm run register` for every bot).
 5. **Verify** in Discord that the command appears (global changes can take up to an
    hour) and that the bot's startup notice in the debug channel is healthy.
 6. If the procedure itself changed, update [deployment](../ops/deploy.md) and

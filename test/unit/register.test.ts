@@ -134,7 +134,7 @@ describe('runRegister', () => {
     const f = fixture();
     expect(await f.run(argv, npm)).toBe(1);
     expect(errorText(f.logger)).toMatch(message);
-    expect(errorText(f.logger)).toContain('npm run register -- -t <bot_name>');
+    expect(errorText(f.logger)).toContain('npm run register <bot_name>');
   });
 
   it('requires a target when PLEIADES_CONFIG_FILE names one config', async () => {

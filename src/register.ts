@@ -182,7 +182,7 @@ const selectTargets = (
   if (args.bot !== undefined) return [args.bot];
   if (deps.configFile !== undefined) {
     throw new RegisterUsageError(
-      'PLEIADES_CONFIG_FILE names one bot’s config; pass -t <bot_name> with it.',
+      'PLEIADES_CONFIG_FILE names one bot’s config; name the bot: npm run register <bot_name>.',
     );
   }
   if (scan.skipped.length > 0) {

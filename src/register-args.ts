@@ -1,11 +1,12 @@
 /**
  * Argument parsing for the slash-command registration CLI.
  *
- * Options reach the script only after npm's `--` separator
- * (`npm run register -- -t nijika --dry-run`): without it npm consumes
- * every option as its own configuration and passes on only the values.
- * Rather than guess what npm swallowed, such a run is refused with the
- * corrected command line.
+ * The bot is a positional argument (`npm run register nijika`), which npm
+ * passes through unchanged. Options reach the script only after npm's `--`
+ * separator (`npm run register nijika -- --dry-run`): without it npm
+ * consumes every option as its own configuration and passes on only the
+ * values. Rather than guess what npm swallowed, such a run is refused with
+ * the corrected command line. `-t`/`-b` remain accepted after `--`.
  *
  * Kept free of I/O (bots and npm flags are passed in) so it is unit
  * tested without `register.ts` running its `main()` on import.
@@ -49,12 +50,12 @@ export class RegisterUsageError extends Error {
 
 export const REGISTER_USAGE = [
   'Usage (options go after "--"):',
-  '  npm run register                                             # every configured bot, global',
-  '  npm run register -- -t <bot_name>                            # one bot, global',
-  '  npm run register -- -t <bot_name> --dev-guild <guild_id>     # one bot, one guild, instant',
-  '  npm run register -- [-t <bot_name>] --dry-run                # print command text only',
-  '  npm run register -- [-t <bot_name>] --keep-guild-commands    # global, keep guild commands',
-  '  npm run register -- [-t <bot_name>] --cleanup-guild-commands # only clear guild commands',
+  '  npm run register                                          # every configured bot, global',
+  '  npm run register <bot_name>                               # one bot, global',
+  '  npm run register <bot_name> -- --dev-guild <guild_id>     # one bot, one guild, instant',
+  '  npm run register [<bot_name>] -- --dry-run                # print command text only',
+  '  npm run register [<bot_name>] -- --keep-guild-commands    # global, keep guild commands',
+  '  npm run register [<bot_name>] -- --cleanup-guild-commands # only clear guild commands',
 ].join('\n');
 
 /** Discord snowflakes are 17–20 decimal digits. */
@@ -90,7 +91,7 @@ export const parseRegisterArgs = (
   if (swallowed.length > 0) {
     throw new RegisterUsageError(
       `npm consumed ${swallowed.map(optionName).join(', ')}; put options after "--", ` +
-        'for example: npm run register -- -t <bot_name> --dry-run',
+        'for example: npm run register <bot_name> -- --dry-run',
     );
   }
 
@@ -101,14 +102,20 @@ export const parseRegisterArgs = (
     throw new RegisterUsageError(error instanceof Error ? error.message : String(error));
   }
   const { values, positionals } = parsed;
-  if (positionals.length > 0) {
-    throw new RegisterUsageError(`Unexpected argument "${positionals[0]}".`);
+  if (positionals.length > 1) {
+    throw new RegisterUsageError(`Unexpected argument "${positionals[1]}"; name one bot.`);
   }
 
-  if (values.target !== undefined && values.bot !== undefined && values.target !== values.bot) {
-    throw new RegisterUsageError(`Conflicting bot values: "${values.target}" and "${values.bot}".`);
+  const given = [positionals[0], values.target, values.bot].filter(
+    (value): value is string => value !== undefined,
+  );
+  const distinct = [...new Set(given)];
+  if (distinct.length > 1) {
+    throw new RegisterUsageError(
+      `Conflicting bot values: ${distinct.map((value) => `"${value}"`).join(' and ')}.`,
+    );
   }
-  const bot = values.target ?? values.bot;
+  const bot = distinct[0];
   if (bot !== undefined && !knownBots.includes(bot)) {
     const known = knownBots.length > 0 ? knownBots.join(', ') : '(none found)';
     throw new RegisterUsageError(`Unknown bot "${bot}". Known bots: ${known}.`);
@@ -126,7 +133,9 @@ export const parseRegisterArgs = (
     cleanupGuildCommands: values['cleanup-guild-commands'],
   };
   if (args.devGuild !== undefined && args.bot === undefined) {
-    throw new RegisterUsageError('--dev-guild registers one bot; pass -t <bot_name>.');
+    throw new RegisterUsageError(
+      '--dev-guild registers one bot; name it: npm run register <bot_name> -- --dev-guild <id>.',
+    );
   }
   if (args.cleanupGuildCommands && args.devGuild !== undefined) {
     throw new RegisterUsageError('--cleanup-guild-commands cannot be combined with --dev-guild.');

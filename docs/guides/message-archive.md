@@ -32,7 +32,7 @@ can browse archived documents, including content, with `/db`.
    Links there.
 2. Add every operator to msg-archive's `admin` list. Server owners and Manage
    Server holders are not included automatically.
-3. Register with `npm run register -- -t msg-archive` (it always exposes only `/archive`).
+3. Register with `npm run register msg-archive` (it always exposes only `/archive`).
 4. Run a full backup, then enable the periodic schedule.
 
 Every command and button checks the `admin` list, the guild, the debug channel and

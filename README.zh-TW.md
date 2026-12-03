@@ -51,8 +51,8 @@ cp src/bot/nijika/config.example.json src/bot/nijika/config.json
 在 `config.json` 填入你的 Discord ID 與指令，並建立 `src/bot/nijika/.env`，寫入 `TOKEN`、`CLIENT_ID` 與 `MONGO_URI`。這兩個檔案都不要放進版本控制。
 
 ```bash
-npm run register -- -t nijika --dry-run # preview the commands
-npm run register -- -t nijika           # register one bot
+npm run register nijika -- --dry-run # preview the commands
+npm run register nijika              # register one bot
 npm run nijika
 ```
 

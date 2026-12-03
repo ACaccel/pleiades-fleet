@@ -100,7 +100,7 @@ The host grants the build a `fonts` input (`lcm host allow ... --input fonts=<di
   rollback restores code and dependencies, not configuration, database writes or
   Discord messages; check [upgrade notes](../upgrading.md) before rolling back.
 - **New commands.** A command reaches Discord only after it is in the instance's
-  `config.json`, the instance restarts, and `npm run register -- -t <bot>` runs from a
+  `config.json`, the instance restarts, and `npm run register <bot>` runs from a
   checkout with the same `commands` and `CLIENT_ID`.
 - **Restart and logs.** `systemctl restart <service>@<instance>` after configuration
   changes. Read logs under `LOG_DIR`; the journal shows startup and fatal errors.

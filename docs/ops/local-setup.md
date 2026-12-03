@@ -90,18 +90,18 @@ Registration is separate from running and deployment.
 
 ```bash
 npm run register                                     # every bot with config.json and .env
-npm run register -- -t nijika --dry-run              # preview names and descriptions
-npm run register -- -t nijika --dev-guild <guild_id> # one test guild, applies at once
-npm run register -- -t nijika                        # global
+npm run register nijika -- --dry-run                 # preview names and descriptions
+npm run register nijika -- --dev-guild <guild_id>    # one test guild, applies at once
+npm run register nijika                              # global
 ```
 
-- Options go after `--`; without it npm consumes them, and the command refuses to
-  run. It loads and validates each bot's config as the bot does; with
-  `PLEIADES_CONFIG_FILE` set, name the bot with `-t`.
+- The bot name needs no `--`; options go after `--`, or npm consumes them and the
+  command refuses to run. It loads and validates each bot's config as the bot does;
+  with `PLEIADES_CONFIG_FILE` set, name the bot.
 - **Global registration removes guild-scoped commands in every guild.** Add
   `--keep-guild-commands` to keep them, or `--cleanup-guild-commands` to only remove
   them.
 - Global changes can take up to an hour to appear.
-- Without `-t`, a failing bot does not stop the others, but the command exits
-  non-zero and names the failures. `--dev-guild` needs `-t`.
+- Without a bot name, a failing bot does not stop the others, but the command exits
+  non-zero and names the failures. `--dev-guild` needs a bot name.
 - Tomori and Nijika always register `/settings`.

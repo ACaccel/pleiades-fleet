@@ -18,6 +18,8 @@ describe('parseRegisterArgs', () => {
   });
 
   it.each([
+    [['nijika'], 'nijika'],
+    [['tomori', '-t', 'tomori'], 'tomori'],
     [['-t', 'nijika'], 'nijika'],
     [['--target=tomori'], 'tomori'],
     [['-b', 'gopher'], 'gopher'],
@@ -27,9 +29,11 @@ describe('parseRegisterArgs', () => {
   });
 
   it('reads the boolean options and a dev guild', () => {
-    expect(parse(['-t', 'nijika', '--dev-guild', '123456789012345678', '--dry-run'])).toMatchObject(
-      { bot: 'nijika', devGuild: '123456789012345678', dryRun: true },
-    );
+    expect(parse(['nijika', '--dev-guild', '123456789012345678', '--dry-run'])).toMatchObject({
+      bot: 'nijika',
+      devGuild: '123456789012345678',
+      dryRun: true,
+    });
     expect(parse(['--keep-guild-commands']).keepGuildCommands).toBe(true);
     expect(parse(['--cleanup-guild-commands']).cleanupGuildCommands).toBe(true);
   });
@@ -37,7 +41,9 @@ describe('parseRegisterArgs', () => {
   it.each([
     [['--typo'], /Unknown option/],
     [['-t'], /argument missing/],
-    [['nijika'], /Unexpected argument "nijika"/],
+    [['nijika', 'tomori'], /Unexpected argument "tomori"; name one bot/],
+    [['nobody'], /Unknown bot "nobody"/],
+    [['nijika', '-t', 'tomori'], /Conflicting bot values: "nijika" and "tomori"/],
     [['-t', 'nobody'], /Unknown bot "nobody". Known bots: gopher, nijika, tomori/],
     [['-t', 'nijika', '-b', 'tomori'], /Conflicting bot values/],
     [['-t', 'nijika', '--dev-guild', 'abc'], /Invalid --dev-guild "abc"/],
@@ -62,7 +68,8 @@ describe('parseRegisterArgs', () => {
     expect(parse([], { 'dry-run': '', 'keep-guild-commands': 'false' }).dryRun).toBe(false);
   });
 
-  it('documents the separator form', () => {
-    expect(REGISTER_USAGE).toContain('npm run register -- -t <bot_name>');
+  it('documents the positional bot and the separator form', () => {
+    expect(REGISTER_USAGE).toContain('npm run register <bot_name>');
+    expect(REGISTER_USAGE).toContain('npm run register [<bot_name>] -- --dry-run');
   });
 });
