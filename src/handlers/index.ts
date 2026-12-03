@@ -8,6 +8,7 @@
  */
 import type { BaseBot } from '@bot';
 import { logError, logSystem } from '@core/logger';
+import { customIdPrefix } from '../infra/discord/custom-id';
 
 type HandlerConstructor<T> = new () => T;
 
@@ -117,7 +118,7 @@ export const createCustomIdDispatcher = <
   spec: HandlerBarrelSpec<T>,
 ): ((interaction: TInteraction, bot: BaseBot) => Promise<void>) => {
   return async (interaction: TInteraction, bot: BaseBot): Promise<void> => {
-    const handler = spec.read(bot).get(interaction.customId.split('|')[0] ?? '');
+    const handler = spec.read(bot).get(customIdPrefix(interaction.customId));
     if (handler) {
       await handler.execute(interaction, bot);
     }

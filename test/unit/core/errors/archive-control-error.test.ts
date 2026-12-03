@@ -16,10 +16,10 @@ describe('archive control errors', () => {
     ['ARCHIVE_JOB_UNKNOWN', 'replies:archive.navigation_stale'],
     ['ARCHIVE_JOB_NOT_RESUMABLE', 'replies:archive.backup_not_resumable'],
   ])('answers %s with %s', (code, messageKey) => {
-    const error = new ArchiveControlError(code, { operation: 'ArchiveControlService.confirm' });
+    const error = new ArchiveControlError(code, { operation: 'ArchiveControl.confirm' });
     expect(error).toBeInstanceOf(DomainError);
     expect(error).toMatchObject({ name: 'ArchiveControlError', code, messageKey });
-    expect(error.context.operation).toBe('ArchiveControlService.confirm');
+    expect(error.context.operation).toBe('ArchiveControl.confirm');
   });
 
   it('carries the access reply and its parameters', () => {

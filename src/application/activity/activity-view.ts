@@ -19,13 +19,14 @@ import {
   type V2TopLevelComponent,
 } from '../../infra/discord/v2';
 import type { BoundTranslate } from '../../core/i18n';
+import { encodeId } from '../../infra/discord/custom-id';
 
 /** Button custom IDs; `buttons/activity` routes on the second segment. */
 const ACTIVITY_BUTTON = {
-  join: 'activity|join',
-  leave: 'activity|leave',
-  rollCall: 'activity|rollcall',
-  close: 'activity|close',
+  join: encodeId('activity', 'join'),
+  leave: encodeId('activity', 'leave'),
+  rollCall: encodeId('activity', 'rollcall'),
+  close: encodeId('activity', 'close'),
 } as const;
 
 const K = 'replies:activity';

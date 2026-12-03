@@ -2,6 +2,7 @@ import { MessageFlags, type ButtonInteraction, type GuildMember } from 'discord.
 import type { BaseBot } from '@bot';
 import { ButtonHandler } from '@button';
 
+import { decodeId } from '../../../infra/discord/custom-id';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { sendFailureText, v2Edit } from '../../../infra/discord/v2';
 
@@ -9,9 +10,8 @@ import { closeActivity, requestAnnouncementRefresh } from '../../../application/
 import { startRollCall } from '../../../application/roll-call/roll-call';
 import type { ActivityDoc } from '../../../persistence/schemas/activity.schema';
 import { canManageActivity } from '../../commands/activity/shared/authority';
-import { buildActivityDepsFromBot } from '../../commands/activity/shared/deps-from-bot';
+import { scheduledDepsFromBot } from '../../scheduled-deps';
 import { renderActivityList } from '../../commands/activity/shared/list-view';
-import { buildRollCallDepsFromBot } from '../../commands/activity/shared/rollcall-deps';
 import { ROLL_CALL_MAX_TARGETS } from '../../commands/activity/shared/rollcall-resolve-targets';
 
 /** Why a join did not change anything, read back from the stored state. */
@@ -27,7 +27,11 @@ const joinRefusal = (doc: ActivityDoc, userId: string): string =>
  * ephemeral, so whoever presses is its invoker; visibility is re-read for
  * them on every press.
  */
-const turnListPage = async (interaction: ButtonInteraction, bot: BaseBot): Promise<void> => {
+const turnListPage = async (
+  interaction: ButtonInteraction,
+  bot: BaseBot,
+  page: number,
+): Promise<void> => {
   await interaction.deferUpdate();
   try {
     const guild = interaction.guild;
@@ -39,7 +43,6 @@ const turnListPage = async (interaction: ButtonInteraction, bot: BaseBot): Promi
     }
     const result = await repos.activity.listAll();
     if (!result.ok) throw result.error;
-    const page = Number(interaction.customId.split('|')[2]);
     await interaction.editReply(
       v2Edit(renderActivityList(guild, interaction.user.id, result.value, page, t)),
     );
@@ -54,8 +57,9 @@ const turnListPage = async (interaction: ButtonInteraction, bot: BaseBot): Promi
  */
 export default class activity extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
-    if (interaction.customId.split('|')[1] === 'page') {
-      await turnListPage(interaction, bot);
+    const pageTurn = decodeId(interaction.customId, 'activity', 2);
+    if (pageTurn?.[0] === 'page') {
+      await turnListPage(interaction, bot, Number(pageTurn[1]));
       return;
     }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -71,10 +75,10 @@ export default class activity extends ButtonHandler {
     if (!found.ok) throw found.error;
     const doc = found.value;
     if (!doc) return void (await answer('not_found'));
-    const deps = buildActivityDepsFromBot(bot);
+    const deps = scheduledDepsFromBot(bot);
     const userId = interaction.user.id;
 
-    switch (interaction.customId.split('|')[1]) {
+    switch (decodeId(interaction.customId, 'activity', 1)?.[0]) {
       case 'join': {
         const member = interaction.member as GuildMember | null;
         if (doc.role_id && !member?.roles.cache.has(doc.role_id)) {
@@ -113,7 +117,7 @@ export default class activity extends ButtonHandler {
         if (doc.participants.length > ROLL_CALL_MAX_TARGETS) {
           return void (await answer('too_many_to_call', { max: ROLL_CALL_MAX_TARGETS }));
         }
-        await startRollCall(buildRollCallDepsFromBot(bot), {
+        await startRollCall(scheduledDepsFromBot(bot), {
           guild,
           channel,
           creatorId: userId,

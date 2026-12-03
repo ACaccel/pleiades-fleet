@@ -28,6 +28,7 @@ import {
   V2_MAX_TEXT_LENGTH,
 } from '../../infra/discord/v2';
 import type { BugTicketType } from '../../persistence/schemas/bug-ticket.schema';
+import { encodeId } from '../../infra/discord/custom-id';
 
 /**
  * The component ID of the ticket marker. Discord keeps a component's `id`
@@ -40,7 +41,10 @@ const MAX_GALLERY_ITEMS = 10;
 /** Room a long message always leaves for links to its other files. */
 const MIN_FILE_LIST_LENGTH = 1000;
 
-export const TICKET_BUTTON = { close: 'bug_ticket|close', reopen: 'bug_ticket|reopen' } as const;
+export const TICKET_BUTTON = {
+  close: encodeId('bug_ticket', 'close'),
+  reopen: encodeId('bug_ticket', 'reopen'),
+} as const;
 
 const truncate = (text: string, max: number): string =>
   text.length <= max ? text : `${text.slice(0, Math.max(0, max - 1))}…`;

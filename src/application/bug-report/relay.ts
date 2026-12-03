@@ -22,6 +22,7 @@ import {
   type BugReportDeps,
 } from './tickets';
 import { relayCard } from './views';
+import { encodeId } from '../../infra/discord/custom-id';
 
 /** Admin messages starting with this are internal notes and stay in the post. */
 const INTERNAL_NOTE_PREFIX = '//';
@@ -142,7 +143,7 @@ export const relayReporterDm = async (deps: BugReportDeps, dm: Message): Promise
     return;
   }
   const menu = new StringSelectMenuBuilder()
-    .setCustomId(`${TICKET_PICK_MENU}|${dm.id}`)
+    .setCustomId(encodeId(TICKET_PICK_MENU, dm.id))
     .setPlaceholder(t('replies:bug_report.pick_placeholder'))
     .addOptions(
       open.value.map((ticket) =>

@@ -18,6 +18,7 @@ import {
   isLegacyFieldsOnV2Error,
   joinWithinLimit,
   noticeContainer,
+  pageBounds,
   pageControls,
   pageWindow,
   sectionWithButton,
@@ -140,6 +141,13 @@ describe('Components V2 blocks', () => {
 });
 
 describe('in-place pagination', () => {
+  it('bounds a page of a list paged at its source', () => {
+    expect(pageBounds(10, 1, 4)).toEqual({ page: 1, pageCount: 3 });
+    expect(pageBounds(10, 7, 4)).toEqual({ page: 2, pageCount: 3 });
+    expect(pageBounds(10, -1, 4)).toEqual({ page: 0, pageCount: 3 });
+    expect(pageBounds(10, Number.NaN, 4)).toEqual({ page: 0, pageCount: 3 });
+    expect(pageBounds(0, 3, 4)).toEqual({ page: 0, pageCount: 1 });
+  });
   it('clamps pages and slices items', () => {
     const items = Array.from({ length: 10 }, (_, index) => index);
     expect(pageWindow(items, 1, 4)).toEqual({ items: [4, 5, 6, 7], page: 1, pageCount: 3 });
@@ -167,6 +175,20 @@ describe('in-place pagination', () => {
       ['p|1', false],
       ['p|-1', true],
       ['p|2', true],
+    ]);
+  });
+  it('leaves the counter out on request', () => {
+    const buttons = pageControls({
+      page: 1,
+      pageCount: 3,
+      customId: (page) => `p|${page}`,
+      previousLabel: 'Previous',
+      nextLabel: 'Next',
+      counter: false,
+    })!.toJSON().components as APIButtonComponentWithCustomId[];
+    expect(buttons.map((button) => [button.label, button.custom_id, button.disabled])).toEqual([
+      ['Previous', 'p|0', false],
+      ['Next', 'p|2', false],
     ]);
   });
 });

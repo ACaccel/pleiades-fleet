@@ -25,7 +25,8 @@ recovers; `onShutdown` in reverse registration order.
 - A failing hook disables the plugin and withholds readiness; the bot keeps running.
   `onShutdown` must cope with partial initialization.
 - Anything scheduled from stored records (timers, polls, jobs) is rebuilt in both
-  `onReady` and `onGuildDatabaseReady`, and dropped in `onShutdown`.
+  `onReady` and `onGuildDatabaseReady`, and dropped in `onShutdown`; a plugin that only
+  does that is a [`createJobRebootPlugin`](job-reboot.ts).
 - Scheduled callbacks re-resolve guild settings, locale and time zone when they run.
 
 ## IoC contract

@@ -1,9 +1,10 @@
 /**
- * Confirms clearing every feed subscription in one channel — the
- * destructive half of the prompt `/feed unsubscribe` shows when a
- * member names neither a platform nor an account.
+ * Answers the prompt `/feed unsubscribe` shows before clearing every feed
+ * subscription in one channel, when a member names neither a platform nor
+ * an account. `cancel` touches no repository and only replaces the prompt
+ * with a statement that nothing changed.
  *
- * The button is where the deletion actually happens, so it re-derives
+ * `confirm` is where the deletion actually happens, so it re-derives
  * everything the command established rather than trusting the customId:
  * the guild's repositories, and the invoker's `ViewChannel` on the
  * target. A customId is a public value, and the gap between prompt and
@@ -26,7 +27,7 @@ import { decodeFeedClearCustomId } from '../../feed-shared/clear-custom-id';
 import { formatRemovedForLog, formatRemovedForReply } from '../../feed-shared/removed-list';
 import { requireGuildRepos } from '../../require-guild-repos';
 
-export default class feed_clear_confirm extends ButtonHandler {
+export default class feed_clear extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
     // Falls back to the key, never to '', which Discord rejects.
     const t = bot.t;
@@ -48,6 +49,12 @@ export default class feed_clear_confirm extends ButtonHandler {
           content: t('replies:feed.clear_not_invoker'),
           flags: MessageFlags.Ephemeral,
         });
+        return;
+      }
+      if (scope.action === 'cancel') {
+        await interaction.update(
+          v2Edit([noticeContainer('info', t('replies:feed.clear_cancelled'))]),
+        );
         return;
       }
 

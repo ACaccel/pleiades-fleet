@@ -3,7 +3,6 @@ import { Client } from 'discord.js';
 
 import { MsgArchive } from '../../../src/bot/msg-archive/msg-archive';
 import { TOKENS } from '../../../src/bot/tokens';
-import { ArchiveControlService } from '../../../src/application/archive/control';
 import type { GuildConnection } from '../../../src/persistence/connection';
 import { testEnv } from './fixtures';
 
@@ -74,7 +73,10 @@ describe('MsgArchive command wiring', () => {
     const bind = wiring.register.mock.calls[0]?.[1] as () => (target: unknown) => unknown;
     // The bound factory builds the Mongo repositories over the guild database.
     const guild = { guildId: '1', connection: { db: {} } } as unknown as GuildConnection;
-    expect(bind()({ guild, defaultIntervalMs: 60_000 })).toBeInstanceOf(ArchiveControlService);
+    expect(bind()({ guild, defaultIntervalMs: 60_000 })).toMatchObject({
+      status: expect.any(Function),
+      confirm: expect.any(Function),
+    });
   });
 
   it('passes the initial schedule interval to the plugin', () => {

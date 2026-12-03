@@ -10,7 +10,13 @@ import {
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
 import { buildMessage } from '../../../fixtures/discord/message-builder';
-import { ADMIN_ID, DEBUG_ID, archiveBot, archiveGuild } from '../archive/fixtures';
+import {
+  ADMIN_ID,
+  DEBUG_ID,
+  archiveBot,
+  archiveGuild,
+  resolvingTranslator,
+} from '../archive/fixtures';
 import { ofType, texts, topLevel } from '../../../helpers/v2-message';
 
 // The control service reaches the handler through the injected factory.
@@ -60,7 +66,7 @@ const press = async (
     message: buildMessage({ id: '700' }),
     sink,
   });
-  const { bot, logger, createControl } = archiveBot({ control });
+  const { bot, logger, createControl } = archiveBot({ control, translator: resolvingTranslator() });
   await new ArchiveButton().execute(interaction, bot);
   return { sink, logger, createControl };
 };

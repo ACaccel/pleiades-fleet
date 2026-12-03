@@ -15,6 +15,7 @@ import type { BoundTranslate } from '../../../../core/i18n';
 import { EMBED_COLORS } from '../../../../infra/discord/presentation-colors';
 import { V2_MAX_TEXT_LENGTH, joinWithinLimit, textBlock } from '../../../../infra/discord/v2';
 import type { GiveawayDoc } from '../../../../persistence/schemas/giveaway.schema';
+import { encodeId } from '../../../../infra/discord/custom-id';
 
 // Discord allows at most 25 options per string-select, so the delete
 // prompt pages giveaways across multiple selects instead of silently
@@ -60,7 +61,7 @@ const buildGiveawayDeleteRows = (
   for (let i = 0; i < offered; i += MAX_OPTIONS_PER_SELECT) {
     const page = i / MAX_OPTIONS_PER_SELECT;
     const select = new StringSelectMenuBuilder()
-      .setCustomId(`giveaway_delete|${page}`)
+      .setCustomId(encodeId('giveaway_delete', page))
       .setPlaceholder(t('replies:giveaway.delete_select_placeholder'))
       .addOptions(
         giveaways.slice(i, Math.min(i + MAX_OPTIONS_PER_SELECT, offered)).map((g) => {

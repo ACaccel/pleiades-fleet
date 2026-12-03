@@ -16,7 +16,7 @@ export type ArchiveControlStores = Omit<ArchiveRepos, 'schedule'> & {
 /** A control use case: expected rejections are values, unexpected faults throw. */
 export type ControlResult<T> = Promise<Result<T, ArchiveControlError>>;
 
-/** An expected rejection of an `ArchiveControlService` operation. */
+/** An expected rejection of an `ArchiveControl` operation. */
 export const rejectArchiveControl = (
   guildId: string,
   code: ArchiveControlErrorCode,
@@ -25,7 +25,7 @@ export const rejectArchiveControl = (
 ): Err<ArchiveControlError> =>
   err(
     new ArchiveControlError(code, {
-      operation: `ArchiveControlService.${operation}`,
+      operation: `ArchiveControl.${operation}`,
       input: { guildId, ...(jobId === undefined ? {} : { jobId }) },
     }),
   );

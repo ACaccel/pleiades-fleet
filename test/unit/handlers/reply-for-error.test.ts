@@ -187,6 +187,38 @@ describe('replyForError — dual-channel boundary', () => {
     expect(followUps[0]?.content).toContain('T(replies:help.failed)');
   });
 
+  it('follows up privately on an acknowledged button press when asked', async () => {
+    const { bot } = stubBot();
+    const sink = newInteractionSink();
+    sink.acknowledged.deferred = true;
+    const interaction = buildButtonInteraction({ customId: 'archive|status', sink });
+
+    await replyForError(interaction, bot, new Error('boom'), 'replies:help.failed', 'g1', {
+      followUpOnButton: true,
+    });
+
+    expect(sink.editReplies).toHaveLength(0);
+    expect(sink.updates).toHaveLength(0);
+    expect(sink.followUps).toEqual([expect.objectContaining({ flags: MessageFlags.Ephemeral })]);
+  });
+
+  it('answers an expected error without an error-level log', async () => {
+    const { bot, logger } = stubBot();
+    const { interaction, editReplies } = stubInteraction({ deferred: true, replied: false });
+    const rejection = new Error('expected');
+
+    await replyForError(interaction, bot, rejection, 'replies:help.failed', 'g1', {
+      expected: (error) => error === rejection,
+    });
+
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(editReplies).toHaveLength(1);
+    await replyForError(interaction, bot, new Error('other'), 'replies:help.failed', 'g1', {
+      expected: (error) => error === rejection,
+    });
+    expect(logger.error).toHaveBeenCalledOnce();
+  });
+
   it('does not throw when the interaction errors are unrelated', async () => {
     // A non-expired Discord error must propagate, but a generic stub
     // here simply verifies the happy path does not swallow real bugs.

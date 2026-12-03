@@ -1,13 +1,8 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ContainerBuilder,
-  StringSelectMenuBuilder,
-} from 'discord.js';
+import { ActionRowBuilder, ContainerBuilder, StringSelectMenuBuilder } from 'discord.js';
 import { fitsMessageLimits, type TopLevelComponent } from '../../application/announcement/render';
 import type { BoundTranslate } from '../../core/i18n';
 import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
+import { pageControls, pageWindow } from '../../infra/discord/v2';
 import type { Announcement } from '../../persistence/repositories/announcement.repo';
 import { buildPostContainer } from './card-view';
 import { postLabel, postTime, type ViewClock } from './post-details';
@@ -17,10 +12,7 @@ import { divider, panelPayload, textBlock, type PanelPayload } from './preview-v
 /** Ten posts a page keeps the list and the selected card within Discord's 4000 characters. */
 const MANAGE_PAGE_SIZE = 10;
 
-const pageCount = (total: number): number => Math.max(1, Math.ceil(total / MANAGE_PAGE_SIZE));
-
-const clampPage = (page: number, total: number): number =>
-  Math.min(Math.max(0, page), pageCount(total) - 1);
+type PostWindow = ReturnType<typeof pageWindow<Announcement>>;
 
 const line = (
   post: Announcement,
@@ -41,23 +33,22 @@ const line = (
 };
 
 const listContainer = (
-  posts: readonly Announcement[],
-  page: number,
+  window: PostWindow,
+  total: number,
   selectedId: string | undefined,
   t: BoundTranslate,
   clock: ViewClock,
   notice: string | undefined,
 ): ContainerBuilder => {
-  const pages = pageCount(posts.length);
+  const { items: shown, page, pageCount: pages } = window;
   const start = page * MANAGE_PAGE_SIZE;
-  const shown = posts.slice(start, start + MANAGE_PAGE_SIZE);
   const container = new ContainerBuilder()
     .setAccentColor(EMBED_COLORS.info)
     .addTextDisplayComponents(
       textBlock(
         [
           t('replies:announce.manage.title'),
-          `-# ${t('replies:announce.manage.subtitle', { page: page + 1, pages, total: posts.length })}`,
+          `-# ${t('replies:announce.manage.subtitle', { page: page + 1, pages, total })}`,
           ...(notice ? [notice] : []),
         ].join('\n'),
       ),
@@ -92,21 +83,16 @@ const listContainer = (
           ),
       ),
     );
-  if (pages > 1)
-    container.addActionRowComponents(
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder()
-          .setCustomId(announceId('m_page', String(page - 1)))
-          .setLabel(t('replies:announce.button.previous'))
-          .setStyle(ButtonStyle.Secondary)
-          .setDisabled(page === 0),
-        new ButtonBuilder()
-          .setCustomId(announceId('m_page', String(page + 1)))
-          .setLabel(t('replies:announce.button.next'))
-          .setStyle(ButtonStyle.Secondary)
-          .setDisabled(page >= pages - 1),
-      ),
-    );
+  // The subtitle already states the page, so the row needs no counter.
+  const controls = pageControls({
+    page,
+    pageCount: pages,
+    customId: (target) => announceId('m_page', String(target)),
+    previousLabel: t('replies:announce.button.previous'),
+    nextLabel: t('replies:announce.button.next'),
+    counter: false,
+  });
+  if (controls) container.addActionRowComponents(controls);
   return container;
 };
 
@@ -122,12 +108,13 @@ export const renderManage = (
   clock: ViewClock,
   notice?: string,
 ): PanelPayload => {
-  const page = clampPage(requestedPage, posts.length);
+  const window = pageWindow(posts, requestedPage, MANAGE_PAGE_SIZE);
   const selected = posts.find((post) => post.id === selectedId);
   const components: TopLevelComponent[] = [
-    listContainer(posts, page, selected?.id, t, clock, notice),
+    listContainer(window, posts.length, selected?.id, t, clock, notice),
   ];
-  if (selected) components.push(buildPostContainer(selected, { kind: 'manage', page }, t, clock));
+  if (selected)
+    components.push(buildPostContainer(selected, { kind: 'manage', page: window.page }, t, clock));
   // A post card that would push the message past Discord's limits is left out.
   return panelPayload(fitsMessageLimits(components) ? components : components.slice(0, 1));
 };

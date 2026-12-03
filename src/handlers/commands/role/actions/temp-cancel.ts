@@ -5,7 +5,7 @@ import type { CommandAction, CommandOptions } from '../../command';
 import { cancelTempRole } from '../../../../application/temp-role/temp-role';
 import { replyForError } from '../../../../infra/discord/reply-for-error';
 import { getRequiredString } from '../../../../infra/discord/options';
-import { buildTempRoleDepsFromBot } from '../shared/temp-role-deps';
+import { scheduledDepsFromBot } from '../../../scheduled-deps';
 
 /** `/role temp cancel`: end a temp role early; its creator or a role manager may. */
 export default class RoleTempCancelAction implements CommandAction {
@@ -18,7 +18,7 @@ export default class RoleTempCancelAction implements CommandAction {
       const guildId = interaction.guildId;
       if (guildId === null) return;
       const outcome = await cancelTempRole(
-        buildTempRoleDepsFromBot(bot),
+        scheduledDepsFromBot(bot),
         guildId,
         getRequiredString(interaction, 'role'),
         (creatorId) =>

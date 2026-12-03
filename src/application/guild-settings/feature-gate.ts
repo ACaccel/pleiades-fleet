@@ -1,5 +1,6 @@
 import type { Interaction } from 'discord.js';
 import { ENTERTAINMENT_COMMANDS, type GuildFeature } from '../../core/guild-settings';
+import { customIdPrefix, decodeId } from '../../infra/discord/custom-id';
 import { entertainmentCommandName } from './entertainment';
 
 /** Features of top-level command names, context menu IDs and modal ID prefixes. */
@@ -49,12 +50,12 @@ export const featureForInteraction = (
   }
   if (interaction.isContextMenuCommand()) return commandId ? commandFeatures[commandId] : undefined;
   if (interaction.isModalSubmit()) {
-    return commandFeatures[interaction.customId.split('|')[0] ?? ''];
+    return commandFeatures[customIdPrefix(interaction.customId)];
   }
   if (interaction.isButton()) {
-    const [handler, action] = interaction.customId.split('|');
+    const handler = customIdPrefix(interaction.customId);
     if (handler === 'level_page') return 'reports';
-    if (handler === 'activity' && action === 'rollcall') return 'roll_call';
+    if (decodeId(interaction.customId, 'activity', 1)?.[0] === 'rollcall') return 'roll_call';
     if (handler === 'thread_claim') return 'thread_management';
   }
   return undefined;

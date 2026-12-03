@@ -50,6 +50,17 @@ export interface ErrorReplyOptions {
    * ephemeral follow-up instead of edited into it.
    */
   readonly privateAfterPublicReply?: boolean;
+  /**
+   * A button press already acknowledged (for example with `deferUpdate`)
+   * sends the error as a private follow-up instead of editing the message
+   * the button sits on, so a rejected press never changes a shared panel.
+   */
+  readonly followUpOnButton?: boolean;
+  /**
+   * Errors the caller expects, such as rejected input or access: they are
+   * answered like any other but not logged at error level.
+   */
+  readonly expected?: (error: unknown) => boolean;
 }
 
 /**
@@ -64,8 +75,13 @@ const sendUserChannel = async (
   options: ErrorReplyOptions,
 ): Promise<void> => {
   try {
-    if ((interaction.deferred || interaction.replied) && options.privateAfterPublicReply === true) {
+    const acknowledged = interaction.deferred || interaction.replied;
+    if (acknowledged && options.privateAfterPublicReply === true) {
       await interaction.deleteReply();
+      await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
+      return;
+    }
+    if (acknowledged && options.followUpOnButton === true && interaction.isButton()) {
       await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
       return;
     }
@@ -143,12 +159,14 @@ export const replyForError = async (
   options: ErrorReplyOptions = {},
 ): Promise<void> => {
   const traceId = generateTraceId();
-  // Operator channel: always log the full error. The `traceId` is
-  // attached so the line correlates with the user-facing fallback
-  // message; for a `DomainError` the id is unused by the user channel
-  // but still recorded for completeness.
-  logError(bot.logger, guildId ?? null, error);
-  logSystem(bot.logger, ops.router.handlerError(traceId));
+  // Operator channel: log the full error unless the caller expects it. The
+  // `traceId` is attached so the line correlates with the user-facing
+  // fallback message; for a `DomainError` the id is unused by the user
+  // channel but still recorded for completeness.
+  if (options.expected?.(error) !== true) {
+    logError(bot.logger, guildId ?? null, error);
+    logSystem(bot.logger, ops.router.handlerError(traceId));
+  }
   // User channel.
   const content = resolveErrorReply(bot.translator, error, fallbackKey, traceId);
   await sendUserChannel(bot, interaction, content, options);

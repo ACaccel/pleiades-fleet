@@ -14,12 +14,12 @@ text notify, so every payload sets `allowedMentions`.
 | `noticeContainer`                                                          | Success, warning, error or info container, optionally with one button          |
 | `sectionWithButton`, `textBlock`, `divider`, `buttonRow`, `actionButton`   | Text rows with a button beside them                                            |
 | `v2Message`, `v2Edit`                                                      | New payloads; edits that clear `content`/`embeds`, converting a legacy message |
-| `pageWindow`, `pageControls`                                               | In-place pagination through `update`; custom IDs unique per message            |
+| `pageWindow`, `pageBounds`, `pageControls`                                 | In-place pagination through `update`; custom IDs unique per message            |
 | `joinWithinLimit`, `takeWithinBudget`, `countV2Components`, `v2TextLength` | Degrade to an "N more" line instead of exceeding limits                        |
 | `sendFailureText`                                                          | Failure text that never edits a V2 message                                     |
 
-- Navigation views (help, lists, panels) edit one message in place with `update`
-  and keep state in plain custom IDs, so a legacy message converts on its next press.
+- Navigation views (help, lists, panels) edit one message in place with `update`, keeping
+  state in [`encodeId`](custom-id.ts) custom IDs; a legacy message converts on its next press.
 - Never answer a failure with `editReply({ content })` on a V2 message; use
   `replyForError` or `sendFailureText`.
 - Vote cards share [`vote-card.ts`](../../application/moderation-vote/vote-card.ts).

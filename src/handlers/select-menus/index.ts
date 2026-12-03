@@ -7,6 +7,7 @@ import { createCustomIdDispatcher, createHandlerRegistrar, type HandlerBarrelSpe
 // registry pulls in handler subclasses. See `ssm-handler.ts`.
 import { SSMHandler, type SelectMenuInteraction } from './ssm-handler';
 import { SSM_REGISTRY } from './registry.generated';
+import { customIdPrefix } from '../../infra/discord/custom-id';
 
 export { SSMHandler, type SelectMenuInteraction };
 
@@ -29,7 +30,7 @@ export const executeSSM = async (
   interaction: SelectMenuInteraction,
   bot: BaseBot,
 ): Promise<void> => {
-  const handler = bot.ssmHandlers.get(interaction.customId.split('|')[0] ?? '');
+  const handler = bot.ssmHandlers.get(customIdPrefix(interaction.customId));
   if (
     handler &&
     !(handler.componentTypes ?? [ComponentType.StringSelect]).includes(

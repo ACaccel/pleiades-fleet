@@ -11,7 +11,7 @@ import { requireGuildRepos } from '../../../require-guild-repos';
 import { replyForError } from '../../../../infra/discord/reply-for-error';
 import { getRequiredString } from '../../../../infra/discord/options';
 import { canManageActivity } from '../shared/authority';
-import { buildActivityDepsFromBot } from '../shared/deps-from-bot';
+import { scheduledDepsFromBot } from '../../../scheduled-deps';
 import { visibleActivities } from '../shared/visible';
 
 /** `/activity cancel`: its creator or a manager cancels an activity picked by name. */
@@ -57,7 +57,7 @@ export default class ActivityCancelAction implements CommandAction {
         await interaction.editReply({ content: t('manage_forbidden') });
         return;
       }
-      const cancelled = await cancelActivity(buildActivityDepsFromBot(bot), guild.id, activityId);
+      const cancelled = await cancelActivity(scheduledDepsFromBot(bot), guild.id, activityId);
       await interaction.editReply({ content: t(cancelled ? 'cancelled' : 'not_open') });
     } catch (error) {
       await replyForError(interaction, bot, error, 'replies:activity.failed', interaction.guildId);

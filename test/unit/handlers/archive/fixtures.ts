@@ -2,6 +2,7 @@ import { PermissionFlagsBits } from 'discord.js';
 import { vi } from 'vitest';
 import type { BaseBot } from '../../../../src/bot';
 import type { ArchiveControl } from '../../../../src/application/archive/control';
+import type { Translator } from '../../../../src/core/i18n';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 import { buildTextChannel } from '../../../fixtures/discord/channel-builder';
 import { buildGuild } from '../../../fixtures/discord/guild-builder';
@@ -18,6 +19,7 @@ export const archiveBot = (
     worker?: boolean;
     /** The control service the injected `ArchiveControlFactory` returns. */
     control?: Partial<ArchiveControl>;
+    translator?: Translator;
   } = {},
 ): {
   bot: BaseBot;
@@ -32,7 +34,7 @@ export const archiveBot = (
   });
   const createControl = vi.fn(() => input.control ?? {});
   const { bot, logger } = buildFakeBot({
-    translator: echoTranslatorWithParams(),
+    translator: input.translator ?? echoTranslatorWithParams(),
     isAdmin: (userId: string) => admins.includes(userId),
     config: {
       backup_server: input.backupServers ?? [GUILD_ID],
@@ -42,6 +44,16 @@ export const archiveBot = (
     archiveControlFactory: createControl,
   });
   return { bot, logger, getConnection, createControl };
+};
+
+/**
+ * Like {@link echoTranslatorWithParams}, but a key without parameters comes
+ * back bracketed, so `replyForError` sees a rejection's message key as
+ * resolved instead of as a catalog miss.
+ */
+export const resolvingTranslator = (): Translator => {
+  const echo = echoTranslatorWithParams();
+  return { ...echo, t: (key, params) => (params === undefined ? `[${key}]` : echo.t(key, params)) };
 };
 
 /** The guild the command runs in; `ownerId` defaults to the admin. */

@@ -1,6 +1,4 @@
 import type { ButtonInteraction, ChatInputCommandInteraction } from 'discord.js';
-import { MessageFlags } from 'discord.js';
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { BaseBot } from '@bot';
 import {
@@ -8,54 +6,44 @@ import {
   ArchiveControlError,
   ArchiveInputError,
   DomainError,
-  type AnyDomainError,
 } from '../../../../core/errors';
-import { isExpiredInteractionError } from '../../../../infra/discord/expired-interaction';
-import { sendFailureText } from '../../../../infra/discord/v2';
+import { replyForError } from '../../../../infra/discord/reply-for-error';
 
-type ArchiveReply = { key: string; params?: Readonly<Record<string, string | number>> };
-const isExpectedRejection = (error: unknown): error is AnyDomainError =>
+/** Rejected access, input and control: answered, never logged as failures. */
+const isExpectedRejection = (error: unknown): boolean =>
   error instanceof ArchiveAccessError ||
   error instanceof ArchiveInputError ||
   error instanceof ArchiveControlError;
-/** Expected rejections get their own reply; anything else is logged and generic. */
-const expectedReply = (error: unknown): ArchiveReply | undefined =>
-  isExpectedRejection(error)
-    ? {
-        key: error.messageKey,
-        ...(error.messageParams === undefined ? {} : { params: error.messageParams }),
-      }
-    : error instanceof z.ZodError
-      ? { key: 'replies:archive.invalid_input' }
-      : undefined;
 
 /**
- * Replies privately so a rejected button never changes the shared panel; a command
- * replaces its deferred reply, or follows up privately once that reply is a V2 panel. An unexpected error is logged with the trace ID the
- * operator sees.
+ * The error the reply describes. Expected rejections are shown as they are
+ * and invalid options as invalid input; any other domain error is a
+ * configuration fault, so the operator sees the generic failure with its
+ * trace ID rather than a message meant for another place.
+ */
+const replyError = (error: unknown): unknown => {
+  if (isExpectedRejection(error)) return error;
+  if (error instanceof z.ZodError) return new ArchiveInputError('replies:archive.invalid_input');
+  if (error instanceof DomainError)
+    return new Error('Archive control misconfigured', { cause: error });
+  return error;
+};
+
+/**
+ * Replies privately so a rejected button never changes the shared panel; a
+ * command replaces its deferred reply, or follows up privately once that
+ * reply is a V2 panel.
  */
 export const archiveFailure = async (
   interaction: ChatInputCommandInteraction | ButtonInteraction,
   bot: BaseBot,
   error: unknown,
-): Promise<void> => {
-  const expected = expectedReply(error);
-  const traceId = randomUUID().slice(0, 8);
-  // Configuration faults and unexpected errors reach the log with the shown trace ID.
-  if (expected === undefined)
-    bot.logger?.error(
-      { err: error, guildId: interaction.guildId, traceId },
-      error instanceof DomainError ? 'Archive control misconfigured' : 'Archive control failed',
-    );
-  const content = bot.t(expected?.key ?? 'replies:archive.failed', expected?.params ?? { traceId });
-  try {
-    // A press acknowledged with `deferUpdate` must not edit the shared panel,
-    // whether it is still a legacy embed or already a V2 message.
-    if (interaction.isButton() && (interaction.deferred || interaction.replied))
-      await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
-    else await sendFailureText(interaction, content);
-  } catch (replyError) {
-    if (!isExpiredInteractionError(replyError)) throw replyError;
-    bot.logger?.warn({ guildId: interaction.guildId, traceId }, 'Archive failure reply expired');
-  }
-};
+): Promise<void> =>
+  replyForError(
+    interaction,
+    bot,
+    replyError(error),
+    'replies:archive.failed',
+    interaction.guildId,
+    { followUpOnButton: true, expected: isExpectedRejection },
+  );

@@ -18,7 +18,7 @@ export {
   type NoticeTone,
   type V2TopLevelComponent,
 } from './blocks';
-export { pageControls, pageWindow } from './pagination';
+export { pageBounds, pageControls, pageWindow } from './pagination';
 export {
   isComponentsV2Message,
   isLegacyFieldsOnV2Error,

@@ -20,6 +20,7 @@
 import { DbInspectError } from '../../core/errors';
 import { logSystem, ops, type Logger } from '../../core/logger';
 import { unwrap } from '../../core/result';
+import { pageBounds } from '../../infra/discord/v2';
 import {
   INSPECT_CATALOG,
   type InspectCollectionSpec,
@@ -535,8 +536,7 @@ export class DbInspectService {
 
   private async loadPage(session: QuerySession, requested: number): Promise<QueryPage> {
     const reachable = Math.min(session.total.count, MAX_RESULT_OFFSET);
-    const pageCount = Math.max(1, Math.ceil(reachable / PAGE_SIZE));
-    const page = Math.min(Math.max(0, Math.trunc(requested)), pageCount - 1);
+    const { page, pageCount } = pageBounds(reachable, requested, PAGE_SIZE);
     const documents = unwrap(
       await this.deps.repo(session.database, QUERY_TIME_LIMIT_MS).find({
         collection: session.collection,

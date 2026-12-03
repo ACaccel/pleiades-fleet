@@ -1,5 +1,9 @@
 import { LabelBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import type { BaseBot } from '@bot';
+import { encodeId } from '../../../../infra/discord/custom-id';
+
+/** Modal custom ID; `configured` in the second segment posts to the giveaway channel. */
+export const GIVEAWAY_MODAL = 'giveaway_create';
 
 /**
  * Build the giveaway-create modal. Mirrors `ai_settings`'
@@ -50,7 +54,9 @@ export const buildGiveawayModal = (
     .setPlaceholder(t('replies:giveaway.modal_description_placeholder'));
 
   return new ModalBuilder()
-    .setCustomId(useConfiguredChannel ? 'giveaway_create|configured' : 'giveaway_create')
+    .setCustomId(
+      useConfiguredChannel ? encodeId(GIVEAWAY_MODAL, 'configured') : encodeId(GIVEAWAY_MODAL),
+    )
     .setTitle(t('replies:giveaway.modal_title'))
     .setLabelComponents(
       new LabelBuilder()

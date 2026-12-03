@@ -15,6 +15,7 @@ import {
   type V2TopLevelComponent,
 } from '../../../../infra/discord/v2';
 import { EMBED_COLORS } from '../../../../infra/discord/presentation-colors';
+import { encodeId } from '../../../../infra/discord/custom-id';
 
 /** One panel message holds a heading plus this many three-component sections (40 in all). */
 const ROLES_PER_PANEL = 12;
@@ -43,7 +44,7 @@ export const buildRolePanels = (
       container.addSectionComponents(
         sectionWithButton(
           `<@&${role.id}>`,
-          actionButton(`toggle_role|${role.id}`, text.toggle, ButtonStyle.Primary),
+          actionButton(encodeId('toggle_role', role.id), text.toggle, ButtonStyle.Primary),
         ),
       );
     panels.push([container]);

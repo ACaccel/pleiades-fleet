@@ -9,7 +9,7 @@ import type { BaseBot } from '@bot';
 import { unwrap } from '@core/result';
 import type { BoundTranslate } from '../../core/i18n';
 import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
-import { pageControls, textBlock, v2Edit } from '../../infra/discord/v2';
+import { pageControls, pageWindow, textBlock, v2Edit } from '../../infra/discord/v2';
 import type { ThreadModerationRepo } from '../../persistence/repositories/thread-moderation.repo';
 import { resolveManagedThread } from './management-common';
 
@@ -52,9 +52,6 @@ export const decodeThreadManagersId = (
   return { threadId: match[1] === 'all' ? undefined : match[1], page: Number(match[2]) };
 };
 
-const managerListPageCount = (count: number): number =>
-  Math.max(1, Math.ceil(count / THREAD_MANAGERS_PAGE_SIZE));
-
 /** One page, clamped into range, mentioning nobody. */
 export const buildManagerListReply = (
   t: BoundTranslate,
@@ -62,18 +59,18 @@ export const buildManagerListReply = (
   requestedPage: number,
 ): ReturnType<typeof v2Edit> => {
   const { threadId, assignments } = list;
-  const pages = managerListPageCount(assignments.length);
-  const page = Math.min(pages, Math.max(1, requestedPage));
+  // One-based in the text and custom IDs; the window clamps.
+  const window = pageWindow(assignments, requestedPage - 1, THREAD_MANAGERS_PAGE_SIZE);
+  const page = window.page + 1;
+  const pages = window.pageCount;
   const header = t(
     `replies:thread_moderation.manager_${threadId === undefined ? 'guild_' : ''}${assignments.length ? 'list' : 'empty'}`,
     { count: assignments.length, page, pages },
   );
-  const rows = assignments
-    .slice((page - 1) * THREAD_MANAGERS_PAGE_SIZE, page * THREAD_MANAGERS_PAGE_SIZE)
-    .map(
-      ({ threadId: thread, userId }) =>
-        `${threadId === undefined ? `<#${thread}> — ` : ''}<@${userId}> (\`${userId}\`)`,
-    );
+  const rows = window.items.map(
+    ({ threadId: thread, userId }) =>
+      `${threadId === undefined ? `<#${thread}> — ` : ''}<@${userId}> (\`${userId}\`)`,
+  );
   const container = new ContainerBuilder()
     .setAccentColor(EMBED_COLORS.info)
     .addTextDisplayComponents(textBlock(header), ...(rows.length ? [textBlock(...rows)] : []));

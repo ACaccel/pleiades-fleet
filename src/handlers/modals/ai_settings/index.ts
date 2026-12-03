@@ -8,6 +8,8 @@ import { requireGuildRepos } from '../../require-guild-repos';
 import { isModelAllowed, parseAiPolicy } from '../../../application/ai/policy';
 
 import { replyForError } from '../../../infra/discord/reply-for-error';
+import { decodeId } from '../../../infra/discord/custom-id';
+import { AI_SETTINGS_MODAL } from '../../commands/ai/shared/build-settings-modal';
 import { v2Message } from '../../../infra/discord/v2';
 import { aiSettingsContainer } from '../../commands/ai/shared/settings-view';
 
@@ -20,13 +22,8 @@ const VALID_PROVIDERS: ReadonlySet<LLMProviderName> = new Set([
 
 export default class ai_settings_modal extends ModalHandler {
   public override async execute(interaction: ModalSubmitInteraction, bot: BaseBot): Promise<void> {
-    // customId format: ai_settings|<provider>
-    const [modalType, providerRaw] = interaction.customId.split('|');
-    if (
-      modalType !== 'ai_settings' ||
-      !providerRaw ||
-      !VALID_PROVIDERS.has(providerRaw as LLMProviderName)
-    ) {
+    const [providerRaw] = decodeId(interaction.customId, AI_SETTINGS_MODAL, 1) ?? [];
+    if (!providerRaw || !VALID_PROVIDERS.has(providerRaw as LLMProviderName)) {
       await interaction.reply({
         content: bot.t('replies:ai_settings.modal_id_error'),
         flags: MessageFlags.Ephemeral,

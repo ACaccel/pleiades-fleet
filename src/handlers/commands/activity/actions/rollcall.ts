@@ -11,7 +11,7 @@ import { startRollCall } from '../../../../application/roll-call/roll-call';
 import { replyForError } from '../../../../infra/discord/reply-for-error';
 import { getOptionalString } from '../../../../infra/discord/options';
 import { visibleActivities } from '../shared/visible';
-import { buildRollCallDepsFromBot } from '../shared/rollcall-deps';
+import { scheduledDepsFromBot } from '../../../scheduled-deps';
 import { resolveCallList } from '../shared/rollcall-call-list';
 
 /** Roll calls stay open between one minute and a day. */
@@ -71,7 +71,7 @@ export default class ActivityRollCallAction implements CommandAction {
         });
         return;
       }
-      const outcome = await startRollCall(buildRollCallDepsFromBot(bot), {
+      const outcome = await startRollCall(scheduledDepsFromBot(bot), {
         guild,
         channel,
         creatorId: interaction.user.id,

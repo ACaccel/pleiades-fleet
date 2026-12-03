@@ -311,11 +311,11 @@ describe('/feed unsubscribe', () => {
 
     expect(buttonsOf(sink)).toEqual([
       expect.objectContaining({
-        custom_id: `feed_clear_confirm|${HOME_CHANNEL}|${USER_ID}`,
+        custom_id: `feed_clear|confirm|${HOME_CHANNEL}|${USER_ID}`,
         style: ButtonStyle.Danger,
       }),
       expect.objectContaining({
-        custom_id: `feed_clear_cancel|${HOME_CHANNEL}|${USER_ID}`,
+        custom_id: `feed_clear|cancel|${HOME_CHANNEL}|${USER_ID}`,
         style: ButtonStyle.Secondary,
       }),
     ]);
@@ -338,7 +338,7 @@ describe('/feed unsubscribe', () => {
     await new FeedUnsubscribe().execute(interaction, bot);
 
     expect(listByChannel).toHaveBeenCalledWith(OTHER_CHANNEL);
-    expect(buttonsOf(sink)[0]?.custom_id).toBe(`feed_clear_confirm|${OTHER_CHANNEL}|${USER_ID}`);
+    expect(buttonsOf(sink)[0]?.custom_id).toBe(`feed_clear|confirm|${OTHER_CHANNEL}|${USER_ID}`);
   });
 
   it('refuses a channel the invoker cannot see, before reading anything', async () => {

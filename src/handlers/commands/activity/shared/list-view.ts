@@ -1,6 +1,7 @@
 import { ContainerBuilder, time, TimestampStyles, type Guild } from 'discord.js';
 
 import type { BoundTranslate } from '../../../../core/i18n';
+import { encodeId } from '../../../../infra/discord/custom-id';
 import { EMBED_COLORS } from '../../../../infra/discord/presentation-colors';
 import {
   V2_MAX_TEXT_LENGTH,
@@ -20,7 +21,7 @@ const K = 'replies:activity';
 export const ACTIVITY_LIST_PAGE_SIZE = 10;
 
 /** Custom ID of a page button; `buttons/activity` routes `page` to {@link renderActivityList}. */
-const pageId = (target: number): string => `activity|page|${String(target)}`;
+const pageId = (target: number): string => encodeId('activity', 'page', target);
 
 /**
  * `/activity list`: open activities in channels `userId` can see, soonest

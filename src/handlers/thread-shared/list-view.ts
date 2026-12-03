@@ -7,7 +7,11 @@ import {
   type InteractionEditReplyOptions,
 } from 'discord.js';
 import type { BaseBot } from '@bot';
+import { encodeId } from '../../infra/discord/custom-id';
+import { pageWindow } from '../../infra/discord/v2';
 import type { ThreadBlock } from '../../persistence/repositories/thread-moderation.repo';
+
+const PAGE_SIZE = 20;
 
 export const buildThreadListReply = (
   bot: BaseBot,
@@ -27,11 +31,13 @@ export const buildThreadListReply = (
           user: `<@${userId}> (\`${userId}\`)`,
           until: `${time(new Date(until), TimestampStyles.LongDateShortTime)} (${time(new Date(until), TimestampStyles.RelativeTime)})`,
         });
-  const pages = Math.max(1, Math.ceil(users.length / 20));
-  const page = Math.min(pages, Math.max(1, requestedPage));
+  // Pages are one-based in the text and custom IDs; the window clamps them.
+  const window = pageWindow(users, requestedPage - 1, PAGE_SIZE);
+  const page = window.page + 1;
+  const pages = window.pageCount;
   const button = (label: string, target: number, disabled: boolean): ButtonBuilder =>
     new ButtonBuilder()
-      .setCustomId(`thread_list|${actorId}|${threadId}|${target}`)
+      .setCustomId(encodeId('thread_list', actorId, threadId, target))
       .setLabel(label)
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(disabled);
@@ -41,7 +47,7 @@ export const buildThreadListReply = (
         ? t('replies:thread_moderation.list_empty')
         : [
             t('replies:thread_moderation.list_header', { count: users.length, page, pages }),
-            ...users.slice((page - 1) * 20, page * 20).map(line),
+            ...window.items.map(line),
           ].join('\n'),
     allowedMentions: { parse: [] },
     components: [

@@ -13,7 +13,7 @@ import { MessageFlags } from 'discord.js';
 import { expectV2Edit } from '../../../helpers/v2-edit';
 import { texts } from '../../../helpers/v2-message';
 
-import FeedClearCancel from '../../../../src/handlers/buttons/feed_clear_cancel';
+import FeedClear from '../../../../src/handlers/buttons/feed_clear';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 import {
   buildButtonInteraction,
@@ -34,7 +34,7 @@ const build = (options: BuildOptions = {}) => {
   const { bot } = buildFakeBot({ translator: echoTranslatorWithParams() });
   const sink = newInteractionSink();
   const interaction = buildButtonInteraction({
-    customId: options.customId ?? `feed_clear_cancel|${CHANNEL_ID}|${INVOKER_ID}`,
+    customId: options.customId ?? `feed_clear|cancel|${CHANNEL_ID}|${INVOKER_ID}`,
     userId: options.pressedBy ?? INVOKER_ID,
     updateError: options.updateError,
     sink,
@@ -42,11 +42,11 @@ const build = (options: BuildOptions = {}) => {
   return { bot, interaction, sink };
 };
 
-describe('feed_clear_cancel button handler', () => {
+describe('feed_clear button handler: cancel', () => {
   it('replaces the prompt with a plain "nothing removed"', async () => {
     const { bot, interaction, sink } = build();
 
-    await new FeedClearCancel().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     // A V2 edit clears content and embeds, so a prompt posted either way converts.
     expect(texts(expectV2Edit(sink.updates[0] ?? {}))).toEqual(['replies:feed.clear_cancelled']);
@@ -55,7 +55,7 @@ describe('feed_clear_cancel button handler', () => {
   it('answers in place rather than leaving the warning above its answer', async () => {
     const { bot, interaction, sink } = build();
 
-    await new FeedClearCancel().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     expect(sink.updates).toHaveLength(1);
     expect(sink.replies).toHaveLength(0);
@@ -64,7 +64,7 @@ describe('feed_clear_cancel button handler', () => {
   it('refuses a presser who is not the member who was asked', async () => {
     const { bot, interaction, sink } = build({ pressedBy: STRANGER_ID });
 
-    await new FeedClearCancel().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     expect(sink.updates).toHaveLength(0);
     expect(sink.replies[0]).toEqual({
@@ -73,10 +73,21 @@ describe('feed_clear_cancel button handler', () => {
     });
   });
 
-  it('retires a customId that carries no scope', async () => {
-    const { bot, interaction, sink } = build({ customId: 'feed_clear_cancel' });
+  it.each(['feed_clear_cancel|chan-home|u-1', 'feed_clear|drop|chan-home|u-1'])(
+    'retires a customId this build does not write: %s',
+    async (customId) => {
+      const { bot, interaction, sink } = build({ customId });
 
-    await new FeedClearCancel().execute(interaction, bot);
+      await new FeedClear().execute(interaction, bot);
+
+      expect(texts(expectV2Edit(sink.updates[0] ?? {}))).toEqual(['replies:feed.clear_stale']);
+    },
+  );
+
+  it('retires a customId that carries no scope', async () => {
+    const { bot, interaction, sink } = build({ customId: 'feed_clear|cancel' });
+
+    await new FeedClear().execute(interaction, bot);
 
     expect(sink.replies).toHaveLength(0);
     expect(texts(expectV2Edit(sink.updates[0] ?? {}))).toEqual(['replies:feed.clear_stale']);
@@ -87,7 +98,7 @@ describe('feed_clear_cancel button handler', () => {
     // failure copy has to arrive through `reply`, not another edit.
     const { bot, interaction, sink } = build({ updateError: new Error('gateway closed') });
 
-    await new FeedClearCancel().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     expect(sink.updates).toHaveLength(0);
     const content = sink.replies.at(-1)?.content ?? '';

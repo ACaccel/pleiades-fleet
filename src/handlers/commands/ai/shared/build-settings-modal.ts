@@ -9,8 +9,12 @@ import {
 import type { BaseBot } from '@bot';
 
 import type { LLMProviderName } from '../../../../infra/llm';
+import { encodeId } from '../../../../infra/discord/custom-id';
 
 import type { UserApiDoc } from './provider-choices';
+
+/** Modal custom ID prefix; the provider rides in the second segment. */
+export const AI_SETTINGS_MODAL = 'ai_settings';
 
 /**
  * Build the AI-settings modal as a Discord ModalBuilder. The helper
@@ -80,7 +84,7 @@ export const buildSettingsModal = (
   }
 
   return new ModalBuilder()
-    .setCustomId(`ai_settings|${provider}`)
+    .setCustomId(encodeId(AI_SETTINGS_MODAL, provider))
     .setTitle(t('replies:ai_settings.modal_title', { provider }))
     .setLabelComponents(
       new LabelBuilder()

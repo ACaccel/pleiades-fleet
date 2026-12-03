@@ -5,6 +5,7 @@ import { SSMHandler } from '@select-menu';
 import { relayDmToTicket } from '../../../application/bug-report/relay';
 import { ticketRepo } from '../../../application/bug-report/tickets';
 import { buildBugReportDepsFromBot } from '../../commands/bug_report/deps-from-bot';
+import { decodeId } from '../../../infra/discord/custom-id';
 
 /** A reporter with several open tickets picks which one their DM belongs to. */
 export default class bug_ticket_pick extends SSMHandler {
@@ -14,7 +15,7 @@ export default class bug_ticket_pick extends SSMHandler {
   ): Promise<void> {
     const t = bot.t;
     const deps = buildBugReportDepsFromBot(bot);
-    const dmId = interaction.customId.split('|')[1] ?? '';
+    const [dmId = ''] = decodeId(interaction.customId, 'bug_ticket_pick', 1) ?? [];
     const number = Number(interaction.values[0]);
     const dm = await interaction.channel?.messages.fetch(dmId).catch(() => null);
     const found = await (await ticketRepo(deps))?.findByNumber(deps.botId, number);

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  ArchiveControlService,
+  createArchiveControl,
   type ArchiveControlStores,
 } from '../../../../src/application/archive/control';
 import type { ArchiveFullBackupJob, ArchiveJobStatus } from '../../../../src/core/archive/types';
@@ -59,7 +59,7 @@ const controlRepo = (jobs: ArchiveFullBackupJob[] = []) => {
 };
 
 const service = (control: ArchiveControlRepo) =>
-  new ArchiveControlService(
+  createArchiveControl(
     // Only the control repository takes part in these use cases.
     { control } as unknown as ArchiveControlStores,
     asGuildId(GUILD),

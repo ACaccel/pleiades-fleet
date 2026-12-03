@@ -3,6 +3,7 @@ import type { ThreadChannel } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { logError } from '@core/logger';
 import type { ThreadClaim } from '../../persistence/repositories/thread-moderation.repo';
+import { encodeId } from '../../infra/discord/custom-id';
 import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
 import { buttonRow, divider, textBlock } from '../../infra/discord/v2';
 
@@ -53,12 +54,12 @@ export const buildThreadClaimCard = (
     .addActionRowComponents(
       buttonRow(
         new ButtonBuilder()
-          .setCustomId(`thread_claim|approve|${guildId}|${threadId}|${claim.id}`)
+          .setCustomId(encodeId('thread_claim', 'approve', guildId, threadId, claim.id))
           .setLabel(t('claim_approve'))
           .setStyle(ButtonStyle.Success)
           .setDisabled(!enabled || !pending),
         new ButtonBuilder()
-          .setCustomId(`thread_claim|reject|${guildId}|${threadId}|${claim.id}`)
+          .setCustomId(encodeId('thread_claim', 'reject', guildId, threadId, claim.id))
           .setLabel(t('claim_reject'))
           .setStyle(ButtonStyle.Danger)
           .setDisabled(!enabled || !pending),

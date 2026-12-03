@@ -667,7 +667,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   /**
    * The canonical read-only view over this bot's guild slots — the same
    * object plugins resolve as `TOKENS.GuildRegistry`. Each handler-side
-   * `deps-from-bot` bridge into a shared feature service reads it here
+   * `scheduled-deps` or `deps-from-bot` bridge into a shared feature service reads it here
    * instead of rebuilding an adapter, so the plugin and its commands
    * observe one lookup implementation. Registered in the constructor, so it resolves from
    * the moment the bot exists.

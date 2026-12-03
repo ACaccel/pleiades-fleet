@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { err, ok } from '../../../src/core/result';
 import { createFakeClock } from '../../../src/core/time';
 import { createContainer } from '../../../src/core/ioc';
+import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 import { TOKENS } from '../../../src/bot/tokens';
 import { databaseErrorFrom } from '../../../src/persistence/error-translator';
 import { createTempRolePlugin } from '../../../src/plugins/temp-role';
@@ -509,6 +510,7 @@ describe('rebootTempRoleJobs', () => {
     container.registerSingleton(TOKENS.DiscordClient, () => deps.client);
     container.registerSingleton(TOKENS.GuildRegistry, () => deps.registry as GuildRegistry);
     container.registerSingleton(TOKENS.JobMap, () => deps.jobMap);
+    container.registerSingleton(TOKENS.CardRefresher, () => new CardRefreshCoalescer());
     const ctx = buildPluginContext({
       logger: deps.logger,
       clock: deps.clock,

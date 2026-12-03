@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MessageFlags, PermissionFlagsBits, type Message } from 'discord.js';
 import { Types } from 'mongoose';
 
-import FeedClearConfirm from '../../../../src/handlers/buttons/feed_clear_confirm';
+import FeedClear from '../../../../src/handlers/buttons/feed_clear';
 import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import type { FeedSubscriptionDoc } from '../../../../src/persistence/schemas/feed-subscription.schema';
@@ -81,7 +81,7 @@ const build = (fixture: Fixture = {}) => {
 
   const sink = newInteractionSink();
   const interaction = buildButtonInteraction({
-    customId: fixture.customId ?? `feed_clear_confirm|${CHANNEL_ID}|${INVOKER_ID}`,
+    customId: fixture.customId ?? `feed_clear|confirm|${CHANNEL_ID}|${INVOKER_ID}`,
     userId: presser,
     guild,
     sink,
@@ -101,13 +101,13 @@ const finalContent = (sink: ReturnType<typeof newInteractionSink>): string => {
   return texts(expectV2Edit(last ?? {})).join('\n');
 };
 
-describe('feed_clear_confirm button handler', () => {
+describe('feed_clear button handler: confirm', () => {
   it('clears the channel and reports what it removed', async () => {
     const { bot, interaction, sink, deleteWhere } = build({
       deleted: [subscription({ account: 'alpha' }), subscription({ account: 'beta' })],
     });
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     expect(deleteWhere).toHaveBeenCalledWith({ channelId: CHANNEL_ID });
     const content = finalContent(sink);
@@ -124,7 +124,7 @@ describe('feed_clear_confirm button handler', () => {
     // failure can leave them live for a second click.
     const { bot, interaction, sink } = build();
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     // The prompt is replaced by a working notice, which also converts a legacy prompt.
     expect(texts(expectV2Edit(sink.updates[0] ?? {}))).toEqual(['replies:feed.clear_working']);
@@ -136,7 +136,7 @@ describe('feed_clear_confirm button handler', () => {
     // the log is the durable record of what a member cleared.
     const { bot, interaction, logger } = build({ deleted: [subscription({ account: 'alpha' })] });
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     const logged = logger.info.mock.calls.flat().join(' ');
     expect(logged).toContain('feed.subscriptions_removed');
@@ -148,7 +148,7 @@ describe('feed_clear_confirm button handler', () => {
     // through Discord — but the deletion must not rest on that alone.
     const { bot, interaction, sink, deleteWhere } = build({ pressedBy: STRANGER_ID });
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     expect(deleteWhere).not.toHaveBeenCalled();
     expect(sink.replies[0]).toEqual({
@@ -162,7 +162,7 @@ describe('feed_clear_confirm button handler', () => {
     // must survive someone else's click.
     const { bot, interaction, sink } = build({ pressedBy: STRANGER_ID });
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     expect(sink.updates).toHaveLength(0);
     expect(sink.editReplies).toHaveLength(0);
@@ -171,9 +171,9 @@ describe('feed_clear_confirm button handler', () => {
   it('retires a customId that carries no scope instead of guessing a channel', async () => {
     // An id from an older deployment names no channel, so there is
     // nothing to clear and nothing to retry — the prompt is dead.
-    const { bot, interaction, sink, deleteWhere } = build({ customId: 'feed_clear_confirm' });
+    const { bot, interaction, sink, deleteWhere } = build({ customId: 'feed_clear|confirm' });
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     expect(deleteWhere).not.toHaveBeenCalled();
     expect(texts(expectV2Edit(sink.updates[0] ?? {}))).toEqual(['replies:feed.clear_stale']);
@@ -182,7 +182,7 @@ describe('feed_clear_confirm button handler', () => {
   it('re-checks visibility, refusing a presser who has since lost access', async () => {
     const { bot, interaction, sink, deleteWhere } = build({ permissions: [] });
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     expect(deleteWhere).not.toHaveBeenCalled();
     expect(finalContent(sink)).toContain('replies:feed.invoker_cannot_view');
@@ -194,7 +194,7 @@ describe('feed_clear_confirm button handler', () => {
     // in the flow an operator wants to see.
     const { bot, interaction, logger } = build({ permissions: [] });
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     const logged = logger.info.mock.calls.flat().join(' ');
     expect(logged).toContain('feed.clear_denied');
@@ -204,7 +204,7 @@ describe('feed_clear_confirm button handler', () => {
   it('refuses rather than deletes when permissions cannot be resolved', async () => {
     const { bot, interaction, sink, deleteWhere } = build({ memberMissing: true });
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     expect(deleteWhere).not.toHaveBeenCalled();
     expect(finalContent(sink)).toContain('replies:feed.invoker_permissions_unknown');
@@ -213,7 +213,7 @@ describe('feed_clear_confirm button handler', () => {
   it('says the database is unreachable rather than deleting blind', async () => {
     const { bot, interaction, sink, deleteWhere } = build({ reposMissing: true });
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     expect(deleteWhere).not.toHaveBeenCalled();
     expect(finalContent(sink)).toContain('errors:db.not_found');
@@ -224,7 +224,7 @@ describe('feed_clear_confirm button handler', () => {
     // answer is the current state rather than a failure.
     const { bot, interaction, sink } = build({ deleted: [] });
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     const content = finalContent(sink);
     expect(content).toContain('replies:feed.unsubscribed_none');
@@ -240,7 +240,7 @@ describe('feed_clear_confirm button handler', () => {
       } as unknown as Message,
     });
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     expect(sink.editReplies).toEqual([]);
     expect(sink.followUps[0]).toMatchObject({
@@ -252,7 +252,7 @@ describe('feed_clear_confirm button handler', () => {
   it('falls back to the traced failure copy when the deletion refuses', async () => {
     const { bot, interaction, sink } = build({ repoFails: true });
 
-    await new FeedClearConfirm().execute(interaction, bot);
+    await new FeedClear().execute(interaction, bot);
 
     const content = finalContent(sink);
     expect(content).toContain('replies:feed.failed');

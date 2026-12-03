@@ -7,7 +7,7 @@
  * rather than the whole `BaseBot`, so the plugin can resolve its
  * dependencies through the IoC container (`ctx.resolve(...)`). The
  * handler bridges a `BaseBot` reference into this surface via
- * `buildTempRoleDepsFromBot`.
+ * `scheduledDepsFromBot`.
  *
  * A temp role is a permission-less, mentionable Discord role created on
  * demand and auto-deleted at `expires_at`. State lives in MongoDB; the
@@ -15,26 +15,22 @@
  * (`rebootTempRoleJobs`), exactly like the giveaway scheduler.
  */
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, DiscordAPIError } from 'discord.js';
-import type { Channel, Client, Guild, Message, Role } from 'discord.js';
-import type { Job } from 'node-schedule';
+import type { Channel, Guild, Message, Role } from 'discord.js';
 
-import type { GuildLookup } from '../guild-lookup';
-import { bindTranslator, withGuildContext, type Translator } from '../../core/i18n';
-import { logError, type Logger } from '../../core/logger';
+import type { ScheduledCardDeps } from '../scheduled-card-deps';
+import { bindTranslator, withGuildContext } from '../../core/i18n';
+import { logError } from '../../core/logger';
 import { retryWithBackoff } from '@core/retry';
 import { JobManager } from '@core/scheduling';
 import type { Clock } from '../../core/time';
 import type { TempRoleDoc } from '../../persistence/schemas/temp-role.schema';
+import { encodeId } from '../../infra/discord/custom-id';
 import { opsRecoveryFailedMessage } from '../ops/status-notice';
 
-export interface TempRoleDeps {
-  readonly client: Client;
-  readonly registry: GuildLookup<'tempRole'>;
-  readonly jobMap: Map<string, Job>;
-  readonly logger: Logger;
-  readonly translator: Translator;
+/** Temp roles have no live card, so they take a clock in place of the card refresher. */
+export type TempRoleDeps = Omit<ScheduledCardDeps<'tempRole'>, 'cardRefresher'> & {
   readonly clock: Clock;
-}
+};
 
 /** Hard cap on the selectable lifetime (days). */
 export const MAX_TEMP_ROLE_DAYS = 30;
@@ -107,7 +103,7 @@ const announceTempRole = async (
   const t = bindTranslator(deps.translator);
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
-      .setCustomId(`toggle_role|${role.id}`)
+      .setCustomId(encodeId('toggle_role', role.id))
       .setLabel(t('replies:temp_role.button_label'))
       .setStyle(ButtonStyle.Primary),
   );

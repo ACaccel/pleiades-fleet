@@ -12,6 +12,7 @@ import { requireGuildRepos } from '../../../require-guild-repos';
 
 import { replyForError } from '../../../../infra/discord/reply-for-error';
 import { getRequiredString } from '../../../../infra/discord/options';
+import { encodeId } from '../../../../infra/discord/custom-id';
 import { canDeleteReply } from '../shared/authority';
 
 /** Discord allows 25 options per select and five selects per message. */
@@ -51,7 +52,7 @@ export default class ReplyDeleteAction implements CommandAction {
       const selectRows = [];
       for (let i = 0; i < deletable.length; i += OPTIONS_PER_SELECT) {
         const select = new StringSelectMenuBuilder()
-          .setCustomId(`delete_reply|${String(i / OPTIONS_PER_SELECT)}`)
+          .setCustomId(encodeId('delete_reply', i / OPTIONS_PER_SELECT))
           .setPlaceholder(t('select_placeholder'))
           .addOptions(
             deletable.slice(i, i + OPTIONS_PER_SELECT).map((reply, idx) => {

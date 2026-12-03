@@ -7,27 +7,19 @@
  * modal handlers, which may not import each other. The surface takes a
  * typed {@link ActivityDeps} bundle rather than the whole `BaseBot`.
  */
-import type { Channel, Client, Guild, Message, SendableChannels } from 'discord.js';
-import type { Job } from 'node-schedule';
+import type { Channel, Guild, Message, SendableChannels } from 'discord.js';
 
-import type { GuildLookup } from '../guild-lookup';
-import { bindTranslator, withGuildContext, type Translator } from '../../core/i18n';
-import { logError, type Logger } from '../../core/logger';
+import type { ScheduledCardDeps } from '../scheduled-card-deps';
+import { bindTranslator, withGuildContext } from '../../core/i18n';
+import { logError } from '../../core/logger';
 import { retryWithBackoff } from '@core/retry';
-import { JobManager, type CardRefresher } from '@core/scheduling';
+import { JobManager } from '@core/scheduling';
 import type { ActivityInput } from '../../persistence/repositories/activity.repo';
 import type { ActivityDoc } from '../../persistence/schemas/activity.schema';
 import { v2Edit, v2Message } from '../../infra/discord/v2';
 import { renderActivity } from './activity-view';
 
-export interface ActivityDeps {
-  readonly client: Client;
-  readonly registry: GuildLookup<'activity'>;
-  readonly jobMap: Map<string, Job>;
-  readonly logger: Logger;
-  readonly translator: Translator;
-  readonly cardRefresher: CardRefresher;
-}
+export type ActivityDeps = ScheduledCardDeps<'activity'>;
 
 /** Closed and cancelled activities stay this long for roll calls, then expire. */
 const RETENTION_MS = 7 * 24 * 60 * 60_000;

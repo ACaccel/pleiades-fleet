@@ -12,7 +12,7 @@ import { ArchiveStatusQueries, type ArchiveGapPage, type ArchiveStatus } from '.
 
 export type { ArchivePanelActor } from './control-confirmation';
 export type { ArchiveControlStores } from './control-shared';
-export type { ArchiveGapPage, ArchiveStatus } from './control-status';
+export type { ArchiveStatus } from './control-status';
 
 /**
  * Discord control of one guild's archive, as the `/archive` command and panel
@@ -55,107 +55,42 @@ export interface ArchiveControl {
 }
 
 /**
- * Discord control enqueues full-backup work and reads archive status; the archive
- * owner performs every archive mutation.
- *
- * Pattern: Facade — one `ArchiveControl` contract over the job commands, start
- * confirmations, schedule settings and status queries, so handlers depend on a
- * single port.
+ * One guild's archive control, composed from the job commands, start
+ * confirmations, schedule settings and status queries so handlers depend on
+ * the single {@link ArchiveControl} port. Discord control enqueues
+ * full-backup work and reads archive status; the archive owner performs
+ * every archive mutation.
  */
-export class ArchiveControlService implements ArchiveControl {
-  private readonly jobs: ArchiveJobCommands;
-  private readonly confirmations: ArchiveConfirmationService;
-  private readonly queries: ArchiveStatusQueries;
-  private readonly schedule: ArchiveScheduleSettings;
-
-  public constructor(stores: ArchiveControlStores, guildId: GuildId) {
-    const guild = archiveSnowflake.parse(guildId);
-    this.jobs = new ArchiveJobCommands(stores.control, guild);
-    this.confirmations = new ArchiveConfirmationService(stores.control, guild);
-    this.queries = new ArchiveStatusQueries(stores);
-    this.schedule = new ArchiveScheduleSettings(stores.schedule);
-  }
-
-  public async readSchedule(): Promise<ArchiveSchedule> {
-    return this.schedule.read();
-  }
-
-  public async updateSchedule(change: ArchiveScheduleChange): Promise<ArchiveSchedule> {
-    return this.schedule.update(change);
-  }
-
-  public async latestFullBackup(): Promise<ArchiveFullBackupJob | undefined> {
-    return this.jobs.latestFullBackup();
-  }
-
-  public async job(jobId: string): ControlResult<ArchiveFullBackupJob> {
-    return this.jobs.job(jobId);
-  }
-
-  public async requestConfirmation(
-    actor: ArchivePanelActor,
-  ): Promise<{ token: string; expiresAt: number }> {
-    return this.confirmations.requestConfirmation(actor);
-  }
-
-  public async confirm(
-    token: string,
-    actor: ArchivePanelActor,
-  ): ControlResult<ArchiveFullBackupJob> {
-    return this.confirmations.confirm(token, actor);
-  }
-
-  public async cancelConfirmation(token: string, actor: ArchivePanelActor): ControlResult<void> {
-    return this.confirmations.cancelConfirmation(token, actor);
-  }
-
-  public async stop(jobId: string): ControlResult<ArchiveFullBackupJob> {
-    return this.jobs.stop(jobId);
-  }
-
-  public async resume(jobId: string, panel: ArchivePanelRef): ControlResult<ArchiveFullBackupJob> {
-    return this.jobs.resume(jobId, panel);
-  }
-
-  public async prepareRestart(jobId: string, panel: ArchivePanelRef): ControlResult<void> {
-    return this.jobs.prepareRestart(jobId, panel);
-  }
-
-  public async setPanel(
-    jobId: string,
-    panel: ArchivePanelRef & { view: 'progress' | 'gaps' },
-  ): Promise<void> {
-    return this.jobs.setPanel(jobId, panel);
-  }
-
-  public async releasePanel(jobId: string, messageId: string): Promise<void> {
-    return this.jobs.releasePanel(jobId, messageId);
-  }
-
-  public async recentRecords(): Promise<ArchiveJob[]> {
-    return this.queries.recentRecords();
-  }
-
-  public async gapChannels(page: number): Promise<ArchiveGapPage> {
-    return this.queries.gapChannels(page);
-  }
-
-  public async coverage(): Promise<ArchiveCoverage> {
-    return this.queries.coverage();
-  }
-
-  public async archiveBytes(): Promise<number | undefined> {
-    return this.queries.archiveBytes();
-  }
-
-  public async deadLetterCount(): Promise<number> {
-    return this.queries.deadLetterCount();
-  }
-
-  public async status(): Promise<ArchiveStatus> {
-    return this.queries.status();
-  }
-}
+export const createArchiveControl = (
+  stores: ArchiveControlStores,
+  guildId: GuildId,
+): ArchiveControl => {
+  const guild = archiveSnowflake.parse(guildId);
+  const jobs = new ArchiveJobCommands(stores.control, guild);
+  const confirmations = new ArchiveConfirmationService(stores.control, guild);
+  const queries = new ArchiveStatusQueries(stores);
+  const schedule = new ArchiveScheduleSettings(stores.schedule);
+  return {
+    readSchedule: () => schedule.read(),
+    updateSchedule: (change) => schedule.update(change),
+    latestFullBackup: () => jobs.latestFullBackup(),
+    job: (jobId) => jobs.job(jobId),
+    requestConfirmation: (actor) => confirmations.requestConfirmation(actor),
+    confirm: (token, actor) => confirmations.confirm(token, actor),
+    cancelConfirmation: (token, actor) => confirmations.cancelConfirmation(token, actor),
+    stop: (jobId) => jobs.stop(jobId),
+    resume: (jobId, panel) => jobs.resume(jobId, panel),
+    prepareRestart: (jobId, panel) => jobs.prepareRestart(jobId, panel),
+    setPanel: (jobId, panel) => jobs.setPanel(jobId, panel),
+    releasePanel: (jobId, messageId) => jobs.releasePanel(jobId, messageId),
+    recentRecords: () => queries.recentRecords(),
+    gapChannels: (page) => queries.gapChannels(page),
+    coverage: () => queries.coverage(),
+    archiveBytes: () => queries.archiveBytes(),
+    deadLetterCount: () => queries.deadLetterCount(),
+    status: () => queries.status(),
+  };
+};
 
 /** What a composition root needs to build one guild's archive control. */
 export interface ArchiveControlTarget {
@@ -176,7 +111,7 @@ export const archiveControlFactory =
   (repos: ArchiveReposFactory): ArchiveControlFactory =>
   ({ guild, defaultIntervalMs }) => {
     const guildRepos = repos(guild);
-    return new ArchiveControlService(
+    return createArchiveControl(
       { ...guildRepos, schedule: guildRepos.schedule(defaultIntervalMs) },
       guild.guildId,
     );

@@ -13,12 +13,7 @@ import { ButtonStyle, ContainerBuilder } from 'discord.js';
 import type { BoundTranslate } from '../../../../core/i18n';
 import { EMBED_COLORS } from '../../../../infra/discord/presentation-colors';
 import { actionButton, buttonRow, textBlock, v2Edit } from '../../../../infra/discord/v2';
-import {
-  FEED_CLEAR_CANCEL_ID,
-  FEED_CLEAR_CONFIRM_ID,
-  encodeFeedClearCustomId,
-  type FeedClearScope,
-} from '../../../feed-shared/clear-custom-id';
+import { encodeFeedClearCustomId, type FeedClearScope } from '../../../feed-shared/clear-custom-id';
 
 /** What the member is being asked to confirm. */
 interface ClearConfirmation extends FeedClearScope {
@@ -53,12 +48,12 @@ export const buildClearConfirmation = (
       .addActionRowComponents(
         buttonRow(
           actionButton(
-            encodeFeedClearCustomId(FEED_CLEAR_CONFIRM_ID, scope),
+            encodeFeedClearCustomId('confirm', scope),
             t('replies:feed.clear_confirm_label'),
             ButtonStyle.Danger,
           ),
           actionButton(
-            encodeFeedClearCustomId(FEED_CLEAR_CANCEL_ID, scope),
+            encodeFeedClearCustomId('cancel', scope),
             t('replies:feed.clear_cancel_label'),
           ),
         ),

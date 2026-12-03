@@ -40,15 +40,17 @@ import { logError } from '../../core/logger';
 import { retryWithBackoff } from '@core/retry';
 import { JobManager } from '@core/scheduling';
 import type { RollCallDoc } from '../../persistence/schemas/roll-call.schema';
-import type { GuildLookup } from '../guild-lookup';
-import { recordAttendance, type ActivityDeps } from '../activity/activity';
+import type { ScheduledCardDeps } from '../scheduled-card-deps';
+import { recordAttendance } from '../activity/activity';
+import { encodeId } from '../../infra/discord/custom-id';
 
-export interface RollCallDeps extends Omit<ActivityDeps, 'registry'> {
-  readonly registry: GuildLookup<'rollCall' | 'activity'>;
-}
+export type RollCallDeps = ScheduledCardDeps<'rollCall' | 'activity'>;
 
 /** Button custom IDs; `buttons/roll_call` routes on the second segment. */
-const ROLL_CALL_BUTTON = { checkIn: 'roll_call|checkin', close: 'roll_call|close' } as const;
+const ROLL_CALL_BUTTON = {
+  checkIn: encodeId('roll_call', 'checkin'),
+  close: encodeId('roll_call', 'close'),
+} as const;
 const RETENTION_MS = 7 * 24 * 60 * 60_000;
 const K = 'replies:roll_call';
 

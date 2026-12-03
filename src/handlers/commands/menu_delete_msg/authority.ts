@@ -1,4 +1,5 @@
 import { MessageReferenceType, PermissionFlagsBits, type PermissionsBitField } from 'discord.js';
+import { customIdPrefix } from '../../../infra/discord/custom-id';
 
 /** Why the requester may delete the bot's message; `undefined` means they may not. */
 export type DeleteBasis = 'admin' | 'manager' | 'direct_message' | 'requester' | 'replied_author';
@@ -69,7 +70,7 @@ const collectCustomIds = (value: unknown, ids: string[]): void => {
 export const hasStatefulComponents = (components: readonly { toJSON(): unknown }[]): boolean => {
   const ids: string[] = [];
   for (const component of components) collectCustomIds(component.toJSON(), ids);
-  return ids.some((id) => !STATELESS_COMPONENT_HANDLERS.has(id.split('|')[0] ?? ''));
+  return ids.some((id) => !STATELESS_COMPONENT_HANDLERS.has(customIdPrefix(id)));
 };
 
 /** Stateful components block deletion only for origin-based requesters. */

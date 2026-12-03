@@ -73,7 +73,7 @@ describe('plugin import-boundary ESLint rules', { timeout: 20_000 }, () => {
 
   it('flags a `BaseBot` import: plugins take dependencies from their context', async () => {
     // The interaction bodies that once bridged `BaseBot` into plugin code
-    // now live in the handler layer, next to their `deps-from-bot.ts`.
+    // now live in the handler layer, with their `BaseBot` bridges.
     const messages = await restrictedMessages(BASE_BOT_SOURCE);
     expect(messages.length).toBeGreaterThan(0);
     expect(messages[0]).toMatch(/BaseBot/);

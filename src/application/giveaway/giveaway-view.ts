@@ -7,6 +7,7 @@
 import { ButtonStyle, ContainerBuilder, time, TimestampStyles } from 'discord.js';
 
 import type { BoundTranslate } from '../../core/i18n';
+import { encodeId } from '../../infra/discord/custom-id';
 import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
 import {
   V2_MAX_TEXT_LENGTH,
@@ -20,7 +21,7 @@ import {
 } from '../../infra/discord/v2';
 
 /** Entry button; `buttons/giveaway` routes on the second segment. */
-const GIVEAWAY_ENTER_BUTTON = 'giveaway|enter';
+const GIVEAWAY_ENTER_BUTTON = encodeId('giveaway', 'enter');
 
 const K = 'replies:giveaway';
 

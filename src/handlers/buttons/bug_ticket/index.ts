@@ -4,6 +4,7 @@ import { ButtonHandler } from '@button';
 
 import { setTicketClosed, ticketRepo } from '../../../application/bug-report/tickets';
 import { buildBugReportDepsFromBot } from '../../commands/bug_report/deps-from-bot';
+import { decodeId } from '../../../infra/discord/custom-id';
 
 /** Close and Reopen on a ticket's hub post; bot admins only, checked on every click. */
 export default class bug_ticket extends ButtonHandler {
@@ -25,7 +26,7 @@ export default class bug_ticket extends ButtonHandler {
       await interaction.editReply({ content: t('ticket_not_found') });
       return;
     }
-    const close = interaction.customId.split('|')[1] === 'close';
+    const close = decodeId(interaction.customId, 'bug_ticket', 1)?.[0] === 'close';
     const changed = await setTicketClosed(
       deps,
       thread,

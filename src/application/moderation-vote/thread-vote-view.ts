@@ -9,6 +9,7 @@ import type {
 } from '../../persistence/repositories/moderation-vote.repo';
 import { rawTally, type VoteTally } from './ballots';
 import { buildVoteCard, timeWithRelative } from './vote-card';
+import { encodeId } from '../../infra/discord/custom-id';
 
 const THREAD_VOTE_BUTTON = 'thread_vote';
 type ThreadVoteAction = 'yes' | 'no' | 'cancel';
@@ -63,7 +64,7 @@ const button = (
   disabled: boolean,
 ): ButtonBuilder =>
   new ButtonBuilder()
-    .setCustomId(`${THREAD_VOTE_BUTTON}|${action}|${vote.id}`)
+    .setCustomId(encodeId(THREAD_VOTE_BUTTON, action, vote.id))
     .setLabel(label)
     .setStyle(style)
     .setDisabled(disabled);

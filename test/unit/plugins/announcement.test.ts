@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../../src/bot/tokens';
 import { createContainer } from '../../../src/core/ioc';
+import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 import { createAnnouncementPlugin } from '../../../src/plugins/announcement';
 import * as service from '../../../src/application/announcement/service';
 import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
@@ -15,6 +16,7 @@ const context = (logger = silentLogger()) => {
     () => ({ getRepos: () => undefined, listGuildIds: () => ['g1'] }) as never,
   );
   container.registerSingleton(TOKENS.JobMap, () => new Map());
+  container.registerSingleton(TOKENS.CardRefresher, () => new CardRefreshCoalescer());
   return buildPluginContext({ logger, resolve: container.resolve.bind(container) });
 };
 

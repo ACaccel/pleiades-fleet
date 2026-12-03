@@ -4,7 +4,9 @@ import { ModalHandler } from '@modal';
 
 import { createActivity } from '../../../application/activity/activity';
 import { logError } from '../../../core/logger';
-import { buildActivityDepsFromBot } from '../../commands/activity/shared/deps-from-bot';
+import { scheduledDepsFromBot } from '../../scheduled-deps';
+import { ACTIVITY_MODAL } from '../../commands/activity/shared/build-modal';
+import { decodeId } from '../../../infra/discord/custom-id';
 import {
   parseCapacity,
   parseDeadline,
@@ -48,8 +50,8 @@ export default class activity_create_modal extends ModalHandler {
         return;
       }
 
-      const roleId = interaction.customId.split('|')[1];
-      const outcome = await createActivity(buildActivityDepsFromBot(bot), guild, channel, {
+      const [roleId] = decodeId(interaction.customId, ACTIVITY_MODAL, 1) ?? [];
+      const outcome = await createActivity(scheduledDepsFromBot(bot), guild, channel, {
         title,
         description: field('description'),
         creator_id: interaction.user.id,

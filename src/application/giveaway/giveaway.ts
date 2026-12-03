@@ -6,33 +6,24 @@
  * application layer. The surface takes a typed {@link GiveawayDeps} bundle rather
  * than the whole `BaseBot`: the plugin resolves it through the IoC
  * container (`ctx.resolve(...)`), and the handlers build it from their
- * `BaseBot` reference (`deps-from-bot.ts` beside them).
+ * `BaseBot` reference (`src/handlers/scheduled-deps.ts`).
  */
 import { randomInt } from 'node:crypto';
 
-import type { Client, Guild, GuildMember, Channel, Message } from 'discord.js';
-import type { Job } from 'node-schedule';
+import type { Guild, GuildMember, Channel, Message } from 'discord.js';
 
-import type { GuildLookup } from '../guild-lookup';
+import type { ScheduledCardDeps } from '../scheduled-card-deps';
 import { bindTranslator, withGuildContext } from '../../core/i18n';
-import type { Translator } from '../../core/i18n';
-import { logError, type Logger } from '../../core/logger';
+import { logError } from '../../core/logger';
 import { v2Edit, v2Message } from '../../infra/discord/v2';
 import type { GiveawayDoc } from '../../persistence/schemas/giveaway.schema';
 import { renderGiveaway, type GiveawayCardState } from './giveaway-view';
 
 import { retryWithBackoff } from '@core/retry';
-import { JobManager, type CardRefresher } from '@core/scheduling';
+import { JobManager } from '@core/scheduling';
 import { opsRecoveryFailedMessage } from '../ops/status-notice';
 
-export interface GiveawayDeps {
-  readonly client: Client;
-  readonly registry: GuildLookup<'giveaway'>;
-  readonly jobMap: Map<string, Job>;
-  readonly logger: Logger;
-  readonly translator: Translator;
-  readonly cardRefresher: CardRefresher;
-}
+export type GiveawayDeps = ScheduledCardDeps<'giveaway'>;
 
 export const giveawayJobKey = (message_id: string): string => `giveaway:${message_id}`;
 

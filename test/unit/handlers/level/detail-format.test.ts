@@ -3,11 +3,9 @@ import { describe, expect, it } from 'vitest';
 
 import { bindTranslator } from '../../../../src/core/i18n';
 import {
-  clampPage,
   formatCardFields,
   formatLeaderboardPage,
   formatNumber,
-  pageCount,
   pageOfRank,
   progressBar,
   rankBadge,
@@ -36,16 +34,18 @@ describe('progressBar', () => {
 
 describe('paging', () => {
   it('counts at least one page, ten players each', () => {
-    expect(pageCount(0)).toBe(1);
-    expect(pageCount(10)).toBe(1);
-    expect(pageCount(11)).toBe(2);
-    expect(pageCount(1000)).toBe(100);
+    const pages = (total: number) => formatLeaderboardPage(board(total), 1, t).pages;
+    expect(pages(0)).toBe(1);
+    expect(pages(10)).toBe(1);
+    expect(pages(11)).toBe(2);
+    expect(pages(1000)).toBe(100);
   });
 
-  it('clamps pages into range', () => {
-    expect(clampPage(0, 3)).toBe(1);
-    expect(clampPage(2, 3)).toBe(2);
-    expect(clampPage(9, 3)).toBe(3);
+  it('clamps one-based pages into range', () => {
+    const page = (requested: number) => formatLeaderboardPage(board(25), requested, t).page;
+    expect(page(0)).toBe(1);
+    expect(page(2)).toBe(2);
+    expect(page(9)).toBe(3);
   });
 
   it('maps a rank to its page', () => {

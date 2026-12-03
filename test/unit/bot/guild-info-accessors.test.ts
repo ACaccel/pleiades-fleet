@@ -126,7 +126,7 @@ describe('BaseBot guildInfo accessors', () => {
 });
 
 /**
- * The accessors the handler-side `deps-from-bot` bridges read. Each must
+ * The accessors the handler-side `BaseBot` bridges read. Each must
  * hand back the very object the container binds under the matching
  * token, because that identity is what keeps a plugin's own
  * `ctx.resolve` path and its handler path pointed at one instance.

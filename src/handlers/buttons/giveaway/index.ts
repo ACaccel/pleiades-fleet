@@ -4,7 +4,7 @@ import { ButtonHandler } from '@button';
 
 import { toggleGiveawayEntry } from '../../../application/giveaway/giveaway';
 import { replyForError } from '../../../infra/discord/reply-for-error';
-import { buildGiveawayDepsFromBot } from '../../commands/giveaway/shared/deps-from-bot';
+import { scheduledDepsFromBot } from '../../scheduled-deps';
 
 /**
  * The giveaway card's entry button: the first press enters, the next
@@ -19,7 +19,7 @@ export default class giveaway extends ButtonHandler {
         guildId === null
           ? 'ended'
           : await toggleGiveawayEntry(
-              buildGiveawayDepsFromBot(bot),
+              scheduledDepsFromBot(bot),
               guildId,
               interaction.message.id,
               interaction.user.id,

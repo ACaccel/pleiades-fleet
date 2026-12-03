@@ -1,10 +1,11 @@
 /**
- * Pure formatting for `/level detail`: paging math, progress bars, the
- * leaderboard page text and the personal card fields. Discord builders
- * live in `view.ts`, so everything here is plain strings and numbers.
+ * Pure formatting for `/level detail`: progress bars, the leaderboard
+ * page text and the personal card fields. Discord builders
+ * live in `detail-view.ts`, so everything here is plain strings and numbers.
  */
 import { escapeMarkdown } from 'discord.js';
 import type { BoundTranslate } from '../../../../core/i18n';
+import { pageWindow } from '../../../../infra/discord/v2';
 import type { Mee6Player } from './leaderboard';
 
 /**
@@ -42,12 +43,6 @@ export const progressBar = (ratio: number): string => {
 
 /** Medal for the top three, `#rank` for everyone else. */
 export const rankBadge = (rank: number): string => MEDALS[rank - 1] ?? `#${rank}`;
-
-export const pageCount = (total: number): number => Math.max(1, Math.ceil(total / PAGE_SIZE));
-
-/** Keeps a requested page inside `[1, pages]`, e.g. after the leaderboard shrank. */
-export const clampPage = (page: number, pages: number): number =>
-  Math.min(pages, Math.max(1, Math.trunc(page)));
 
 export const pageOfRank = (rank: number): number => Math.ceil(rank / PAGE_SIZE);
 
@@ -87,13 +82,13 @@ export const formatLeaderboardPage = (
   t: BoundTranslate,
   highlightRank?: number,
 ): LeaderboardPageText => {
-  const pages = pageCount(players.length);
-  const page = clampPage(requestedPage, pages);
-  const entries = players.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((player) => ({
+  // One-based for display and custom IDs; the window clamps, e.g. after the board shrank.
+  const window = pageWindow(players, requestedPage - 1, PAGE_SIZE);
+  const entries = window.items.map((player) => ({
     text: formatEntry(player, t, player.rank === highlightRank),
     avatarUrl: player.avatarUrl,
   }));
-  return { page, pages, entries };
+  return { page: window.page + 1, pages: window.pageCount, entries };
 };
 
 interface CardField {

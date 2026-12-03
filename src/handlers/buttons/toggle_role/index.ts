@@ -3,13 +3,14 @@ import { MessageFlags } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { ButtonHandler } from '@button';
 
+import { decodeId } from '../../../infra/discord/custom-id';
 import { isSelfAssignableRole } from '../../../infra/discord/self-assignable-role';
 
 export default class toggle_role extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
     const member = interaction.member as GuildMember;
     const guild = interaction.guild as Guild;
-    const roleId = interaction.customId.split('|')[1] ?? '';
+    const [roleId = ''] = decodeId(interaction.customId, 'toggle_role', 1) ?? [];
     const role = guild.roles.cache.get(roleId);
     if (!role) {
       await interaction.reply({

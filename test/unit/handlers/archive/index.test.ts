@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import Archive from '../../../../src/handlers/commands/archive';
 import type { ArchiveControl } from '../../../../src/application/archive/control';
+import { ArchiveInputError, ConfigurationError } from '../../../../src/core/errors';
 import { createDefaultTranslator } from '../../../../src/core/i18n';
 import { localizeCommandConfig } from '../../../../src/handlers/commands/command';
 import { buildCommandJsonBody } from '../../../../src/handlers/commands/command-builder';
@@ -12,7 +13,7 @@ import {
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
-import { ADMIN_ID, DEBUG_ID, archiveBot, archiveGuild } from './fixtures';
+import { ADMIN_ID, DEBUG_ID, archiveBot, archiveGuild, resolvingTranslator } from './fixtures';
 import { texts, topLevel } from '../../../helpers/v2-message';
 
 const SCHEDULE = {
@@ -56,7 +57,7 @@ const run = async (
   });
   Object.assign(interaction, { fetchReply: vi.fn().mockResolvedValue({ id: '500' }) });
   if (options.editReply !== undefined) Object.assign(interaction, { editReply: options.editReply });
-  const { bot, logger } = archiveBot({ control });
+  const { bot, logger } = archiveBot({ control, translator: resolvingTranslator() });
   await new Archive().execute(interaction, bot);
   return { sink, logger };
 };
@@ -170,13 +171,33 @@ describe('/archive', () => {
   });
 
   it('logs an unexpected failure with the trace ID shown to the operator', async () => {
-    control.status.mockRejectedValueOnce(new Error('database offline'));
+    const failure = new Error('database offline');
+    control.status.mockRejectedValueOnce(failure);
     const { sink, logger } = await run('status');
-    const traceId = (logger.error.mock.calls[0]?.[0] as { traceId: string }).traceId;
-    expect(traceId).toMatch(/^[0-9a-f]{8}$/);
-    expect(sink.editReplies.at(-1)?.content).toBe(
-      `replies:archive.failed:${JSON.stringify({ traceId })}`,
+    expect(logger.error).toHaveBeenCalledWith({ err: failure }, 'errorLogger');
+    const [, traceId] =
+      /^replies:archive\.failed:\{"traceId":"([0-9a-z]{6})"\}$/.exec(
+        sink.editReplies.at(-1)?.content ?? '',
+      ) ?? [];
+    expect(traceId).toBeDefined();
+    expect(logger.info).toHaveBeenCalledWith(expect.stringContaining(`traceId=${traceId}`));
+  });
+
+  it('shows a rejection as itself and a configuration fault as the generic failure', async () => {
+    control.status.mockRejectedValueOnce(new ArchiveInputError('replies:archive.debug_only'));
+    expect((await run('status')).sink.editReplies.at(-1)?.content).toBe(
+      '[replies:archive.debug_only]',
     );
+    control.status.mockRejectedValueOnce(
+      new ConfigurationError({
+        code: 'INVALID_CONFIG_JSON',
+        messageKey: 'replies:archive.guild_not_configured',
+        context: { operation: 'test' },
+      }),
+    );
+    const { sink, logger } = await run('status');
+    expect(sink.editReplies.at(-1)?.content).toMatch(/^replies:archive\.failed:/);
+    expect(logger.error).toHaveBeenCalled();
   });
 
   it('follows up privately when the failed reply is already a V2 panel', async () => {
@@ -219,10 +240,7 @@ describe('/archive', () => {
       {},
     );
     const { logger } = await run('status', { editReply: vi.fn().mockRejectedValue(expired) });
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ traceId: expect.any(String) }),
-      'Archive failure reply expired',
-    );
+    expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('reply skipped'));
     await expect(
       run('status', { editReply: vi.fn().mockRejectedValue(new Error('gateway down')) }),
     ).rejects.toThrow('gateway down');

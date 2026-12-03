@@ -7,7 +7,7 @@ import {
   MAX_GUILD_ROLES,
   MAX_TEMP_ROLE_DAYS,
 } from '../../../../application/temp-role/temp-role';
-import { buildTempRoleDepsFromBot } from './temp-role-deps';
+import { scheduledDepsFromBot } from '../../../scheduled-deps';
 import { parseTempRoleConfig } from './config';
 import { getOptionalNumber, getRequiredString } from '../../../../infra/discord/options';
 
@@ -34,7 +34,7 @@ export const handleTempRoleCreate = async (
   // message as the only intended output.
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const t = bot.t;
-  const deps = buildTempRoleDepsFromBot(bot);
+  const deps = scheduledDepsFromBot(bot);
 
   const name = getRequiredString(interaction, 'name');
   const daysRaw = getOptionalNumber(interaction, 'days');

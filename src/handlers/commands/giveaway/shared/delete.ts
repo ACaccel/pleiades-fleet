@@ -16,7 +16,7 @@ import {
 } from '../../../../infra/discord/v2';
 import type { GiveawayDoc } from '../../../../persistence/schemas/giveaway.schema';
 import { databaseUnavailableMessage } from './common';
-import { buildGiveawayDepsFromBot } from './deps-from-bot';
+import { scheduledDepsFromBot } from '../../../scheduled-deps';
 import { buildGiveawayDeleteList, cancelAuthority } from './delete-rows';
 
 type Requester = ChatInputCommandInteraction | StringSelectMenuInteraction;
@@ -27,7 +27,7 @@ const cancellable = async (
   bot: BaseBot,
   guildId: string,
 ): Promise<readonly GiveawayDoc[]> => {
-  const repos = buildGiveawayDepsFromBot(bot).registry.getRepos(guildId);
+  const repos = scheduledDepsFromBot(bot).registry.getRepos(guildId);
   if (!repos) return [];
   const listResult = await repos.giveaway.listAll();
   if (!listResult.ok) throw listResult.error;
@@ -41,7 +41,7 @@ export const handleGiveawayDeletePrompt = async (
 ): Promise<void> => {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const t = bot.t;
-  const deps = buildGiveawayDepsFromBot(bot);
+  const deps = scheduledDepsFromBot(bot);
   try {
     const guild = interaction.guild;
     if (!guild) {
@@ -93,7 +93,7 @@ export const handleGiveawayDeleteSelection = async (
 ): Promise<void> => {
   await interaction.deferUpdate();
   const t = bot.t;
-  const deps = buildGiveawayDepsFromBot(bot);
+  const deps = scheduledDepsFromBot(bot);
   const show = async (tone: NoticeTone, text: string): Promise<void> => {
     await interaction.editReply(v2Edit(await listingWithNotice(interaction, bot, t, tone, text)));
   };

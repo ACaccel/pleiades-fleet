@@ -22,6 +22,7 @@ import type {
 import { rawTally, type VoteTally } from './ballots';
 import type { AppliedPunishment } from './punish';
 import { buildVoteCard, timeWithRelative } from './vote-card';
+import { encodeId } from '../../infra/discord/custom-id';
 
 const TIMEOUT_VOTE_BUTTON = 'ban_vote';
 
@@ -120,7 +121,7 @@ const button = (
   disabled: boolean,
 ): ButtonBuilder =>
   new ButtonBuilder()
-    .setCustomId(`${TIMEOUT_VOTE_BUTTON}|${action}|${vote.id}`)
+    .setCustomId(encodeId(TIMEOUT_VOTE_BUTTON, action, vote.id))
     .setLabel(label)
     .setStyle(style)
     .setDisabled(disabled);
