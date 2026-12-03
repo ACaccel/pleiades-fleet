@@ -19,6 +19,10 @@ Versions follow [Semantic Versioning](https://semver.org/). A release is a tag
 `vX.Y.Z` on a `main` commit plus a GitHub Release; there are no release branches.
 `CHANGELOG.md` is written only when a release is cut.
 
+Dependabot ignores majors the project holds: `typescript` 7+ (native compiler, no ts-node or
+typescript-eslint support), `vitest` and `@vitest/*` 4+ (V8 coverage falls below the gate floors) and
+`@types/node` 25+ (must match Node 24 in `.nvmrc`).
+
 ## Cutting a release
 
 1. Review `git log <last-tag>..HEAD` and write the changelog entries under the new

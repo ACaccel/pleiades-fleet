@@ -15,6 +15,8 @@
 
 版本遵循[語意化版本](https://semver.org/lang/zh-TW/)。一次發布就是在 `main` 的某個 commit 上建立標籤 `vX.Y.Z`，並建立 GitHub Release；不使用 release branch。`CHANGELOG.md` 只在發布版本時撰寫。
 
+Dependabot 會略過專案刻意不升的主版本：`typescript` 7 以上（原生編譯器，ts-node 與 typescript-eslint 無法執行）、`vitest` 與 `@vitest/*` 4 以上（V8 覆蓋率會低於檢查門檻）、`@types/node` 25 以上（須與 `.nvmrc` 的 Node 24 一致）。
+
 ## 發布版本
 
 1. 檢視 `git log <last-tag>..HEAD`，在新版本與日期之下撰寫 changelog 條目，並在其上方放一個全新的空 `[Unreleased]` 區段；條目規則見 [release playbook](../playbooks/release.md)。
