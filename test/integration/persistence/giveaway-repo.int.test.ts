@@ -32,6 +32,17 @@ describe('MongoGiveawayRepo (integration)', () => {
     });
   });
 
+  it('indexes message_id so per-card lookups do not scan the collection', async () => {
+    await withFreshConnection(async (connection) => {
+      const conn = await new StaticConnectionManager(connection).getConnection(guildId);
+      unwrap(await new MongoGiveawayRepo(conn).create(input({ message_id: 'm1' })));
+      const indexes = await conn.models.Giveaway.collection.indexes();
+      expect(indexes).toContainEqual(expect.objectContaining({ key: { message_id: 1 } }));
+      const plan = await conn.models.Giveaway.find({ message_id: 'm1' }).explain('queryPlanner');
+      expect(JSON.stringify(plan)).toContain('IXSCAN');
+    });
+  });
+
   it('findByMessageId returns ok(undefined) for an unknown message id', async () => {
     await withFreshConnection(async (connection) => {
       const repo = await buildRepo(new StaticConnectionManager(connection));
