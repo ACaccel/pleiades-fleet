@@ -17,7 +17,7 @@ Use for any new or changed environment variable, `config.json` field, command ID
 4. **Docs.** Run `npm run config:docs` to regenerate the
    [reference](../reference/config.md), then update the owner documents from
    [`scripts/doc-owners.json`](../../scripts/doc-owners.json): usually a row in
-   [`docs/configuration.md`](../configuration.md) and its `.zh-TW.md` twin. Describe
+   [`docs/configuration.md`](../configuration.md) and its [zh-TW twin](../zh-TW/configuration.md). Describe
    only what the schema cannot express; link the schema for fields and defaults.
 5. **Upgrade notes.** If an existing deployment must act (new required key, renamed or
    removed field, new command to register), add a `BREAKING CHANGE:` footer to the

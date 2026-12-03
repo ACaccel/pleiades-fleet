@@ -1,4 +1,4 @@
-English | [繁體中文](SECURITY.zh-TW.md)
+English | [繁體中文](docs/zh-TW/SECURITY.md)
 
 # Security policy
 

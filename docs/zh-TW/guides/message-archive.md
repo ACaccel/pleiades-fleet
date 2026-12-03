@@ -1,8 +1,8 @@
-[English](message-archive.md) | 繁體中文
+[English](../../guides/message-archive.md) | 繁體中文
 
 # 訊息封存
 
-`msg-archive` 是唯一會寫入訊息封存的 bot。它會即時擷取訊息，執行可續傳的完整備份與選用的定期掃描，並透過各伺服器 debug 頻道中的 `/archive` 來控制。任何 bot 都可以讀取封存，供 [`/traffic`](#活動報表) 與 [`/fun gay`](fun-readings.zh-TW.md) 使用。
+`msg-archive` 是唯一會寫入訊息封存的 bot。它會即時擷取訊息，執行可續傳的完整備份與選用的定期掃描，並透過各伺服器 debug 頻道中的 `/archive` 來控制。任何 bot 都可以讀取封存，供 [`/traffic`](#活動報表) 與 [`/fun gay`](fun-readings.md) 使用。
 
 ## 封存的內容
 

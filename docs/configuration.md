@@ -1,4 +1,4 @@
-English | [繁體中文](configuration.zh-TW.md)
+English | [繁體中文](zh-TW/configuration.md)
 
 # Configuration
 

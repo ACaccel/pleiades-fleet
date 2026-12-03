@@ -1,4 +1,4 @@
-English | [繁體中文](local-setup.zh-TW.md)
+English | [繁體中文](../zh-TW/ops/local-setup.md)
 
 # Local setup
 

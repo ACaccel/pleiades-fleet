@@ -1,4 +1,4 @@
-[English](deploy.md) | 繁體中文
+[English](../../ops/deploy.md) | 繁體中文
 
 # 部署
 
@@ -12,7 +12,7 @@ repository 沒有其他部署工具。
 npm run build:release   # Node 24 and npm on PATH, network access; no Conda, no tests
 ```
 
-[`scripts/build-release.mjs`](../../scripts/build-release.mjs) 會寫出 `.release/`：
+[`scripts/build-release.mjs`](../../../scripts/build-release.mjs) 會寫出 `.release/`：
 
 | 路徑            | 內容                                                                |
 | --------------- | ------------------------------------------------------------------- |
@@ -33,7 +33,7 @@ npm run build:release   # Node 24 and npm on PATH, network access; no Conda, no 
 
 `node bin/start.cjs [--check] [<bot>]` 啟動編譯好的 `dist/bot/<bot>/index.js`，
 並開啟 source map。bot 由引數或 `PLEIADES_BOT` 指定；沒有編譯結果的名稱會以 exit code 2 結束
-（[`bin/bots.cjs`](../../bin/bots.cjs) 列出原始碼或 release 中的 bot）。
+（[`bin/bots.cjs`](../../../bin/bots.cjs) 列出原始碼或 release 中的 bot）。
 它會把 `NODE_ENV` 預設為 `production`，`PLEIADES_FONT_DIR` 預設為 `<release>/fonts`。
 `--check` 會載入程式碼、字型與設定，印出 `ok <bot>` 後結束，不會連線到 Discord。
 
@@ -70,7 +70,7 @@ MongoDB，逾時則以 1 結束，因此 `Restart=on-failure` 能涵蓋資料庫
 bot 啟動完成後，只要 gateway 保持連線（兩分鐘內的重新連線不算失敗）且 event loop 沒有卡住，
 `GET http://127.0.0.1:<port>/healthz` 就回 200，否則回 503。轉發 API 與地震警報 API 在各自的 port
 上提供它，msg-archive 則在 `HEALTH_PORT` 上；經過 proxy 的請求不會到達這個端點。使用它的檢查與警示見
-[runbook](runbook.zh-TW.md#當機迴圈與警示)。
+[runbook](runbook.md#當機迴圈與警示)。
 
 ## LCM 文件
 
@@ -98,11 +98,11 @@ spec:
 ## 操作
 
 - **更新與 rollback。** LCM 從 `main` 重新建置並保留先前的 release。rollback 只還原程式碼與相依套件，
-  不還原設定、資料庫寫入或 Discord 訊息；rollback 前請先查看該版本的[升級說明](../../CHANGELOG.md)（英文）。
+  不還原設定、資料庫寫入或 Discord 訊息；rollback 前請先查看該版本的[升級說明](../../../CHANGELOG.md)（英文）。
 - **新指令。** 指令必須先列入該執行個體的 `config.json`、重新啟動執行個體，並從擁有相同 `commands`
   與 `CLIENT_ID` 的 checkout 執行 `npm run register <bot>`，才會出現在 Discord。
 - **重新啟動與 log。** 設定變更後執行 `systemctl restart <service>@<instance>`。log 請看 `LOG_DIR`
   底下的檔案；journal 只顯示啟動與致命錯誤。
-- **資料庫。** MongoDB 備份由 LCM 負責；參閱 [runbook](runbook.zh-TW.md)。
+- **資料庫。** MongoDB 備份由 LCM 負責；參閱 [runbook](runbook.md)。
 - **msg-archive。** 被部署中斷的完整備份會自動續跑。只有列在
   `archive_runtime.storage.additional_roots` 的 release 外狀態目錄，才會計入它的儲存空間預算。

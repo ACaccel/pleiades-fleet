@@ -1,4 +1,4 @@
-English | [繁體中文](announcements.zh-TW.md)
+English | [繁體中文](../zh-TW/guides/announcements.md)
 
 # Announcements
 

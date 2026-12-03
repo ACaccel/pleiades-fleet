@@ -1,4 +1,4 @@
-[English](README.md) | 繁體中文
+[English](../../../../../tools/migration/one-off/README.md) | 繁體中文
 
 # 一次性設定遷移
 

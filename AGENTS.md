@@ -59,8 +59,10 @@ Nested `AGENTS.md` files load automatically only in some tools; open them explic
 
 - One authoritative place per fact; link instead of copying. Human docs (README,
   CONTRIBUTING, SECURITY, `docs/guides`, `docs/ops`, `docs/configuration.md`,
-  `tools/*/README.md`) have an English `x.md` and a Taiwan
-  Traditional Chinese `x.zh-TW.md` with the same headings; agent docs are English only.
+  `tools/*/README.md`) have an English `x.md` and a Taiwan Traditional Chinese twin with
+  the same headings: `docs/zh-TW/` mirrors the tree (`docs/ops/x.md` -> `docs/zh-TW/ops/x.md`,
+  `tools/migration/README.md` -> `docs/zh-TW/tools/migration/README.md`); only `README.md` -> `README.zh-TW.md`.
+  Agent docs are English only.
 - Human guides describe behaviour, not mechanics. Mechanics go in JSDoc on the owning
   module; invariants future changes must keep go in the nested `AGENTS.md`. Feature
   edge cases never go in AGENTS files.

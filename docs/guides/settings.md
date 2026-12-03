@@ -1,4 +1,4 @@
-English | [繁體中文](settings.zh-TW.md)
+English | [繁體中文](../zh-TW/guides/settings.md)
 
 # Server settings
 

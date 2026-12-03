@@ -1,4 +1,4 @@
-[English](releasing.md) | 繁體中文
+[English](../../ops/releasing.md) | 繁體中文
 
 # Branch 與發布
 
@@ -19,7 +19,7 @@ Dependabot 會略過專案刻意不升的主版本：`typescript` 7 以上（原
 
 ## 發布版本
 
-1. 檢視 `git log <last-tag>..HEAD`，在新版本與日期之下撰寫 changelog 條目，並在其上方放一個全新的空 `[Unreleased]` 區段；條目規則見 [release playbook](../playbooks/release.md)（英文）。
+1. 檢視 `git log <last-tag>..HEAD`，在新版本與日期之下撰寫 changelog 條目，並在其上方放一個全新的空 `[Unreleased]` 區段；條目規則見 [release playbook](../../playbooks/release.md)（英文）。
 2. 提升 `package.json` 的 `version`，commit、push，並等待 CI 通過。
 3. 在該 commit 上建立標籤 `vX.Y.Z`，push 標籤並發布 GitHub Release。
 4. 把操作者需執行的動作與 rollback 影響寫入該版本 changelog 的 `### Upgrade notes` 小節；breaking commit 需附 `BREAKING CHANGE:` footer。

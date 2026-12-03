@@ -1,4 +1,4 @@
-English | [繁體中文](README.zh-TW.md)
+English | [繁體中文](../../../docs/zh-TW/tools/migration/one-off/README.md)
 
 # One-off settings migrations
 

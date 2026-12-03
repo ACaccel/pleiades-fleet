@@ -1,4 +1,4 @@
-[English](README.md) | 繁體中文
+[English](../../../../../tools/earthquake-alert/windows/README.md) | 繁體中文
 
 # 地牛Wake Up! 強震警報轉發（Windows）
 
@@ -11,7 +11,7 @@ Tailscale 以 HTTPS 送到 nijika，nijika 再發到各伺服器在 `/settings` 
   → tailscale serve → nijika POST /alerts（127.0.0.1）
 ```
 
-伺服器端規則（啟用步驟見[維運手冊](../../../docs/ops/runbook.zh-TW.md#地震警報)）：
+伺服器端規則（啟用步驟見[維運手冊](../../../ops/runbook.md#地震警報)）：
 
 - 每則即時警報都會發文；本地震度達到伺服器設定的門檻（預設 4 級）才標記伺服器設定的警報身分組。
 - 同一個地震的更新警報會編輯原本的訊息；更新後第一次達到門檻時，另外回覆一則標記身分組的訊息。

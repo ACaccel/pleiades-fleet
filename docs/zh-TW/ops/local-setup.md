@@ -1,9 +1,9 @@
-[English](local-setup.md) | 繁體中文
+[English](../../ops/local-setup.md) | 繁體中文
 
 # 本機設定
 
 如何安裝開發用 runtime、執行 bot 並註冊其指令。
-已部署的執行個體改用 [LCM](https://github.com/ACaccel/LCM)（另一個獨立專案，負責部署與維運）建置的 release，見[部署](deploy.zh-TW.md)。
+已部署的執行個體改用 [LCM](https://github.com/ACaccel/LCM)（另一個獨立專案，負責部署與維運）建置的 release，見[部署](deploy.md)。
 
 ## 前置需求
 
@@ -20,10 +20,10 @@ bash scripts/setup-env.sh
 export PATH="$(dirname "$(node scripts/runtime.mjs path)"):$PATH"
 ```
 
-Setup 會下載[圖表字型](#字型)，並從 nodejs.org 下載 [`.nvmrc`](../../.nvmrc) 固定的
+Setup 會下載[圖表字型](#字型)，並從 nodejs.org 下載 [`.nvmrc`](../../../.nvmrc) 固定的
 Node.js 版本，驗證兩者的 SHA-256 checksum，在 `.runtime/` 下安裝 npm 10.9.2，移除它先前為其他版本
 安裝的 runtime（`.runtime` 是 symlink 或仍有程序在使用時則保留），執行 `npm ci`，並檢查中文與彩色
-emoji 能否正常顯示。npm 指令一律透過 [`scripts/runtime.mjs`](../../scripts/runtime.mjs)
+emoji 能否正常顯示。npm 指令一律透過 [`scripts/runtime.mjs`](../../../scripts/runtime.mjs)
 執行，由它選用該 runtime；`export` 則讓這個 shell 的預設 npm 也指向它。
 
 - `npm run install-lock` 重新安裝鎖定的相依套件；`npm run setup` 更新環境。
@@ -32,7 +32,7 @@ emoji 能否正常顯示。npm 指令一律透過 [`scripts/runtime.mjs`](../../
 
 ## 字型
 
-[`scripts/setup-fonts.mjs`](../../scripts/setup-fonts.mjs) 會從固定版本的 GitHub release
+[`scripts/setup-fonts.mjs`](../../../scripts/setup-fonts.mjs) 會從固定版本的 GitHub release
 下載圖表字型到 `.fonts/` 並逐一驗證 SHA-256；repository 不收錄任何字型檔。在 `.fonts/` 出現之前
 就設定好的 checkout，會繼續使用 `.conda-fonts/fonts`，直到再次執行 setup。
 
@@ -59,7 +59,7 @@ bash scripts/install-hooks.sh
 
 pre-commit 的 Prettier 檢查讀取每個已 stage 檔案在工作目錄中的版本。
 當你只 stage 程式碼而沒有對應文件時，owner-doc 警告會列出
-[`scripts/doc-owners.json`](../../scripts/doc-owners.json) 中的文件。
+[`scripts/doc-owners.json`](../../../scripts/doc-owners.json) 中的文件。
 
 ## Discord 應用程式設定
 
@@ -78,7 +78,7 @@ cp src/bot/nijika/config.example.json src/bot/nijika/config.json
 ```
 
 建立 `src/bot/nijika/.env`，填入 `TOKEN`、`CLIENT_ID`、`MONGO_URI` 與功能所需的金鑰；
-參閱[設定](../configuration.zh-TW.md)。這兩個檔案都已被 Git 忽略。
+參閱[設定](../configuration.md)。這兩個檔案都已被 Git 忽略。
 
 ## 執行
 

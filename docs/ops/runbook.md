@@ -1,4 +1,4 @@
-English | [繁體中文](runbook.zh-TW.md)
+English | [繁體中文](../zh-TW/ops/runbook.md)
 
 # Runbook
 

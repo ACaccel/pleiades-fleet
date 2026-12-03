@@ -243,8 +243,12 @@ export function loadBudgets(root, problems = []) {
   return budgets;
 }
 
-/** Twin path of a bilingual doc: `x.md` -> `x.zh-TW.md`. */
-export const twinOf = (file) => file.replace(/\.md$/, '.zh-TW.md');
+/**
+ * Traditional Chinese twin of a human doc: `README.md` -> `README.zh-TW.md`,
+ * any other `p.md` -> `docs/zh-TW/<p without a leading docs/>.md`.
+ */
+export const twinOf = (file) =>
+  file === 'README.md' ? 'README.zh-TW.md' : `docs/zh-TW/${file.replace(/^docs\//, '')}`;
 
 /**
  * Runs every documentation check.
@@ -365,11 +369,9 @@ export function checkDocs({ root, files, budgets, owners, isIgnored = () => fals
     ]) {
       const first = text.split(/\r?\n/)[0] ?? '';
       const linked = [...first.matchAll(/\]\(([^)]*)\)/g)].some(
-        (m) => posix.basename(m[1].split('#')[0]) === posix.basename(other),
+        (m) => resolveLink(doc, m[1])?.path === other,
       );
-      if (!linked) {
-        report(doc, 1, `first line must link to the language twin ${posix.basename(other)}`);
-      }
+      if (!linked) report(doc, 1, `first line must link to the language twin ${other}`);
     }
   }
 

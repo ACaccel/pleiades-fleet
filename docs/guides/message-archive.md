@@ -1,4 +1,4 @@
-English | [繁體中文](message-archive.zh-TW.md)
+English | [繁體中文](../zh-TW/guides/message-archive.md)
 
 # Message archive
 

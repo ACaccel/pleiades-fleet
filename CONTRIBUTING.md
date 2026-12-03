@@ -1,4 +1,4 @@
-English | [繁體中文](CONTRIBUTING.zh-TW.md)
+English | [繁體中文](docs/zh-TW/CONTRIBUTING.md)
 
 # Contributing
 
@@ -22,7 +22,8 @@ coding agents follow.
 - Update the documentation that owns what you changed in the same commit;
   [`scripts/doc-owners.json`](scripts/doc-owners.json) maps code paths to their
   owner documents. Human documents have an English and a Traditional Chinese
-  version; update both.
+  version (the latter under `docs/zh-TW/`, mirroring the English path; the root
+  README's twin is `README.zh-TW.md`); update both.
 - Do not edit `CHANGELOG.md`; it is written when a release is cut.
 
 ## Checks

@@ -1,4 +1,4 @@
-[English](README.md) | 繁體中文
+[English](../../../../tools/archive-benchmark/README.md) | 繁體中文
 
 # 封存效能基準測試
 
@@ -8,7 +8,7 @@
 
 repair-service 基準測試（`run.ts`）與 durable enrichment 批次比較（`enrichment.ts`）量測的是一次性的 repair 工作流程，
 該流程已停用；其記錄結果保留在 Git 歷史中。
-面向操作者的工作流程記錄於[訊息封存指南](../../docs/guides/message-archive.zh-TW.md)。
+面向操作者的工作流程記錄於[訊息封存指南](../../guides/message-archive.md)。
 
 ## Pipeline、CPU 與發布 probe
 

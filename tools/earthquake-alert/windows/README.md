@@ -1,4 +1,4 @@
-English | [繁體中文](README.zh-TW.md)
+English | [繁體中文](../../../docs/zh-TW/tools/earthquake-alert/windows/README.md)
 
 # 地牛Wake Up! earthquake alert relay (Windows)
 

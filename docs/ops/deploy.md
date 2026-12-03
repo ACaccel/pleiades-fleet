@@ -1,4 +1,4 @@
-English | [繁體中文](deploy.zh-TW.md)
+English | [繁體中文](../zh-TW/ops/deploy.md)
 
 # Deployment
 

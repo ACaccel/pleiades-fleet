@@ -1,9 +1,9 @@
-[English](runbook.md) | 繁體中文
+[English](../../ops/runbook.md) | 繁體中文
 
 # Runbook
 
-日常維運工作、復原，以及重建部署環境。release 的建置與執行見[部署](deploy.zh-TW.md)；
-主機搬遷見[遷移 runbook](../../tools/migration/README.zh-TW.md)。
+日常維運工作、復原，以及重建部署環境。release 的建置與執行見[部署](deploy.md)；
+主機搬遷見[遷移 runbook](../tools/migration/README.md)。
 
 ## 部署前 smoke 測試
 
@@ -27,10 +27,10 @@ SMOKE_TIMEOUT_MS=60000 npm run smoke -- --bot tomori
 
 ## 當機迴圈與警示
 
-- log 是 `LOG_DIR` 底下的檔案（見[部署](deploy.zh-TW.md#執行個體設定)）；journal 只有啟動與致命錯誤。
+- log 是 `LOG_DIR` 底下的檔案（見[部署](deploy.md#執行個體設定)）；journal 只有啟動與致命錯誤。
 - bot 以非零狀態結束時，systemd 會在 5 秒後重啟，且沒有啟動次數上限，因此當機迴圈永遠不會進入
   `failed`。可用 `systemctl show -p NRestarts pleiades@<bot>` 與 journal 觀察。
-- 卡住的 bot 仍在執行，只有 [`/healthz`](deploy.zh-TW.md#健康檢查與警示) 會察覺。請把 LCM 的檢查指向它
+- 卡住的 bot 仍在執行，只有 [`/healthz`](deploy.md#健康檢查與警示) 會察覺。請把 LCM 的檢查指向它
   （用 `http` 檢查取代 `tcp`；msg-archive 需要分配一個 port 並設為 `HEALTH_PORT`），並設定 `threshold: 2`。
 - 健康狀態變成 `down` 時 LCM 不會發出警示；請新增一個 policy，在 `pleiades` 的 `health.changed`
   （狀態 `down`、`degraded`）時發出通知；等 LCM 的 unit 範本支援後再加上重啟上限。
@@ -62,7 +62,7 @@ SMOKE_TIMEOUT_MS=60000 npm run smoke -- --bot tomori
    ```
 
 4. 重新啟動 bot，確認出現 `earthquake alert API is listening on 127.0.0.1:4000`。
-5. 安裝 [Windows 呼叫端](../../tools/earthquake-alert/windows/README.zh-TW.md)，
+5. 安裝 [Windows 呼叫端](../tools/earthquake-alert/windows/README.md)，
    使用 URL `https://<server>.<tailnet>.ts.net/earthquake/alerts` 與金鑰，然後按下 app 的測試按鈕：
    出現 `result=test` 的 log 行，即表示路徑正常且不會發出訊息。
 6. 設定 `CWA_API_KEY` 以接收 CWA 報告。在 Tomori 上，管理者接著要在 `/settings`
@@ -129,10 +129,10 @@ LCM 的 `pleiades-backup` policy 負責備份 `pleiades` resource：
 主機遺失時使用。步驟：
 
 1. 準備一台裝有 MongoDB（`mongodb-pleiades` 服務）與 LCM 的 Linux 主機，並加入 tailnet。
-2. 從最新的 LCM 備份組或[遷移工具](../../tools/migration/README.zh-TW.md)匯出檔還原
+2. 從最新的 LCM 備份組或[遷移工具](../tools/migration/README.md)匯出檔還原
    MongoDB 資料，包含 MongoDB 使用者。
 3. 重建下列設定與 secret。
-4. 授予 LCM `fonts` 輸入，套用 [LCM 文件](deploy.zh-TW.md#lcm-文件)並部署 `main`；
+4. 授予 LCM `fonts` 輸入，套用 [LCM 文件](deploy.md#lcm-文件)並部署 `main`；
    檢查每個執行個體的 journal。
 5. 在擁有相同 `config.json` 檔案的 checkout 執行 `npm run register`。
 6. 重新建立 `tailscale serve` 路徑，並讓 Windows 呼叫端指向新主機。

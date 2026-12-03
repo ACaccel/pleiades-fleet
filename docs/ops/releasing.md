@@ -1,4 +1,4 @@
-English | [繁體中文](releasing.zh-TW.md)
+English | [繁體中文](../zh-TW/ops/releasing.md)
 
 # Branches and releases
 

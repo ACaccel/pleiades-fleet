@@ -1,4 +1,4 @@
-English | [繁體中文](thread-moderation.zh-TW.md)
+English | [繁體中文](../zh-TW/guides/thread-moderation.md)
 
 # Thread moderation
 

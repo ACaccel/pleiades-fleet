@@ -1,4 +1,4 @@
-English | [繁體中文](fun-readings.zh-TW.md)
+English | [繁體中文](../zh-TW/guides/fun-readings.md)
 
 # Daily fun readings
 

@@ -102,7 +102,7 @@ describe('links and anchors', () => {
     expect(mod.slugify('設定：伺服器 `config`')).toBe('設定伺服器-config');
     expect(
       check({
-        'a.zh-TW.md':
+        'docs/zh-TW/a.md':
           '## 設定：伺服器\n[x](#設定伺服器) [y](#%E8%A8%AD%E5%AE%9A%E4%BC%BA%E6%9C%8D%E5%99%A8)\n',
       }),
     ).toEqual([]);
@@ -208,26 +208,26 @@ describe('budgets and twins', () => {
   });
 
   const pair = (en: string, zh: string) => ({
-    'a.md': `[中文](a.zh-TW.md)\n${en}`,
-    'a.zh-TW.md': `[English](a.md)\n${zh}`,
+    'docs/a.md': `[中文](zh-TW/a.md)\n${en}`,
+    'docs/zh-TW/a.md': `[English](../a.md)\n${zh}`,
   });
-  const twinBudget = budgets({ 'a.md': { max: 10, bilingual: true } });
+  const twinBudget = budgets({ 'docs/a.md': { max: 10, bilingual: true } });
 
   it('accepts a matching twin', () => {
     expect(check(pair('## A\n### B\n', '## 甲\n### 乙\n'), twinBudget)).toEqual([]);
   });
 
   it('reports a missing twin', () => {
-    expect(check({ 'a.md': '[中文](a.zh-TW.md)\n' }, twinBudget)).toEqual([
-      'a.md:1 broken link: a.zh-TW.md',
-      'a.zh-TW.md bilingual twin of a.md does not exist',
+    expect(check({ 'docs/a.md': '[中文](zh-TW/a.md)\n' }, twinBudget)).toEqual([
+      'docs/a.md:1 broken link: zh-TW/a.md',
+      'docs/zh-TW/a.md bilingual twin of docs/a.md does not exist',
     ]);
   });
 
   it('holds the twin to the same max', () => {
     const files = pair('## A\n', '## 甲\n');
-    files['a.zh-TW.md'] += lines(12);
-    expect(check(files, twinBudget)).toEqual(['a.zh-TW.md 14 lines exceeds the budget of 10']);
+    files['docs/zh-TW/a.md'] += lines(12);
+    expect(check(files, twinBudget)).toEqual(['docs/zh-TW/a.md 14 lines exceeds the budget of 10']);
   });
 
   it('reports mismatched heading counts, ignoring headings in code fences', () => {
@@ -236,21 +236,40 @@ describe('budgets and twins', () => {
       twinBudget,
     );
     expect(problems).toEqual([
-      'a.zh-TW.md 2 "##" headings, a.md has 1',
-      'a.zh-TW.md 0 "###" headings, a.md has 1',
+      'docs/zh-TW/a.md 2 "##" headings, docs/a.md has 1',
+      'docs/zh-TW/a.md 0 "###" headings, docs/a.md has 1',
     ]);
   });
 
   it('requires a language switch on the first line of both files', () => {
     const files = {
-      'a.md': '# Title\n## A\n',
-      'a.zh-TW.md': '[English](other.md)\n## 甲\n',
-      'other.md': '',
+      'docs/a.md': '# Title\n## A\n',
+      'docs/zh-TW/a.md': '[English](../other.md)\n## 甲\n',
+      'docs/other.md': '',
     };
     expect(check(files, twinBudget).sort()).toEqual([
-      'a.md:1 first line must link to the language twin a.zh-TW.md',
-      'a.zh-TW.md:1 first line must link to the language twin a.md',
+      'docs/a.md:1 first line must link to the language twin docs/zh-TW/a.md',
+      'docs/zh-TW/a.md:1 first line must link to the language twin docs/a.md',
     ]);
+  });
+
+  it('does not accept a switch to a same-named file elsewhere', () => {
+    const files = {
+      ...pair('## A\n', '## 甲\n'),
+      'docs/zh-TW/a.md': '[English](../../b/a.md)\n## 甲\n',
+      'b/a.md': '',
+    };
+    expect(check(files, twinBudget)).toEqual([
+      'docs/zh-TW/a.md:1 first line must link to the language twin docs/a.md',
+    ]);
+  });
+
+  it('keeps the root README twin beside it', () => {
+    const files = {
+      'README.md': '[中文](README.zh-TW.md)\n## A\n',
+      'README.zh-TW.md': '[English](README.md)\n## 甲\n',
+    };
+    expect(check(files, budgets({ 'README.md': { max: 10, bilingual: true } }))).toEqual([]);
   });
 });
 
@@ -381,7 +400,12 @@ describe('helpers', () => {
   });
 
   it('derives twin names and formats problems', () => {
-    expect(mod.twinOf('docs/x.md')).toBe('docs/x.zh-TW.md');
+    expect(mod.twinOf('README.md')).toBe('README.zh-TW.md');
+    expect(mod.twinOf('docs/ops/x.md')).toBe('docs/zh-TW/ops/x.md');
+    expect(mod.twinOf('docs/configuration.md')).toBe('docs/zh-TW/configuration.md');
+    expect(mod.twinOf('CONTRIBUTING.md')).toBe('docs/zh-TW/CONTRIBUTING.md');
+    expect(mod.twinOf('SECURITY.md')).toBe('docs/zh-TW/SECURITY.md');
+    expect(mod.twinOf('tools/migration/README.md')).toBe('docs/zh-TW/tools/migration/README.md');
     expect(mod.formatProblem({ file: 'a.md', line: 3, message: 'm' })).toBe('a.md:3: m');
     expect(mod.formatProblem({ file: 'a.md', message: 'm' })).toBe('a.md: m');
   });
