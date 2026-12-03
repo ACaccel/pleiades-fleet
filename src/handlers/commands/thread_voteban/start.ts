@@ -78,7 +78,7 @@ export const prepareThreadVote = async ({
   preferences,
   hasRecentFailure,
   now,
-}: ThreadVoteRequest): Promise<NewModerationVote> => {
+}: ThreadVoteRequest): Promise<Extract<NewModerationVote, { readonly kind: 'thread_ban' }>> => {
   if (targetId === initiatorId) throw new ThreadManagementError('voteban_self');
   const initiator = await fetchCurrentMember(thread.guild, initiatorId);
   if (!initiator || !thread.permissionsFor(initiator)?.has(PermissionFlagsBits.ViewChannel))

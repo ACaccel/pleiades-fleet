@@ -23,6 +23,8 @@ import { TIMEOUT_VOTE_GRACE_MS } from '../../../../src/application/moderation-vo
 import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import type { ModerationVote } from '../../../../src/persistence/repositories/moderation-vote.repo';
+
+type TimeoutVote = Extract<ModerationVote, { readonly kind: 'timeout' }>;
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
@@ -34,7 +36,7 @@ const GUILD = 'g1';
 const NOW = 10_000_000;
 
 /** A `/ban_user` vote with two yes ballots. */
-const vote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
+const vote = (overrides: Partial<TimeoutVote> = {}): TimeoutVote => ({
   id: 'vote-1',
   botId: 'bot-1',
   guildId: GUILD,

@@ -28,6 +28,8 @@ import {
 import { EMBED_COLORS } from '../../../../src/infra/discord/presentation-colors';
 import { v2Message } from '../../../../src/infra/discord/v2';
 import type { ModerationVote } from '../../../../src/persistence/repositories/moderation-vote.repo';
+
+type TimeoutVote = Extract<ModerationVote, { readonly kind: 'timeout' }>;
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { v2Accent, v2Buttons, v2Text } from '../../../fixtures/v2-card';
@@ -46,7 +48,7 @@ const paramTranslator = () => {
   return { ...translator, t: vi.fn(translator.t) };
 };
 
-const vote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
+const vote = (overrides: Partial<TimeoutVote> = {}): TimeoutVote => ({
   id: ID,
   botId: 'bot-1',
   guildId: GUILD,
@@ -576,8 +578,8 @@ describe('/ban_user card redraws', () => {
       h.edit.mockImplementationOnce(
         () => new Promise<undefined>((resolve) => (release = () => resolve(undefined))),
       );
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'timeout', render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'timeout', render);
       await vi.advanceTimersByTimeAsync(0);
       expect(h.edit).toHaveBeenCalledTimes(1);
 
@@ -590,7 +592,7 @@ describe('/ban_user card redraws', () => {
       expect(h.edit).toHaveBeenCalledTimes(2);
 
       // A ballot accepted just before the judgement asks for a redraw after it.
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'timeout', render);
       await vi.advanceTimersByTimeAsync(10_000);
       expect(h.edit).toHaveBeenCalledTimes(2);
       expect(h.repo.votes.get(ID)?.status).toBe('passed');
@@ -606,9 +608,9 @@ describe('/ban_user card redraws', () => {
     try {
       const h = harness();
       h.repo.seed(vote({ endsAt: NOW + 60_000 }));
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'timeout', render);
       await vi.advanceTimersByTimeAsync(0);
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'timeout', render);
       await cancelModerationVote(h.deps, { id: ID, guildId: GUILD });
       await vi.advanceTimersByTimeAsync(10_000);
       expect(h.edit).toHaveBeenCalledTimes(1);

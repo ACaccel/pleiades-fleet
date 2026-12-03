@@ -89,7 +89,7 @@ export default class ban_vote extends ButtonHandler {
         return;
       }
       const flavor = bot.voteFlavor;
-      requestVoteCardRefresh(deps, interaction.guildId, vote.id, (latest) =>
+      requestVoteCardRefresh(deps, interaction.guildId, vote.id, 'timeout', (latest) =>
         buildTimeoutVoteCard(bot.translator, latest, undefined, { flavor }),
       );
       await respond(outcome.status === 'retracted' ? 'ballot_retracted' : `ballot_cast_${choice}`);

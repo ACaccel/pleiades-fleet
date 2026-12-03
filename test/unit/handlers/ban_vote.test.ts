@@ -8,6 +8,8 @@ vi.mock('node-schedule', () => ({
 
 import BanVoteButton from '../../../src/handlers/buttons/ban_vote';
 import type { ModerationVote } from '../../../src/persistence/repositories/moderation-vote.repo';
+
+type TimeoutVote = Extract<ModerationVote, { readonly kind: 'timeout' }>;
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import {
@@ -25,7 +27,7 @@ const INITIATOR = '100000000000000005';
 const VOTER = '100000000000000006';
 const VOTE_ID = 'c'.repeat(24);
 
-const openVote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
+const openVote = (overrides: Partial<TimeoutVote> = {}): TimeoutVote => ({
   id: VOTE_ID,
   botId: 'bot-1',
   guildId: GUILD,
@@ -173,7 +175,12 @@ describe('/ban_user ballot buttons', () => {
     expect((await h.press('yes', VOTER)).replies.at(-1)?.content).toBe(
       'replies:ban_user.ballot_closed',
     );
-    h.votes.seed(openVote({ kind: 'thread_ban' }));
+    h.votes.seed({
+      ...openVote(),
+      kind: 'thread_ban',
+      durationMinutes: undefined,
+      banDurationHours: 24,
+    });
     expect((await h.press('yes', VOTER)).replies.at(-1)?.content).toBe(
       'replies:ban_user.ballot_stale',
     );

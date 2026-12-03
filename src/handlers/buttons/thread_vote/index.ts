@@ -101,7 +101,7 @@ export default class thread_vote extends ButtonHandler {
         await respond('voteban_closed');
         return;
       }
-      requestVoteCardRefresh(deps, interaction.guildId, vote.id, (latest) =>
+      requestVoteCardRefresh(deps, interaction.guildId, vote.id, 'thread_ban', (latest) =>
         buildThreadVoteCard(bot.translator, latest),
       );
       await respond(

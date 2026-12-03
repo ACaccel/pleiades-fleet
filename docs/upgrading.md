@@ -62,7 +62,8 @@ taken before the upgrade.
   punishments are stored and survive restarts. Let open votes finish before a
   rollback: an earlier release cannot judge button votes.
 - **Legacy compatibility removed.** `/ban_user` needs server settings (Tomori, Nijika);
-  listing it elsewhere stops startup, and `guilds.<id>.roles.ban_user` is ignored.
+  listing it elsewhere stops startup, and `guilds.<id>.roles.ban_user` is ignored. A
+  stored thread vote without its ban length is refused instead of banning 24 hours.
 - **Thread vote bans** now expire; bans from earlier vote passes stay until
   `/thread allow`.
 - **Thread claims** go to each server's managers or listed reviewers instead of the

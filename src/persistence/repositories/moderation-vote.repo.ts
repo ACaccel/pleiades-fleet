@@ -33,21 +33,17 @@ export interface ModerationVoteThreshold {
   readonly ratioPercent?: number;
 }
 
-export interface ModerationVote {
+interface ModerationVoteFields {
   readonly id: string;
   readonly botId: string;
   readonly guildId: string;
   /** Text channel for `timeout`, thread for `thread_ban`. */
   readonly channelId: string;
   readonly messageId: string | null;
-  readonly kind: ModerationVoteKind;
   readonly targetId: string;
   readonly initiatorId: string;
   readonly threshold: ModerationVoteThreshold;
   readonly voterRoleIds: readonly string[];
-  readonly durationMinutes?: number;
-  /** Thread votes: how long a pass bans the target, fixed when the vote starts. */
-  readonly banDurationHours?: number;
   readonly endsAt: number;
   readonly status: ModerationVoteStatus;
   readonly createdAt: number;
@@ -58,10 +54,28 @@ export interface ModerationVote {
   readonly punishment?: { readonly mode: VotePunishMode; readonly until: number };
 }
 
+/** The kind-specific fields: a timeout's length, or how long a thread vote pass bans. */
+type ModerationVoteTerms =
+  | {
+      readonly kind: Extract<ModerationVoteKind, 'timeout'>;
+      readonly durationMinutes?: number;
+      readonly banDurationHours?: undefined;
+    }
+  | {
+      readonly kind: Extract<ModerationVoteKind, 'thread_ban'>;
+      readonly durationMinutes?: undefined;
+      /** Fixed when the vote starts. */
+      readonly banDurationHours: number;
+    };
+
+export type ModerationVote = ModerationVoteFields & ModerationVoteTerms;
+export type ThreadBanVote = Extract<ModerationVote, { readonly kind: 'thread_ban' }>;
+
 export type NewModerationVote = Omit<
-  ModerationVote,
+  ModerationVoteFields,
   'messageId' | 'status' | 'closedAt' | 'ballots' | 'punishment'
->;
+> &
+  ModerationVoteTerms;
 
 /** Closed votes and abandoned records are purged this long after they end. */
 export const MODERATION_VOTE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -138,6 +152,17 @@ export interface ModerationVoteRepo {
 
 const SNOWFLAKE = /^\d{17,20}$/;
 
+const termsFromDoc = (doc: ModerationVoteDoc): ModerationVoteTerms => {
+  if (doc.kind === 'timeout')
+    return {
+      kind: 'timeout',
+      ...(doc.duration_minutes === undefined ? {} : { durationMinutes: doc.duration_minutes }),
+    };
+  if (doc.ban_duration_hours === undefined)
+    throw new Error(`Thread vote ${doc._id} has no ban_duration_hours`);
+  return { kind: 'thread_ban', banDurationHours: doc.ban_duration_hours };
+};
+
 const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => {
   return {
     id: doc._id,
@@ -145,7 +170,6 @@ const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => {
     guildId: doc.guild_id,
     channelId: doc.channel_id,
     messageId: doc.message_id ?? null,
-    kind: doc.kind,
     targetId: doc.target_id,
     initiatorId: doc.initiator_id,
     threshold: {
@@ -160,8 +184,7 @@ const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => {
         : { ratioPercent: doc.threshold.ratio_percent }),
     },
     voterRoleIds: [...doc.voter_role_ids],
-    ...(doc.duration_minutes === undefined ? {} : { durationMinutes: doc.duration_minutes }),
-    ...(doc.ban_duration_hours === undefined ? {} : { banDurationHours: doc.ban_duration_hours }),
+    ...termsFromDoc(doc),
     endsAt: doc.ends_at,
     status: doc.status,
     createdAt: doc.created_at,
