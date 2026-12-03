@@ -26,6 +26,7 @@ import { MongoReplyRepo, type ReplyRepo } from './reply.repo';
 import { MongoRollCallRepo, type RollCallRepo } from './roll-call.repo';
 import { MongoTempRoleRepo, type TempRoleRepo } from './temp-role.repo';
 import { MongoThreadModerationRepo, type ThreadModerationRepo } from './thread-moderation.repo';
+import { CachedThreadModerationRepo } from './thread-moderation-cache';
 import { MongoUserApiSettingRepo, type UserApiSettingRepo } from './user-api-setting.repo';
 export {
   MongoArchiveRepo,
@@ -133,7 +134,7 @@ export const buildRepos = (conn: GuildConnection): Repos => ({
   reply: new MongoReplyRepo(conn),
   rollCall: new MongoRollCallRepo(conn),
   tempRole: new MongoTempRoleRepo(conn),
-  threadModeration: new MongoThreadModerationRepo(conn),
+  threadModeration: new CachedThreadModerationRepo(new MongoThreadModerationRepo(conn)),
   userApiSetting: new MongoUserApiSettingRepo(conn),
   feedSubscription: new MongoFeedSubscriptionRepo(conn),
 });

@@ -182,10 +182,33 @@ describe('ThreadModeration messages', () => {
 
   it('fails closed when fetching a partial message fails', async () => {
     const { gate, isBlocked } = setup();
-    const target = message({ partial: true, fetch: vi.fn().mockRejectedValue(new Error('gone')) });
+    const target = message({
+      partial: true,
+      author: null,
+      fetch: vi.fn().mockRejectedValue(new Error('gone')),
+    });
     expect(await gate.allowMessage(target.value, true)).toBe(false);
     expect(isBlocked).not.toHaveBeenCalled();
     expect(target.data.delete).not.toHaveBeenCalled();
+  });
+
+  it('judges a partial edit by the human author Discord sent, without fetching it', async () => {
+    const { gate, isBlocked } = setup();
+    isBlocked.mockResolvedValue(ok(false));
+    const fetch = vi.fn();
+    const target = message({ partial: true, fetch });
+    expect(await gate.allowMessage(target.value, false)).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(isBlocked).toHaveBeenCalledWith('bot', 'thread', 'member', NOW);
+  });
+
+  it('fetches a partial bot reply to trace its source', async () => {
+    const { gate, isBlocked } = setup();
+    const fetch = vi.fn(async () => message({ author: { id: 'bot', bot: true } }).value);
+    const target = message({ partial: true, author: { id: 'bot', bot: true }, fetch });
+    expect(await gate.allowMessage(target.value, false)).toBe(true);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(isBlocked).not.toHaveBeenCalled();
   });
 });
 
