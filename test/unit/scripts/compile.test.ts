@@ -58,7 +58,8 @@ afterEach(() => {
   rmSync(project, { recursive: true, force: true });
 });
 
-describe('release compiler', () => {
+// Each case starts the TypeScript compiler, which takes seconds under a full parallel run.
+describe('release compiler', { timeout: 20_000 }, () => {
   it('rewrites path aliases to relative requires and copies the locale catalogs', async () => {
     const out = join(project, 'out');
     await mod.compile(out, { projectRoot: project, assets: ['i18n/locales'] });

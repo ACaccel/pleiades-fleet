@@ -36,7 +36,8 @@ const restrictedMessages = async (source: string): Promise<readonly string[]> =>
   return result.messages.filter((m) => m.ruleId === RULE_ID).map((m) => m.message);
 };
 
-describe('plugin import-boundary ESLint rules', () => {
+// Linting through the project config costs seconds per case under a full parallel run.
+describe('plugin import-boundary ESLint rules', { timeout: 20_000 }, () => {
   it('flags a core/ioc import from inside src/plugins/**', async () => {
     const messages = await restrictedMessages(IOC_SOURCE);
     expect(messages.length).toBeGreaterThan(0);

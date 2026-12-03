@@ -49,15 +49,6 @@ const aliases = {
 };
 
 /**
- * Per-test timeout ceiling. The 5s default is marginal for the heavy
- * unit tests that run ESLint inline (`test/unit/eslint/`); under vite
- * 7's cold transform they can cross 5s in the full parallel suite
- * (they pass in about 1s in isolation). 20s gives headroom without
- * masking a real hang.
- */
-const TEST_TIMEOUT_MS = 20000;
-
-/**
  * Integration suites that need no database. Listed once and used both
  * as the `integration-nodb` include and the `integration` exclude, so
  * the two projects cannot drift into overlapping or dropping a file.
@@ -76,7 +67,6 @@ export const projects: TestProjectConfiguration[] = [
       include: ['test/unit/**/*.test.ts'],
       environment: 'node',
       env: testEnv,
-      testTimeout: TEST_TIMEOUT_MS,
     },
     resolve: { alias: aliases },
   },
@@ -86,7 +76,6 @@ export const projects: TestProjectConfiguration[] = [
       include: NO_DB_INTEGRATION,
       environment: 'node',
       env: testEnv,
-      testTimeout: TEST_TIMEOUT_MS,
     },
     resolve: { alias: aliases },
   },
@@ -97,7 +86,6 @@ export const projects: TestProjectConfiguration[] = [
       exclude: NO_DB_INTEGRATION,
       environment: 'node',
       env: testEnv,
-      testTimeout: TEST_TIMEOUT_MS,
       globalSetup: ['./test/integration/setup.ts'],
       // Test files run in parallel forks against the one
       // mongodb-memory-server started by globalSetup. **Contract**:
@@ -123,7 +111,6 @@ export const projects: TestProjectConfiguration[] = [
       include: ['test/contract/**/*.test.ts'],
       environment: 'node',
       env: testEnv,
-      testTimeout: TEST_TIMEOUT_MS,
     },
     resolve: { alias: aliases },
   },
@@ -133,7 +120,6 @@ export const projects: TestProjectConfiguration[] = [
       include: ['test/i18n/**/*.test.ts'],
       environment: 'node',
       env: testEnv,
-      testTimeout: TEST_TIMEOUT_MS,
     },
     resolve: { alias: aliases },
   },
@@ -146,7 +132,6 @@ export const projects: TestProjectConfiguration[] = [
       include: ['tools/**/*.test.ts'],
       environment: 'node',
       env: testEnv,
-      testTimeout: TEST_TIMEOUT_MS,
     },
     resolve: { alias: aliases },
   },
