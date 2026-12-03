@@ -19,21 +19,6 @@ import type { BaseBot } from '@bot';
 import type { Translator } from '../../core/i18n';
 
 /**
- * Self-describing slash-command metadata.
- *
- * `description` (and `CommandOption.description`) are not stored inline:
- * a handler's `setConfig` omits them entirely, and
- * {@link localizeCommandConfig} fills them from the `commands` i18n
- * namespace, deriving the catalog key from {@link CommandConfig.name}.
- * Context-menu commands take their localised `name` from
- * `commands:<name>.name`.
- *
- * The optional `description` therefore models the *pre-localisation*
- * shape stored by handlers; consumers that build the Discord command
- * JSON (`getCommandJsonBody`, `register.ts`) run the config through
- * `localizeCommandConfig` first so `description` is defined.
- */
-/**
  * Grouping key used by `/help` to render commands under a labelled
  * section. Stable ASCII ids (the display label is resolved from
  * `replies:help.category.<key>`), so this stays CJK-free. A command
@@ -42,10 +27,15 @@ import type { Translator } from '../../core/i18n';
 export type CommandCategory =
   'fun' | 'events' | 'stats' | 'community' | 'utility' | 'admin' | 'ai' | 'other';
 
+/**
+ * Self-describing slash-command metadata, without display text:
+ * {@link localizeCommandConfig} adds descriptions from the `commands`
+ * catalog, keyed by {@link CommandConfig.name}, and context-menu names
+ * from `commands:<name>.name`. Consumers that build the Discord command
+ * JSON (`getCommandJsonBody`, `register.ts`) localize the config first.
+ */
 export interface CommandConfig {
   name: string; // command name for handler lookup and Discord registration
-  /** Resolved from `commands:<name>.description`; omitted by handlers. */
-  description?: string;
   type?: ContextMenuCommandType; // for context menu commands, default is Chat Input
   /** `/help` grouping key; defaults to `'other'` when a handler omits it. */
   category?: CommandCategory;
@@ -72,7 +62,6 @@ export interface CommandConfig {
 
 interface CommandSubcommand {
   name: string;
-  description?: string;
   options?: CommandConfig['options'];
   /**
    * `/help` lists the path only to bot admins. Display metadata only:
@@ -83,7 +72,6 @@ interface CommandSubcommand {
 
 interface CommandSubcommandGroup {
   name: string;
-  description?: string;
   subcommands: CommandSubcommand[];
   /** As {@link CommandSubcommand.adminOnly}, for every subcommand in the group. */
   adminOnly?: boolean;
@@ -91,8 +79,6 @@ interface CommandSubcommandGroup {
 
 interface CommandOption {
   name: string;
-  /** Resolved from `commands:<cmd>.options.<name>.description`. */
-  description?: string;
   required: boolean;
   choices?: CommandChoice[];
   /**
