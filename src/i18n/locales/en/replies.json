@@ -67,7 +67,8 @@
     "failed": "I couldn't delete that message. Please try again later. (error code: {{traceId}})"
   },
   "auto_reply": {
-    "long_hair_line": "Go to the spa"
+    "long_hair_line": "Go to the spa",
+    "dice_out_of_range": "Out of range: use 1 ≤ count ≤ {{maxCount}} and 1 ≤ sides ≤ {{maxSides}}."
   },
   "gay": {
     "single": "{{name}}'s gay meter: **{{percent}}%** {{bar}}",

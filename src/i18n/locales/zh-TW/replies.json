@@ -67,7 +67,8 @@
     "failed": "無法刪除這則訊息，請稍後再試。(錯誤代碼:{{traceId}})"
   },
   "auto_reply": {
-    "long_hair_line": "去spa"
+    "long_hair_line": "去spa",
+    "dice_out_of_range": "超出範圍：1 ≤ 骰子數 ≤ {{maxCount}}，1 ≤ 面數 ≤ {{maxSides}}。"
   },
   "gay": {
     "single": "{{name}} 的 gay 指數:**{{percent}}%** {{bar}}",
