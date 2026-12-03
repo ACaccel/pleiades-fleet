@@ -18,7 +18,6 @@ import { MessageFlags } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { ButtonHandler } from '@button';
 
-import { bindTranslator } from '../../../core/i18n';
 import { logSystem, ops } from '../../../core/logger';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { noticeContainer, v2Edit } from '../../../infra/discord/v2';
@@ -30,7 +29,7 @@ import { requireGuildRepos } from '../../require-guild-repos';
 export default class feed_clear_confirm extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
     // Falls back to the key, never to '', which Discord rejects.
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     try {
       const scope = decodeFeedClearCustomId(interaction.customId);
       if (scope === undefined) {

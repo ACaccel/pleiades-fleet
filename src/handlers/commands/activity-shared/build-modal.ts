@@ -12,7 +12,7 @@ export const buildActivityModal = (
   translator: BaseBot['translator'],
   roleId: string | undefined,
 ): ModalBuilder => {
-  const t = (key: string): string => translator?.t(`replies:activity.${key}`) ?? '';
+  const t = (key: string): string => translator.t(`replies:activity.${key}`);
   const input = (id: string, style: TextInputStyle, required: boolean, max: number) =>
     new TextInputBuilder()
       .setCustomId(id)

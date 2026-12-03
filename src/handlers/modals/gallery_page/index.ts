@@ -7,7 +7,6 @@ import {
   decodeGalleryModalId,
   GALLERY_JUMP_INPUT_ID,
 } from '../../../application/gallery-reader/custom-id';
-import { bindTranslator } from '../../../core/i18n';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { galleryRefusal, refuseGalleryInteraction, turnGalleryPage } from '../../gallery-page-turn';
 
@@ -15,7 +14,7 @@ const PAGE_RE = /^\d{1,4}$/;
 
 export default class gallery_page_modal extends ModalHandler {
   public override async execute(interaction: ModalSubmitInteraction, bot: BaseBot): Promise<void> {
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     try {
       const target = decodeGalleryModalId(interaction.customId);
       const reader = bot.galleryReader;

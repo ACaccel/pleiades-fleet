@@ -63,7 +63,6 @@ const sendUserChannel = async (
   content: string,
   options: ErrorReplyOptions,
 ): Promise<void> => {
-  if (content.length === 0) return;
   try {
     if ((interaction.deferred || interaction.replied) && options.privateAfterPublicReply === true) {
       await interaction.deleteReply();
@@ -93,20 +92,18 @@ const sendUserChannel = async (
  * raw `errors:*` key to the user. This keeps the boundary robust if a
  * `DomainError` ever carries a `messageKey` with no catalog entry.
  *
- * @param translator bot translator; `undefined` only in the pre-`run()`
- *   window, in which case the resolved string is empty.
+ * @param translator bot translator.
  * @param error the caught value (a `DomainError`, a native `Error`, or
  *   any thrown value).
  * @param fallbackKey the command's `replies:<feature>.failed` key.
  * @param traceId correlation id, interpolated into the fallback copy.
  */
 export const resolveErrorReply = (
-  translator: Translator | undefined,
+  translator: Translator,
   error: unknown,
   fallbackKey: string,
   traceId: string,
 ): string => {
-  if (translator === undefined) return '';
   if (error instanceof DomainError) {
     const resolved = translator.t(error.messageKey, error.messageParams);
     // i18next returns the key unchanged on a catalog miss. Fall back to
@@ -122,7 +119,7 @@ export const resolveErrorReply = (
 /** Context the boundary helper needs from the `BaseBot` instance. */
 interface ErrorReplyBot {
   readonly logger: Logger | undefined;
-  readonly translator: Translator | undefined;
+  readonly translator: Translator;
 }
 
 /**

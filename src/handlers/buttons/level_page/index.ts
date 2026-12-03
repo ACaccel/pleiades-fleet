@@ -10,7 +10,6 @@ import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { ButtonHandler } from '@button';
 
-import { bindTranslator } from '../../../core/i18n';
 import { logError } from '@core/logger';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { noticeContainer, v2Edit } from '../../../infra/discord/v2';
@@ -20,7 +19,7 @@ import { fetchMee6Leaderboard, type Mee6Player } from '../../commands/mee6-share
 
 export default class level_page extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     const refuse = async (key: string): Promise<void> => {
       await interaction.reply({
         content: t(`replies:level_detail.${key}`),

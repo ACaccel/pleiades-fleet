@@ -25,7 +25,7 @@ export default class giveaway extends ButtonHandler {
               interaction.user.id,
             );
       await interaction.editReply({
-        content: bot.translator?.t(`replies:giveaway.entry_${outcome}`) ?? '',
+        content: bot.t(`replies:giveaway.entry_${outcome}`),
       });
     } catch (error) {
       await replyForError(interaction, bot, error, 'replies:giveaway.failed', interaction.guildId);

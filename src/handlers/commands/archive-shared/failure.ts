@@ -10,7 +10,6 @@ import {
   DomainError,
   type AnyDomainError,
 } from '../../../core/errors';
-import { bindTranslator } from '../../../core/i18n';
 import { isExpiredInteractionError } from '../../../infra/discord/expired-interaction';
 import { sendFailureText } from '../../../infra/discord/v2';
 
@@ -48,10 +47,7 @@ export const archiveFailure = async (
       { err: error, guildId: interaction.guildId, traceId },
       error instanceof DomainError ? 'Archive control misconfigured' : 'Archive control failed',
     );
-  const content = bindTranslator(bot.translator)(
-    expected?.key ?? 'replies:archive.failed',
-    expected?.params ?? { traceId },
-  );
+  const content = bot.t(expected?.key ?? 'replies:archive.failed', expected?.params ?? { traceId });
   try {
     // A press acknowledged with `deferUpdate` must not edit the shared panel,
     // whether it is still a legacy embed or already a V2 message.

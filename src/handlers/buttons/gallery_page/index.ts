@@ -8,13 +8,12 @@ import { ButtonHandler } from '@button';
 
 import { decodeGalleryButtonId } from '../../../application/gallery-reader/custom-id';
 import { buildGalleryJumpModal } from '../../../application/gallery-reader/view';
-import { bindTranslator } from '../../../core/i18n';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { galleryRefusal, refuseGalleryInteraction, turnGalleryPage } from '../../gallery-page-turn';
 
 export default class gallery_page extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     try {
       const target = decodeGalleryButtonId(interaction.customId);
       const reader = bot.galleryReader;

@@ -13,7 +13,7 @@ export default class delete_reply extends SSMHandler {
     const value = interaction.values[0] ?? '';
     const answer = async (key: string, params?: Record<string, string>): Promise<void> => {
       await interaction.reply({
-        content: bot.translator?.t(`replies:delete_reply.${key}`, params) ?? '',
+        content: bot.t(`replies:delete_reply.${key}`, params),
         flags: MessageFlags.Ephemeral,
         allowedMentions: { parse: [] },
       });

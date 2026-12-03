@@ -77,10 +77,9 @@ export default class thread_claim extends ButtonHandler {
           )
         ) {
           await interaction.editReply({
-            content:
-              bot.translator?.t('replies:settings.feature_disabled', {
-                feature: bot.translator?.t('replies:settings.feature.thread_management') ?? '',
-              }) ?? '',
+            content: bot.t('replies:settings.feature_disabled', {
+              feature: bot.t('replies:settings.feature.thread_management'),
+            }),
           });
           return;
         }
@@ -127,10 +126,7 @@ export default class thread_claim extends ButtonHandler {
           if (result.status === 'rejected') logError(bot.logger, guildId, result.reason);
       }
       await interaction.editReply({
-        content:
-          bot.translator?.t(
-            `replies:thread_moderation.claim_${approved ? 'approved' : 'rejected'}`,
-          ) ?? '',
+        content: bot.t(`replies:thread_moderation.claim_${approved ? 'approved' : 'rejected'}`),
         allowedMentions: { parse: [] },
       });
       await notifyClaimApplicant(bot, guildId, threadId, claim.applicant_id, approved, thread);

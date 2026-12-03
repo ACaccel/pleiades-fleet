@@ -25,7 +25,7 @@ export const buildSettingsModal = (
   translator: BaseBot['translator'],
 ): ModalBuilder => {
   const t = (key: string, params?: Record<string, string | number>): string =>
-    translator?.t(key, params) ?? '';
+    translator.t(key, params);
 
   const modelSelect = new StringSelectMenuBuilder()
     .setCustomId('model')

@@ -3,12 +3,11 @@ import type { BaseBot } from '@bot';
 import { ButtonHandler } from '../button-handler';
 import { canManageThread } from '../../thread-moderation-access';
 import { buildThreadListReply } from '../../thread-list-view';
-import { bindTranslator } from '../../../core/i18n';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 
 export default class thread_list extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     const refuse = async (key: string): Promise<void> => {
       const reply = { content: t(key), allowedMentions: { parse: [] as never[] } };
       if (interaction.deferred) await interaction.editReply({ ...reply, components: [] });

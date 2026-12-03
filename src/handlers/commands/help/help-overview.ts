@@ -1,7 +1,7 @@
 /** The overview page of `/help`: the intro and one line per command, grouped by category. */
 import { ContainerBuilder, SectionBuilder, ThumbnailBuilder } from 'discord.js';
 
-import type { Translator } from '../../../core/i18n';
+import { bindTranslator, type Translator } from '../../../core/i18n';
 import { EMBED_COLORS } from '../../../infra/discord/presentation-colors';
 import {
   V2_MAX_TEXT_LENGTH,
@@ -13,7 +13,7 @@ import {
 import type { Command } from '../command';
 import { HELP_OVERVIEW_VALUE } from './category-menu';
 import { visibleCommands, withMenu, type HelpViewer } from './help-visibility';
-import { displayName, summary, translate, truncate } from './help-presentation';
+import { displayName, summary, truncate } from './help-presentation';
 
 /** Reserve for the overview's own "more" line and the footer. */
 const OVERVIEW_RESERVE = 160;
@@ -33,10 +33,10 @@ interface OverviewOptions extends HelpViewer {
 /** The overview: the intro, one line per command grouped by category, and the category menu. */
 export const buildHelpOverview = (
   handlers: ReadonlyMap<string, Command>,
-  translator: Translator | undefined,
+  translator: Translator,
   options: OverviewOptions,
 ): V2TopLevelComponent[] => {
-  const t = translate(translator);
+  const t = bindTranslator(translator);
   const intro = truncate(options.intro.trim() || t('replies:help.intro_fallback'), INTRO_MAX);
   const title = `## ${options.botName} · ${t('replies:help.title')}`;
   const head = [title, intro, t('replies:help.usage_hint')];

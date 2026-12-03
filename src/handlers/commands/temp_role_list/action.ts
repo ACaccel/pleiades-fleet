@@ -20,7 +20,7 @@ export default class temp_role_list extends Command {
   ): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(`replies:temp_role.${key}`, params) ?? '';
+      bot.t(`replies:temp_role.${key}`, params);
     try {
       const repos = await requireGuildRepos(bot, interaction);
       if (repos === null) return;
@@ -43,8 +43,7 @@ export default class temp_role_list extends Command {
         paginateLines([t('list_header', { count: roles.length }), ...lines]),
         {
           logger: bot.logger,
-          partialNotice: (failed) =>
-            bot.translator?.t('replies:common.pages_failed', { count: failed }) ?? '',
+          partialNotice: (failed) => bot.t('replies:common.pages_failed', { count: failed }),
         },
       );
     } catch (error) {

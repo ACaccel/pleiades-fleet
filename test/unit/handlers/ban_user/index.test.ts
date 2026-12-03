@@ -238,7 +238,7 @@ describe('guild-configured moderation votes', () => {
       settings: guildSettings(),
     });
     const translate = vi.fn((key: string) => key);
-    bot.translator = { ...echoTranslator(), t: translate };
+    Object.assign(bot, { translator: { ...echoTranslator(), t: translate } });
     await new BanUser().execute(interaction, bot);
     expect(send).toHaveBeenCalledTimes(2);
     expect(send.mock.calls[0]?.[0]).toEqual({
@@ -458,7 +458,7 @@ describe('persisted and dynamic /ban_user votes', () => {
       recentMessages(['a', 'b', 'c', 'd', 'e', 'f', 'g', TARGET_ID]),
     ) as never;
     const translate = vi.fn((key: string) => key);
-    bot.translator = { ...echoTranslator(), t: translate };
+    Object.assign(bot, { translator: { ...echoTranslator(), t: translate } });
     await new BanUser().execute(interaction, bot);
     expect([...repo.votes.values()][0]?.threshold).toEqual({
       mode: 'dynamic',
@@ -584,7 +584,7 @@ describe('governed /ban_user edge paths', () => {
         ),
     ) as never;
     const translate = vi.fn((key: string) => key);
-    bot.translator = { ...echoTranslator(), t: translate };
+    Object.assign(bot, { translator: { ...echoTranslator(), t: translate } });
     await new BanUser().execute(interaction, bot);
     expect(translate).toHaveBeenCalledWith(
       'replies:ban_user.threshold_dynamic_capped',

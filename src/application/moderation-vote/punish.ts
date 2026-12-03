@@ -80,8 +80,7 @@ export const punishMember = async (
     try {
       await target.timeout(
         durationMs,
-        deps.translator?.t('replies:ban_user.timeout_reason', { persona: deps.personaName() }) ??
-          '',
+        deps.translator.t('replies:ban_user.timeout_reason', { persona: deps.personaName() }),
       );
       mode = 'timeout';
     } catch (error: unknown) {

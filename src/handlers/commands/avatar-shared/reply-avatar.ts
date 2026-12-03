@@ -78,7 +78,7 @@ export const replyWithAvatar = async (
   user: User,
 ): Promise<void> => {
   await interaction.deferReply();
-  const t: T = (key, params) => bot.translator?.t(`replies:menu_get_avatar.${key}`, params) ?? '';
+  const t: T = (key, params) => bot.t(`replies:menu_get_avatar.${key}`, params);
   // Once the V2 reply has been tried, an error must not edit `content` into it.
   let replied = false;
   try {

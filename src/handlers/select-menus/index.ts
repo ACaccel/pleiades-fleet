@@ -37,7 +37,7 @@ export const executeSSM = async (
     )
   ) {
     await interaction.reply({
-      content: bot.translator?.t('errors:command.unsupported_interaction_type') ?? '',
+      content: bot.t('errors:command.unsupported_interaction_type'),
       flags: MessageFlags.Ephemeral,
     });
     return;

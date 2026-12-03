@@ -32,8 +32,7 @@ export default class gay extends Command {
     interaction: ChatInputCommandInteraction,
     bot: BaseBot,
   ): Promise<void> {
-    const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(key, params) ?? '';
+    const t = bot.t;
     const first = interaction.options.getUser('user', true);
     const second = interaction.options.getUser('user2') ?? undefined;
     const name = nameOf(first, interaction.options.getMember('user'));

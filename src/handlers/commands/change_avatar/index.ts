@@ -49,8 +49,7 @@ export default class change_avatar extends Command {
     interaction: ChatInputCommandInteraction,
     bot: BaseBot,
   ): Promise<void> {
-    const t = (key: string, params?: Record<string, string>): string =>
-      bot.translator?.t(key, params) ?? '';
+    const t = bot.t;
     const refuse = (content: string): Promise<unknown> =>
       interaction.reply({ content, flags: MessageFlags.Ephemeral });
     const guild = interaction.guild;

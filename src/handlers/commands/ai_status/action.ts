@@ -8,7 +8,6 @@ import { requireGuildRepos } from '../../require-guild-repos';
 import { effectiveModel, parseAiPolicy } from '../../../application/ai/policy';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { v2Edit } from '../../../infra/discord/v2';
-import { bindTranslator } from '../../../core/i18n';
 import { aiSettingsContainer } from '../ai-shared/settings-view';
 
 export default class ai_status extends Command {
@@ -37,12 +36,12 @@ export default class ai_status extends Command {
 
       if (!doc) {
         await interaction.editReply({
-          content: bot.translator?.t('errors:ai.not_whitelisted') ?? '',
+          content: bot.t('errors:ai.not_whitelisted'),
         });
         return;
       }
 
-      const t = bindTranslator(bot.translator);
+      const t = bot.t;
       const used = effectiveModel(parseAiPolicy(bot.config), doc);
       await interaction.editReply(
         v2Edit([

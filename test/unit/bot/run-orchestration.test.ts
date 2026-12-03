@@ -134,6 +134,34 @@ describe('BaseBot.run() — contract baseline', () => {
     await bot.shutdown();
   });
 
+  it('binds the translator in run(), failing fast before it', async () => {
+    const fake = buildRunFakeClient();
+    const bot = new MinimalBot(fake.client, testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' }), {});
+    expect(() => bot.t('replies:help.stale')).toThrow('BaseBot.translator was read before run()');
+
+    await bot.run();
+
+    expect(bot.t('replies:help.stale')).not.toBe('replies:help.stale');
+    await bot.shutdown();
+  });
+
+  it('answers a missing key with the key itself and warns once per key', async () => {
+    const fake = buildRunFakeClient();
+    const bot = new MinimalBot(fake.client, testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' }), {});
+    await bot.run();
+    const warn = vi.spyOn(bot.logger!, 'warn');
+
+    expect(bot.t('replies:does_not.exist')).toBe('replies:does_not.exist');
+    expect(bot.t('replies:does_not.exist', { count: 2 })).toBe('replies:does_not.exist');
+    expect(bot.translator.t('errors:also.missing')).toBe('errors:also.missing');
+
+    expect(warn.mock.calls.map(([fields]) => fields)).toEqual([
+      { key: 'replies:does_not.exist', locale: 'zh-TW' },
+      { key: 'errors:also.missing', locale: 'zh-TW' },
+    ]);
+    await bot.shutdown();
+  });
+
   it('installs raw listeners for the interaction-class events BaseBot owns', async () => {
     const fake = buildRunFakeClient();
     const bot = new MinimalBot(fake.client, testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' }), {});

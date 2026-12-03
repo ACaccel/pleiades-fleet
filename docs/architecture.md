@@ -170,7 +170,9 @@ data. Invariants: [`src/plugins/message-backup/AGENTS.md`](../src/plugins/messag
 - User-facing text comes from aligned `en` and `zh-TW`
   [catalogs](../src/i18n/locales/); a test rejects CJK literals in source.
   Guild-scoped output renders in the guild's language; private panels follow the
-  user's Discord locale.
+  user's Discord locale. The translator is bound before startup completes and never
+  optional: handlers use `bot.t(key, params)`, plugins `ctx.translator`, and a key
+  missing from every catalog shows itself and logs one warning.
 
 ## Deployment boundary
 

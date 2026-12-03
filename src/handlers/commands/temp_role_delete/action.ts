@@ -24,7 +24,7 @@ export default class temp_role_delete extends Command {
     bot: BaseBot,
   ): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const t = (key: string): string => bot.translator?.t(`replies:temp_role.${key}`) ?? '';
+    const t = (key: string): string => bot.t(`replies:temp_role.${key}`);
     try {
       const guildId = interaction.guildId;
       if (guildId === null) return;
@@ -38,7 +38,7 @@ export default class temp_role_delete extends Command {
           interaction.memberPermissions?.has(PermissionFlagsBits.ManageRoles) === true,
       );
       if (outcome.status === 'no_db') {
-        await interaction.editReply({ content: bot.translator?.t('errors:db.not_found') ?? '' });
+        await interaction.editReply({ content: bot.t('errors:db.not_found') });
         return;
       }
       const key = {

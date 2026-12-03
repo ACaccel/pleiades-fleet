@@ -1,7 +1,6 @@
 import { MessageFlags, type ModalSubmitInteraction } from 'discord.js';
 
 import type { BaseBot } from '@bot';
-import { bindTranslator } from '../../../core/i18n';
 import { logError } from '../../../core/logger';
 import { JobManager, parseDuration } from '@core/scheduling';
 import {
@@ -27,7 +26,7 @@ export const handleGiveawayCreate = async (
   // deferred reply is deleted, leaving the giveaway card as the
   // only visible output.
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const t = bindTranslator(bot.translator);
+  const t = bot.t;
   const deps = buildGiveawayDepsFromBot(bot);
   try {
     // Modal fields are always strings; trim and validate here since

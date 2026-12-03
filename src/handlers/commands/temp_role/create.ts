@@ -1,7 +1,6 @@
 import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 
 import type { BaseBot } from '@bot';
-import { bindTranslator } from '../../../core/i18n';
 import {
   createTempRole,
   DEFAULT_TEMP_ROLE_DAYS,
@@ -34,7 +33,7 @@ export const handleTempRoleCreate = async (
   // success the ephemeral reply is deleted, leaving the public claim
   // message as the only intended output.
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const t = bindTranslator(bot.translator);
+  const t = bot.t;
   const deps = buildTempRoleDepsFromBot(bot);
 
   const name = getRequiredString(interaction, 'name');

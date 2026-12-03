@@ -13,7 +13,7 @@ import type { GuildInfo } from './index';
 export const notifyDisabledPlugins = async (
   disabled: readonly DisabledPlugin[],
   guilds: Iterable<GuildInfo>,
-  translator: Translator | undefined,
+  translator: Translator,
   logger: Logger | undefined,
 ): Promise<void> => {
   if (disabled.length === 0) return;
@@ -21,7 +21,6 @@ export const notifyDisabledPlugins = async (
     { plugins: disabled.map(({ id, phase }) => ({ id, phase })) },
     'plugins disabled at startup; the bot runs without them',
   );
-  if (translator === undefined) return;
   await Promise.all(
     Array.from(guilds, (slot) =>
       withGuildContext(translator, slot.guild.id, async () => {

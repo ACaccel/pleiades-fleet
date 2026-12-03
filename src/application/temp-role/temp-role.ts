@@ -32,7 +32,7 @@ export interface TempRoleDeps {
   readonly registry: GuildLookup<'tempRole'>;
   readonly jobMap: Map<string, Job>;
   readonly logger: Logger;
-  readonly translator: Translator | undefined;
+  readonly translator: Translator;
   readonly clock: Clock;
 }
 

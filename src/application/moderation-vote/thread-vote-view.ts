@@ -85,7 +85,7 @@ interface ThreadVoteCardOptions {
  * Send it with `allowedMentions: { parse: [] }` so its mentions never ping.
  */
 export const buildThreadVoteCard = (
-  translator: Translator | undefined,
+  translator: Translator,
   vote: ThreadBanVote,
   result?: ThreadVoteResult,
   { buttons = true }: ThreadVoteCardOptions = {},

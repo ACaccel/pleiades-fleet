@@ -285,9 +285,9 @@ export abstract class Command {
  */
 export const localizeCommandConfig = (
   config: CommandConfig,
-  translator: Translator | undefined,
+  translator: Translator,
 ): LocalizedCommandConfig => {
-  const t = (key: string): string => translator?.t(key) ?? '';
+  const t = (key: string): string => translator.t(key);
   const isContextMenu = config.type !== undefined;
   const localizeOption = (opt: CommandOption, prefix: string): LocalizedCommandOption => {
     const { choices, ...rest } = opt;

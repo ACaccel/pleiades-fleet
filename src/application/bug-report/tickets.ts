@@ -45,7 +45,7 @@ export interface BugReportDeps {
   /** How the forum post names this bot, as the hub is shared between bots. */
   readonly botLabel: string;
   readonly config: BugReportConfig;
-  readonly translator: Translator | undefined;
+  readonly translator: Translator;
   readonly logger: Logger;
   readonly isAdmin: (userId: string) => boolean;
 }

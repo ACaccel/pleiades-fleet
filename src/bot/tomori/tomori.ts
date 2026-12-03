@@ -136,7 +136,7 @@ export class Tomori extends BaseBot<TomoriConfig> {
    */
   private registerPresence(): void {
     this.client.once(Events.ClientReady, () => {
-      const text = this.translator?.t('replies:tomori.presence_text') ?? '';
+      const text = this.t('replies:tomori.presence_text');
       if (text.length === 0) return;
       this.client.user?.setPresence({
         status: 'online',

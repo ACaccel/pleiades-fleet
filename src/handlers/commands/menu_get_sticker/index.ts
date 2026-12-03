@@ -25,7 +25,7 @@ export default class menu_get_sticker extends Command {
   ): Promise<void> {
     await interaction.deferReply();
     const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(`replies:menu_get_sticker.${key}`, params) ?? '';
+      bot.t(`replies:menu_get_sticker.${key}`, params);
     // Once the V2 reply has been tried, an error must not edit `content` into it.
     let replied = false;
     try {

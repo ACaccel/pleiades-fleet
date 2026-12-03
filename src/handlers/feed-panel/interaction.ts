@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import type { BaseBot } from '@bot';
-import { bindTranslator } from '../../core/i18n';
 import {
   actorFor,
   reportFeedPanelError,
@@ -28,7 +27,7 @@ export const handleFeedPanelInteraction = async (
       throw new FeedPanelError('invalid');
     const sessions = feedPanelSessions(bot);
     const session = sessions.get(parsed.sessionId, actorFor(interaction));
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     if (interaction.isButton() && parsed.action === 'keyword') {
       if (session.draft.kind !== 'filter') throw new FeedPanelError('invalid');
       writableFeedChannel(interaction, bot, session.draft.channelId);

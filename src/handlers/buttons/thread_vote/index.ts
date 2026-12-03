@@ -26,7 +26,7 @@ export default class thread_vote extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
     const respond = async (key: string): Promise<void> => {
       await interaction.reply({
-        content: bot.translator?.t(`replies:thread_moderation.${key}`) ?? '',
+        content: bot.t(`replies:thread_moderation.${key}`),
         flags: MessageFlags.Ephemeral,
         allowedMentions: { parse: [] },
       });

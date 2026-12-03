@@ -3,7 +3,6 @@ import type { ChatInputCommandInteraction } from 'discord.js';
 import { MessageFlags } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { Command } from '@cmd';
-import { bindTranslator } from '../../../core/i18n';
 import { getOptionalString, getRequiredString } from '../../../infra/discord/options';
 import {
   SUPPORTED_FEED_PLATFORMS,
@@ -37,7 +36,7 @@ export default class feed_subscribe extends Command {
     bot: BaseBot,
   ): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     try {
       const raw = getOptionalString(interaction, 'target');
       if (raw === undefined) {

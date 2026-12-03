@@ -32,7 +32,7 @@ export default class ai_whitelist_add extends Command {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!bot.isAdmin(interaction.user.id)) {
       await interaction.editReply({
-        content: bot.translator?.t('errors:permission.admin_only_short') ?? '',
+        content: bot.t('errors:permission.admin_only_short'),
       });
       return;
     }
@@ -48,9 +48,7 @@ export default class ai_whitelist_add extends Command {
       if (!existingResult.ok) throw existingResult.error;
       if (existingResult.value) {
         await interaction.editReply({
-          content:
-            bot.translator?.t('replies:ai_whitelist.already_in', { user: target.displayName }) ??
-            '',
+          content: bot.t('replies:ai_whitelist.already_in', { user: target.displayName }),
         });
         return;
       }
@@ -62,11 +60,10 @@ export default class ai_whitelist_add extends Command {
       const createResult = await repos.userApiSetting.create(target.id, defaults);
       if (!createResult.ok) throw createResult.error;
       await interaction.editReply({
-        content:
-          bot.translator?.t('replies:ai_whitelist.added', {
-            user: target.displayName,
-            provider: defaults.provider,
-          }) ?? '',
+        content: bot.t('replies:ai_whitelist.added', {
+          user: target.displayName,
+          provider: defaults.provider,
+        }),
       });
     } catch (err) {
       await replyForError(

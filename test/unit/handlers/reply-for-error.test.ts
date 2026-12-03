@@ -42,8 +42,7 @@ const stubTranslator = (): Translator => ({
  * `guildId` scope; the fake's `child()` returns itself, so every call
  * lands on the same two spies.
  */
-const stubBot = (translatorBound = true) =>
-  buildFakeBot({ translator: translatorBound ? stubTranslator() : undefined });
+const stubBot = () => buildFakeBot({ translator: stubTranslator() });
 
 /** An interaction recording its replies, with the acknowledged state the test starts in. */
 const stubInteraction = (state: { deferred: boolean; replied: boolean }) => {
@@ -85,10 +84,6 @@ describe('resolveErrorReply — channel selection', () => {
   it('treats a plain thrown value (non-Error) as a non-DomainError fallback', () => {
     const text = resolveErrorReply(stubTranslator(), 'oops', 'replies:help.failed', 'zzz999');
     expect(text).toBe('T(replies:help.failed)|{"traceId":"zzz999"}');
-  });
-
-  it('returns an empty string when the translator is unbound', () => {
-    expect(resolveErrorReply(undefined, new Error('x'), 'replies:help.failed', 'id')).toBe('');
   });
 
   it('degrades to the per-feature fallback when a DomainError messageKey has no catalog entry', () => {
@@ -190,21 +185,6 @@ describe('replyForError — dual-channel boundary', () => {
     expect(followUps).toHaveLength(1);
     expect(followUps[0]?.flags).toBe(MessageFlags.Ephemeral);
     expect(followUps[0]?.content).toContain('T(replies:help.failed)');
-  });
-
-  it('still logs the operator channel when the translator is unbound', async () => {
-    const { bot, logger } = stubBot(false);
-    const { interaction, replies, editReplies } = stubInteraction({
-      deferred: true,
-      replied: false,
-    });
-
-    await replyForError(interaction, bot, new Error('boom'), 'replies:help.failed');
-
-    expect(logger.error).toHaveBeenCalledTimes(1);
-    // Empty resolved content -> no user-facing reply attempted.
-    expect(replies).toHaveLength(0);
-    expect(editReplies).toHaveLength(0);
   });
 
   it('does not throw when the interaction errors are unrelated', async () => {

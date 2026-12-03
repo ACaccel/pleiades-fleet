@@ -27,7 +27,7 @@ import { executeButton } from '@button';
 import { executeModal } from '@modal';
 import { executeSSM } from '@select-menu';
 import { logGuildEvent } from '@core/logger';
-import { bindTranslator, withGuildContext } from '@core/i18n';
+import { withGuildContext } from '@core/i18n';
 import { ancestorChannelIdsOf, sendChannelLog } from '../infra/discord';
 import { guildIdForInteraction } from '../core/plugin/event-guild';
 import type {
@@ -77,13 +77,12 @@ export const createDispatchMiddleware = (bot: BaseBot): InteractionMiddleware =>
           if (interaction.isAutocomplete()) await interaction.respond([]);
           else if (interaction.isRepliable()) {
             await interaction.reply({
-              content:
-                bot.translator?.t(
-                  settings.get(interaction.guildId)
-                    ? 'replies:settings.feature_disabled'
-                    : 'replies:settings.unavailable',
-                  { feature: bot.translator?.t(`replies:settings.feature.${feature}`) ?? feature },
-                ) ?? '',
+              content: bot.t(
+                settings.get(interaction.guildId)
+                  ? 'replies:settings.feature_disabled'
+                  : 'replies:settings.unavailable',
+                { feature: bot.t(`replies:settings.feature.${feature}`) },
+              ),
               flags: MessageFlags.Ephemeral,
             });
           }
@@ -101,13 +100,12 @@ export const createDispatchMiddleware = (bot: BaseBot): InteractionMiddleware =>
           if (!access.allowed) {
             if (interaction.isRepliable())
               await interaction.reply({
-                content:
-                  bot.translator?.t(
-                    access.reason === 'cooldown'
-                      ? 'replies:settings.entertainment_cooldown'
-                      : 'replies:settings.entertainment_disabled',
-                    access.reason === 'cooldown' ? { seconds: access.seconds } : undefined,
-                  ) ?? '',
+                content: bot.t(
+                  access.reason === 'cooldown'
+                    ? 'replies:settings.entertainment_cooldown'
+                    : 'replies:settings.entertainment_disabled',
+                  access.reason === 'cooldown' ? { seconds: access.seconds } : undefined,
+                ),
                 flags: MessageFlags.Ephemeral,
               });
             await next();
@@ -135,7 +133,7 @@ export const createDispatchMiddleware = (bot: BaseBot): InteractionMiddleware =>
         await executeSSM(interaction, bot);
       } else if (interaction.isRepliable()) {
         await interaction.reply({
-          content: bot.translator?.t('errors:command.unsupported_interaction_type') ?? '',
+          content: bot.t('errors:command.unsupported_interaction_type'),
           flags: MessageFlags.Ephemeral,
         });
       }
@@ -223,7 +221,7 @@ export const createChannelLoggingMiddleware = (
               ancestorChannelIdsOf(interaction.channel, interaction.guild?.channels.cache),
             );
           if (!suppressed) {
-            const t = bindTranslator(bot.translator);
+            const t = bot.t;
             const commandName = interaction.isChatInputCommand()
               ? [
                   `/${interaction.commandName}`,

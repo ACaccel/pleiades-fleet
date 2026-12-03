@@ -34,8 +34,7 @@ export default class talk extends Command {
     interaction: ChatInputCommandInteraction,
     bot: BaseBot,
   ): Promise<void> {
-    const t = (key: string, params?: Record<string, string>): string =>
-      bot.translator?.t(key, params) ?? '';
+    const t = bot.t;
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       const content = getOptionalString(interaction, 'content') ?? '';

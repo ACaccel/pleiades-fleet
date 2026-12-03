@@ -18,7 +18,6 @@
 import type { AutocompleteInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 
-import { bindTranslator } from '../../../core/i18n';
 import { logSystem, ops } from '../../../core/logger';
 import { getOptionalString } from '../../../infra/discord/options';
 import { gateFeedChannel } from '../../feed-channel-gate';
@@ -72,6 +71,6 @@ export const suggestUnsubscribeAccounts = async (
   return buildAccountSuggestions(
     stored.value,
     { platform: getOptionalString(interaction, 'platform'), focused: focused.value },
-    bindTranslator(bot.translator),
+    bot.t,
   );
 };

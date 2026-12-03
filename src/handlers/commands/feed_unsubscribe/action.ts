@@ -14,7 +14,7 @@ import { MessageFlags } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { Command, type CommandSuggestions } from '@cmd';
 
-import { bindTranslator, type TranslationKey, type TranslationParams } from '../../../core/i18n';
+import { type TranslationKey, type TranslationParams } from '../../../core/i18n';
 import { logSystem, ops } from '../../../core/logger';
 import { getOptionalString } from '../../../infra/discord/options';
 import { replyForError } from '../../../infra/discord/reply-for-error';
@@ -62,7 +62,7 @@ export default class feed_unsubscribe extends Command {
   ): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     // Falls back to the key, never to '', which Discord rejects.
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     const refuse = async (key: TranslationKey, params?: TranslationParams): Promise<void> => {
       await interaction.editReply({ content: t(key, params) });
     };

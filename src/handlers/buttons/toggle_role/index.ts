@@ -13,7 +13,7 @@ export default class toggle_role extends ButtonHandler {
     const role = guild.roles.cache.get(roleId);
     if (!role) {
       await interaction.reply({
-        content: bot.translator?.t('replies:toggle_role.role_not_found') ?? '',
+        content: bot.t('replies:toggle_role.role_not_found'),
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -22,7 +22,7 @@ export default class toggle_role extends ButtonHandler {
     // changed since the panel was posted.
     if (!isSelfAssignableRole(role, guild.members.me)) {
       await interaction.reply({
-        content: bot.translator?.t('replies:toggle_role.role_not_assignable') ?? '',
+        content: bot.t('replies:toggle_role.role_not_assignable'),
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -32,13 +32,13 @@ export default class toggle_role extends ButtonHandler {
     if (member.roles.cache.has(roleId)) {
       await member.roles.remove(roleId);
       await interaction.reply({
-        content: bot.translator?.t('replies:toggle_role.removed', { role: role.name }) ?? '',
+        content: bot.t('replies:toggle_role.removed', { role: role.name }),
         flags: MessageFlags.Ephemeral,
       });
     } else {
       await member.roles.add(roleId);
       await interaction.reply({
-        content: bot.translator?.t('replies:toggle_role.added', { role: role.name }) ?? '',
+        content: bot.t('replies:toggle_role.added', { role: role.name }),
         flags: MessageFlags.Ephemeral,
       });
     }

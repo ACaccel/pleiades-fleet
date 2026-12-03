@@ -15,6 +15,14 @@ export type CatalogResources = Readonly<
   Record<Locale, Readonly<Record<Namespace, Record<string, unknown>>>>
 >;
 
+/** Told once per key that no catalog, including the fallback, defines it. */
+export type MissingKeyHandler = (key: TranslationKey, locale: Locale) => void;
+
+/** Set by i18next's missing-key callback during one `t` call. */
+interface MissLookup {
+  missed: boolean;
+}
+
 /**
  * Default Translator implementation backed by i18next.
  *
@@ -31,18 +39,31 @@ export class I18NextTranslator implements Translator {
   private readonly instance: I18NextInstance;
   private readonly resources: CatalogResources;
   private readonly fallback: Locale;
+  private readonly lookup: MissLookup;
+  private readonly onMissingKey: MissingKeyHandler | undefined;
+  private readonly reportedKeys = new Set<TranslationKey>();
 
-  private constructor(instance: I18NextInstance, resources: CatalogResources, fallback: Locale) {
+  private constructor(
+    instance: I18NextInstance,
+    resources: CatalogResources,
+    fallback: Locale,
+    lookup: MissLookup,
+    onMissingKey: MissingKeyHandler | undefined,
+  ) {
     this.instance = instance;
     this.resources = resources;
     this.fallback = fallback;
+    this.lookup = lookup;
+    this.onMissingKey = onMissingKey;
   }
 
   public static async create(
     resources: CatalogResources,
     fallbackLocale: Locale = DEFAULT_LOCALE,
+    onMissingKey?: MissingKeyHandler,
   ): Promise<I18NextTranslator> {
     const instance = i18next.createInstance();
+    const lookup: MissLookup = { missed: false };
     await instance.init({
       lng: fallbackLocale,
       fallbackLng: fallbackLocale,
@@ -51,12 +72,29 @@ export class I18NextTranslator implements Translator {
       resources: resources as never,
       interpolation: { escapeValue: false },
       returnNull: false,
+      // Some entries are intentionally empty (an English unit word, an
+      // optional flavour line); i18next 24+ treats '' as missing by default.
+      returnEmptyString: true,
+      // i18next calls the handler synchronously from `t` when no catalog,
+      // fallback included, has the key; `t` reads the flag right after.
+      saveMissing: true,
+      missingKeyHandler: () => {
+        lookup.missed = true;
+      },
     });
-    return new I18NextTranslator(instance, resources, fallbackLocale);
+    return new I18NextTranslator(instance, resources, fallbackLocale, lookup, onMissingKey);
   }
 
+  /** A key no catalog defines returns itself and is reported once. */
   public t(key: TranslationKey, params?: TranslationParams, locale?: Locale): string {
-    return this.instance.t(key, { ...(params ?? {}), lng: locale });
+    this.lookup.missed = false;
+    const text = this.instance.t(key, { ...(params ?? {}), lng: locale });
+    if (!this.lookup.missed) return text;
+    if (!this.reportedKeys.has(key)) {
+      this.reportedKeys.add(key);
+      this.onMissingKey?.(key, locale ?? this.fallback);
+    }
+    return key;
   }
 
   public tStrict(key: TranslationKey, params?: TranslationParams, locale?: Locale): string {

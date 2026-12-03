@@ -6,7 +6,6 @@ import { Command } from '../command';
 import { requireGuildRepos } from '../../require-guild-repos';
 
 import { replyForError } from '../../../infra/discord/reply-for-error';
-import { bindTranslator } from '../../../core/i18n';
 import { aiWhitelistPanel } from '../ai-shared/whitelist-view';
 export default class ai_whitelist_list extends Command {
   constructor() {
@@ -24,7 +23,7 @@ export default class ai_whitelist_list extends Command {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!bot.isAdmin(interaction.user.id)) {
       await interaction.editReply({
-        content: bot.translator?.t('errors:permission.admin_only_short') ?? '',
+        content: bot.t('errors:permission.admin_only_short'),
       });
       return;
     }
@@ -35,9 +34,7 @@ export default class ai_whitelist_list extends Command {
       // A repo `err` is re-thrown into the surrounding catch.
       const docsResult = await repos.userApiSetting.listAll();
       if (!docsResult.ok) throw docsResult.error;
-      await interaction.editReply(
-        aiWhitelistPanel(bindTranslator(bot.translator), docsResult.value, 0),
-      );
+      await interaction.editReply(aiWhitelistPanel(bot.t, docsResult.value, 0));
     } catch (err) {
       await replyForError(
         interaction,

@@ -21,7 +21,7 @@ export default class help_page extends ButtonHandler {
       const viewer = { isAdmin: bot.isAdmin(interaction.user.id) };
       if (target === undefined) {
         await interaction.reply({
-          content: bot.translator?.t('replies:help.stale') ?? '',
+          content: bot.t('replies:help.stale'),
           flags: MessageFlags.Ephemeral,
         });
         return;
@@ -49,7 +49,7 @@ export default class help_page extends ButtonHandler {
       );
       if (command === undefined) {
         await interaction.reply({
-          content: bot.translator?.t('replies:help.unknown_command', { name: target.name }) ?? '',
+          content: bot.t('replies:help.unknown_command', { name: target.name }),
           flags: MessageFlags.Ephemeral,
         });
         return;

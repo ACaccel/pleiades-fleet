@@ -131,7 +131,7 @@ export default class thread_claim extends Command {
         throw error;
       }
       await interaction.editReply({
-        content: bot.translator?.t('replies:thread_moderation.claim_submitted') ?? '',
+        content: bot.t('replies:thread_moderation.claim_submitted'),
         allowedMentions: { parse: [] },
       });
     } catch (error) {

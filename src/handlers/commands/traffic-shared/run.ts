@@ -77,7 +77,7 @@ export const runTrafficAction = async (
   bot: BaseBot,
   spec: TrafficActionSpec,
 ): Promise<void> => {
-  const t: TFn = (key, params) => bot.translator?.t(key, params) ?? '';
+  const t: TFn = bot.t;
   const options = readTrafficOptions(interaction, spec.options);
   const admission = admitReport(interaction.guildId ?? '', interaction.user.id, options.range);
   if (admission.kind === 'busy') {

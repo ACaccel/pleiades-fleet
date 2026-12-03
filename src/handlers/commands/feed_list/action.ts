@@ -15,7 +15,6 @@ import { MessageFlags, PermissionFlagsBits } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { Command } from '@cmd';
 
-import { bindTranslator } from '../../../core/i18n';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { requireGuildRepos } from '../../require-guild-repos';
 import { openFeedList } from '../../feed-panel/interaction';
@@ -35,7 +34,7 @@ export default class feed_list extends Command {
   ): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     // Falls back to the key, never to '', which Discord rejects.
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     try {
       const guild = interaction.guild;
       const repos = await requireGuildRepos(bot, interaction);

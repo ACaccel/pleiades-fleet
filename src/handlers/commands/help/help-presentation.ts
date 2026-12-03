@@ -1,14 +1,8 @@
 /** Pure labels and descriptions for the `/help` views. */
-import type { Translator } from '../../../core/i18n';
 import type { Command } from '../command';
 import type { HelpPath } from './help-model';
 
 type T = (key: string, params?: Record<string, string | number>) => string;
-
-export const translate =
-  (translator: Translator | undefined): T =>
-  (key, params) =>
-    translator?.t(key, params) ?? '';
 
 export const truncate = (text: string, max: number): string =>
   text.length <= max ? text : `${text.slice(0, max - 1)}…`;

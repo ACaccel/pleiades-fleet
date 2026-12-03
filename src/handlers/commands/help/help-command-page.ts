@@ -1,7 +1,7 @@
 /** One command's `/help` detail page: its notes and every path with its options. */
 import { ButtonStyle, ContainerBuilder } from 'discord.js';
 
-import type { Translator } from '../../../core/i18n';
+import { bindTranslator, type Translator } from '../../../core/i18n';
 import { EMBED_COLORS } from '../../../infra/discord/presentation-colors';
 import {
   V2_MAX_TEXT_LENGTH,
@@ -15,7 +15,7 @@ import {
 import type { Command } from '../command';
 import { encodeHelpTarget, type HelpBack } from './help-id';
 import { visiblePaths, type HelpViewer } from './help-visibility';
-import { displayName, isMenu, pathLabel, summary, translate } from './help-presentation';
+import { displayName, isMenu, pathLabel, summary } from './help-presentation';
 
 /** Reserve for the "more subcommands" line. */
 const PAGE_RESERVE = 160;
@@ -28,11 +28,11 @@ const MIN_PATH_ROOM = 120;
  */
 export const buildCommandPage = (
   command: Command,
-  translator: Translator | undefined,
+  translator: Translator,
   viewer: HelpViewer,
   back: HelpBack | undefined,
 ): V2TopLevelComponent[] => {
-  const t = translate(translator);
+  const t = bindTranslator(translator);
   const details = t(`replies:help.details.${command.config.name}`);
   const head = [`## ${displayName(command, t)}`, summary(command, t), '', details];
   const container = new ContainerBuilder()

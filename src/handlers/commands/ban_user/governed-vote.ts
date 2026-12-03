@@ -37,7 +37,7 @@ const reply = async (
   bot: BaseBot,
   key: string,
 ): Promise<void> => {
-  await interaction.editReply({ content: bot.translator?.t(key) ?? '' });
+  await interaction.editReply({ content: bot.t(key) });
 };
 
 /**

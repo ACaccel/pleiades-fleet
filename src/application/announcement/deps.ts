@@ -18,7 +18,7 @@ export interface AnnouncementDeps {
   readonly registry: GuildLookup<'announcement'>;
   readonly jobMap: Map<string, Job>;
   readonly logger: Logger;
-  readonly translator: Translator | undefined;
+  readonly translator: Translator;
   readonly settings: GuildSettingsRuntime | undefined;
   /** Configured bot admins, who may always publish. */
   readonly isAdmin: (userId: string) => boolean;

@@ -266,7 +266,7 @@ describe('thread moderation commands', () => {
 
   it('logs storage errors and does not claim success', async () => {
     const f = build();
-    f.bot.translator = echoTranslatorWithParams();
+    Object.assign(f.bot, { translator: echoTranslatorWithParams() });
     f.setBlocked.mockResolvedValue(dbErr('Write failed'));
     await new ThreadBan().execute(f.interaction, f.bot);
     const content = f.sink.editReplies[0]?.content ?? '';
@@ -348,7 +348,7 @@ describe('thread_list', () => {
 
   it('shows when each timed vote ban ends and hides expired ones', async () => {
     const f = build();
-    f.bot.translator = echoTranslatorWithParams();
+    Object.assign(f.bot, { translator: echoTranslatorWithParams() });
     const third = '100000000000000005';
     const until = Date.now() + 3_600_000;
     f.timed.set(third, until);
@@ -424,7 +424,7 @@ describe('thread_list', () => {
     'does not report success when a delegate loses authority before the atomic write (%s)',
     async (Handler) => {
       const f = build({ actor: OTHER });
-      f.bot.translator = echoTranslatorWithParams();
+      Object.assign(f.bot, { translator: echoTranslatorWithParams() });
       f.isManager.mockImplementation(async (_botId, _threadId, userId) => ok(userId === OTHER));
       f.setBlocked.mockResolvedValue(dbErr('Manager authority revoked'));
       await new Handler().execute(f.interaction, f.bot);
@@ -461,7 +461,7 @@ describe('thread_list', () => {
 
   it('reports storage errors with a trace ID instead of claiming the list is empty', async () => {
     const f = build();
-    f.bot.translator = echoTranslatorWithParams();
+    Object.assign(f.bot, { translator: echoTranslatorWithParams() });
     f.listBlocked.mockResolvedValue(dbErr('Read failed'));
     await new ThreadList().execute(f.interaction, f.bot);
     const content = f.sink.editReplies[0]?.content ?? '';

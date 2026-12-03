@@ -30,7 +30,7 @@ export default class ai_whitelist_remove extends Command {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!bot.isAdmin(interaction.user.id)) {
       await interaction.editReply({
-        content: bot.translator?.t('errors:permission.admin_only_short') ?? '',
+        content: bot.t('errors:permission.admin_only_short'),
       });
       return;
     }
@@ -45,14 +45,12 @@ export default class ai_whitelist_remove extends Command {
       if (!removedResult.ok) throw removedResult.error;
       if (!removedResult.value) {
         await interaction.editReply({
-          content:
-            bot.translator?.t('replies:ai_whitelist.not_in', { user: target.displayName }) ?? '',
+          content: bot.t('replies:ai_whitelist.not_in', { user: target.displayName }),
         });
         return;
       }
       await interaction.editReply({
-        content:
-          bot.translator?.t('replies:ai_whitelist.removed', { user: target.displayName }) ?? '',
+        content: bot.t('replies:ai_whitelist.removed', { user: target.displayName }),
       });
     } catch (err) {
       await replyForError(

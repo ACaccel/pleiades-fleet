@@ -11,7 +11,6 @@ import {
 } from 'discord.js';
 import type { BaseBot } from '@bot';
 
-import { bindTranslator } from '../../../core/i18n';
 import { getOptionalString, getRequiredString } from '../../../infra/discord/options';
 import { Command, type CommandSuggestions } from '../command';
 import { requireDatabase, requireDbInspectService } from '../db-shared/access';
@@ -39,7 +38,7 @@ export default class db extends Command {
     interaction: ChatInputCommandInteraction,
     bot: BaseBot,
   ): Promise<void> {
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     if (!bot.isAdmin(interaction.user.id)) {
       await interaction.reply({
         content: t('errors:permission.admin_only_short'),

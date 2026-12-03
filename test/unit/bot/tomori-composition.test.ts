@@ -147,7 +147,7 @@ describe('Tomori presence', () => {
     const bot = new Tomori(client, testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
       commands: [],
     } satisfies Config);
-    bot.translator = fakeTranslator(PRESENCE_TEXT);
+    Object.defineProperty(bot, 'translator', { value: fakeTranslator(PRESENCE_TEXT) });
 
     fireReady();
 
@@ -158,16 +158,13 @@ describe('Tomori presence', () => {
     });
   });
 
-  it('skips presence before the translator is bound (pre-run window)', () => {
+  it('fails fast when ready fires before run() bound the translator', () => {
     const { client, fireReady, setPresence } = buildPresenceHarness();
-    // No translator is attached yet, so `this.translator?.t(...) ?? ''`
-    // resolves to '' and the guard skips setPresence entirely.
     new Tomori(client, testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
       commands: [],
     } satisfies Config);
 
-    fireReady();
-
+    expect(() => fireReady()).toThrow('BaseBot.translator was read before run()');
     expect(setPresence).not.toHaveBeenCalled();
   });
 
@@ -176,9 +173,8 @@ describe('Tomori presence', () => {
     const bot = new Tomori(client, testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
       commands: [],
     } satisfies Config);
-    // Translator is present but the key resolves to '' — pins the
-    // `text.length === 0` guard independently of the undefined-translator path.
-    bot.translator = fakeTranslator('');
+    // The catalog entry resolves to '': no presence is set.
+    Object.defineProperty(bot, 'translator', { value: fakeTranslator('') });
 
     fireReady();
 
@@ -190,7 +186,7 @@ describe('Tomori presence', () => {
     const bot = new Tomori(client, testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
       commands: [],
     } satisfies Config);
-    bot.translator = fakeTranslator(PRESENCE_TEXT);
+    Object.defineProperty(bot, 'translator', { value: fakeTranslator(PRESENCE_TEXT) });
 
     // `client.user` is null (login not completed); the `?.` guard must make
     // the ready handler a no-op rather than throwing a TypeError.

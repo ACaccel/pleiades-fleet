@@ -2,7 +2,6 @@ import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { Command } from '../command';
 
-import { bindTranslator } from '../../../core/i18n';
 import { requireGuildRepos } from '../../require-guild-repos';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { v2Edit } from '../../../infra/discord/v2';
@@ -30,15 +29,7 @@ export default class activity_list extends Command {
       const result = await repos.activity.listAll();
       if (!result.ok) throw result.error;
       await interaction.editReply(
-        v2Edit(
-          renderActivityList(
-            guild,
-            interaction.user.id,
-            result.value,
-            0,
-            bindTranslator(bot.translator),
-          ),
-        ),
+        v2Edit(renderActivityList(guild, interaction.user.id, result.value, 0, bot.t)),
       );
     } catch (error) {
       await replyForError(interaction, bot, error, 'replies:activity.failed', interaction.guildId);

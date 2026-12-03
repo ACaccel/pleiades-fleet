@@ -22,8 +22,7 @@ export default class give_score extends Command {
     interaction: ChatInputCommandInteraction,
     bot: BaseBot,
   ): Promise<void> {
-    const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(key, params) ?? '';
+    const t = bot.t;
     // A member beats free text; with neither, the invoker scores themselves.
     const user = interaction.options.getUser('user') ?? undefined;
     const member = user ? interaction.options.getMember('user') : interaction.member;

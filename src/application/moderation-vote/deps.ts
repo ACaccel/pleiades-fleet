@@ -23,7 +23,7 @@ export interface ModerationVoteDeps {
   /** `/ban_user` punishments in force, which the event gate enforces. */
   readonly punishments: MemberPunishments;
   readonly logger: Logger;
-  readonly translator: Translator | undefined;
+  readonly translator: Translator;
   readonly settings: GuildSettingsRuntime | undefined;
   /** How results name this bot; read when they are posted, inside the guild's locale. */
   readonly personaName: () => string;

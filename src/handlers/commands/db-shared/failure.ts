@@ -13,7 +13,6 @@ import { randomUUID } from 'node:crypto';
 import type { BaseBot } from '@bot';
 
 import { DbInspectError, DomainError } from '../../../core/errors';
-import { bindTranslator } from '../../../core/i18n';
 import { logError } from '../../../core/logger';
 import { isExpiredInteractionError } from '../../../infra/discord/expired-interaction';
 import { sendFailureText } from '../../../infra/discord/v2';
@@ -33,7 +32,7 @@ export const dbFailure = async (
 ): Promise<void> => {
   const traceId = randomUUID().slice(0, 8);
   if (!(error instanceof DbInspectError)) logError(bot.logger, interaction.guildId, error);
-  const t = bindTranslator(bot.translator);
+  const t = bot.t;
   const translated =
     error instanceof DomainError ? t(error.messageKey, error.messageParams) : undefined;
   const content =

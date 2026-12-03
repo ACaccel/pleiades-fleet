@@ -159,9 +159,4 @@ describe('localizeCommandConfig', () => {
     localizeCommandConfig(config, bracketTranslator());
     expect(config).toEqual({ name: 'help' });
   });
-
-  it('degrades to empty strings when the translator is unbound', () => {
-    const localized = localizeCommandConfig({ name: 'help' }, undefined);
-    expect(localized.description).toBe('');
-  });
 });

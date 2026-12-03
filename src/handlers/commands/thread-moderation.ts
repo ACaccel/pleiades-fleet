@@ -27,7 +27,7 @@ export const executeThreadModeration = async (
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const reply = async (key: string, count?: number): Promise<void> => {
     await interaction.editReply({
-      content: bot.translator?.t(`replies:thread_moderation.${key}`, { count: count ?? 0 }) ?? '',
+      content: bot.t(`replies:thread_moderation.${key}`, { count: count ?? 0 }),
       allowedMentions: { parse: [] },
     });
   };
@@ -131,7 +131,7 @@ const listThreadRestrictions = async (
   };
   const repos = bot.getRepos(guildId);
   if (!repos) {
-    await reply(bot.translator?.t('replies:thread_moderation.unavailable') ?? '');
+    await reply(bot.t('replies:thread_moderation.unavailable'));
     return;
   }
   const result = await repos.threadModeration.listBlocked(bot.clientId, threadId, Date.now());

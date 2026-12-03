@@ -14,7 +14,7 @@ export default class bug_report_modal extends ModalHandler {
   public override async execute(interaction: ModalSubmitInteraction, bot: BaseBot): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(`replies:bug_report.${key}`, params) ?? '';
+      bot.t(`replies:bug_report.${key}`, params);
     try {
       const chosen = interaction.fields.getStringSelectValues('type')[0];
       const type = TYPES.find((candidate) => candidate === chosen) ?? 'other';

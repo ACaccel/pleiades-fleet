@@ -21,7 +21,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { I18NextTranslator, type CatalogResources } from './i18next-translator';
+import {
+  I18NextTranslator,
+  type CatalogResources,
+  type MissingKeyHandler,
+} from './i18next-translator';
 import { DEFAULT_LOCALE, type Locale, type Translator } from './translator';
 
 const NAMESPACES = ['commands', 'errors', 'replies'] as const;
@@ -70,8 +74,26 @@ export const loadCatalogResources = (options: LoadCatalogOptions): CatalogResour
   return resources as CatalogResources;
 };
 
-/** Convenience: load catalogs from disk and build the default Translator. */
-export const createDefaultTranslator = async (options: LoadCatalogOptions): Promise<Translator> => {
+interface CreateTranslatorOptions extends LoadCatalogOptions {
+  /** Told once per key that no catalog defines; the key is shown instead. */
+  readonly onMissingKey?: MissingKeyHandler;
+}
+
+/**
+ * Load catalogs from disk and build the default Translator.
+ *
+ * @throws {Error} when the fallback locale has no catalog, so a bot never
+ *   starts with every reply falling back to its key.
+ */
+export const createDefaultTranslator = async (
+  options: CreateTranslatorOptions,
+): Promise<Translator> => {
   const resources = loadCatalogResources(options);
-  return I18NextTranslator.create(resources, options.fallbackLocale ?? DEFAULT_LOCALE);
+  const fallback = options.fallbackLocale ?? DEFAULT_LOCALE;
+  if (!(fallback in resources)) {
+    throw new Error(
+      `createDefaultTranslator: no "${fallback}" catalog under "${options.localesDir}".`,
+    );
+  }
+  return I18NextTranslator.create(resources, fallback, options.onMissingKey);
 };

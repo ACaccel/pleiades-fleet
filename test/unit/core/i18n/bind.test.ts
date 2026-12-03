@@ -4,13 +4,7 @@ import { bindTranslator } from '../../../../src/core/i18n';
 import type { Translator } from '../../../../src/core/i18n';
 
 describe('bindTranslator', () => {
-  it('returns the key itself when translator is undefined', () => {
-    const t = bindTranslator(undefined);
-    expect(t('replies:foo.bar')).toBe('replies:foo.bar');
-    expect(t('replies:foo.bar', { name: 'x' })).toBe('replies:foo.bar');
-  });
-
-  it('delegates to translator.t with params when present', () => {
+  it('delegates to translator.t with params', () => {
     const fake: Pick<Translator, 't'> = {
       t: vi.fn((key: string, params?: Record<string, string | number>) =>
         params === undefined ? `[${key}]` : `[${key}:${JSON.stringify(params)}]`,

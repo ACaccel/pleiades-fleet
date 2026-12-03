@@ -7,7 +7,6 @@ import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { ButtonHandler } from '../button-handler';
 
-import { bindTranslator } from '../../../core/i18n';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { ThreadManagementError, requireThreadRepo } from '../../thread-management-common';
 import {
@@ -18,7 +17,7 @@ import {
 
 export default class thread_managers extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     const refuse = (key: string): Promise<unknown> =>
       interaction.reply({
         content: t(`replies:thread_moderation.${key}`),
