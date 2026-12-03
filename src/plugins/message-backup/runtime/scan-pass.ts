@@ -12,7 +12,8 @@ import { archivePerformanceLog } from '../flow/performance-log';
 import { estimatePeriodicWork, updatePeriodicHistory } from '../flow/periodic-estimate';
 import { ProgressTracker } from '../flow/progress';
 import { ArchiveObservationScope } from './dirty-tracker';
-import { scanArchiveHistory, type HistoryHooks } from './history-scan';
+import type { HistoryHooks } from './history-hooks';
+import { scanArchiveHistory } from './history-scan';
 import type { HistoryPageResult } from './ingestor';
 import { ArchiveJobCancellation, ArchiveJobStoppedError } from './job-cancellation';
 import {

@@ -1,10 +1,8 @@
 import type { Client, Guild } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  incrementalLowerBound,
-  scanArchiveHistory,
-  type HistoryHooks,
-} from '../../../src/plugins/message-backup/runtime/history-scan';
+import type { HistoryHooks } from '../../../src/plugins/message-backup/runtime/history-hooks';
+import { scanArchiveHistory } from '../../../src/plugins/message-backup/runtime/history-scan';
+import { incrementalLowerBound } from '../../../src/plugins/message-backup/runtime/history-source';
 import { collectChannels } from '../../../src/plugins/message-backup/internal/collect-channels';
 import { createLogger } from '../../../src/core/logger';
 vi.mock('../../../src/plugins/message-backup/internal/collect-channels', () => ({
