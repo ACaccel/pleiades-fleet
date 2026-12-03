@@ -15,7 +15,8 @@ export const giveawaySchema = new Schema({
   channel_id: { type: String, required: true },
   prize_owner_id: { type: String, required: true },
   participants: [{ type: String, required: true }],
-  message_id: { type: String, required: true },
+  /** Every read and write looks a giveaway up by its card; indexed so none scans. */
+  message_id: { type: String, required: true, index: true },
 });
 
 export type GiveawayDoc = InferSchemaType<typeof giveawaySchema> & {

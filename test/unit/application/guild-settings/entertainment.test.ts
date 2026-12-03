@@ -86,6 +86,32 @@ describe('guild entertainment access', () => {
       seconds: 10,
     });
   });
+  it('sweeps expired cooldowns once a minute or when storage is full, not on every check', () => {
+    const { runtime } = settings();
+    let now = 0;
+    const gate = new EntertainmentGate(() => now, 3);
+    const stored = () => (gate as unknown as { deadlines: Map<string, number> }).deadlines.size;
+    expect(gate.check(runtime, 'g1', 'u1', 'gay')).toEqual({ allowed: true });
+    now = 20_000;
+    expect(gate.check(runtime, 'g1', 'u2', 'gay')).toEqual({ allowed: true });
+    expect(stored()).toBe(2);
+    // u1 expired, the map has room and the minute has not passed: no sweep.
+    expect(gate.check(runtime, 'g1', 'u1', 'gay')).toEqual({ allowed: true });
+    expect(gate.check(runtime, 'g1', 'u3', 'gay')).toEqual({ allowed: true });
+    expect(stored()).toBe(3);
+    // Full: expired entries are swept before refusing.
+    now = 40_000;
+    expect(gate.check(runtime, 'g1', 'u4', 'gay')).toEqual({ allowed: true });
+    expect(stored()).toBe(1);
+    // u4 has expired, but the next sweep is a minute after the last one.
+    now = 60_000;
+    expect(gate.check(runtime, 'g1', 'u5', 'gay')).toEqual({ allowed: true });
+    expect(stored()).toBe(2);
+    now = 100_000;
+    expect(gate.check(runtime, 'g1', 'u6', 'gay')).toEqual({ allowed: true });
+    expect(stored()).toBe(1);
+  });
+
   it('uses canonical context command IDs and ignores unrelated interactions', () => {
     const command = buildChatInputInteraction({ commandName: 'gay' });
     expect(entertainmentCommandFor(command)).toBe('gay');

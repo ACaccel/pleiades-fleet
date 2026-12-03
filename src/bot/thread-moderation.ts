@@ -41,9 +41,11 @@ interface Dependencies {
  * therefore also skips this bot's guild-event attachment cache and update
  * mirrors. Only this bot process is gated: other bot processes keep their own
  * event handling and restrictions, and handlers already running when a ban is
- * written are not cancelled. Reads go to the repository on every event, with
- * no process-local cache, so processes sharing a bot ID see a ban on the next
- * event.
+ * written are not cancelled. The repository caches "not blocked" answers per
+ * process for a minute and drops a thread's answers on every ban or manager
+ * change it writes, so this process sees a ban on the next event and another
+ * process sharing the bot ID within a minute. An edit of an uncached message
+ * whose author Discord sent along is judged without fetching the message.
  */
 export class ThreadModeration {
   public constructor(private readonly deps: Dependencies) {}
@@ -74,11 +76,15 @@ export class ThreadModeration {
     if (!message.guildId || !message.channel.isThread()) return true;
     let botAuthored = message.author?.bot === true;
     try {
-      const resolved = message.partial ? await message.fetch() : message;
+      // A human author is all the check needs; bot replies need the full message.
+      const needsFetch = message.partial && (message.author === null || message.author.bot);
+      const resolved: Message | PartialMessage = needsFetch ? await message.fetch() : message;
+      if (resolved.author === null) throw new Error('Thread message author is unavailable');
       botAuthored = resolved.author.bot;
       const userId = botAuthored
         ? await findThreadMessageSource(
-            resolved,
+            // Already fetched above when partial; this only narrows the type.
+            resolved.partial ? await resolved.fetch() : resolved,
             this.deps.botId,
             this.deps.getRepo(resolved.guildId!),
           )
