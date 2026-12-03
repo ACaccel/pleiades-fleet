@@ -18,12 +18,17 @@
  * leaks neither a timer nor the listening socket. Validation, delivery and
  * rendering live in `internal/`, so this file is lifecycle wiring only.
  */
-import type { Server } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { TOKENS } from '../../bot/tokens';
 import { EARTHQUAKE_ALERT_KEY_MIN_LENGTH } from '../../core/config';
-import { closeServerBounded, createBearerCheck } from '../../core/http';
+import {
+  closeServerBounded,
+  createBearerCheck,
+  withHealthRoute,
+  type HealthProbe,
+} from '../../core/http';
 import { logError, logSystem } from '../../core/logger';
 import type { Plugin } from '../../core/plugin';
 import type { GuildSettingsRuntime } from '../../core/guild-settings';
@@ -57,6 +62,8 @@ interface EarthquakePluginConfig {
   readonly cwaApiKey?: string | undefined;
   /** The bot's raw `earthquake_alert` block; absent means the defaults. */
   readonly alertConfig?: unknown;
+  /** Answers `GET /healthz` on the alert port; omitted, the port serves only the API. */
+  readonly health?: HealthProbe | undefined;
 }
 
 /** Optional collaborators for tests. */
@@ -116,9 +123,8 @@ export const createEarthquakePlugin = (
       });
 
       await new Promise<void>((resolve, reject) => {
-        const listening = app.listen(alertPort, LISTEN_HOST, (error?: Error) => {
-          // Express also reports a bind failure here; the 'error' listener rejects.
-          if (error !== undefined) return;
+        const listener = config.health === undefined ? app : withHealthRoute(config.health, app);
+        const listening = createServer(listener).listen(alertPort, LISTEN_HOST, () => {
           // Report the bound port: it differs from the configured one when that is 0.
           const bound = (listening.address() as AddressInfo).port;
           logSystem(ctx.logger, `earthquake alert API is listening on ${LISTEN_HOST}:${bound}`);

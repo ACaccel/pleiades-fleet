@@ -1,18 +1,44 @@
 #!/bin/sh
 set -eu
 
+zero=0000000000000000000000000000000000000000
+hook_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 check_main=false
 main_oid=
+scan_ranges=
 while read -r local_ref local_oid remote_ref remote_oid; do
-  if [ "$remote_ref" = 'refs/heads/main' ]; then
-    if [ "$local_oid" = '0000000000000000000000000000000000000000' ]; then
+  if [ "$local_oid" = "$zero" ]; then
+    if [ "$remote_ref" = 'refs/heads/main' ]; then
       echo 'Deleting main is not allowed.' >&2
       exit 1
     fi
+    continue
+  fi
+  if [ "$remote_oid" = "$zero" ]; then
+    scan_ranges="$scan_ranges
+$local_oid --not --remotes"
+  else
+    scan_ranges="$scan_ranges
+$remote_oid..$local_oid"
+  fi
+  if [ "$remote_ref" = 'refs/heads/main' ]; then
     check_main=true
     main_oid=$local_oid
   fi
 done
+
+# Secret scan of every pushed commit; CI scans again, but only after the push.
+if command -v gitleaks >/dev/null 2>&1; then
+  while read -r range; do
+    [ -n "$range" ] || continue
+    echo "Scanning $range for secrets..."
+    gitleaks git --no-banner --redact --log-opts="$range" . </dev/null || exit 1
+  done <<RANGES
+$scan_ranges
+RANGES
+elif [ -n "$scan_ranges" ]; then
+  echo 'gitleaks is not installed; skipping the local secret scan (CI still runs it).' >&2
+fi
 
 if [ "$check_main" = false ]; then
   exit 0
@@ -36,7 +62,8 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
-for check in typecheck build:check lint format:check docs:check handlers:gen:check config:docs:check test:coverage knip knip:prod security; do
-  echo "Running $check before pushing main..."
-  npm run "$check"
-done
+# The same gates as `npm run verify`, from this checkout when it has them.
+gates="$repo_root/scripts/run-gates.mjs"
+[ -f "$gates" ] || gates="$hook_dir/../scripts/run-gates.mjs"
+echo 'Running the quality gates before pushing main...'
+node "$gates"

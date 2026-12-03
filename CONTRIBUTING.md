@@ -33,9 +33,12 @@ Run every gate before committing:
 npm run verify
 ```
 
-It runs type checks, lint, formatting, handler codegen, tests with coverage, Knip,
-the dependency audit and the documentation check, the same set as the pre-push
-hook and CI. Fix the cause of a failure; never skip hooks, tests or assertions.
+It runs type checks, the release build check, lint, formatting, handler codegen, the
+generated config reference check, Knip (full and production), the dependency audit
+and the documentation check in parallel, then tests with coverage: the same set as
+[`scripts/run-gates.mjs`](scripts/run-gates.mjs) gives the pre-push hook and CI. The pre-push hook also scans the
+pushed commits with [gitleaks](https://github.com/gitleaks/gitleaks) when it is
+installed. Fix the cause of a failure; never skip hooks, tests or assertions.
 `npm run format` fixes formatting.
 
 ## Commits and pull requests

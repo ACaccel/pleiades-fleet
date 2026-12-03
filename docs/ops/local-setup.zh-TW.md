@@ -51,11 +51,11 @@ emoji 能否正常顯示。npm 指令一律透過 [`scripts/runtime.mjs`](../../
 bash scripts/install-hooks.sh
 ```
 
-| Hook         | 執行內容                                                                                 |
-| ------------ | ---------------------------------------------------------------------------------------- |
-| `pre-commit` | 檢查已 stage 變更的空白字元、對已 stage 檔案執行 Prettier，並顯示不阻擋的 owner-doc 警告 |
-| `commit-msg` | 拒絕不符合 `<type>(<scope>): <subject>` 的標題                                           |
-| `pre-push`   | push 到 `main` 前執行所有品質檢查（`npm run verify` 的清單）                             |
+| Hook         | 執行內容                                                                                             |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `pre-commit` | 檢查已 stage 變更的空白字元、對已 stage 檔案執行 Prettier，並顯示不阻擋的 owner-doc 警告             |
+| `commit-msg` | 拒絕不符合 `<type>(<scope>): <subject>` 的標題                                                       |
+| `pre-push`   | 以 gitleaks 掃描要 push 的 commit（已安裝時）；push 到 `main` 前執行所有品質檢查（`npm run verify`） |
 
 pre-commit 的 Prettier 檢查讀取每個已 stage 檔案在工作目錄中的版本。
 當你只 stage 程式碼而沒有對應文件時，owner-doc 警告會列出

@@ -26,8 +26,23 @@ and exits 1. It does not exercise commands, plugins or HTTP routes.
   guilds get their repositories and scheduled jobs back without a restart.
 - Refused connections: restore MongoDB or its network route. Authentication or
   other persistent failures: fix the cause, then restart the bot.
-- Lost or corrupted data: list LCM's backup sets with `lcm get backups pleiades`
-  and restore one with `lcm resource action pleiades restore --backup-id <id>`.
+- Lost or corrupted data: restore an LCM backup set; see [backups](#backups).
+
+## Crash loops and alerts
+
+- Logs are files under `LOG_DIR` (see [deployment](deploy.md#instance-settings));
+  the journal holds only startup and fatal errors.
+- systemd restarts a bot 5 s after it exits non-zero, without a start limit, so a
+  crash loop never reaches `failed`. Watch it with
+  `systemctl show -p NRestarts pleiades@<bot>` and the journal.
+- A hung bot keeps running: only [`/healthz`](deploy.md#health-and-alerts) notices.
+  Point LCM's checks at it (an `http` check instead of `tcp`; msg-archive needs a
+  granted port in `HEALTH_PORT`) with `threshold: 2`.
+- LCM sends no alert when health turns `down`; add a policy that notifies on
+  `health.changed` (statuses `down`, `degraded`) for `pleiades`, and restart limits
+  once LCM's unit template supports them.
+- A disabled plugin leaves the bot healthy but posts a notice in each debug channel;
+  fix the cause from the error log and restart.
 
 ## Notification relay
 
@@ -80,6 +95,40 @@ To disable, remove the port, restart and run
 
 Startup refuses an account with any write action. `/db` shows bot admins every
 guild database, message content included, and logs each read without results.
+
+## Backups
+
+LCM's `pleiades-backup` policy backs up the `pleiades` resource:
+
+| Item      | Setting                                                                              |
+| --------- | ------------------------------------------------------------------------------------ |
+| Schedule  | Daily 03:30 Asia/Taipei; up to 3 retries 1–10 min apart; a missed run runs once      |
+| Content   | `mongodump --gzip` of every database with users and roles; the state dir's `data`    |
+| Retention | The newest set of each of the last 7 days and 4 weeks                                |
+| Location  | `/var/backups/lcm-services/pleiades/<id>/` on this host, root only, SHA-256 manifest |
+| Alerts    | A failed backup notifies LCM's `discord` target; no heartbeat check is set           |
+
+There is no off-host copy, so losing the host loses every backup. Copy the newest set
+off the host daily (for example a root timer running `restic` or `rsync` over
+`/var/backups/lcm-services/pleiades`).
+
+### Restore drill
+
+Quarterly, and after a MongoDB or schema upgrade, without touching production:
+
+1. `lcm get backups pleiades` and pick the newest set marked restorable;
+   `lcm resource action pleiades restore --backup-id <id> --dry-run` shows the plan.
+2. As root, copy the set's `*-mongodb.archive` and `manifest.json` to a scratch
+   directory and compare `sha256sum` with the manifest.
+3. Start a throwaway `mongod --dbpath <empty dir> --port 27099` from
+   `/opt/pleiades-mongo/runtime/bin`, run `mongorestore --gzip --archive=<file>
+--port 27099`, and compare a few guild databases' collection counts with production.
+4. `tar -tf <set>/*-files.tar | head` must list the attachment archive.
+5. Stop the throwaway server, delete the scratch directory, record the date and set.
+
+A real restore is `lcm resource action pleiades restore --backup-id <id>`: it stops
+the bots, keeps a `pre-restore` set and starts them again. Add
+`--restore-users --confirm pleiades` only to recover MongoDB accounts.
 
 ## Dependency overrides
 

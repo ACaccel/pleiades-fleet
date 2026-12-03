@@ -8,6 +8,7 @@ import type { Channel, Client } from 'discord.js';
 
 import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import { TOKENS } from '../../../src/bot/tokens';
+import type { HealthProbe } from '../../../src/core/http';
 import { createContainer } from '../../../src/core/ioc';
 import { createFakeClock } from '../../../src/core/time';
 import { createEarthquakePlugin } from '../../../src/plugins/earthquake';
@@ -54,7 +55,7 @@ afterEach(async () => {
 });
 
 const start = async (
-  options: { ready?: boolean; broken?: boolean; port?: number } = {},
+  options: { ready?: boolean; broken?: boolean; port?: number; health?: HealthProbe } = {},
 ): Promise<Harness> => {
   const edit = vi.fn(async () => ({}));
   const send = vi.fn(async () => ({ edit, reply: vi.fn(async () => ({})), delete: vi.fn() }));
@@ -83,7 +84,11 @@ const start = async (
     clock: createFakeClock(NOW_SECONDS * 1000),
     resolve: container.resolve.bind(container),
   });
-  const plugin = createEarthquakePlugin({ alertPort: options.port ?? 0, alertKey: KEY });
+  const plugin = createEarthquakePlugin({
+    alertPort: options.port ?? 0,
+    alertKey: KEY,
+    health: options.health,
+  });
   await plugin.start?.(ctx);
   shutdown = async () => {
     await plugin.onShutdown?.(ctx);
@@ -111,6 +116,25 @@ const post = (
   });
 
 describe('earthquake alert HTTP API', () => {
+  it('answers /healthz on the alert port without a key, but not through a proxy', async () => {
+    const report = vi.fn(() => ({ healthy: false, issues: ['gateway' as const] }));
+    const h = await start({ health: { report } });
+    const local = await fetch(`${h.base}/healthz`);
+    expect(local.status).toBe(503);
+    expect(await local.json()).toEqual({ status: 'unhealthy', issues: ['gateway'] });
+    const proxied = await fetch(`${h.base}/healthz`, {
+      headers: { 'x-forwarded-for': '100.64.0.1' },
+    });
+    expect(proxied.status).toBe(401);
+    expect(report).toHaveBeenCalledTimes(1);
+    expect((await post(h)).status).toBe(200);
+  });
+
+  it('serves no /healthz without a health probe', async () => {
+    const h = await start();
+    expect((await fetch(`${h.base}/healthz`)).status).toBe(401);
+  });
+
   it('fails startup when its port is already bound', async () => {
     const h = await start();
     await expect(start({ port: Number(new URL(h.base).port) })).rejects.toMatchObject({

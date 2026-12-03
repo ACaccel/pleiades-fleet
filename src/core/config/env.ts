@@ -209,6 +209,12 @@ const envShape = {
   NOTIFY_API_PORT: optionalPortSchema,
   /** Bearer secret for the notification relay API; required with its port. */
   NOTIFY_API_KEY: optionalApiKeySchema,
+  /**
+   * Loopback port of a listener that serves only `GET /healthz`, for a bot
+   * without an API port. Optional; the notification relay and earthquake
+   * alert APIs answer `/healthz` on their own ports.
+   */
+  HEALTH_PORT: optionalPortSchema,
 } as const;
 
 /** Shortest accepted notification relay key, so a guessable secret fails startup. */
@@ -296,6 +302,17 @@ export const loadEnv = (options: LoadEnvOptions = {}): Env => {
         code: 'custom',
         path: ['EARTHQUAKE_ALERT_KEY'],
         message: `EARTHQUAKE_ALERT_KEY of at least ${EARTHQUAKE_ALERT_KEY_MIN_LENGTH} characters is required when EARTHQUAKE_ALERT_PORT is set`,
+      });
+    }
+    if (
+      value.HEALTH_PORT !== undefined &&
+      (value.HEALTH_PORT === value.NOTIFY_API_PORT ||
+        value.HEALTH_PORT === value.EARTHQUAKE_ALERT_PORT)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['HEALTH_PORT'],
+        message: 'HEALTH_PORT must differ from the API ports, which already serve /healthz',
       });
     }
   });

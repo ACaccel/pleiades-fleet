@@ -44,6 +44,7 @@
 | `PLEIADES_DATA_DIR`                                                                   | 附件快取與頭像的可寫入根目錄，預設 `./data`                                                                      |
 | `PLEIADES_BOT`                                                                        | 未指定參數時，`bin/start.cjs` 要啟動的 bot                                                                       |
 | `PLEIADES_READY_FILE`                                                                 | supervisor 可要求建立的啟動標記；不是健康檢查                                                                    |
+| `HEALTH_PORT`                                                                         | 只提供 `GET /healthz` 的 loopback port；不可與 API port 相同（API port 本身也提供它）                            |
 | `PLEIADES_FONT_DIR`                                                                   | 字型目錄（絕對路徑）；由 launcher 設定，未設定時使用工作目錄下的 `.fonts`                                        |
 | `PLEIADES_NODE_PREFIX`, `CONDA_EXE`                                                   | launcher 使用的 Node runtime，以及 `scripts/setup-mongo.sh` 使用的 Conda；見[本機設定](ops/local-setup.zh-TW.md) |
 

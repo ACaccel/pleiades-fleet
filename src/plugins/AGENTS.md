@@ -37,6 +37,12 @@ recovers; `onShutdown` in reverse registration order.
 - ESLint forbids importing `@core/ioc` and every `src/bot` module except `tokens`
   and `guild-registry`. Never cast the context to reach the container.
 
+## HTTP listeners
+
+A plugin that listens on a port binds `127.0.0.1` only, fails `start` when the port
+is taken, closes with `closeServerBounded`, and wraps its app with
+`withHealthRoute(config.health, app)` so the port also answers `/healthz`.
+
 ## Channel gating
 
 Gate channel behaviour with `PermissionRankPolicy` and add feature keys to

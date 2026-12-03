@@ -26,7 +26,7 @@ commit 之前先執行所有檢查：
 npm run verify
 ```
 
-它會執行型別檢查、lint、格式檢查、handler codegen、含覆蓋率的測試、Knip、相依套件稽核與文件檢查，內容與 pre-push hook 和 CI 相同。請修正失敗的根本原因，不可略過 hook、測試或斷言。`npm run format` 可修正格式。
+它會平行執行型別檢查、release 建置檢查、lint、格式檢查、handler codegen、產生的設定參考文件檢查、Knip（完整與正式環境）、相依套件稽核與文件檢查，再執行含覆蓋率的測試；清單定義在 [`scripts/run-gates.mjs`](scripts/run-gates.mjs)，與 pre-push hook 和 CI 相同。若已安裝 [gitleaks](https://github.com/gitleaks/gitleaks)，pre-push hook 也會掃描要 push 的 commit。請修正失敗的根本原因，不可略過 hook、測試或斷言。`npm run format` 可修正格式。
 
 ## Commit 與 pull request
 

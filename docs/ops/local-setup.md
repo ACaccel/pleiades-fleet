@@ -57,11 +57,11 @@ Install once per clone (the installer refuses to replace custom hooks):
 bash scripts/install-hooks.sh
 ```
 
-| Hook         | Runs                                                                                           |
-| ------------ | ---------------------------------------------------------------------------------------------- |
-| `pre-commit` | Whitespace check of staged changes, Prettier on staged files, a non-blocking owner-doc warning |
-| `commit-msg` | Rejects subjects that are not `<type>(<scope>): <subject>`                                     |
-| `pre-push`   | Every quality gate (`npm run verify`'s list) before a push to `main`                           |
+| Hook         | Runs                                                                                                           |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `pre-commit` | Whitespace check of staged changes, Prettier on staged files, a non-blocking owner-doc warning                 |
+| `commit-msg` | Rejects subjects that are not `<type>(<scope>): <subject>`                                                     |
+| `pre-push`   | gitleaks on the pushed commits (when installed); every quality gate (`npm run verify`) before a push to `main` |
 
 The pre-commit Prettier check reads the working-tree version of each staged file.
 The owner-doc warning lists documents from

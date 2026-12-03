@@ -20,6 +20,7 @@
  */
 /* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
+import { HealthMonitor } from '../../../src/core/http';
 import { ActivityType, Events } from 'discord.js';
 
 import { buildInertClient } from '../../fixtures/discord/client-builder';
@@ -246,6 +247,7 @@ describe('Nijika composition', () => {
       alertKey,
       cwaApiKey: 'cwa-test-key',
       alertConfig: undefined,
+      health: expect.any(HealthMonitor),
     });
   });
 
@@ -270,6 +272,7 @@ describe('Nijika composition', () => {
       alertKey: undefined,
       cwaApiKey: undefined,
       alertConfig: undefined,
+      health: expect.any(HealthMonitor),
     });
     expect(collectRegisteredPluginIds()).toContain('earthquake');
   });

@@ -59,6 +59,10 @@ archive writer and control services.
    get `onGuildDatabaseReady`.
 5. `PLEIADES_READY_FILE`, when set, is written once Discord, repositories and every
    plugin are ready; a disabled plugin withholds it. It attests startup only.
+6. Liveness is `GET /healthz` on loopback ([`health.ts`](../src/core/http/health.ts)):
+   503 until startup finishes, after two minutes without the gateway or after an
+   event-loop stall over 5 s; the relay and alert APIs serve it on their ports,
+   `HEALTH_PORT` adds a listener of its own.
 
 Shutdown runs `onShutdown` in reverse registration order within a deadline,
 including for disabled plugins; a second signal exits at once. Discord.js handles
@@ -82,8 +86,8 @@ msg-archive's `ArchiveControlFactory`) resolves to `undefined` elsewhere.
 | `onShutdown`           | Release resources, tolerating partial initialization                 |
 
 Plugin factories parse their config with zod, so invalid blocks fail at
-composition. A hook failure disables only that plugin; the bot keeps running and
-readiness is withheld. The recipe is in [`src/plugins/AGENTS.md`](../src/plugins/AGENTS.md).
+composition. A hook failure disables only that plugin; the bot keeps running,
+readiness is withheld, and an error log and a notice in each debug channel name it. The recipe is in [`src/plugins/AGENTS.md`](../src/plugins/AGENTS.md).
 
 ## Request flow
 
