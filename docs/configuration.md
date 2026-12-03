@@ -80,8 +80,8 @@ After changing `commands`, [register the commands again](ops/local-setup.md#regi
 | `earthquake` | channel | Nijika's early warnings and CWA reports                       |
 | `earthquake` | role    | Pinged by Nijika's early warnings at the configured intensity |
 
-A missing channel mapping skips that output. On Tomori and Nijika these maps seed
-`/settings` once; afterwards edit destinations in the panel.
+A missing channel mapping skips that output. Tomori and Nijika ignore the `debug`,
+`event` and `giveaway` channels here; set those destinations in `/settings`.
 
 ## Feature blocks
 

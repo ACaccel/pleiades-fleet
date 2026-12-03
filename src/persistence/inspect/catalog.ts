@@ -74,7 +74,6 @@ const SUMMARY_FIELDS: Readonly<Record<string, readonly string[]>> = {
   gay_readings: ['percent', 'commentKey', 'expiresAt'],
   giveaways: ['prize', 'end_time', 'winner_num'],
   guildsettings: ['botId', 'guildId', 'revision'],
-  guildsettingsmigrations: ['botId', 'createdAt'],
   messages: ['author.username', 'content', 'createdTimestamp'],
   moderation_votes: ['kind', 'status', 'ends_at'],
   notificationthreads: ['route', 'thread_key', 'updated_at'],

@@ -47,13 +47,7 @@ const setup = async (
   const service = new GuildSettingsService({
     botId,
     repo: () => repo,
-    migrationRepo: () => repo,
     capabilities,
-    legacySeed: () => {
-      const settings = defaultGuildSettings(caps);
-      settings.features.auto_reply.enabled = true;
-      return settings;
-    },
     ...(now ? { now } : {}),
   });
   await service.initialize(guilds);
@@ -87,8 +81,6 @@ const setupPendingAuthority = async () => {
     botId,
     capabilities: caps,
     repo: () => repo,
-    migrationRepo: () => repo,
-    legacySeed: () => defaultGuildSettings(caps),
     resolveActor,
     validateResources,
   });
@@ -124,17 +116,16 @@ const setupPendingAuthority = async () => {
 };
 
 describe('GuildSettingsService', () => {
-  it('fixes migration membership before hydration and gives later arrivals safety defaults after restart', async () => {
+  it('seeds safe defaults for every guild without stored settings and keeps them after restart', async () => {
     const first = await setup();
-    expect(first.service.isEnabled(guildId, 'auto_reply')).toBe(true);
+    expect(first.service.isEnabled(guildId, 'auto_reply')).toBe(false);
     await first.service.ensureGuild(otherGuild);
     expect(first.service.isEnabled(otherGuild, 'auto_reply')).toBe(false);
     const restarted = await setup(first.repo, [guildId, otherGuild]);
-    expect(restarted.repo.inventory?.guildIds).toEqual([guildId]);
-    expect(restarted.service.isEnabled(otherGuild, 'auto_reply')).toBe(false);
     expect(restarted.service.get(guildId)?.revision).toBe(0);
+    expect(restarted.service.get(otherGuild)?.revision).toBe(0);
   });
-  it('attempts every guild after fixing inventory even when one hydration fails', async () => {
+  it('attempts every guild even when one hydration fails', async () => {
     const repo = new MemoryRepo();
     const reads = vi
       .spyOn(repo, 'find')
@@ -144,9 +135,7 @@ describe('GuildSettingsService', () => {
     const service = new GuildSettingsService({
       botId,
       repo: () => repo,
-      migrationRepo: () => repo,
       capabilities: caps,
-      legacySeed: () => defaultGuildSettings(caps),
     });
     await expect(service.initialize([guildId, otherGuild])).rejects.toMatchObject({
       code: 'unavailable',
@@ -156,42 +145,26 @@ describe('GuildSettingsService', () => {
     expect(service.get(guildId)).toBeUndefined();
     expect(service.get(otherGuild)?.revision).toBe(0);
   });
-  it('keeps initialization unavailable when the migration marker cannot be fixed', async () => {
-    const repo = new MemoryRepo();
-    vi.spyOn(repo, 'fixMigration').mockResolvedValue(err(databaseError()));
-    const service = new GuildSettingsService({
-      botId,
-      repo: () => repo,
-      migrationRepo: () => repo,
-      capabilities: caps,
-      legacySeed: () => defaultGuildSettings(caps),
-    });
-    await expect(service.initialize([guildId])).rejects.toMatchObject({ code: 'unavailable' });
-    expect(service.initialized).toBe(false);
-    expect(service.get(guildId)).toBeUndefined();
-  });
-  it('rejects joins before migration initialization', async () => {
+  it('rejects joins before initialization', async () => {
     const repo = new MemoryRepo();
     const service = new GuildSettingsService({
       botId,
       repo: () => repo,
-      migrationRepo: () => repo,
       capabilities: caps,
-      legacySeed: () => defaultGuildSettings(caps),
     });
     await expect(service.ensureGuild(guildId)).rejects.toMatchObject({ code: 'unavailable' });
-    expect(repo.inventory).toBeUndefined();
+    expect(repo.documents.size).toBe(0);
   });
   it('keeps drafts separate, freezes runtime snapshots, and isolates guilds', async () => {
     const { service } = await setup();
     await service.ensureGuild(otherGuild);
     const session = await service.open(actor);
     const draft = cloneSettings(session.draft);
-    draft.features.auto_reply.enabled = false;
+    draft.features.auto_reply.enabled = true;
     await service.stage(session.id, actor, draft);
-    expect(service.isEnabled(guildId, 'auto_reply')).toBe(true);
-    const saved = await service.save(session.id, actor);
     expect(service.isEnabled(guildId, 'auto_reply')).toBe(false);
+    const saved = await service.save(session.id, actor);
+    expect(service.isEnabled(guildId, 'auto_reply')).toBe(true);
     expect(service.get(otherGuild)?.revision).toBe(0);
     expect(Object.isFrozen(saved.settings.features.auto_reply)).toBe(true);
     expect(saved.audit[0]?.paths).toEqual(['features.auto_reply.enabled']);
@@ -405,8 +378,6 @@ describe('GuildSettingsService', () => {
       botId,
       capabilities: caps,
       repo: () => repo,
-      migrationRepo: () => repo,
-      legacySeed: () => defaultGuildSettings(caps),
       resolveActor,
     });
     await service.initialize([guildId]);
@@ -528,7 +499,7 @@ describe('GuildSettingsService', () => {
     expect(service.get(guildId)).toBeUndefined();
     repo.readsFail = false;
     expect((await service.refreshGuild(guildId)).revision).toBe(0);
-    expect(service.isEnabled(guildId, 'auto_reply')).toBe(true);
+    expect(service.get(guildId)).toBeDefined();
   });
   it('reconciles an uncertain write through background refresh without opening a panel', async () => {
     const { service, repo } = await setup();
@@ -610,13 +581,11 @@ describe('GuildSettingsService', () => {
     const service = new GuildSettingsService({
       botId,
       capabilities: caps,
-      migrationRepo: () => repo,
       repo: () => {
         calls++;
         if (calls === 4) throw new Error('Resolver offline');
         return repo;
       },
-      legacySeed: () => defaultGuildSettings(caps),
     });
     await service.initialize([guildId]);
     const session = await service.open(actor);
@@ -639,9 +608,7 @@ describe('GuildSettingsService', () => {
     const service = new GuildSettingsService({
       botId,
       capabilities: caps,
-      migrationRepo: () => repo,
       repo: () => repo,
-      legacySeed: () => defaultGuildSettings(caps),
       validateResources: async () => {
         entered();
         await validation;
@@ -678,8 +645,6 @@ describe('GuildSettingsService', () => {
       botId,
       capabilities: reduced,
       repo: () => repo,
-      migrationRepo: () => repo,
-      legacySeed: () => defaultGuildSettings(reduced),
     });
     await restarted.initialize([guildId]);
     expect(restarted.get(guildId)?.settings.socialPreview.providers).toEqual(['x']);

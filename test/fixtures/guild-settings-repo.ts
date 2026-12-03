@@ -12,13 +12,11 @@ import {
 import { err, ok } from '../../src/core/result';
 import { databaseErrorFrom } from '../../src/persistence/error-translator';
 import type { GuildSettingsRepo } from '../../src/persistence/repositories/guild-settings.repo';
-import type { GuildSettingsMigrationDoc } from '../../src/persistence/schemas/guild-settings.schema';
 
 export const databaseError = () =>
   databaseErrorFrom(new Error('Lost acknowledgement'), { operation: 'test' });
 export class MemoryRepo implements GuildSettingsRepo {
   readonly documents = new Map<string, GuildSettingsSnapshot>();
-  inventory: GuildSettingsMigrationDoc | undefined;
   ambiguous = false;
   readsFail = false;
   private key(bot: string, guild: string): string {
@@ -53,15 +51,5 @@ export class MemoryRepo implements GuildSettingsRepo {
     this.documents.set(key, next);
     if (this.ambiguous) return err(databaseError());
     return ok(next);
-  }
-  async getMigration() {
-    return ok(this.inventory);
-  }
-  async fixMigration(
-    bot: string,
-    guildIds: readonly string[],
-  ): ReturnType<GuildSettingsRepo['fixMigration']> {
-    this.inventory ??= { botId: bot, guildIds: [...guildIds], createdAt: 0 };
-    return ok(this.inventory);
   }
 }

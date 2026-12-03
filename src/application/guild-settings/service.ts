@@ -35,9 +35,7 @@ export interface GuildSettingsServiceOptions {
   readonly resolveActor?: (identity: GuildSettingsActorIdentity) => Promise<GuildSettingsActor>;
   readonly botId: string;
   readonly repo: (guildId: string) => GuildSettingsRepo | Promise<GuildSettingsRepo>;
-  readonly migrationRepo: () => GuildSettingsRepo | Promise<GuildSettingsRepo>;
   readonly capabilities: OperatorCapabilities;
-  readonly legacySeed: (guildId: string) => GuildSettings | Promise<GuildSettings>;
   readonly validateResources?: (
     settings: GuildSettings,
     actor: GuildSettingsActor,
@@ -75,7 +73,7 @@ export class GuildSettingsService implements GuildSettingsRuntime {
   private readonly effectiveSnapshots = new Map<string, GuildSettingsSnapshot>();
   private readonly sessions: GuildSettingsSessions;
   private readonly now: () => number;
-  private migrationGuildIds: ReadonlySet<string> | undefined;
+  private ready = false;
   private initialization: Promise<void> | undefined;
   private readonly pendingGuilds = new Set<string>();
   private readonly pendingWrites = new Map<string, GuildSettingsSession>();
@@ -86,20 +84,17 @@ export class GuildSettingsService implements GuildSettingsRuntime {
     this.sessions = new GuildSettingsSessions(this.now);
   }
   get initialized(): boolean {
-    return this.migrationGuildIds !== undefined;
+    return this.ready;
   }
   initialize(guildIds: readonly string[]): Promise<void> {
     if (this.initialization) return this.initialization;
-    this.initialization = this.initializeInventory(guildIds).finally(() => {
+    this.initialization = this.initializeGuilds(guildIds).finally(() => {
       this.initialization = undefined;
     });
     return this.initialization;
   }
-  private async initializeInventory(guildIds: readonly string[]): Promise<void> {
-    const repo = await this.options.migrationRepo();
-    const inventory = await repo.fixMigration(this.options.botId, guildIds);
-    if (!inventory.ok) throw new GuildSettingsError('unavailable');
-    this.migrationGuildIds = new Set(inventory.value.guildIds);
+  private async initializeGuilds(guildIds: readonly string[]): Promise<void> {
+    this.ready = true;
     const hydration = await Promise.allSettled(
       guildIds.map((guildId) => this.hydrateGuild(guildId)),
     );
@@ -119,14 +114,12 @@ export class GuildSettingsService implements GuildSettingsRuntime {
   }
   async ensureGuild(guildId: string): Promise<GuildSettingsSnapshot> {
     if (this.initialization) await this.initialization;
-    if (!this.migrationGuildIds)
-      throw new GuildSettingsError('unavailable', 'Settings inventory is not initialized');
+    if (!this.ready) throw new GuildSettingsError('unavailable', 'Settings are not initialized');
     return this.hydrateGuild(guildId);
   }
   async refreshGuild(guildId: string): Promise<GuildSettingsSnapshot> {
     if (this.initialization) await this.initialization;
-    if (!this.migrationGuildIds)
-      throw new GuildSettingsError('unavailable', 'Settings inventory is not initialized');
+    if (!this.ready) throw new GuildSettingsError('unavailable', 'Settings are not initialized');
     if (!this.pendingGuilds.has(guildId)) return this.hydrateGuild(guildId);
     try {
       return await this.recoverPendingGuild(guildId);
@@ -147,10 +140,7 @@ export class GuildSettingsService implements GuildSettingsRuntime {
       throw new GuildSettingsError('unavailable');
     }
     if (result.value) return this.publish(result.value);
-    const defaults = this.migrationGuildIds?.has(guildId)
-      ? await this.options.legacySeed(guildId)
-      : defaultGuildSettings(this.capabilities);
-    const settings = validateSettings(defaults, this.capabilities);
+    const settings = validateSettings(defaultGuildSettings(this.capabilities), this.capabilities);
     const seeded = await repo.seed({
       botId: this.options.botId,
       guildId,

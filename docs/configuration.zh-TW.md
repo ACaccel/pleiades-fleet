@@ -74,7 +74,7 @@
 | `earthquake` | 頻道   | Nijika 的預警與 CWA 報告                  |
 | `earthquake` | 身分組 | Nijika 在達到設定震度時，於預警中提及     |
 
-缺少頻道對應時，該項輸出會被略過。在 Tomori 與 Nijika 上，這些對應只會為 `/settings` 提供一次初始值；之後請在面板中編輯目的地。
+缺少頻道對應時，該項輸出會被略過。Tomori 與 Nijika 不使用這裡的 `debug`、`event` 與 `giveaway` 頻道；請在 `/settings` 設定這些目的地。
 
 ## 功能區塊
 

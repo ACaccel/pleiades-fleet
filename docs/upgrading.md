@@ -40,7 +40,8 @@ v1.2.0 and earlier are in the Git history of this file.
 
 ## Server settings schema
 
-Tomori and Nijika upgrade stored settings on read and keep revisions and history.
+Tomori and Nijika read version 10 only and refuse older records; every production
+record was at version 10 when the earlier upgrade steps were removed.
 
 | Version | Adds                                                                    |
 | ------- | ----------------------------------------------------------------------- |
@@ -66,6 +67,8 @@ taken before the upgrade.
   stored thread vote without its ban length is refused instead of banning 24 hours.
   Editing an announcement published before the ping line drops its role mention.
   Replies to bug-report DMs from before the card format no longer route by `#<number>`.
+  `config.json` no longer seeds `/settings`, so the `guildsettingsmigrations`
+  collection in each bot's control database (named after its client ID) may be dropped.
 - **Thread vote bans** now expire; bans from earlier vote passes stay until
   `/thread allow`.
 - **Thread claims** go to each server's managers or listed reviewers instead of the

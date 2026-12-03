@@ -14,7 +14,6 @@ import {
 import {
   GuildSettingsError,
   cloneSettings,
-  defaultGuildSettings,
   type GuildSettingsSnapshot,
 } from '../../../src/core/guild-settings';
 import { GuildSettingsService } from '../../../src/application/guild-settings/service';
@@ -170,9 +169,7 @@ beforeEach(async () => {
   service = new GuildSettingsService({
     botId: PANEL_IDS.bot,
     repo: () => repo,
-    migrationRepo: () => repo,
     capabilities: fullCapabilities,
-    legacySeed: () => defaultGuildSettings(fullCapabilities),
   });
   await service.initialize([PANEL_IDS.guild]);
   host = { guildSettings: service, translator, logger: undefined };
@@ -586,12 +583,10 @@ describe('settings forms of hidden rows', () => {
     const limited = new GuildSettingsService({
       botId: PANEL_IDS.bot,
       repo: () => repo,
-      migrationRepo: () => repo,
       capabilities: {
         ...fullCapabilities,
         features: { ...fullCapabilities.features, auto_reply: false },
       },
-      legacySeed: () => defaultGuildSettings(fullCapabilities),
     });
     await limited.initialize([PANEL_IDS.guild]);
     host = { ...host, guildSettings: limited };

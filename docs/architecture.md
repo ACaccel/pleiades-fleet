@@ -116,8 +116,7 @@ Discord gateway event
 
 - **Database per guild.** Each guild has its own MongoDB database; the guild is the
   isolation boundary, and records are additionally scoped by bot ID where several
-  bots share a guild. Each bot application also has one control database for data
-  that is not per guild, such as the guild settings seed inventory.
+  bots share a guild.
 - **Repositories.** [`buildRepos`](../src/persistence/repositories/index.ts) gives a
   per-guild bundle that tests replace with fakes. Operational failures return
   `Result<T, DatabaseError>`; a missing record is an empty success; invalid
@@ -143,7 +142,7 @@ Discord gateway event
 ## Guild settings
 
 Tomori and Nijika keep per-server preferences in an application-scoped singleton
-document per guild database, upgraded on read through versioned schemas. Saved
+document per guild database, versioned so a future schema upgrades on read. Saved
 preferences are combined with operator capabilities from `config.json` into an
 immutable effective snapshot that commands, components and plugins read. Missing
 settings fail closed. Contract and schema-version checklist:

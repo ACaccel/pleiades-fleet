@@ -2,46 +2,9 @@ import { z } from 'zod';
 
 export const GUILD_SETTINGS_SCHEMA_VERSION = 10;
 
-/**
- * Older stored versions the repository upgrades on read. Version 2 added
- * defaulted sections; version 3 opens gallery previews; version 4 adds
- * opt-in earthquake destinations and removes targeted-user replies;
- * version 5 adds the moderation vote threshold mode; version 6 adds thread
- * votes, enabled for every stored server; version 7 adds the thread vote ban
- * duration; version 8 adds announcements, enabled for every stored server;
- * version 9 adds empty thread claim reviewer lists; version 10 opens the
- * E-Hentai gallery reader.
- */
-export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-
 /** How a vote's pass threshold is chosen when the vote starts. */
 export const VOTE_THRESHOLD_MODES = ['fixed', 'dynamic'] as const;
 export type VoteThresholdMode = (typeof VOTE_THRESHOLD_MODES)[number];
-
-/** Moderation vote fields version 5 adds; earlier records keep the fixed threshold. */
-const MODERATION_VOTE_V5_DEFAULTS = { thresholdMode: 'fixed', activeRatioPercent: 30 } as const;
-
-/** Thread vote fields version 7 adds; a passing thread vote bans for this many hours. */
-const THREAD_VOTE_V7_DEFAULTS = { banDurationHours: 24 } as const;
-
-/** Announcement preferences version 8 adds; only managers and bot admins publish by default. */
-const ANNOUNCEMENTS_V8_DEFAULTS = { publisherRoleIds: [] as string[] };
-
-/** Thread management preferences version 9 adds; no reviewer means claims are refused. */
-const THREAD_MANAGEMENT_V9_DEFAULTS = {
-  claimReviewerUserIds: [] as string[],
-  claimReviewerRoleIds: [] as string[],
-};
-
-/**
- * Preview providers version 3 adds to every stored server once, so the
- * nhentai and wnacg readers start enabled everywhere; a manager who removes
- * them afterwards keeps them removed. Deployment capabilities still apply.
- */
-const PROVIDERS_OPENED_IN_V3 = ['nhentai', 'wnacg'] as const;
-
-/** The E-Hentai reader, opened once for every stored server like {@link PROVIDERS_OPENED_IN_V3}. */
-const PROVIDERS_OPENED_IN_V10 = ['ehentai'] as const;
 
 export const FEATURES = [
   'auto_reply',
@@ -162,8 +125,9 @@ export const guildSettingsDraftSchema = z
       })
       .strict()
       .prefault({
-        ...MODERATION_VOTE_V5_DEFAULTS,
+        thresholdMode: 'fixed',
         threshold: 5,
+        activeRatioPercent: 30,
         voteWindowSeconds: 60,
         durationMinutes: 1,
         voterRoleIds: [],
@@ -184,7 +148,7 @@ export const guildSettingsDraftSchema = z
         threshold: 5,
         activeRatioPercent: 30,
         voteWindowMinutes: 10,
-        ...THREAD_VOTE_V7_DEFAULTS,
+        banDurationHours: 24,
         voterRoleIds: [],
       }),
     announcements: z
@@ -246,100 +210,44 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const RETIRED_ENTERTAINMENT_COMMANDS: readonly string[] = ['random_restaurant'];
 
 export const normalizeGuildSettings = (value: unknown): GuildSettings => {
-  if (!isRecord(value)) return guildSettingsSchema.parse(value);
-  // Versions 1–3 stored the retired `autoReply.lucky` preference; retain strict
-  // validation for every other unknown key.
-  let stored = value;
-  if (isRecord(stored.autoReply)) {
-    const { lucky: _lucky, ...autoReply } = stored.autoReply;
-    stored = { ...stored, autoReply };
-  }
-  if (isRecord(stored.entertainment)) {
-    stored = {
-      ...stored,
-      entertainment: Object.fromEntries(
-        Object.entries(stored.entertainment).filter(
-          ([command]) => !RETIRED_ENTERTAINMENT_COMMANDS.includes(command),
-        ),
+  if (!isRecord(value) || !isRecord(value.entertainment)) return guildSettingsSchema.parse(value);
+  return guildSettingsSchema.parse({
+    ...value,
+    entertainment: Object.fromEntries(
+      Object.entries(value.entertainment).filter(
+        ([command]) => !RETIRED_ENTERTAINMENT_COMMANDS.includes(command),
       ),
-    };
-  }
-  return guildSettingsSchema.parse(stored);
-};
-
-/** Add the fields version 5 introduced without overwriting stored choices. */
-const addVersion5Fields = (value: unknown): unknown => {
-  if (!isRecord(value) || !isRecord(value.moderationVote)) return value;
-  return {
-    ...value,
-    moderationVote: { ...MODERATION_VOTE_V5_DEFAULTS, ...value.moderationVote },
-  };
-};
-
-/** Version 6 opens thread votes everywhere; deployment capabilities still apply. */
-const addVersion6Fields = (value: unknown): unknown => {
-  if (!isRecord(value) || !isRecord(value.features) || 'thread_vote' in value.features)
-    return value;
-  return {
-    ...value,
-    features: {
-      ...value.features,
-      thread_vote: { enabled: true, mode: 'all', channelIds: [], excludedChannelIds: [] },
-    },
-  };
-};
-
-/** Add the fields version 7 introduced without overwriting stored choices. */
-const addVersion7Fields = (value: unknown): unknown => {
-  if (!isRecord(value) || !isRecord(value.threadVote)) return value;
-  return { ...value, threadVote: { ...THREAD_VOTE_V7_DEFAULTS, ...value.threadVote } };
-};
-
-/** Version 8 opens announcements everywhere and adds an empty publisher role list. */
-const addVersion8Fields = (value: unknown): unknown => {
-  if (!isRecord(value)) return value;
-  const features =
-    isRecord(value.features) && !('announcements' in value.features)
-      ? {
-          ...value.features,
-          announcements: { enabled: true, mode: 'all', channelIds: [], excludedChannelIds: [] },
-        }
-      : value.features;
-  const announcements = isRecord(value.announcements)
-    ? { ...ANNOUNCEMENTS_V8_DEFAULTS, ...value.announcements }
-    : { ...ANNOUNCEMENTS_V8_DEFAULTS };
-  return { ...value, features, announcements };
-};
-
-/** Version 9 adds empty claim reviewer lists; other values stay as stored. */
-const addVersion9Fields = (value: unknown): unknown => {
-  if (!isRecord(value)) return value;
-  const threadManagement = isRecord(value.threadManagement)
-    ? { ...THREAD_MANAGEMENT_V9_DEFAULTS, ...value.threadManagement }
-    : { ...THREAD_MANAGEMENT_V9_DEFAULTS };
-  return { ...value, threadManagement };
-};
-
-/** Bring settings stored under `fromVersion` to the current schema version. */
-export const upgradeGuildSettings = (fromVersion: number, value: unknown): GuildSettings => {
-  const v5 = fromVersion < 5 ? addVersion5Fields(value) : value;
-  const v6 = fromVersion < 6 ? addVersion6Fields(v5) : v5;
-  const v7 = fromVersion < 7 ? addVersion7Fields(v6) : v6;
-  const v8 = fromVersion < 8 ? addVersion8Fields(v7) : v7;
-  const settings = normalizeGuildSettings(fromVersion < 9 ? addVersion9Fields(v8) : v8);
-  const opened: readonly string[] = [
-    ...(fromVersion < 3 ? PROVIDERS_OPENED_IN_V3 : []),
-    ...(fromVersion < 10 ? PROVIDERS_OPENED_IN_V10 : []),
-  ];
-  if (opened.length === 0) return settings;
-  const providers = settings.socialPreview.providers;
-  return normalizeGuildSettings({
-    ...settings,
-    socialPreview: {
-      ...settings.socialPreview,
-      providers: [...providers, ...opened.filter((provider) => !providers.includes(provider))],
-    },
+    ),
   });
+};
+
+/**
+ * Steps that upgrade stored settings by one version, keyed by the version they
+ * read. A schema bump adds the step for the previous version; records older
+ * than the oldest step are refused rather than guessed at.
+ */
+const UPGRADE_STEPS: Readonly<Record<number, (value: unknown) => unknown>> = {};
+
+/** Older stored versions the repository upgrades on read. */
+export const UPGRADABLE_GUILD_SETTINGS_VERSIONS: readonly number[] = Object.keys(UPGRADE_STEPS)
+  .map(Number)
+  .sort((left, right) => left - right);
+
+/**
+ * Bring settings stored under `fromVersion` to the current schema version.
+ *
+ * @throws {Error} when a version between `fromVersion` and the current one has
+ *   no upgrade step.
+ */
+export const upgradeGuildSettings = (fromVersion: number, value: unknown): GuildSettings => {
+  let upgraded = value;
+  for (let version = fromVersion; version < GUILD_SETTINGS_SCHEMA_VERSION; version++) {
+    const step = UPGRADE_STEPS[version];
+    if (step === undefined)
+      throw new Error(`Guild settings schema version ${String(version)} cannot be upgraded`);
+    upgraded = step(upgraded);
+  }
+  return normalizeGuildSettings(upgraded);
 };
 export interface GuildSettingsAudit {
   readonly operationId: string;

@@ -1360,8 +1360,7 @@
       "threadmessagesources": "討論串回覆來源",
       "threadmoderations": "討論串管理",
       "userapisettings": "AI 使用者設定",
-      "guildsettings": "各應用程式的伺服器偏好設定與設定版本。",
-      "guildsettingsmigrations": "設定遷移使用的上線前伺服器固定清單。"
+      "guildsettings": "各應用程式的伺服器偏好設定與設定版本。"
     }
   },
   "settings": {

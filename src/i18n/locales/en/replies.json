@@ -1360,8 +1360,7 @@
       "threadmessagesources": "Thread reply sources",
       "threadmoderations": "Thread moderation",
       "userapisettings": "AI user settings",
-      "guildsettings": "Per-application server preferences and configuration revisions.",
-      "guildsettingsmigrations": "Fixed pre-rollout guild inventory for settings migration."
+      "guildsettings": "Per-application server preferences and configuration revisions."
     }
   },
   "settings": {

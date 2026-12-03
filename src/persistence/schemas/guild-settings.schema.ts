@@ -232,16 +232,3 @@ export const guildSettingsSchema = new Schema<GuildSettingsDoc>(
   { strict: 'throw', versionKey: false },
 );
 guildSettingsSchema.index({ botId: 1, guildId: 1 }, { unique: true });
-export interface GuildSettingsMigrationDoc {
-  readonly botId: string;
-  readonly guildIds: readonly string[];
-  readonly createdAt: number;
-}
-export const guildSettingsMigrationSchema = new Schema<GuildSettingsMigrationDoc>(
-  {
-    botId: { type: String, required: true, unique: true },
-    guildIds: { type: [String], required: true },
-    createdAt: { type: Number, required: true },
-  },
-  { strict: 'throw', versionKey: false },
-);
