@@ -97,7 +97,6 @@ export const editAnnouncement = async (
       buildAnnouncementMessage(
         { ...view, imageUrl: current.image ? `attachment://${current.image.name}` : null },
         t,
-        { legacyRoleMention: current.lineMessageId === undefined },
       ),
     );
     // Editing never notifies, so the line only keeps its text in step with the title.

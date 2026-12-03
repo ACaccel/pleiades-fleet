@@ -64,6 +64,7 @@ taken before the upgrade.
 - **Legacy compatibility removed.** `/ban_user` needs server settings (Tomori, Nijika);
   listing it elsewhere stops startup, and `guilds.<id>.roles.ban_user` is ignored. A
   stored thread vote without its ban length is refused instead of banning 24 hours.
+  Editing an announcement published before the ping line drops its role mention.
 - **Thread vote bans** now expire; bans from earlier vote passes stay until
   `/thread allow`.
 - **Thread claims** go to each server's managers or listed reviewers instead of the

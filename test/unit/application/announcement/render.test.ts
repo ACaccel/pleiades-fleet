@@ -69,18 +69,6 @@ describe('buildAnnouncementMessage', () => {
     });
   });
 
-  it('keeps the role mention above the card for a post from before the ping line', () => {
-    const message = buildAnnouncementMessage(view(), t, { legacyRoleMention: true });
-    expect(message.components[0]?.toJSON()).toEqual({
-      type: 10,
-      content: '<@&300000000000000001>',
-    });
-    expect(message.allowedMentions).toEqual({ parse: [], roles: ['300000000000000001'] });
-    expect(
-      buildAnnouncementMessage(view({ roleId: null }), t, { legacyRoleMention: true }).components,
-    ).toHaveLength(1);
-  });
-
   it('omits the heading, image and footer when not chosen', () => {
     const message = buildAnnouncementMessage(
       view({ roleId: null, title: '   ', imageUrl: null, showAuthor: false }),
