@@ -8,9 +8,12 @@ import { createCanvas, Image } from 'canvas';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createImageLoader } from '../../../../src/infra/graphics/image-loader';
-import { boundedHttp } from '../../../../src/infra/http';
+import { HttpError, fetchBuffer } from '../../../../src/infra/http';
 
-vi.mock('../../../../src/infra/http', () => ({ boundedHttp: { get: vi.fn() } }));
+vi.mock('../../../../src/infra/http', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  fetchBuffer: vi.fn(),
+}));
 
 const PNG = createCanvas(4, 4).toBuffer('image/png');
 const url = (name: string): string => `https://cdn.discordapp.com/emojis/${name}.png`;
@@ -29,17 +32,18 @@ describe('createImageLoader', () => {
     expect(fetchBytes).toHaveBeenCalledWith(url('a'), 5_000);
   });
 
-  it('downloads through the bounded HTTP client with a timeout and a size cap', async () => {
-    vi.mocked(boundedHttp.get).mockResolvedValueOnce({
-      data: PNG.buffer.slice(PNG.byteOffset, PNG.byteOffset + PNG.byteLength),
+  it('downloads through the HTTP client with a deadline, a size cap and no redirects', async () => {
+    vi.mocked(fetchBuffer).mockResolvedValueOnce({
+      status: 200,
+      headers: new Headers(),
+      url: url('http'),
+      body: PNG,
     });
     const image = await createImageLoader({ timeoutMs: 1_234 }).load(url('http'));
     expect(image).not.toBeNull();
-    expect(boundedHttp.get).toHaveBeenCalledWith(url('http'), {
-      responseType: 'arraybuffer',
-      timeout: 1_234,
-      signal: expect.any(AbortSignal),
-      maxContentLength: 2 * 1024 * 1024,
+    expect(fetchBuffer).toHaveBeenCalledWith(url('http'), {
+      timeoutMs: 1_234,
+      maxBytes: 2 * 1024 * 1024,
       maxRedirects: 0,
     });
   });
@@ -99,7 +103,7 @@ describe('createImageLoader', () => {
     let clock = 0;
     const loader = createImageLoader({
       fetchBytes: async () => {
-        throw Object.assign(new Error('Request failed'), { response: { status: 404 } });
+        throw new HttpError('Request failed', { code: 'ERR_HTTP_STATUS', status: 404 });
       },
       logger: { warn } as never,
       now: () => clock,

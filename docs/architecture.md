@@ -32,7 +32,7 @@ imports `scripts/`; `tools/` owns operator workflows.
 Code with more than one consumer goes to `application/` (for example the activity,
 announcement, giveaway, moderation-vote and temporary-role services, and archive
 control); code with one consumer stays with it. Infra holds adapters and probes
-only: Discord helpers, the bounded HTTP client, connection management, MongoDB
+only: Discord helpers, the bounded `fetch` HTTP client, connection management, MongoDB
 administration, storage measurement and process checks.
 
 ## Processes and composition

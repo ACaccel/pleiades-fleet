@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { HttpError } from '../../../../src/infra/http';
 import {
   downloadDiscordImage,
   isDiscordCdnUrl,
@@ -51,9 +52,7 @@ describe('downloadDiscordImage', () => {
       ok: false,
       reason: 'too_large',
     });
-    const capped = Object.assign(new Error('maxContentLength size of 4 exceeded'), {
-      code: 'ERR_BAD_RESPONSE',
-    });
+    const capped = new HttpError('Response body exceeds 4 bytes', { code: 'ERR_BODY_TOO_LARGE' });
     expect(
       await downloadDiscordImage(URL, 4, async () => {
         throw capped;

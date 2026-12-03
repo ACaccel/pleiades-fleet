@@ -1,56 +1,62 @@
 /**
- * Unit tests for {@link parseOpenGraph} (pure) and {@link OgClient.fetch}
- * (axios auto-mocked, reassigning `axios.get` per case — the
- * `selfhosted-client` pattern). `fetch` streams the response and classifies
- * it by Content-Type, so the mock returns a Readable plus headers. Covers
- * tag mapping, entity decoding, first-occurrence precedence, media-type
- * classification, head-only streaming of a large body, and the
- * transport/HTTP failure mapping. Also covers {@link createBoundedLookup},
- * the c-ares-backed `lookup` the client's agents resolve through.
+ * Unit tests for {@link parseOpenGraph} (pure) and {@link OgClient}'s
+ * request paths, with the shared HTTP client's `fetchStream` mocked per
+ * case. `fetch` streams the response and classifies it by Content-Type, so
+ * the mock returns a Readable plus headers; redirect hops are replayed
+ * through the caller's `onRedirect` exactly as the client does on each 30x.
+ * Covers tag mapping, entity decoding, first-occurrence precedence,
+ * media-type classification, head-only streaming of a large body, and the
+ * transport/HTTP failure mapping. The address guard has its own tests under
+ * `test/unit/infra/http/`.
  */
-import http from 'node:http';
-import https from 'node:https';
 import { Readable } from 'node:stream';
 
-import { describe, expect, it, vi } from 'vitest';
-
-import axios from 'axios';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OgClient, parseOpenGraph } from '../../../../src/infra/link-preview';
-import {
-  createBoundedLookup,
-  isUnsafeRedirectHost,
-  type AddressResolver,
-} from '../../../../src/infra/link-preview/og-client';
+import { HttpError, fetchStream } from '../../../../src/infra/http';
+import type * as Http from '../../../../src/infra/http';
 import { isErr, isOk } from '../../../../src/core/result';
 
-vi.mock('axios');
+vi.mock('../../../../src/infra/http', async (importOriginal) => ({
+  ...(await importOriginal<typeof Http>()),
+  fetchStream: vi.fn(),
+}));
 
-const setGet = (impl: (...args: unknown[]) => Promise<unknown>): ReturnType<typeof vi.fn> => {
-  const get = vi.fn(impl);
-  (axios.get as unknown as ReturnType<typeof vi.fn>) = get;
+type StreamImpl = (...args: Parameters<typeof fetchStream>) => Promise<unknown>;
+
+const setGet = (impl: StreamImpl): ReturnType<typeof vi.mocked<typeof fetchStream>> => {
+  const get = vi.mocked(fetchStream);
+  get.mockImplementation(impl as typeof fetchStream);
   return get;
 };
+
+beforeEach(() => {
+  vi.mocked(fetchStream).mockReset();
+});
+
+/** Request options a mocked call received. */
+const optionsOf = (
+  get: ReturnType<typeof setGet>,
+  call = 0,
+): NonNullable<Parameters<typeof fetchStream>[1]> => get.mock.calls[call]?.[1] ?? {};
 
 const html = (head: string): string => `<html><head>${head}</head><body>ignored</body></html>`;
 
 /**
- * Build a streamed axios-style response. `body` is split into the supplied
+ * Build a streamed client response. `body` is split into the supplied
  * chunks (default: one); `contentType` drives the classification path;
- * `finalUrl` mimics the http adapter's post-redirect `responseUrl`.
+ * `finalUrl` is the post-redirect URL the client reports.
  */
 const streamResponse = (
   body: string | readonly Buffer[],
   contentType = 'text/html; charset=utf-8',
   finalUrl = 'https://gamer.com.tw/x',
-): {
-  data: Readable;
-  headers: Record<string, string>;
-  request: { res: { responseUrl: string } };
-} => ({
-  data: Readable.from(typeof body === 'string' ? [Buffer.from(body, 'utf8')] : [...body]),
-  headers: { 'content-type': contentType },
-  request: { res: { responseUrl: finalUrl } },
+): { status: number; headers: Headers; url: string; body: Readable } => ({
+  status: 200,
+  body: Readable.from(typeof body === 'string' ? [Buffer.from(body, 'utf8')] : [...body]),
+  headers: new Headers({ 'content-type': contentType }),
+  url: finalUrl,
 });
 
 describe('parseOpenGraph', () => {
@@ -213,18 +219,17 @@ describe('OgClient.fetch', () => {
     expect(get).toHaveBeenCalledWith(
       'https://gamer.com.tw/x',
       expect.objectContaining({
-        timeout: 4000,
+        timeoutMs: 4000,
         // Bounded redirect-following (proxies redirect to a render/CDN host);
-        // the beforeRedirect guard refuses internal hops.
+        // the onRedirect guard refuses internal hops.
         maxRedirects: 3,
-        beforeRedirect: expect.any(Function),
-        // Agents carrying the bounded DNS lookup, for the first hop and every
-        // redirect hop alike.
-        httpAgent: expect.any(http.Agent),
-        httpsAgent: expect.any(https.Agent),
-        // Streamed so a media body is never pulled and a large HTML body is
-        // read only up to its <head>.
-        responseType: 'stream',
+        onRedirect: expect.any(Function),
+        // The address-guard dispatcher, for the first hop and every redirect
+        // hop alike.
+        dispatcher: expect.anything(),
+        // Streamed (fetchStream) so a media body is never pulled and a large
+        // HTML body is read only up to its <head>, which bounds it.
+        maxBytes: Number.POSITIVE_INFINITY,
         // Default UA must be the Discord crawler UA so proxies serve OG and
         // we see exactly what Discord's unfurl will fetch.
         headers: expect.objectContaining({
@@ -251,7 +256,7 @@ describe('OgClient.fetch', () => {
       expect(result.value.images).toEqual([]);
       expect(result.value.finalUrl).toBe('https://scontent.cdninstagram.com/reel.mp4');
     }
-    expect(response.data.destroyed).toBe(true); // never drained the 4 MiB body
+    expect(response.body.destroyed).toBe(true); // never drained the 4 MiB body
   });
 
   it('classifies an image Content-Type as an image preview (final URL)', async () => {
@@ -294,16 +299,9 @@ describe('OgClient.fetch', () => {
   });
 
   it('treats a redirect to a media file the host cannot reach as that media, final URL included', async () => {
-    setGet(async (...args: unknown[]) => {
-      const { beforeRedirect } = args[1] as {
-        beforeRedirect: (options: Record<string, string>) => void;
-      };
-      beforeRedirect({
-        protocol: 'https:',
-        hostname: 'scontent.cdninstagram.com',
-        path: '/v/reel.mp4',
-      });
-      throw Object.assign(new Error('reset'), { code: 'ECONNRESET' });
+    setGet(async (_url, options) => {
+      options?.onRedirect?.(new URL('https://scontent.cdninstagram.com/v/reel.mp4'));
+      throw new HttpError('reset', { code: 'ECONNRESET' });
     });
     const result = await new OgClient().fetch('https://kkinstagram.com/reel/X/', 'instagram', 4000);
 
@@ -330,7 +328,7 @@ describe('OgClient.fetch', () => {
 
     expect(isOk(result)).toBe(true);
     if (isOk(result)) expect(result.value.title).toBe('Big');
-    expect(response.data.destroyed).toBe(true); // stopped early, did not drain
+    expect(response.body.destroyed).toBe(true); // stopped early, did not drain
   });
 
   it('honours a custom User-Agent option', async () => {
@@ -348,9 +346,34 @@ describe('OgClient.fetch', () => {
     );
   });
 
-  it('maps ECONNABORTED to LINK_PREVIEW_TIMEOUT', async () => {
+  it('reads up to the deadline and parses what arrived when the body stalls', async () => {
+    // The client's total deadline errors the stream mid-body; the head read
+    // so far still yields its tags instead of failing the probe.
+    const body = new Readable({ read: () => undefined });
+    body.push(Buffer.from('<html><head><meta property="og:title" content="Slow">'));
+    setGet(async () => ({ ...streamResponse([]), body }));
+    const pending = new OgClient().fetch('https://gamer.com.tw/x', 'bahamut', 1000);
+    setImmediate(() => body.destroy(new HttpError('timed out', { code: 'ETIMEDOUT' })));
+    const result = await pending;
+
+    expect(isOk(result)).toBe(true);
+    if (isOk(result)) expect(result.value.title).toBe('Slow');
+  });
+
+  it('fails the probe when the body read fails for another reason', async () => {
+    const body = new Readable({ read: () => undefined });
+    setGet(async () => ({ ...streamResponse([]), body }));
+    const pending = new OgClient().fetch('https://gamer.com.tw/x', 'bahamut', 1000);
+    setImmediate(() => body.destroy(new HttpError('reset', { code: 'ECONNRESET' })));
+    const result = await pending;
+
+    expect(isErr(result)).toBe(true);
+    if (isErr(result)) expect(result.error.code).toBe('LINK_PREVIEW_FETCH_FAILED');
+  });
+
+  it('maps the client deadline (ETIMEDOUT) to LINK_PREVIEW_TIMEOUT', async () => {
     setGet(async () => {
-      throw Object.assign(new Error('timeout'), { code: 'ECONNABORTED' });
+      throw new HttpError('timeout', { code: 'ETIMEDOUT' });
     });
     const result = await new OgClient().fetch('https://gamer.com.tw/x', 'bahamut', 1000);
     expect(isErr(result)).toBe(true);
@@ -359,7 +382,7 @@ describe('OgClient.fetch', () => {
 
   it('maps HTTP 429 to LINK_PREVIEW_RATE_LIMITED', async () => {
     setGet(async () => {
-      throw Object.assign(new Error('429'), { response: { status: 429 } });
+      throw new HttpError('429', { code: 'ERR_HTTP_STATUS', status: 429 });
     });
     const result = await new OgClient().fetch('https://gamer.com.tw/x', 'bahamut', 1000);
     expect(isErr(result)).toBe(true);
@@ -367,7 +390,7 @@ describe('OgClient.fetch', () => {
   });
 
   it('maps HTTP 503 to LINK_PREVIEW_UPSTREAM_5XX and preserves cause', async () => {
-    const cause = Object.assign(new Error('down'), { response: { status: 503 } });
+    const cause = new HttpError('down', { code: 'ERR_HTTP_STATUS', status: 503 });
     setGet(async () => {
       throw cause;
     });
@@ -381,7 +404,7 @@ describe('OgClient.fetch', () => {
 
   it('maps a generic transport error to LINK_PREVIEW_FETCH_FAILED', async () => {
     setGet(async () => {
-      throw Object.assign(new Error('dns'), { code: 'ENOTFOUND' });
+      throw new HttpError('dns', { code: 'ENOTFOUND' });
     });
     const result = await new OgClient().fetch('https://gamer.com.tw/x', 'bahamut', 1000);
     expect(isErr(result)).toBe(true);
@@ -401,14 +424,14 @@ describe('OgClient.resolveCanonical', () => {
     expect(isOk(result)).toBe(true);
     if (isOk(result)) expect(result.value).toBe(canonical);
     // Only the post-redirect URL matters: the destination body is never read.
-    expect(response.data.destroyed).toBe(true);
+    expect(response.body.destroyed).toBe(true);
     expect(get).toHaveBeenCalledWith(
       share,
       expect.objectContaining({
-        timeout: 4000,
+        timeoutMs: 4000,
         maxRedirects: 3,
-        beforeRedirect: expect.any(Function),
-        responseType: 'stream',
+        onRedirect: expect.any(Function),
+        dispatcher: expect.anything(),
         // A non-crawler UA: Facebook only redirects share links to the
         // canonical permalink for a browser-like UA (NOT the Discord crawler).
         headers: expect.objectContaining({
@@ -417,15 +440,13 @@ describe('OgClient.resolveCanonical', () => {
         }),
       }),
     );
-    const ua = (get.mock.calls[0]?.[1] as { headers: Record<string, string> }).headers[
-      'User-Agent'
-    ];
+    const ua = optionsOf(get).headers?.['User-Agent'];
     expect(ua).not.toContain('Discordbot');
   });
 
   it('maps a transport error to an Err (LINK_PREVIEW_FETCH_FAILED)', async () => {
     setGet(async () => {
-      throw Object.assign(new Error('dns'), { code: 'ENOTFOUND' });
+      throw new HttpError('dns', { code: 'ENOTFOUND' });
     });
     const result = await new OgClient().resolveCanonical(share, 1000);
     expect(isErr(result)).toBe(true);
@@ -446,31 +467,17 @@ describe('OgClient.resolveRedirectChain', () => {
   // shell (200, no Location); a plainer UA still gets the 30x.
   const minimalUa = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)';
 
-  /** A `beforeRedirect` options bag as the http adapter builds it for one hop. */
-  const hopOptions = (target: string): Record<string, string> => {
-    const url = new URL(target);
-    return {
-      protocol: url.protocol,
-      hostname: url.hostname,
-      host: url.host,
-      path: `${url.pathname}${url.search}`,
-    };
-  };
-
   /**
-   * Fake `axios.get` that replays `hops` through the caller's `beforeRedirect`
-   * — exactly as the http adapter does on each 30x — before settling with
+   * Fake `fetchStream` that replays `hops` through the caller's `onRedirect`
+   * — exactly as the client does on each 30x — before settling with
    * `settle` (a response, or a throw standing in for a transport failure).
    */
   const setChasingGet = (
     hops: readonly string[],
     settle: () => Promise<unknown>,
-  ): ReturnType<typeof vi.fn> =>
-    setGet(async (...args: unknown[]) => {
-      const { beforeRedirect } = args[1] as {
-        beforeRedirect: (options: Record<string, string>) => void;
-      };
-      for (const hop of hops) beforeRedirect(hopOptions(hop));
+  ): ReturnType<typeof setGet> =>
+    setGet(async (_url, options) => {
+      for (const hop of hops) options?.onRedirect?.(new URL(hop));
       return settle();
     });
 
@@ -496,7 +503,7 @@ describe('OgClient.resolveRedirectChain', () => {
     setChasingGet([permalink, landing], async () => response);
     await new OgClient().resolveRedirectChain(share, 4000, 'threads');
 
-    expect(response.data.destroyed).toBe(true);
+    expect(response.body.destroyed).toBe(true);
   });
 
   it('refuses a hop targeting a private / loopback host (SSRF guard)', async () => {
@@ -519,7 +526,7 @@ describe('OgClient.resolveRedirectChain', () => {
     // The load-bearing Threads case: the permalink hop is already recorded when
     // the rejected share token bounces the chase, so the caller still gets it.
     setChasingGet([currentHost, permalink], async () => {
-      throw Object.assign(new Error('reset'), { code: 'ECONNRESET' });
+      throw new HttpError('reset', { code: 'ECONNRESET' });
     });
     const result = await new OgClient().resolveRedirectChain(share, 4000, 'threads');
 
@@ -529,7 +536,7 @@ describe('OgClient.resolveRedirectChain', () => {
 
   it('maps a transport failure with no recorded hop to LINK_PREVIEW_FETCH_FAILED', async () => {
     setChasingGet([], async () => {
-      throw Object.assign(new Error('dns'), { code: 'ENOTFOUND' });
+      throw new HttpError('dns', { code: 'ENOTFOUND' });
     });
     const result = await new OgClient().resolveRedirectChain(share, 1000, 'threads');
 
@@ -546,10 +553,9 @@ describe('OgClient.resolveRedirectChain', () => {
     expect(get).toHaveBeenCalledWith(
       share,
       expect.objectContaining({
-        timeout: 4000,
+        timeoutMs: 4000,
         maxRedirects: 3,
-        beforeRedirect: expect.any(Function),
-        responseType: 'stream',
+        onRedirect: expect.any(Function),
         headers: expect.objectContaining({ 'User-Agent': minimalUa, Accept: 'text/html' }),
       }),
     );
@@ -562,9 +568,7 @@ describe('OgClient.resolveRedirectChain', () => {
     await new OgClient().resolveCanonical(share, 1000);
     await new OgClient().resolveRedirectChain(share, 1000, 'threads');
 
-    const uaOf = (call: number): string =>
-      (get.mock.calls[call]?.[1] as { headers: Record<string, string> }).headers['User-Agent'] ??
-      '';
+    const uaOf = (call: number): string => optionsOf(get, call).headers?.['User-Agent'] ?? '';
     expect(uaOf(1)).toBe(uaOf(0));
     expect(uaOf(1)).toContain('Chrome/');
   });
@@ -586,7 +590,7 @@ describe('OgClient cache', () => {
 
   it('does NOT cache an error result (next call re-hits the network)', async () => {
     const get = setGet(async () => {
-      throw Object.assign(new Error('boom'), { code: 'ENOTFOUND' });
+      throw new HttpError('boom', { code: 'ENOTFOUND' });
     });
     const client = new OgClient({ cacheTtlMs: 60_000, now: () => 1000 });
     await client.fetch('https://gamer.com.tw/x', 'bahamut', 1000);
@@ -619,183 +623,5 @@ describe('OgClient cache', () => {
     await client.fetch('https://gamer.com.tw/x', 'bahamut', 1000);
     await client.fetch('https://gamer.com.tw/x', 'bahamut', 1000);
     expect(get).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('isUnsafeRedirectHost (SSRF guard)', () => {
-  it('blocks loopback / private / link-local / unspecified / CGNAT IPv4', () => {
-    for (const host of [
-      '127.0.0.1',
-      '10.0.0.5',
-      '192.168.1.1',
-      '172.16.0.1',
-      '169.254.169.254',
-      '0.0.0.0',
-      '100.64.0.1', // CGNAT (RFC 6598)
-    ]) {
-      expect(isUnsafeRedirectHost(host)).toBe(true);
-    }
-  });
-
-  it('blocks non-canonical numeric IPv4 encodings (decimal / hex / octal / short)', () => {
-    for (const host of ['2130706433', '0x7f000001', '010.0.0.1', '127.1']) {
-      expect(isUnsafeRedirectHost(host)).toBe(true);
-    }
-  });
-
-  it('blocks loopback / ULA / link-local IPv6 in any textual form', () => {
-    for (const host of [
-      '::1',
-      '::',
-      'fc00::1',
-      'fd12::34',
-      'fe80::1',
-      '[::1]',
-      'FE80::1',
-      'fe80:0:0::1',
-      '0:0:0:0:0:0:0:1', // expanded loopback
-      'fe80::1%eth0', // zone id
-    ]) {
-      expect(isUnsafeRedirectHost(host)).toBe(true);
-    }
-  });
-
-  it('blocks IPv4-mapped / -compatible IPv6 and NAT64 reaching an internal IPv4', () => {
-    for (const host of [
-      '::ffff:127.0.0.1',
-      '::ffff:7f00:1', // hex form of ::ffff:127.0.0.1
-      '::ffff:169.254.169.254',
-      '[::ffff:169.254.169.254]',
-      '::127.0.0.1', // IPv4-compatible
-      '64:ff9b::7f00:1', // NAT64 -> 127.0.0.1
-    ]) {
-      expect(isUnsafeRedirectHost(host)).toBe(true);
-    }
-  });
-
-  it('blocks internal hostnames', () => {
-    for (const host of ['localhost', 'db.internal', 'service.local', 'foo.localhost']) {
-      expect(isUnsafeRedirectHost(host)).toBe(true);
-    }
-  });
-
-  it('blocks trailing-dot (FQDN root) forms that resolve identically', () => {
-    for (const host of [
-      'localhost.',
-      'db.internal.',
-      'service.local.',
-      '127.0.0.1.',
-      '169.254.169.254.',
-    ]) {
-      expect(isUnsafeRedirectHost(host)).toBe(true);
-    }
-  });
-
-  it('allows public hostnames and public IPs (incl. a public IPv4-mapped IPv6)', () => {
-    for (const host of [
-      'kkclip.com',
-      'fxtwitter.com',
-      'example.com',
-      '1.1.1.1',
-      '8.8.8.8',
-      '172.32.0.1', // just outside the 172.16/12 private block
-      '::ffff:8.8.8.8', // public IPv4 mapped -> allowed
-    ]) {
-      expect(isUnsafeRedirectHost(host)).toBe(false);
-    }
-  });
-});
-
-describe('createBoundedLookup', () => {
-  type LookupResult = {
-    err: NodeJS.ErrnoException | null;
-    address: string | { address: string; family: number }[];
-    family: number | undefined;
-  };
-
-  const resolver = (impl: Partial<AddressResolver>): AddressResolver => ({
-    resolve4: impl.resolve4 ?? vi.fn(async () => []),
-    resolve6: impl.resolve6 ?? vi.fn(async () => []),
-  });
-
-  const lookup = (
-    r: AddressResolver,
-    options: Parameters<ReturnType<typeof createBoundedLookup>>[1],
-  ): Promise<LookupResult> =>
-    new Promise((resolve) => {
-      createBoundedLookup(r)('proxy.example', options, (err, address, family) =>
-        resolve({ err, address, family }),
-      );
-    });
-
-  const timeout = (): Promise<never> =>
-    Promise.reject(Object.assign(new Error('queryA ETIMEOUT proxy.example'), { code: 'ETIMEOUT' }));
-  const noData = (): Promise<never> =>
-    Promise.reject(
-      Object.assign(new Error('queryAaaa ENODATA proxy.example'), { code: 'ENODATA' }),
-    );
-
-  it('returns the first address (IPv4 before IPv6) when the socket asks for one', async () => {
-    const r = resolver({
-      resolve4: vi.fn(async () => ['203.0.113.7']),
-      resolve6: vi.fn(async () => ['2001:db8::7']),
-    });
-    const result = await lookup(r, { family: 0 });
-    expect(result).toEqual({ err: null, address: '203.0.113.7', family: 4 });
-  });
-
-  it('returns every address of both families when the socket asks for all', async () => {
-    const r = resolver({
-      resolve4: vi.fn(async () => ['203.0.113.7', '203.0.113.8']),
-      resolve6: vi.fn(async () => ['2001:db8::7']),
-    });
-    const result = await lookup(r, { family: 0, all: true });
-    expect(result.err).toBeNull();
-    expect(result.address).toEqual([
-      { address: '203.0.113.7', family: 4 },
-      { address: '203.0.113.8', family: 4 },
-      { address: '2001:db8::7', family: 6 },
-    ]);
-  });
-
-  it('queries only the requested family', async () => {
-    const resolve4 = vi.fn(async () => ['203.0.113.7']);
-    const resolve6 = vi.fn(async () => ['2001:db8::7']);
-    const result = await lookup(resolver({ resolve4, resolve6 }), { family: 6 });
-    expect(result).toEqual({ err: null, address: '2001:db8::7', family: 6 });
-    expect(resolve4).not.toHaveBeenCalled();
-
-    const v4 = await lookup(resolver({ resolve4, resolve6 }), { family: 'IPv4' });
-    expect(v4.address).toBe('203.0.113.7');
-  });
-
-  it('still answers when one family fails and the other resolves', async () => {
-    const r = resolver({ resolve4: vi.fn(async () => ['203.0.113.7']), resolve6: noData });
-    const result = await lookup(r, { family: 0, all: true });
-    expect(result.err).toBeNull();
-    expect(result.address).toEqual([{ address: '203.0.113.7', family: 4 }]);
-  });
-
-  it("reports a dead name server as ETIMEOUT, ahead of the other family's failure", async () => {
-    const r = resolver({ resolve4: noData, resolve6: timeout });
-    const result = await lookup(r, { family: 0 });
-    expect(result.err?.code).toBe('ETIMEOUT');
-  });
-
-  it('reports an empty answer as ENOTFOUND', async () => {
-    const r = resolver({ resolve4: vi.fn(async () => []), resolve6: vi.fn(async () => []) });
-    const result = await lookup(r, { family: 0 });
-    expect(result.err?.code).toBe('ENOTFOUND');
-    expect(result.err?.message).toContain('proxy.example');
-  });
-
-  it('wraps a non-Error rejection as ENOTFOUND rather than passing it through', async () => {
-    const r = resolver({
-      resolve4: vi.fn(async () => Promise.reject('string reason')),
-      resolve6: vi.fn(async () => Promise.reject('string reason')),
-    });
-    const result = await lookup(r, { family: 0 });
-    expect(result.err).toBeInstanceOf(Error);
-    expect(result.err?.code).toBe('ENOTFOUND');
   });
 });

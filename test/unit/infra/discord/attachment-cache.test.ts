@@ -2,7 +2,7 @@
  * The pre-delete attachment cache.
  *
  * Everything runs against a tmpdir so no case touches the repository's
- * `data/` tree, and `axios` is mocked so no case touches the network.
+ * `data/` tree, and the HTTP client's `fetchStream` is mocked so no case touches the network.
  *
  * The behaviours worth pinning are the ones the delete path depends on:
  * a cached message can be archived without a single request, a miss is
@@ -15,7 +15,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import axios from 'axios';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -23,8 +22,17 @@ import { Readable } from 'node:stream';
 
 import { createAttachmentCache } from '../../../../src/infra/discord';
 import type { Logger } from '../../../../src/core/logger';
+import { fetchStream, type HttpRequestOptions } from '../../../../src/infra/http';
 
-vi.mock('axios');
+vi.mock('../../../../src/infra/http', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  fetchStream: vi.fn(),
+}));
+
+beforeEach(() => {
+  // Each case starts with an empty call history and no leftover implementation.
+  vi.mocked(fetchStream).mockReset();
+});
 
 const fakeLogger = (): Logger =>
   ({
@@ -37,8 +45,15 @@ const fakeLogger = (): Logger =>
     child: vi.fn(() => fakeLogger()),
   }) as unknown as Logger;
 
-const setAxiosGet = (impl: (...args: unknown[]) => unknown): void => {
-  (axios.get as unknown as ReturnType<typeof vi.fn>) = vi.fn(impl);
+const setFetchStream = (
+  impl: (url: string, options: HttpRequestOptions) => Promise<{ readonly body: Readable }>,
+): void => {
+  vi.mocked(fetchStream).mockImplementation(async (url, options) => ({
+    status: 200,
+    headers: new Headers(),
+    url,
+    ...(await impl(url, options ?? {})),
+  }));
 };
 
 /** Discord attachment ids are snowflakes; the cache layout relies on that. */
@@ -79,7 +94,7 @@ describe('createAttachmentCache', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'attachment-cache-'));
     cacheRoot = path.join(root, 'attachment_cache');
     archiveRoot = path.join(root, 'deleted_attachments');
-    setAxiosGet(async () => ({ data: Readable.from(['bytes']) }));
+    setFetchStream(async () => ({ body: Readable.from(['bytes']) }));
   });
 
   afterEach(() => {
@@ -136,7 +151,7 @@ describe('createAttachmentCache', () => {
 
     it('swallows a download failure so a bad attachment never disturbs the message flow', async () => {
       const logger = fakeLogger();
-      setAxiosGet(async () => {
+      setFetchStream(async () => {
         throw new Error('cdn refused');
       });
 
@@ -159,15 +174,13 @@ describe('createAttachmentCache', () => {
     it('moves a cached message into the archive without any network call', async () => {
       const cache = cacheWith();
       await cache.store('g-1', 'm-1', [attachment(A1, 'pic.png')]);
-      const callsAfterStore = (axios.get as unknown as ReturnType<typeof vi.fn>).mock.calls.length;
+      const callsAfterStore = vi.mocked(fetchStream).mock.calls.length;
 
       const moved = await cache.archiveCached('g-1', 'm-1');
 
       expect(moved).toHaveLength(1);
       // The whole point of the cache: archiving is a rename, not a fetch.
-      expect((axios.get as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
-        callsAfterStore,
-      );
+      expect(vi.mocked(fetchStream).mock.calls.length).toBe(callsAfterStore);
       // One directory per message, so a file reconciles with its audit
       // line by id rather than by time.
       expect(listOrEmpty(path.join(archiveRoot, 'g-1'))).toEqual(['m-1']);
@@ -238,11 +251,11 @@ describe('createAttachmentCache', () => {
       // archives file one, reports a hit, and the caller then skips the
       // network fallback — losing the rest silently.
       const release: (() => void)[] = [];
-      setAxiosGet(
+      setFetchStream(
         async () =>
           new Promise((resolve) => {
             release.push(() => {
-              resolve({ data: Readable.from(['bytes']) });
+              resolve({ body: Readable.from(['bytes']) });
             });
           }),
       );
@@ -356,8 +369,7 @@ describe('createAttachmentCache', () => {
   describe('free-space floor', () => {
     const FLOOR_BYTES = FLOOR_MB * MB;
 
-    const axiosCalls = (): number =>
-      (axios.get as unknown as ReturnType<typeof vi.fn>).mock.calls.length;
+    const fetchCalls = (): number => vi.mocked(fetchStream).mock.calls.length;
 
     it('skips the download entirely while the volume is below the floor', async () => {
       const logger = fakeLogger();
@@ -367,7 +379,7 @@ describe('createAttachmentCache', () => {
 
       // Nothing fetched and nothing on disk: a volume this close to full
       // must gain no bytes at all from caching.
-      expect(axiosCalls()).toBe(0);
+      expect(fetchCalls()).toBe(0);
       expect(fs.existsSync(messageDir('g-1', 'm-1'))).toBe(false);
     });
 

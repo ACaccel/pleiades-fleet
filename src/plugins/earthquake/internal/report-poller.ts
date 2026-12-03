@@ -36,12 +36,12 @@ export interface ReportPoller {
 
 /**
  * Stable description of a poll failure, used both as the log headline
- * detail and as the key that suppresses repeats. Duck-typed on the axios
- * error shape, as `infra/social-feed/platforms/error-translator.ts` does.
+ * detail and as the key that suppresses repeats. Duck-typed on the shared
+ * HTTP client's error shape, as `infra/social-feed/platforms/error-translator.ts` does.
  */
 const describeFailure = (err: unknown): string => {
-  const shape = (err ?? {}) as { code?: unknown; response?: { status?: unknown }; name?: unknown };
-  if (typeof shape.response?.status === 'number') return `HTTP ${shape.response.status}`;
+  const shape = (err ?? {}) as { code?: unknown; status?: unknown; name?: unknown };
+  if (typeof shape.status === 'number') return `HTTP ${shape.status}`;
   if (shape.name === 'ZodError') return 'invalid response body';
   if (typeof shape.code === 'string') return shape.code;
   return err instanceof Error ? err.name : 'unknown error';

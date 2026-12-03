@@ -2,10 +2,10 @@
  * Translate outbound HTTP failures from a timeline read into the shared
  * {@link FeedError} taxonomy.
  *
- * Duck-typed on the axios error shape (`code` for transport failures,
- * `response.status` for HTTP responses) rather than `axios.isAxiosError`,
- * which an auto-mocked `axios` neuters in unit tests. The original error
- * survives as `cause` for observability.
+ * Duck-typed on the shared HTTP client's `HttpError` shape (`code` for
+ * transport failures and deadlines, `status` for HTTP responses), so a
+ * plain object stands in for it in unit tests. The original error survives
+ * as `cause` for observability.
  *
  * The platform name travels as data so the catalog templates can name it,
  * but `OPERATION` below deliberately does not: it records the class that
@@ -22,29 +22,31 @@ const OPERATION = 'FxTwitterTimelineSource.fetchTimeline';
 interface NormalisedHttpError {
   /** HTTP status code, when the request reached the server. */
   readonly status: number | undefined;
-  /** Transport-level code (e.g. `ECONNABORTED`, `ENOTFOUND`). */
+  /** Transport-level code (e.g. `ETIMEDOUT`, `ENOTFOUND`). */
   readonly transportCode: string | undefined;
 }
 
+/**
+ * Codes meaning "too slow": the client's total deadline or socket timeout
+ * (`ETIMEDOUT`) and undici's own connect, header and body timeouts.
+ */
+const TIMEOUT_CODES: ReadonlySet<string> = new Set([
+  'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+]);
+
 const normalise = (e: unknown): NormalisedHttpError => {
-  const errObj = (e ?? {}) as { code?: unknown; response?: { status?: unknown } };
+  const errObj = (e ?? {}) as { code?: unknown; status?: unknown };
   return {
-    status: typeof errObj.response?.status === 'number' ? errObj.response.status : undefined,
+    status: typeof errObj.status === 'number' ? errObj.status : undefined,
     transportCode: typeof errObj.code === 'string' ? errObj.code : undefined,
   };
 };
 
 const codeFor = (n: NormalisedHttpError): FeedErrorCode => {
-  // `ECONNABORTED` is axios's own inactivity timeout and `ETIMEDOUT` the
-  // socket-level one; `ERR_CANCELED` is what axios reports when the
-  // absolute-deadline `AbortSignal` fires. All three mean "too slow".
-  if (
-    n.transportCode === 'ECONNABORTED' ||
-    n.transportCode === 'ETIMEDOUT' ||
-    n.transportCode === 'ERR_CANCELED'
-  ) {
-    return 'FEED_TIMEOUT';
-  }
+  if (n.transportCode !== undefined && TIMEOUT_CODES.has(n.transportCode)) return 'FEED_TIMEOUT';
   // 404 is the "account does not exist" signal — renamed, suspended, or
   // a typo in the subscription. It stays broken until the subscription
   // is corrected, so it is coded apart from the transient failures above

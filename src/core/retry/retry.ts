@@ -29,14 +29,15 @@ const DEFAULT_INITIAL_DELAY_MS = 250;
 /**
  * Transport-level error codes worth another attempt. Node surfaces OS socket
  * failures as a bare `Error` whose `code` is the errno name; undici uses its
- * own `UND_ERR_*` family. Every entry describes a failure that clears on its
+ * own `UND_ERR_*` family, and the shared HTTP client reports its total
+ * deadline as `ETIMEDOUT`. Every entry describes a failure that clears on its
  * own once the network path recovers.
  */
 const RETRYABLE_TRANSPORT_CODES: ReadonlySet<string> = new Set([
   'ECONNRESET', // peer reset an established connection
   'ECONNREFUSED', // peer refused the connection (restart / failover)
   'ECONNABORTED', // connection aborted locally mid-flight
-  'ETIMEDOUT', // connection or socket timed out
+  'ETIMEDOUT', // connection, socket or request deadline timed out
   'EPIPE', // wrote to a socket the peer had already closed
   'EHOSTUNREACH', // no route to host
   'ENETUNREACH', // network unreachable
@@ -77,15 +78,15 @@ interface RetryOptions {
 
 /**
  * Shape a retry decision can be read from. Thrown values reach here from
- * discord.js (`DiscordAPIError`), axios (`response.status` / `code`) and
- * undici (`UND_ERR_*`), so every field is optional and duck-typed.
+ * discord.js (`DiscordAPIError`: `status`), the shared HTTP client
+ * (`HttpError`: `status` / `code`) and undici (`UND_ERR_*`), so every field
+ * is optional and duck-typed.
  */
 interface RetryableErrorShape {
   readonly status?: number;
   readonly httpStatus?: number;
   readonly name?: string;
   readonly code?: string;
-  readonly response?: { readonly status?: number };
 }
 
 /**
@@ -97,12 +98,12 @@ interface RetryableErrorShape {
 export const isRetryableError = (err: unknown): boolean => {
   if (err === null || err === undefined) return false;
   const anyErr = err as RetryableErrorShape;
-  // discord.js exposes `status`/`httpStatus`; axios nests it under `response`.
-  const status = anyErr.status ?? anyErr.httpStatus ?? anyErr.response?.status;
+  const status = anyErr.status ?? anyErr.httpStatus;
   if (typeof status === 'number' && (status >= 500 || status === 429)) return true;
   if (
     anyErr.name === 'ConnectTimeoutError' ||
     anyErr.name === 'AbortError' ||
+    anyErr.name === 'TimeoutError' ||
     anyErr.name === 'FetchError'
   ) {
     return true;

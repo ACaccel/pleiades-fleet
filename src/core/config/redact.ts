@@ -73,7 +73,7 @@ export const REDACT_FIELD_NAMES = Object.freeze([
 /**
  * Pino-compatible redact path list derived from REDACT_FIELD_NAMES.
  *
- * Covers up to four levels of nesting so axios error shapes (which often
+ * Covers up to four levels of nesting so HTTP-library error shapes (which often
  * surface as `err.config.headers.authorization`, depth 3 from the log root
  * and depth 4 when nested under `{err}`) are caught.
  */

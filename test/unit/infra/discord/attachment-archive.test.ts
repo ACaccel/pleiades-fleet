@@ -1,14 +1,22 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import axios from 'axios';
 import { existsSync, readdirSync, readFileSync, rmSync, promises as fsPromises } from 'fs';
 import { Readable } from 'node:stream';
 import { resolve } from 'path';
 
 import { archiveDeletedAttachment, archiveDeletedAttachments } from '../../../../src/infra/discord';
 import type { Logger } from '../../../../src/core/logger';
+import { HttpError, fetchStream, type HttpRequestOptions } from '../../../../src/infra/http';
 
-vi.mock('axios');
+vi.mock('../../../../src/infra/http', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  fetchStream: vi.fn(),
+}));
+
+beforeEach(() => {
+  // Each case starts with an empty call history and no leftover implementation.
+  vi.mocked(fetchStream).mockReset();
+});
 
 const fakeLogger = (): Logger =>
   ({
@@ -32,13 +40,13 @@ const attachmentWithProxy = (name: string) =>
     proxyURL: `https://media.invalid/${name}`,
   }) as never;
 
-/** An axios-shaped rejection: the helper reads `response.status` off it. */
+/** The HTTP client's rejection for a non-2xx response: the helper reads its flat `status`. */
 const httpError = (status: number): Error =>
-  Object.assign(new Error(`Request failed with status code ${status}`), { response: { status } });
+  new HttpError(`Request failed with status ${status}`, { code: 'ERR_HTTP_STATUS', status });
 
-/** URLs `axios.get` was called with, in order. */
+/** URLs `fetchStream` was called with, in order. */
 const requestedUrls = (): string[] =>
-  (axios.get as unknown as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[0] as string);
+  vi.mocked(fetchStream).mock.calls.map((call) => call[0] as string);
 
 const callCount = (fn: unknown): number => (fn as ReturnType<typeof vi.fn>).mock.calls.length;
 
@@ -48,8 +56,15 @@ const GUILD_DIR = resolve('data/deleted_attachments/g-1');
 /** Message directory the helper writes into for guild `g-1`, message `m-1`. */
 const ARCHIVE_DIR = resolve(GUILD_DIR, 'm-1');
 
-const setAxiosGet = (impl: (...args: unknown[]) => unknown): void => {
-  (axios.get as unknown as ReturnType<typeof vi.fn>) = vi.fn(impl);
+const setFetchStream = (
+  impl: (url: string, options: HttpRequestOptions) => Promise<{ readonly body: Readable }>,
+): void => {
+  vi.mocked(fetchStream).mockImplementation(async (url, options) => ({
+    status: 200,
+    headers: new Headers(),
+    url,
+    ...(await impl(url, options ?? {})),
+  }));
 };
 
 /** Names of the files the helper wrote for guild `g-1`, if any. */
@@ -75,7 +90,7 @@ describe('archiveDeletedAttachment', () => {
 
   it('logs warn and does not retry when the fetch fails with no proxy URL to fall back to', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async () => {
+    setFetchStream(async () => {
       throw new Error('upstream 404');
     });
     await archiveDeletedAttachment(logger, 'g-1', 'm-1', attachmentNamed('pic.png'));
@@ -85,7 +100,7 @@ describe('archiveDeletedAttachment', () => {
 
   it('does not retry a proxy URL identical to the one that just failed', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async () => {
+    setFetchStream(async () => {
       throw httpError(404);
     });
     const same = 'https://cdn.invalid/same.png';
@@ -102,7 +117,7 @@ describe('archiveDeletedAttachment', () => {
 
   it('does not retry an empty proxy URL', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async () => {
+    setFetchStream(async () => {
       throw httpError(404);
     });
 
@@ -117,7 +132,7 @@ describe('archiveDeletedAttachment', () => {
 
   it('logs error and never reaches the network when the archive directory cannot be created', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async () => ({ data: Readable.from(['payload']) }));
+    setFetchStream(async () => ({ body: Readable.from(['payload']) }));
     vi.spyOn(fsPromises, 'mkdir').mockRejectedValueOnce(
       Object.assign(new Error('permission denied'), { code: 'EACCES' }),
     );
@@ -131,24 +146,24 @@ describe('archiveDeletedAttachment', () => {
 
   it('requests the download with a wall-clock deadline and a size ceiling', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async () => ({ data: Readable.from(['payload']) }));
+    setFetchStream(async () => ({ body: Readable.from(['payload']) }));
 
     await archiveDeletedAttachment(logger, 'g-1', 'm-1', attachmentNamed('bounded.bin'));
 
-    const [, options] = (axios.get as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [
-      string,
-      { signal?: AbortSignal; maxContentLength?: number },
-    ];
-    // A true deadline, not axios's `timeout` (socket inactivity, which a
-    // slow trickle resets forever): without it a stalled CDN response
-    // hangs the transfer promise and leaks the open write handle.
+    const [, options] = vi.mocked(fetchStream).mock.calls[0] as [string, HttpRequestOptions];
+    // A true deadline (the abort signal plus the client's total `timeoutMs`),
+    // not a socket-inactivity timer a slow trickle resets forever: without it
+    // a stalled CDN response hangs the transfer promise and leaks the open
+    // write handle.
     expect(options.signal).toBeInstanceOf(AbortSignal);
-    expect(options.maxContentLength).toBeGreaterThan(0);
+    expect(options.timeoutMs).toBeGreaterThan(0);
+    expect(options.maxBytes).toBeGreaterThan(0);
+    expect(options.maxRedirects).toBeGreaterThanOrEqual(0);
   });
 
   it('writes the streamed body to disk', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async () => ({ data: Readable.from(['hello ', 'world']) }));
+    setFetchStream(async () => ({ body: Readable.from(['hello ', 'world']) }));
 
     await archiveDeletedAttachment(logger, 'g-1', 'm-1', attachmentNamed('note.txt'));
 
@@ -158,7 +173,7 @@ describe('archiveDeletedAttachment', () => {
 
   it('names the file <timestamp>_<name> inside a directory named for the message id', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async () => ({ data: Readable.from(['payload']) }));
+    setFetchStream(async () => ({ body: Readable.from(['payload']) }));
 
     await archiveDeletedAttachment(logger, 'g-1', 'm-1', attachmentNamed('layout.png'));
 
@@ -168,7 +183,7 @@ describe('archiveDeletedAttachment', () => {
 
   it('keeps a hostile message id inside the guild directory', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async () => ({ data: Readable.from(['payload']) }));
+    setFetchStream(async () => ({ body: Readable.from(['payload']) }));
 
     await archiveDeletedAttachment(logger, 'g-1', '../../escape', attachmentNamed('x.png'));
 
@@ -177,8 +192,8 @@ describe('archiveDeletedAttachment', () => {
 
   it('resolves (and removes the partial file) when the source stream errors mid-transfer', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async () => ({
-      data: new Readable({
+    setFetchStream(async () => ({
+      body: new Readable({
         read(): void {
           this.push('partial');
           this.destroy(new Error('CDN connection reset'));
@@ -210,9 +225,9 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
 
   it('retries the proxy URL and archives the body when the primary URL is purged', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async (url: unknown) => {
+    setFetchStream(async (url) => {
       if (String(url).startsWith('https://cdn.invalid/')) throw httpError(404);
-      return { data: Readable.from(['recovered']) };
+      return { body: Readable.from(['recovered']) };
     });
 
     await archiveDeletedAttachment(logger, 'g-1', 'm-1', attachmentWithProxy('pic.png'));
@@ -226,9 +241,9 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
 
   it('logs the expected purge race at info, not warn, when the fallback recovers the file', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async (url: unknown) => {
+    setFetchStream(async (url) => {
       if (String(url).startsWith('https://cdn.invalid/')) throw httpError(404);
-      return { data: Readable.from(['recovered']) };
+      return { body: Readable.from(['recovered']) };
     });
 
     await archiveDeletedAttachment(logger, 'g-1', 'm-1', attachmentWithProxy('pic.png'));
@@ -241,7 +256,7 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
 
   it('logs at info when both ends 404 — the object is simply gone', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async () => {
+    setFetchStream(async () => {
       throw httpError(404);
     });
 
@@ -255,7 +270,7 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
 
   it('logs at warn when the fallback fails with anything other than a 404', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async (url: unknown) => {
+    setFetchStream(async (url) => {
       throw String(url).startsWith('https://cdn.invalid/') ? httpError(404) : httpError(503);
     });
 
@@ -269,9 +284,9 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
 
   it('logs at warn when a non-404 primary failure is rescued by the fallback', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async (url: unknown) => {
+    setFetchStream(async (url) => {
       if (String(url).startsWith('https://cdn.invalid/')) throw new Error('ECONNRESET');
-      return { data: Readable.from(['recovered']) };
+      return { body: Readable.from(['recovered']) };
     });
 
     await archiveDeletedAttachment(logger, 'g-1', 'm-1', attachmentWithProxy('pic.png'));
@@ -285,7 +300,7 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
 
   it('logs at warn when the primary failure was never the purge race', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async () => {
+    setFetchStream(async () => {
       throw new Error('ECONNRESET');
     });
 
@@ -298,8 +313,8 @@ describe('archiveDeletedAttachment proxyURL fallback', () => {
 
   it('does not retry a local write failure — a second fetch cannot fix the disk', async () => {
     const logger = fakeLogger();
-    setAxiosGet(async () => ({
-      data: new Readable({
+    setFetchStream(async () => ({
+      body: new Readable({
         read(): void {
           this.push('partial');
           this.destroy(new Error('CDN connection reset'));
@@ -325,12 +340,12 @@ describe('archiveDeletedAttachments', () => {
     let inFlight = 0;
     let peak = 0;
     const held: (() => void)[] = [];
-    setAxiosGet(async () => {
+    setFetchStream(async () => {
       inFlight += 1;
       peak = Math.max(peak, inFlight);
       await new Promise<void>((release) => held.push(release));
       inFlight -= 1;
-      return { data: Readable.from(['x']) };
+      return { body: Readable.from(['x']) };
     });
 
     const attachments = Array.from({ length: 20 }, (_, i) => attachmentNamed(`bulk-${i}.bin`));
@@ -346,7 +361,7 @@ describe('archiveDeletedAttachments', () => {
     }
     await archived;
 
-    expect((axios.get as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(20);
+    expect(vi.mocked(fetchStream).mock.calls.length).toBe(20);
     // A bulk delete of 100 messages used to open every download at once.
     expect(peak).toBeLessThanOrEqual(4);
   });

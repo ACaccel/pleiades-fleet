@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { LinkPreviewError } from '../../../../src/core/errors';
+import { HttpError } from '../../../../src/infra/http';
 import {
   translateLinkPreviewError,
   invalidResponseError,
@@ -12,16 +13,19 @@ import {
 import { __test } from '../../../../src/infra/link-preview/error-translator';
 
 describe('error-translator codeFor', () => {
-  it('classifies transport timeouts', () => {
-    expect(__test.codeFor({ status: undefined, transportCode: 'ECONNABORTED' })).toBe(
-      'LINK_PREVIEW_TIMEOUT',
-    );
-    expect(__test.codeFor({ status: undefined, transportCode: 'ETIMEDOUT' })).toBe(
-      'LINK_PREVIEW_TIMEOUT',
-    );
-    // c-ares's spelling, from the bounded DNS lookup.
-    expect(__test.codeFor({ status: undefined, transportCode: 'ETIMEOUT' })).toBe(
-      'LINK_PREVIEW_TIMEOUT',
+  it.each([
+    'ETIMEDOUT', // the client's total deadline, or a socket timeout
+    'ETIMEOUT', // c-ares's spelling, from the bounded DNS lookup
+    'UND_ERR_CONNECT_TIMEOUT',
+    'UND_ERR_HEADERS_TIMEOUT',
+    'UND_ERR_BODY_TIMEOUT',
+  ])('classifies the transport timeout %s', (transportCode) => {
+    expect(__test.codeFor({ status: undefined, transportCode })).toBe('LINK_PREVIEW_TIMEOUT');
+  });
+
+  it('does not treat a cancellation as a timeout', () => {
+    expect(__test.codeFor({ status: undefined, transportCode: 'ERR_CANCELED' })).toBe(
+      'LINK_PREVIEW_FETCH_FAILED',
     );
   });
 
@@ -46,7 +50,7 @@ describe('error-translator codeFor', () => {
 
 describe('translateLinkPreviewError', () => {
   it('builds a LinkPreviewError with provider + status params and preserves cause', () => {
-    const cause = Object.assign(new Error('boom'), { response: { status: 500 } });
+    const cause = new HttpError('boom', { code: 'ERR_HTTP_STATUS', status: 500 });
     const e = translateLinkPreviewError('bahamut', cause);
     expect(e).toBeInstanceOf(LinkPreviewError);
     expect(e.code).toBe('LINK_PREVIEW_UPSTREAM_5XX');

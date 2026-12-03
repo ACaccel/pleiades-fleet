@@ -22,7 +22,7 @@ import {
 } from 'discord.js';
 
 import { logError, type Logger } from '../../core/logger';
-import { boundedHttp } from '../http';
+import { fetchBuffer } from '../http';
 import { isAgeRestrictedChannel } from './channel';
 
 const MAX_FILES_PER_MESSAGE = 10;
@@ -64,7 +64,7 @@ export interface GalleryStagingOptions {
 }
 
 const warmThroughProxy = async (url: string): Promise<void> => {
-  await boundedHttp.get(url, { responseType: 'arraybuffer', timeout: WARM_TIMEOUT_MS });
+  await fetchBuffer(url, { timeoutMs: WARM_TIMEOUT_MS });
 };
 
 /** Discord signs attachment URLs with an `ex` parameter: expiry, hexadecimal Unix seconds. */

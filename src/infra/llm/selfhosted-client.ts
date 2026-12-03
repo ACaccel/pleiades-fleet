@@ -12,11 +12,11 @@
  * Failures map into the shared {@link ExternalServiceError} taxonomy so
  * callers handle them uniformly.
  */
-import axios from 'axios';
 import { z } from 'zod';
 
 import { ExternalServiceError, type ExternalServiceErrorCode } from '../../core/errors';
 import { ok, err, type Result } from '../../core/result';
+import { HttpError, fetchJson } from '../http';
 
 /** Operation tag carried on every error this client emits. */
 const OPERATION = 'SelfHostedLlmClient.reply';
@@ -63,15 +63,12 @@ export class SelfHostedLlmClient {
    */
   public async reply(transcript: string): Promise<Result<string, SelfHostedLlmError>> {
     try {
-      const res = await axios.post(
-        this.options.endpoint,
-        { messages: [{ role: 'user', content: transcript }] },
-        {
-          timeout: this.options.timeoutMs,
-          headers: { 'Content-Type': 'application/json' },
-        },
-      );
-      const parsed = ResponseSchema.safeParse(res.data);
+      const res = await fetchJson(this.options.endpoint, {
+        method: 'POST',
+        json: { messages: [{ role: 'user', content: transcript }] },
+        timeoutMs: this.options.timeoutMs,
+      });
+      const parsed = ResponseSchema.safeParse(res.body);
       if (!parsed.success) {
         return err(
           this.buildError(
@@ -97,20 +94,12 @@ export class SelfHostedLlmClient {
     }
   }
 
-  /**
-   * Map a thrown request error into the typed taxonomy by duck-typing on
-   * the axios error shape (`code` for transport failures, `response.status`
-   * for HTTP responses). Mirrors `error-translator.ts`'s approach rather
-   * than relying on `axios.isAxiosError`, which an auto-mocked `axios`
-   * neuters in unit tests.
-   */
+  /** Map a thrown {@link HttpError} (or anything else) into the typed taxonomy. */
   private translateRequestError(e: unknown): SelfHostedLlmError {
-    const errObj = (e ?? {}) as { code?: unknown; response?: { status?: unknown } };
-    const transportCode = typeof errObj.code === 'string' ? errObj.code : undefined;
-    const httpStatus =
-      typeof errObj.response?.status === 'number' ? errObj.response.status : undefined;
+    const transportCode = e instanceof HttpError ? e.code : undefined;
+    const httpStatus = e instanceof HttpError ? e.status : undefined;
 
-    if (transportCode === 'ECONNABORTED' || transportCode === 'ETIMEDOUT') {
+    if (transportCode === 'ETIMEDOUT') {
       return this.buildError('TIMEOUT', 'errors:llm.timeout', 'timeout', e);
     }
     if (httpStatus === 429) {

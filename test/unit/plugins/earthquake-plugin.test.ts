@@ -15,10 +15,16 @@ import { createContainer } from '../../../src/core/ioc';
 import type { Logger } from '../../../src/core/logger';
 import type { PluginRuntimeContext } from '../../../src/core/plugin';
 import { systemClock } from '../../../src/core/time';
-import { boundedHttp } from '../../../src/infra/http';
+import { fetchJson } from '../../../src/infra/http';
+import type * as Http from '../../../src/infra/http';
 import { createEarthquakePlugin } from '../../../src/plugins/earthquake';
 
 const POLL_INTERVAL_MS = 60_000;
+
+vi.mock('../../../src/infra/http', async (importOriginal) => {
+  const actual = await importOriginal<typeof Http>();
+  return { ...actual, fetchJson: vi.fn(actual.fetchJson) };
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -57,7 +63,8 @@ const buildContext = (): { ctx: PluginRuntimeContext; info: ReturnType<typeof vi
 describe('earthquake plugin report poller', () => {
   it('stays off without a CWA key and says so once', async () => {
     vi.useFakeTimers();
-    const get = vi.spyOn(boundedHttp, 'get');
+    const get = vi.mocked(fetchJson);
+    get.mockClear();
     const fetchReports = vi.fn();
     const plugin = createEarthquakePlugin({}, { fetchReports });
     const { ctx, info } = buildContext();

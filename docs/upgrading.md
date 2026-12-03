@@ -65,6 +65,9 @@ taken before the upgrade.
   Anthropic SDK's API version rejects it on every model); OpenAI applies it only to
   the gpt-4, gpt-3.5 and chatgpt-4o families. `/ai status` shows when it is unused.
   Each provider attempt times out after 60 seconds and is retried once.
+- **Outbound HTTP** uses Node's built-in `fetch` instead of axios: each request has one
+  deadline that also covers the response body, `HTTP_PROXY`/`HTTPS_PROXY` are no longer
+  honoured, and requests without their own User-Agent send `node`.
 - **Dependencies.** Dependabot replaces Renovate; enable Dependabot alerts and
   security updates in the repository settings. Bot `.env` files are read by Node's
   built-in parser; variables already set in the process still win.

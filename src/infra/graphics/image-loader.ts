@@ -5,8 +5,8 @@
  * A picture is decoration, so every failure (a host outside the allowlist,
  * a timeout, an HTTP error, an undecodable or oversized body) resolves to `null`
  * and the renderer draws its text or placeholder instead. Downloads go through
- * the shared bounded HTTP client without redirects, under one overall deadline
- * and a size cap, at most `concurrency` at a time; decoded images are kept in a
+ * the Discord CDN downloader (`fetchCdnBytes`) without redirects, under one
+ * overall deadline and a size cap, at most `concurrency` at a time; decoded images are kept in a
  * small in-process LRU cache, and concurrent requests for one URL share one
  * download. Failures are not cached, so a transient CDN error is retried next
  * time, and are logged at most once a minute per host with how many were
@@ -15,7 +15,7 @@
 import { loadImage, type Image } from 'canvas';
 
 import { ops, type Logger } from '../../core/logger';
-import { boundedHttp } from '../http';
+import { DISCORD_CDN_HOSTS, fetchCdnBytes, isDiscordCdnUrl } from '../discord/image-download';
 
 export interface RemoteImageLoader {
   /** The decoded picture, or `null` when it cannot be downloaded or decoded. */
@@ -23,7 +23,7 @@ export interface RemoteImageLoader {
 }
 
 interface ImageLoaderOptions {
-  /** Downloads the bytes; defaults to the bounded HTTP client. */
+  /** Downloads the bytes; defaults to the Discord CDN downloader. */
   readonly fetchBytes?: (url: string, timeoutMs: number) => Promise<Buffer>;
   readonly decode?: (bytes: Buffer) => Promise<Image>;
   readonly timeoutMs?: number;
@@ -44,26 +44,16 @@ const DEFAULT_CACHE_SIZE = 256;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 /** Emoji and stickers are at most a few hundred pixels; a larger picture is not one. */
 const MAX_IMAGE_SIDE = 1024;
-const DISCORD_CDN_HOSTS = ['cdn.discordapp.com', 'media.discordapp.net'] as const;
 const LOG_INTERVAL_MS = 60_000;
 
-const fetchWithBoundedHttp = async (url: string, timeoutMs: number): Promise<Buffer> => {
-  const response = await boundedHttp.get<ArrayBuffer>(url, {
-    responseType: 'arraybuffer',
-    timeout: timeoutMs,
-    // `timeout` covers the response wait; the signal bounds the whole download.
-    signal: AbortSignal.timeout(timeoutMs),
-    maxContentLength: MAX_IMAGE_BYTES,
-    maxRedirects: 0,
-  });
-  return Buffer.from(response.data);
-};
+const fetchImageBytes = (url: string, timeoutMs: number): Promise<Buffer> =>
+  fetchCdnBytes(url, MAX_IMAGE_BYTES, timeoutMs);
 
 /** A short failure label for the log: an HTTP status, a socket code or the error name. */
 const failureCode = (error: unknown): string => {
   if (typeof error !== 'object' || error === null) return 'unknown';
-  const fields = error as { response?: { status?: unknown }; code?: unknown; name?: unknown };
-  if (typeof fields.response?.status === 'number') return `http-${fields.response.status}`;
+  const fields = error as { status?: unknown; code?: unknown; name?: unknown };
+  if (typeof fields.status === 'number') return `http-${fields.status}`;
   if (typeof fields.code === 'string') return fields.code;
   return typeof fields.name === 'string' ? fields.name : 'unknown';
 };
@@ -72,17 +62,8 @@ class ImageTooLarge extends Error {
   public override readonly name = 'ImageTooLarge';
 }
 
-const hostAllowed = (url: string, hosts: readonly string[]): boolean => {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' && hosts.includes(parsed.hostname);
-  } catch {
-    return false;
-  }
-};
-
 export const createImageLoader = (options: ImageLoaderOptions = {}): RemoteImageLoader => {
-  const fetchBytes = options.fetchBytes ?? fetchWithBoundedHttp;
+  const fetchBytes = options.fetchBytes ?? fetchImageBytes;
   const decode = options.decode ?? loadImage;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const concurrency = Math.max(1, options.concurrency ?? DEFAULT_CONCURRENCY);
@@ -148,7 +129,7 @@ export const createImageLoader = (options: ImageLoaderOptions = {}): RemoteImage
 
   return {
     load: async (url) => {
-      if (!hostAllowed(url, hosts)) return null;
+      if (!isDiscordCdnUrl(url, hosts)) return null;
       const cached = cache.get(url);
       if (cached !== undefined) {
         remember(url, cached);

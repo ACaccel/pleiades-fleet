@@ -19,7 +19,6 @@
  * is the expected CDN purge race; a 404 while the message is live is
  * not).
  */
-import axios from 'axios';
 import fs from 'fs';
 import path from 'path';
 import { Transform } from 'node:stream';
@@ -29,6 +28,7 @@ import { readDataDirectory } from '../../core/config/paths';
 import { PRIVATE_DIR_MODE, PRIVATE_FILE_MODE } from '../../core/config/file-modes';
 import { formatFileStamp } from '../../core/time';
 import { toError } from '../../core/errors';
+import { HttpError, fetchStream } from '../http';
 
 /**
  * Root of the forensic archive tree under the data directory (`data/` is
@@ -46,9 +46,9 @@ export const defaultArchiveRoot = (): string =>
  *
  * Progress-based rather than a fixed wall-clock budget, because a
  * transfer that is merely slow — a large upload, four downloads sharing
- * one link — must not be abandoned while bytes are still arriving. Not
- * axios's `timeout` option either: that stops covering the body once
- * the headers are in, so a stall mid-stream would never fire it.
+ * one link — must not be abandoned while bytes are still arriving, so the
+ * HTTP client's own deadline is set to the ceiling below and this window
+ * is enforced through the request's abort signal.
  */
 const STALL_TIMEOUT_MS = 30_000;
 
@@ -86,16 +86,9 @@ interface DownloadFailure {
   readonly status: number | undefined;
 }
 
-/**
- * Read an HTTP status off a rejected request structurally rather than
- * through `axios.isAxiosError`, so the value survives a test double
- * that mocks the axios module wholesale.
- */
-const httpStatusOf = (value: unknown): number | undefined => {
-  const status = (value as { response?: { status?: unknown } } | null | undefined)?.response
-    ?.status;
-  return typeof status === 'number' ? status : undefined;
-};
+/** The HTTP status a rejected request carried, if a response arrived. */
+const httpStatusOf = (value: unknown): number | undefined =>
+  value instanceof HttpError ? value.status : undefined;
 
 /**
  * Bytes left for the upload name after the longer of the two prefixes
@@ -284,9 +277,9 @@ const progressReporter = (deadline: DownloadDeadline): Transform =>
   });
 
 /**
- * The failure to report for a rejected step. axios surfaces an abort as
- * a generic `CanceledError`, so when the deadline is what fired, its
- * own reason — which says whether the download stalled or overran the
+ * The failure to report for a rejected step. The HTTP client surfaces an
+ * abort as a generic `ERR_CANCELED`, so when the deadline is what fired,
+ * its own reason — which says whether the download stalled or overran the
  * ceiling — replaces it.
  */
 const failureOf = (deadline: DownloadDeadline, e: unknown): Error =>
@@ -323,10 +316,10 @@ export const downloadToFile = async (
   try {
     let response;
     try {
-      response = await axios.get<NodeJS.ReadableStream>(url, {
-        responseType: 'stream',
+      response = await fetchStream(url, {
         signal: deadline.signal,
-        maxContentLength: MAX_ATTACHMENT_BYTES,
+        timeoutMs: DOWNLOAD_CEILING_MS,
+        maxBytes: MAX_ATTACHMENT_BYTES,
         maxRedirects: 3,
       });
     } catch (e) {
@@ -341,7 +334,7 @@ export const downloadToFile = async (
       // ignores source errors, leaving the promise pending and the
       // write handle open.
       await pipeline(
-        response.data,
+        response.body,
         progressReporter(deadline),
         fs.createWriteStream(staging, { mode: PRIVATE_FILE_MODE }),
       );

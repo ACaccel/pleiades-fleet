@@ -1,9 +1,16 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { boundedHttp } from '../../../../src/infra/http';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type * as Http from '../../../../src/infra/http';
+import { HttpError, fetchText } from '../../../../src/infra/http';
 import { YouTubePlatform } from '../../../../src/infra/social-feed/platforms/youtube-platform';
 import { parseYouTubeAtom } from '../../../../src/infra/social-feed/platforms/youtube-atom';
 import { resolveYouTubeChannelMetadata } from '../../../../src/infra/social-feed/platforms/youtube-target';
 import { parseYouTubeXml } from '../../../../src/infra/social-feed/platforms/youtube-xml';
+
+vi.mock('../../../../src/infra/http', async (importOriginal) => ({
+  ...(await importOriginal<typeof Http>()),
+  fetchText: vi.fn(),
+}));
 
 const CHANNEL = 'UC_x5XG1OV2P6uZZ5FSM9Ttw';
 const OTHER = 'UCBR8-60-B28hp2BmDPdntcQ';
@@ -27,7 +34,19 @@ const metadata = (channel = CHANNEL): string => `<html><head>
 </head><body></body></html>`;
 const platform = new YouTubePlatform({ timeoutMs: 500 });
 
-afterEach(() => vi.restoreAllMocks());
+const get = vi.mocked(fetchText);
+const textResponse = (body: string): Awaited<ReturnType<typeof fetchText>> => ({
+  status: 200,
+  headers: new Headers(),
+  url: 'https://www.youtube.com/',
+  body,
+});
+const statusError = (status: number): HttpError =>
+  new HttpError(`HTTP ${String(status)}`, { code: 'ERR_HTTP_STATUS', status });
+
+beforeEach(() => {
+  get.mockReset();
+});
 
 describe('YouTube source normalization', () => {
   it.each([
@@ -35,7 +54,6 @@ describe('YouTube source normalization', () => {
     ` https://www.youtube.com/channel/${CHANNEL} `,
     `https://youtube.com/channel/${CHANNEL}/`,
   ])('keeps case-sensitive channel identity without requesting %s', async (raw) => {
-    const get = vi.spyOn(boundedHttp, 'get');
     expect(await platform.normalizeAccount(raw)).toEqual({ ok: true, value: CHANNEL });
     expect(get).not.toHaveBeenCalled();
     expect((await platform.normalizeAccount(CHANNEL.toLowerCase())).ok).toBe(false);
@@ -46,7 +64,7 @@ describe('YouTube source normalization', () => {
     'https://www.youtube.com/@TEST.handle',
     'https://youtube.com/@test.handle/',
   ])('resolves %s through fixed official metadata', async (raw) => {
-    const get = vi.spyOn(boundedHttp, 'get').mockResolvedValue({ data: metadata() });
+    get.mockResolvedValue(textResponse(metadata()));
     expect(await platform.normalizeAccount(raw)).toEqual({ ok: true, value: CHANNEL });
     expect(get).toHaveBeenCalledWith(
       'https://www.youtube.com/@test.handle',
@@ -55,7 +73,7 @@ describe('YouTube source normalization', () => {
   });
 
   it('supports percent-encoded international handles without changing channel-ID case', async () => {
-    const get = vi.spyOn(boundedHttp, 'get').mockResolvedValue({ data: metadata() });
+    get.mockResolvedValue(textResponse(metadata()));
     expect(await platform.normalizeAccount('https://www.youtube.com/@%E6%B8%AC%E8%A9%A6')).toEqual({
       ok: true,
       value: CHANNEL,
@@ -89,7 +107,6 @@ describe('YouTube source normalization', () => {
     'https://www.youtube.com/c/legacy',
     'https://www.youtube.com/user/legacy',
   ])('rejects unsafe or unsupported targets without HTTP: %s', async (raw) => {
-    const get = vi.spyOn(boundedHttp, 'get');
     expect(await platform.normalizeAccount(raw)).toMatchObject({
       ok: false,
       error: { code: 'FEED_INVALID_ACCOUNT', messageKey: 'errors:feed.invalid_youtube_target' },
@@ -113,7 +130,7 @@ describe('YouTube source normalization', () => {
     `<html><head><!-- <meta itemprop="channelId" content="${CHANNEL}"></head></html>`,
     `<html><head><script><meta itemprop="channelId" content="${CHANNEL}"></head></html>`,
   ])('refuses missing or conflicting official metadata', async (body) => {
-    vi.spyOn(boundedHttp, 'get').mockResolvedValue({ data: body });
+    get.mockResolvedValue(textResponse(body));
     expect(await platform.normalizeAccount('@example')).toMatchObject({
       ok: false,
       error: { code: 'FEED_INVALID_RESPONSE' },
@@ -331,9 +348,7 @@ describe('YouTube Atom snapshots', () => {
 
 describe('YouTube bounded HTTP and failure semantics', () => {
   it('requests only the fixed official feed and retains the complete snapshot regardless of cursor hints', async () => {
-    const get = vi
-      .spyOn(boundedHttp, 'get')
-      .mockResolvedValue({ data: feed(entry() + entry('zyx98765432')) });
+    get.mockResolvedValue(textResponse(feed(entry() + entry('zyx98765432'))));
     const result = await platform.fetchTimeline(CHANNEL, {
       afterId: VIDEO,
       sinceTimestamp: 9e12,
@@ -344,11 +359,9 @@ describe('YouTube bounded HTTP and failure semantics', () => {
       `https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL}`,
       expect.objectContaining({
         signal: expect.any(AbortSignal),
-        timeout: 500,
-        responseType: 'text',
+        timeoutMs: 500,
         maxRedirects: 0,
-        maxContentLength: 1024 * 1024,
-        maxBodyLength: 1024 * 1024,
+        maxBytes: 1024 * 1024,
       }),
     );
     expect(platform.trackingMode).toBe('snapshot');
@@ -361,26 +374,23 @@ describe('YouTube bounded HTTP and failure semantics', () => {
   });
 
   it('shares one absolute deadline across handle resolution and the feed request', async () => {
-    const get = vi
-      .spyOn(boundedHttp, 'get')
-      .mockResolvedValueOnce({ data: metadata() })
-      .mockResolvedValueOnce({ data: feed() });
+    get.mockResolvedValueOnce(textResponse(metadata())).mockResolvedValueOnce(textResponse(feed()));
     expect((await platform.fetchTimeline('@example')).ok).toBe(true);
     expect(get.mock.calls[0]?.[1]?.signal).toBe(get.mock.calls[1]?.[1]?.signal);
-    expect(get.mock.calls[0]?.[1]?.maxContentLength).toBe(4 * 1024 * 1024);
+    expect(get.mock.calls[0]?.[1]?.maxBytes).toBe(4 * 1024 * 1024);
   });
 
   it('does not discard malformed entries even when limit and timestamp hints would omit them', async () => {
-    vi.spyOn(boundedHttp, 'get').mockResolvedValue({ data: feed(entry() + entry('bad')) });
+    get.mockResolvedValue(textResponse(feed(entry() + entry('bad'))));
     expect(await platform.fetchTimeline(CHANNEL, { limit: 1, sinceTimestamp: 9e12 })).toMatchObject(
       { ok: false, error: { code: 'FEED_INVALID_RESPONSE' } },
     );
   });
 
   it('rejects oversized official metadata and preserves parse error taxonomy during handle reads', async () => {
-    vi.spyOn(boundedHttp, 'get')
-      .mockResolvedValueOnce({ data: 'x'.repeat(4 * 1024 * 1024 + 1) })
-      .mockResolvedValueOnce({ data: '<html><head></head></html>' });
+    get
+      .mockResolvedValueOnce(textResponse('x'.repeat(4 * 1024 * 1024 + 1)))
+      .mockResolvedValueOnce(textResponse('<html><head></head></html>'));
     expect(await platform.normalizeAccount('@example')).toMatchObject({
       ok: false,
       error: { code: 'FEED_INVALID_RESPONSE' },
@@ -392,9 +402,7 @@ describe('YouTube bounded HTTP and failure semantics', () => {
   });
 
   it('distinguishes an existing empty channel from a nonexistent channel', async () => {
-    vi.spyOn(boundedHttp, 'get')
-      .mockResolvedValueOnce({ data: feed('') })
-      .mockRejectedValueOnce({ response: { status: 404 } });
+    get.mockResolvedValueOnce(textResponse(feed(''))).mockRejectedValueOnce(statusError(404));
     expect(await platform.fetchTimeline(CHANNEL)).toEqual({ ok: true, value: [] });
     expect(await platform.fetchTimeline(OTHER)).toMatchObject({
       ok: false,
@@ -403,19 +411,16 @@ describe('YouTube bounded HTTP and failure semantics', () => {
   });
 
   it.each([
-    [{ response: { status: 429 } }, 'FEED_RATE_LIMITED'],
-    [{ response: { status: 503 } }, 'FEED_UPSTREAM_5XX'],
-    [
-      { response: { status: 302, headers: { location: 'http://127.0.0.1/' } } },
-      'FEED_FETCH_FAILED',
-    ],
-    [{ code: 'ERR_CANCELED' }, 'FEED_TIMEOUT'],
-    [{ code: 'ECONNABORTED' }, 'FEED_TIMEOUT'],
-    [{ code: 'ETIMEDOUT' }, 'FEED_TIMEOUT'],
-    [{ code: 'ENOTFOUND' }, 'FEED_FETCH_FAILED'],
-    [{ code: 'ERR_BAD_RESPONSE', message: 'maxContentLength exceeded' }, 'FEED_FETCH_FAILED'],
+    [statusError(429), 'FEED_RATE_LIMITED'],
+    [statusError(503), 'FEED_UPSTREAM_5XX'],
+    [statusError(302), 'FEED_FETCH_FAILED'],
+    [new HttpError('canceled', { code: 'ERR_CANCELED' }), 'FEED_FETCH_FAILED'],
+    [new HttpError('timed out', { code: 'ETIMEDOUT' }), 'FEED_TIMEOUT'],
+    [new HttpError('connect timeout', { code: 'UND_ERR_CONNECT_TIMEOUT' }), 'FEED_TIMEOUT'],
+    [new HttpError('dns', { code: 'ENOTFOUND' }), 'FEED_FETCH_FAILED'],
+    [new HttpError('too large', { code: 'ERR_BODY_TOO_LARGE' }), 'FEED_FETCH_FAILED'],
   ])('translates bounded request failures for both entry points', async (cause, code) => {
-    const get = vi.spyOn(boundedHttp, 'get').mockRejectedValue(cause);
+    get.mockRejectedValue(cause);
     expect(await platform.fetchTimeline(CHANNEL)).toMatchObject({
       ok: false,
       error: { code, cause },
@@ -427,10 +432,10 @@ describe('YouTube bounded HTTP and failure semantics', () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
-  it.each([{}, '<html>challenge</html>', 'x'.repeat(1024 * 1024 + 1)])(
+  it.each(['<html>challenge</html>', 'x'.repeat(1024 * 1024 + 1)])(
     'rejects invalid or oversized bodies',
     async (body) => {
-      vi.spyOn(boundedHttp, 'get').mockResolvedValue({ data: body });
+      get.mockResolvedValue(textResponse(body));
       expect(await platform.fetchTimeline(CHANNEL)).toMatchObject({
         ok: false,
         error: { code: 'FEED_INVALID_RESPONSE' },
@@ -443,12 +448,14 @@ describe('YouTube bounded HTTP and failure semantics', () => {
   );
 
   it('aborts a stalled complete request using the absolute signal', async () => {
-    vi.spyOn(boundedHttp, 'get').mockImplementation(
-      (_url, config) =>
+    get.mockImplementation(
+      (_url, options) =>
         new Promise((_resolve, reject) => {
-          config!.signal!.addEventListener!('abort', () => reject({ code: 'ERR_CANCELED' }), {
-            once: true,
-          });
+          options!.signal!.addEventListener(
+            'abort',
+            () => reject(new HttpError('timed out', { code: 'ETIMEDOUT' })),
+            { once: true },
+          );
         }),
     );
     expect(await new YouTubePlatform({ timeoutMs: 10 }).fetchTimeline(CHANNEL)).toMatchObject({

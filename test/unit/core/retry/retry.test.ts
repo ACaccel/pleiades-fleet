@@ -24,21 +24,21 @@ describe('isRetryableError', () => {
     expect(isRetryableError({ httpStatus: 503 })).toBe(true);
   });
 
-  it('accepts an axios-style nested `response.status`', () => {
-    expect(isRetryableError({ response: { status: 500 } })).toBe(true);
+  it('accepts the shared HTTP client error shape', () => {
+    expect(isRetryableError({ name: 'HttpError', code: 'ERR_HTTP_STATUS', status: 502 })).toBe(
+      true,
+    );
+    expect(isRetryableError({ name: 'HttpError', code: 'ETIMEDOUT' })).toBe(true);
+    expect(isRetryableError({ name: 'HttpError', code: 'ERR_HTTP_STATUS', status: 404 })).toBe(
+      false,
+    );
   });
 
   it.each([400, 401, 403, 404, 422])('rejects a client-error status %i', (status) => {
     expect(isRetryableError({ status })).toBe(false);
   });
 
-  it('prefers the flat status over the nested one when both are present', () => {
-    // A flat 404 with a nested 500 must not be retried: the flat field is
-    // the one discord.js sets, and it is the authoritative outcome.
-    expect(isRetryableError({ status: 404, response: { status: 500 } })).toBe(false);
-  });
-
-  it.each(['ConnectTimeoutError', 'AbortError', 'FetchError'])(
+  it.each(['ConnectTimeoutError', 'AbortError', 'TimeoutError', 'FetchError'])(
     'accepts the transient error name %s',
     (name) => {
       expect(isRetryableError({ name })).toBe(true);

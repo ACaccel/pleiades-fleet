@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import nock from 'nock';
+import { Readable } from 'node:stream';
 
 import { downloadPreviewVideo } from '../../../src/infra/link-preview';
-import { createVideoLookup } from '../../../src/infra/link-preview/video-client';
+import { createPublicAddressLookup } from '../../../src/infra/http';
 
 const HOST = 'https://media.example.com';
 const PATH = '/clip';
@@ -47,9 +48,14 @@ describe('bounded preview video download', () => {
     expect(await downloadPreviewVideo(HOST + PATH, 5, 1000)).toBeNull();
   });
 
-  it('bounds a slow response with a total deadline', async () => {
-    nock(HOST).get(PATH).delay(100).reply(200, VIDEO, { 'Content-Type': 'video/mp4' });
-    expect(await downloadPreviewVideo(HOST + PATH, 100, 20)).toBeNull();
+  it('bounds a body that stalls after its headers with the total deadline', async () => {
+    // A body that never ends: the deadline, not the server, ends the read.
+    // (A delayed nock reply cannot stand in here: aborting it trips an
+    // assertion in undici under nock's emulated socket.)
+    nock(HOST)
+      .get(PATH)
+      .reply(200, () => new Readable({ read: () => undefined }), { 'Content-Type': 'video/mp4' });
+    expect(await downloadPreviewVideo(HOST + PATH, 100, 50)).toBeNull();
   });
 
   it('follows a public HTTPS redirect', async () => {
@@ -98,7 +104,7 @@ describe('bounded preview video download', () => {
   });
 
   it('blocks private DNS answers at the socket lookup boundary', async () => {
-    const lookup = createVideoLookup({
+    const lookup = createPublicAddressLookup({
       resolve4: async () => ['127.0.0.1'],
       resolve6: async () => ['::1'],
     });

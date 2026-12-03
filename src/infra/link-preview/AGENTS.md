@@ -11,8 +11,10 @@ settings schemas are linked from [configuration](../../../docs/configuration.md#
 - Render custom cards (X, Facebook, Threads, Bahamut) as Components V2 containers
   with all post metadata above the media: containers render about twice as wide as
   embeds, and an embed with attachments lets Discord put the video above it.
-- Direct video and gallery downloads share the host validation and bounded DNS
-  resolver with private-address checks, size caps, deadlines and concurrency limits.
+- Every request goes through the shared [HTTP client](../http/client.ts) with the
+  address-guard dispatcher (`createPublicDispatcher`: bounded DNS, private addresses
+  refused on every hop) and an `onRedirect` host check; downloads add size caps,
+  deadlines and concurrency limits.
   Only `*.hath.network` image hosts may use a non-default (unprivileged) port.
 - When media cannot be delivered, keep the card and add a clickable fallback link.
 - Facebook and Threads cards use validated OpenGraph metadata from the proxies

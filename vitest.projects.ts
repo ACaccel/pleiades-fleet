@@ -64,6 +64,7 @@ const TEST_TIMEOUT_MS = 20000;
  */
 const NO_DB_INTEGRATION = [
   'test/integration/core/http/**/*.test.ts',
+  'test/integration/infra/http/**/*.test.ts',
   'test/integration/plugins/earthquake-route.int.test.ts',
   'test/integration/plugins/notification-relay-route.int.test.ts',
 ];

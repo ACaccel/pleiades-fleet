@@ -8,7 +8,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import axios from 'axios';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -22,8 +21,12 @@ import {
   runBounded,
   sanitizeFileName,
 } from '../../../../src/infra/discord/attachment-io';
+import { HttpError, fetchStream } from '../../../../src/infra/http';
 
-vi.mock('axios');
+vi.mock('../../../../src/infra/http', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  fetchStream: vi.fn(),
+}));
 
 describe('sanitizeFileName', () => {
   it('reduces a traversal attempt to its last segment', () => {
@@ -291,14 +294,22 @@ describe('downloadToFile', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    mockedFetchStream.mockReset();
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  type GetOptions = { signal: AbortSignal };
+  type StreamOptions = { signal: AbortSignal };
+  const mockedFetchStream = vi.mocked(fetchStream);
+  const respond = (body: Readable): Awaited<ReturnType<typeof fetchStream>> => ({
+    status: 200,
+    headers: new Headers(),
+    url: 'https://cdn.invalid/file',
+    body,
+  });
 
   /**
    * A body that emits `chunks` one every `intervalMs`, then ends unless
-   * `endless`. Mimics the axios adapter's abort handling: the signal
+   * `endless`. Mimics the HTTP client's abort handling: the signal
    * firing destroys the stream with the abort reason.
    */
   const trickle = (
@@ -328,14 +339,14 @@ describe('downloadToFile', () => {
    * the deadline exists would jump past the moment it is due to fire.
    */
   const requestIssued = async (): Promise<void> => {
-    while ((axios.get as unknown as ReturnType<typeof vi.fn>).mock.calls.length === 0) {
+    while (mockedFetchStream.mock.calls.length === 0) {
       await new Promise<void>((resolve) => setImmediate(resolve));
     }
   };
 
   const serveBody = (body: (signal: AbortSignal) => Readable): void => {
-    (axios.get as unknown as ReturnType<typeof vi.fn>) = vi.fn(
-      async (_url: string, options: GetOptions) => ({ data: body(options.signal) }),
+    mockedFetchStream.mockImplementation(async (_url, options) =>
+      respond(body((options as StreamOptions).signal)),
     );
   };
 
@@ -404,10 +415,11 @@ describe('downloadToFile', () => {
   });
 
   it('applies the stall window to the wait for headers too', async () => {
-    (axios.get as unknown as ReturnType<typeof vi.fn>) = vi.fn(
-      (_url: string, options: GetOptions) =>
+    mockedFetchStream.mockImplementation(
+      (_url, options) =>
         new Promise((_resolve, reject) => {
-          options.signal.addEventListener('abort', () => reject(options.signal.reason));
+          const { signal } = options as StreamOptions;
+          signal.addEventListener('abort', () => reject(signal.reason));
         }),
     );
 
@@ -421,10 +433,29 @@ describe('downloadToFile', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('requests a bounded stream: the ceiling deadline, a size cap and few redirects', async () => {
+    serveBody((signal) => trickle(signal, ['a'], 0));
+
+    const result = downloadToFile('https://cdn.invalid/bounded.bin', target);
+    await requestIssued();
+    await vi.advanceTimersByTimeAsync(10);
+    await result;
+
+    expect(mockedFetchStream).toHaveBeenCalledWith(
+      'https://cdn.invalid/bounded.bin',
+      expect.objectContaining({
+        signal: expect.any(AbortSignal),
+        timeoutMs: CEILING_MS,
+        maxBytes: 100 * 1024 * 1024,
+        maxRedirects: 3,
+      }),
+    );
+  });
+
   it('reports a failure of the request itself untouched when no deadline fired', async () => {
-    (axios.get as unknown as ReturnType<typeof vi.fn>) = vi.fn(async () => {
-      throw Object.assign(new Error('gone'), { response: { status: 404 } });
-    });
+    mockedFetchStream.mockRejectedValue(
+      new HttpError('gone', { code: 'ERR_HTTP_STATUS', status: 404 }),
+    );
 
     const failure = await downloadToFile('https://cdn.invalid/gone.bin', target);
 

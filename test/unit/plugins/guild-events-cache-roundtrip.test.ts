@@ -19,14 +19,16 @@ vi.mock('@core/logger', async (importOriginal) => ({
   logGuildEvent: vi.fn(),
 }));
 
-vi.mock('axios');
+vi.mock('../../../src/infra/http', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  fetchStream: vi.fn(),
+}));
 
 vi.mock('../../../src/infra/discord', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   archiveDeletedAttachments: vi.fn(async () => undefined),
 }));
 
-import axios from 'axios';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -34,6 +36,7 @@ import { Collection, type Message } from 'discord.js';
 import { Readable } from 'node:stream';
 
 import { archiveDeletedAttachments, createAttachmentCache } from '../../../src/infra/discord';
+import { fetchStream } from '../../../src/infra/http';
 import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
 import { createPermissionRankPolicy } from '../../../src/core/plugin';
 import type { GuildRegistry } from '../../../src/bot/guild-registry';
@@ -97,8 +100,11 @@ describe('guild-events attachment cache round trip', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'guild-events-roundtrip-'));
     cacheRoot = path.join(root, 'attachment_cache');
     archiveRoot = path.join(root, 'deleted_attachments');
-    vi.mocked(axios.get).mockImplementation(async () => ({
-      data: Readable.from(['payload']),
+    vi.mocked(fetchStream).mockImplementation(async (url) => ({
+      status: 200,
+      headers: new Headers(),
+      url,
+      body: Readable.from(['payload']),
     }));
   });
 

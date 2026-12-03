@@ -1,8 +1,9 @@
 /**
- * Unit tests for {@link FxTwitterTimelineSource}. axios is auto-mocked so
- * the tests drive the request/response and failure-mapping logic without
- * a network. Each case reassigns `axios.get` (the `selfhosted-client`
- * pattern) to control the resolved/rejected value.
+ * Unit tests for {@link FxTwitterTimelineSource}. The shared HTTP client's
+ * `fetchJson` is mocked so the tests drive the request/response and
+ * failure-mapping logic without a network. Each case installs its own
+ * resolved/rejected value through `setGet`; failures are `HttpError`s, the
+ * shape the real client throws.
  *
  * The fixtures below mirror shapes observed on the live API — notably a
  * repost carrying the *original* author and id, an empty `media: {}` on
@@ -10,14 +11,18 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import axios from 'axios';
-
 import { FxTwitterTimelineSource } from '../../../../src/infra/social-feed';
 import { isErr, isOk } from '../../../../src/core/result';
 
 import { X_PLATFORM_DISPLAY_NAME } from '../../../../src/infra/social-feed/platforms/x-types';
 
-vi.mock('axios');
+import type * as Http from '../../../../src/infra/http';
+import { HttpError, fetchJson } from '../../../../src/infra/http';
+
+vi.mock('../../../../src/infra/http', async (importOriginal) => ({
+  ...(await importOriginal<typeof Http>()),
+  fetchJson: vi.fn(),
+}));
 
 const BASE_URL = 'https://api.example.invalid';
 const TIMEOUT_MS = 8000;
@@ -28,11 +33,25 @@ const PLATFORM = X_PLATFORM_DISPLAY_NAME;
 const makeSource = (): FxTwitterTimelineSource =>
   new FxTwitterTimelineSource({ apiBaseUrl: BASE_URL, timeoutMs: TIMEOUT_MS });
 
-const setGet = (impl: (...args: unknown[]) => Promise<unknown>): ReturnType<typeof vi.fn> => {
-  const get = vi.fn(impl);
-  (axios.get as unknown as ReturnType<typeof vi.fn>) = get;
-  return get;
+const fetchJsonMock = vi.mocked(fetchJson);
+
+/** Replace the mocked client's behaviour; returns the mock for call assertions. */
+const setGet = (impl: (...args: unknown[]) => Promise<unknown>): typeof fetchJsonMock => {
+  fetchJsonMock.mockReset();
+  fetchJsonMock.mockImplementation(impl as unknown as typeof fetchJson);
+  return fetchJsonMock;
 };
+
+const response = (status: number, body: unknown): unknown => ({
+  status,
+  headers: new Headers(),
+  url: `${BASE_URL}/2/profile/${ACCOUNT}/statuses`,
+  body,
+});
+
+/** The error the client throws for a non-accepted HTTP status. */
+const statusError = (status: number, message = `HTTP ${String(status)}`): HttpError =>
+  new HttpError(message, { code: 'ERR_HTTP_STATUS', status });
 
 /**
  * Run a call whose failure is retryable. The client retries with backoff,
@@ -136,17 +155,13 @@ const captionedStatus = {
   reposted_by: null,
 };
 
-const page = (results: readonly unknown[]): unknown => ({
-  status: 200,
-  data: { code: 200, results, cursor: { top: 'a', bottom: 'b' } },
-});
+const page = (results: readonly unknown[]): unknown =>
+  response(200, { code: 200, results, cursor: { top: 'a', bottom: 'b' } });
 
 describe('FxTwitterTimelineSource retry and deadline', () => {
   it('retries a transient upstream failure and succeeds on a later attempt', async () => {
     const get = setGet(async () => page([photoStatus]));
-    get.mockRejectedValueOnce(
-      Object.assign(new Error('Bad Gateway'), { response: { status: 502 } }),
-    );
+    get.mockRejectedValueOnce(statusError(502, 'Bad Gateway'));
 
     const result = await withBackoffSkipped(() => makeSource().fetchTimeline(ACCOUNT));
 
@@ -156,7 +171,7 @@ describe('FxTwitterTimelineSource retry and deadline', () => {
 
   it('stops after the attempt ceiling rather than retrying forever', async () => {
     const get = setGet(async () => {
-      throw Object.assign(new Error('Bad Gateway'), { response: { status: 502 } });
+      throw statusError(502, 'Bad Gateway');
     });
 
     const result = await withBackoffSkipped(() => makeSource().fetchTimeline(ACCOUNT));
@@ -170,7 +185,7 @@ describe('FxTwitterTimelineSource retry and deadline', () => {
     // whose library owns a rate-limit queue. This one talks straight to a
     // free community host, so the poll interval is the right backoff.
     const get = setGet(async () => {
-      throw Object.assign(new Error('Too Many Requests'), { response: { status: 429 } });
+      throw statusError(429, 'Too Many Requests');
     });
 
     const result = await makeSource().fetchTimeline(ACCOUNT);
@@ -182,7 +197,7 @@ describe('FxTwitterTimelineSource retry and deadline', () => {
 
   it('does not retry a 404 - a renamed account stays broken until resubscribed', async () => {
     const get = setGet(async () => {
-      throw Object.assign(new Error('Not Found'), { response: { status: 404 } });
+      throw statusError(404, 'Not Found');
     });
 
     const result = await makeSource().fetchTimeline(ACCOUNT);
@@ -193,7 +208,7 @@ describe('FxTwitterTimelineSource retry and deadline', () => {
 
   it('does not retry a 400 — a rejected parameter will be rejected again', async () => {
     const get = setGet(async () => {
-      throw Object.assign(new Error('Bad Request'), { response: { status: 400 } });
+      throw statusError(400, 'Bad Request');
     });
 
     await makeSource().fetchTimeline(ACCOUNT);
@@ -201,26 +216,28 @@ describe('FxTwitterTimelineSource retry and deadline', () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
-  it('passes an abort signal as the absolute deadline alongside the idle timeout', async () => {
-    // axios's `timeout` is an inactivity timer: a response that trickles
-    // bytes resets it forever. The signal is what actually bounds a pass.
+  it('bounds every attempt with a total deadline, a byte cap and a redirect limit', async () => {
+    // `timeoutMs` is the client's total deadline, body read included, so a
+    // response that trickles bytes cannot wedge the serial poll loop.
     const get = setGet(async () => page([]));
     await makeSource().fetchTimeline(ACCOUNT);
 
-    const config = get.mock.calls[0]?.[1] as { timeout: number; signal: AbortSignal };
-    expect(config.timeout).toBe(TIMEOUT_MS);
-    expect(config.signal).toBeInstanceOf(AbortSignal);
+    const options = get.mock.calls[0]?.[1];
+    expect(options?.timeoutMs).toBe(TIMEOUT_MS);
+    expect(options?.maxBytes).toBe(4 * 1024 * 1024);
+    expect(options?.maxRedirects).toBe(2);
   });
 
-  it('maps an aborted deadline to FEED_TIMEOUT', async () => {
-    setGet(async () => {
-      throw Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' });
+  it('retries a client deadline (ETIMEDOUT) and maps the exhausted failure to FEED_TIMEOUT', async () => {
+    const get = setGet(async () => {
+      throw new HttpError('timed out', { code: 'ETIMEDOUT' });
     });
 
-    const result = await makeSource().fetchTimeline(ACCOUNT);
+    const result = await withBackoffSkipped(() => makeSource().fetchTimeline(ACCOUNT));
 
     expect(isErr(result)).toBe(true);
     if (isErr(result)) expect(result.error.code).toBe('FEED_TIMEOUT');
+    expect(get).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -231,7 +248,7 @@ describe('FxTwitterTimelineSource.fetchTimeline', () => {
 
     expect(get).toHaveBeenCalledWith(
       `${BASE_URL}/2/profile/${ACCOUNT}/statuses`,
-      expect.objectContaining({ timeout: TIMEOUT_MS }),
+      expect.objectContaining({ timeoutMs: TIMEOUT_MS }),
     );
   });
 
@@ -239,7 +256,7 @@ describe('FxTwitterTimelineSource.fetchTimeline', () => {
     const get = setGet(async () => page([photoStatus]));
     await makeSource().fetchTimeline(ACCOUNT);
 
-    expect(get).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ params: {} }));
+    expect(get).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ query: {} }));
   });
 
   it('sends `since` when a cursor timestamp is given', async () => {
@@ -248,7 +265,7 @@ describe('FxTwitterTimelineSource.fetchTimeline', () => {
 
     expect(get).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ params: { since: 1787784182 } }),
+      expect.objectContaining({ query: { since: 1787784182 } }),
     );
   });
 
@@ -276,7 +293,7 @@ describe('FxTwitterTimelineSource.fetchTimeline', () => {
   });
 
   it('treats 204 as an empty timeline rather than an error', async () => {
-    setGet(async () => ({ status: 204, data: '' }));
+    setGet(async () => response(204, ''));
     const result = await makeSource().fetchTimeline(ACCOUNT, { sinceTimestamp: 1 });
 
     expect(isOk(result)).toBe(true);
@@ -287,10 +304,10 @@ describe('FxTwitterTimelineSource.fetchTimeline', () => {
     const get = setGet(async () => page([]));
     await makeSource().fetchTimeline(ACCOUNT);
 
-    const config = get.mock.calls[0]?.[1] as { validateStatus: (s: number) => boolean };
-    expect(config.validateStatus(200)).toBe(true);
-    expect(config.validateStatus(204)).toBe(true);
-    expect([400, 404, 429, 500].map((s) => config.validateStatus(s))).toEqual([
+    const config = get.mock.calls[0]?.[1] as { acceptStatus: (s: number) => boolean };
+    expect(config.acceptStatus(200)).toBe(true);
+    expect(config.acceptStatus(204)).toBe(true);
+    expect([400, 404, 429, 500].map((s) => config.acceptStatus(s))).toEqual([
       false,
       false,
       false,
@@ -406,7 +423,7 @@ describe('FxTwitterTimelineSource.fetchTimeline', () => {
   });
 
   it('reports INVALID_RESPONSE when the envelope shape is wrong', async () => {
-    setGet(async () => ({ status: 200, data: { code: 200 } }));
+    setGet(async () => response(200, { code: 200 }));
     const result = await makeSource().fetchTimeline(ACCOUNT);
 
     expect(isErr(result)).toBe(true);
@@ -416,19 +433,32 @@ describe('FxTwitterTimelineSource.fetchTimeline', () => {
     }
   });
 
-  it('maps an axios timeout (ECONNABORTED) to FEED_TIMEOUT', async () => {
+  it.each(['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT'])(
+    'maps the timeout code %s to FEED_TIMEOUT',
+    async (code) => {
+      setGet(async () => {
+        throw new HttpError('timed out', { code });
+      });
+      const result = await withBackoffSkipped(() => makeSource().fetchTimeline(ACCOUNT));
+
+      expect(isErr(result)).toBe(true);
+      if (isErr(result)) expect(result.error.code).toBe('FEED_TIMEOUT');
+    },
+  );
+
+  it('maps a canceled request (ERR_CANCELED) to FEED_FETCH_FAILED, not a timeout', async () => {
     setGet(async () => {
-      throw Object.assign(new Error('timeout of 8000ms exceeded'), { code: 'ECONNABORTED' });
+      throw new HttpError('canceled', { code: 'ERR_CANCELED' });
     });
     const result = await withBackoffSkipped(() => makeSource().fetchTimeline(ACCOUNT));
 
     expect(isErr(result)).toBe(true);
-    if (isErr(result)) expect(result.error.code).toBe('FEED_TIMEOUT');
+    if (isErr(result)) expect(result.error.code).toBe('FEED_FETCH_FAILED');
   });
 
   it('maps HTTP 404 to FEED_NOT_FOUND and names the account', async () => {
     setGet(async () => {
-      throw Object.assign(new Error('Not Found'), { response: { status: 404 } });
+      throw statusError(404, 'Not Found');
     });
     const result = await makeSource().fetchTimeline(ACCOUNT);
 
@@ -445,7 +475,7 @@ describe('FxTwitterTimelineSource.fetchTimeline', () => {
 
   it('maps HTTP 429 to FEED_RATE_LIMITED', async () => {
     setGet(async () => {
-      throw Object.assign(new Error('Too Many Requests'), { response: { status: 429 } });
+      throw statusError(429, 'Too Many Requests');
     });
     const result = await makeSource().fetchTimeline(ACCOUNT);
 
@@ -454,7 +484,7 @@ describe('FxTwitterTimelineSource.fetchTimeline', () => {
   });
 
   it('maps HTTP 500 to FEED_UPSTREAM_5XX and preserves operation + cause', async () => {
-    const cause = Object.assign(new Error('Server Error'), { response: { status: 500 } });
+    const cause = statusError(500, 'Server Error');
     setGet(async () => {
       throw cause;
     });
@@ -470,7 +500,7 @@ describe('FxTwitterTimelineSource.fetchTimeline', () => {
 
   it('maps a bare transport failure to FEED_FETCH_FAILED with a network label', async () => {
     setGet(async () => {
-      throw Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' });
+      throw new HttpError('getaddrinfo ENOTFOUND', { code: 'ENOTFOUND' });
     });
     const result = await withBackoffSkipped(() => makeSource().fetchTimeline(ACCOUNT));
 
@@ -487,7 +517,7 @@ describe('FxTwitterTimelineSource.fetchTimeline', () => {
 
   it('maps HTTP 400 (a rejected parameter) to FEED_FETCH_FAILED', async () => {
     setGet(async () => {
-      throw Object.assign(new Error('Bad Request'), { response: { status: 400 } });
+      throw statusError(400, 'Bad Request');
     });
     const result = await makeSource().fetchTimeline(ACCOUNT);
 

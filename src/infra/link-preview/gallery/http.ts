@@ -10,16 +10,18 @@
  * link-local addresses, which also closes the DNS-rebinding gap a hostname
  * check alone leaves. Each request has an overall deadline and a body cap.
  */
-import { promises as dnsPromises } from 'node:dns';
-import https from 'node:https';
-
-import axios, { type AxiosRequestConfig } from 'axios';
-
 import { err, ok, type Result } from '../../../core/result';
+import {
+  HttpError,
+  createPublicDispatcher,
+  fetchBuffer,
+  fetchJson,
+  fetchText,
+  isUnsafeRedirectHost,
+  type HttpRequestOptions,
+} from '../../http';
 import { translateLinkPreviewError } from '../error-translator';
-import { isUnsafeRedirectHost } from '../og-client';
 import type { LinkPreviewFailure } from '../types';
-import { createVideoLookup } from '../video-client';
 
 /** Identifies the bot to upstreams rather than impersonating a browser. */
 const USER_AGENT = 'Pleiades-link-preview/1.0 (+https://github.com/ACaccel/pleiades-fleet)';
@@ -111,61 +113,36 @@ export const isSafeGalleryUrl = (input: string): boolean => {
   );
 };
 
-const assertSafeUrl = (input: string): void => {
-  if (!isSafeGalleryUrl(input)) throw new Error('gallery: refusing unsafe URL');
+const assertSafeUrl = (url: URL): void => {
+  if (!isSafeGalleryUrl(url.href)) throw new Error('gallery: refusing unsafe URL');
 };
 
-const statusOf = (error: unknown): number | undefined => {
-  const status = (error as { response?: { status?: unknown } } | null)?.response?.status;
-  return typeof status === 'number' ? status : undefined;
-};
+const statusOf = (error: unknown): number | undefined =>
+  error instanceof HttpError ? error.status : undefined;
+
+/** The response's media type without parameters, lower-cased. */
+const mediaType = (headers: Headers): string =>
+  (headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
 
 export const createGalleryHttp = (): GalleryHttp => {
-  const agent = new https.Agent({
-    keepAlive: true,
-    lookup: createVideoLookup(new dnsPromises.Resolver({ timeout: 1000, tries: 2 })),
-  });
+  const dispatcher = createPublicDispatcher();
 
-  /** A GET, or a POST of `body` when one is given. */
-  const request = async <T>(
+  /** Request options shared by every call: the guard, a deadline and the redirect policy. */
+  const bounded = (
     url: string,
     timeoutMs: number,
-    config: AxiosRequestConfig,
-    body?: unknown,
-  ): Promise<{ data: T; contentType: string }> => {
-    assertSafeUrl(url);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    timer.unref();
-    try {
-      const options: AxiosRequestConfig = {
-        ...config,
-        timeout: timeoutMs,
-        signal: controller.signal,
-        httpsAgent: agent,
-        proxy: false,
-        maxRedirects: MAX_REDIRECTS,
-        beforeRedirect: (options) => {
-          if (options.auth) throw new Error('gallery: refusing redirect credentials');
-          if (options.protocol !== 'https:') throw new Error('gallery: refusing redirect');
-          assertSafeUrl(
-            `https://${options.hostname ?? ''}${options.port ? `:${options.port}` : ''}/`,
-          );
-        },
-        headers: { 'User-Agent': USER_AGENT, ...config.headers },
-      };
-      const response =
-        body === undefined
-          ? await axios.get<T>(url, options)
-          : await axios.post<T>(url, body, options);
-      const contentType = String(response.headers['content-type'] ?? '')
-        .split(';')[0]
-        ?.trim()
-        .toLowerCase();
-      return { data: response.data, contentType: contentType ?? '' };
-    } finally {
-      clearTimeout(timer);
-    }
+    maxBytes: number,
+    headers: Readonly<Record<string, string>>,
+  ): HttpRequestOptions => {
+    assertSafeUrl(new URL(url));
+    return {
+      timeoutMs,
+      maxBytes,
+      dispatcher,
+      maxRedirects: MAX_REDIRECTS,
+      onRedirect: assertSafeUrl,
+      headers: { 'User-Agent': USER_AGENT, ...headers },
+    };
   };
 
   const readJson = async (
@@ -175,20 +152,12 @@ export const createGalleryHttp = (): GalleryHttp => {
     body?: unknown,
   ): Promise<Result<unknown, LinkPreviewFailure>> => {
     try {
-      const { data } = await request<unknown>(
+      const options = bounded(url, timeoutMs, MAX_TEXT_BYTES, { Accept: 'application/json' });
+      const response = await fetchJson(
         url,
-        timeoutMs,
-        {
-          responseType: 'json',
-          maxContentLength: MAX_TEXT_BYTES,
-          headers: {
-            Accept: 'application/json',
-            ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-          },
-        },
-        body,
+        body === undefined ? options : { ...options, method: 'POST', json: body },
       );
-      return ok(data);
+      return ok(response.body);
     } catch (error: unknown) {
       if (statusOf(error) === 404) return ok(null);
       return err(translateLinkPreviewError(provider, error));
@@ -198,12 +167,13 @@ export const createGalleryHttp = (): GalleryHttp => {
   return {
     getText: async (url, provider, timeoutMs) => {
       try {
-        const { data } = await request<string>(url, timeoutMs, {
-          responseType: 'text',
-          maxContentLength: MAX_TEXT_BYTES,
-          headers: { Accept: 'text/html, application/javascript, */*' },
-        });
-        return ok(data);
+        const response = await fetchText(
+          url,
+          bounded(url, timeoutMs, MAX_TEXT_BYTES, {
+            Accept: 'text/html, application/javascript, */*',
+          }),
+        );
+        return ok(response.body);
       } catch (error: unknown) {
         if (statusOf(error) === 404) return ok(null);
         return err(translateLinkPreviewError(provider, error));
@@ -213,14 +183,15 @@ export const createGalleryHttp = (): GalleryHttp => {
     postJson: (url, body, provider, timeoutMs) => readJson(url, provider, timeoutMs, body),
     getImage: async (url, maxBytes, timeoutMs) => {
       try {
-        const { data, contentType } = await request<ArrayBuffer>(url, timeoutMs, {
-          responseType: 'arraybuffer',
-          maxContentLength: maxBytes,
-          headers: { Accept: 'image/webp, image/png, image/jpeg, image/gif' },
-        });
-        const extension = IMAGE_EXTENSIONS[contentType];
-        const bytes = Buffer.from(data);
-        if (extension === undefined || bytes.length === 0 || bytes.length > maxBytes) {
+        const response = await fetchBuffer(
+          url,
+          bounded(url, timeoutMs, maxBytes, {
+            Accept: 'image/webp, image/png, image/jpeg, image/gif',
+          }),
+        );
+        const extension = IMAGE_EXTENSIONS[mediaType(response.headers)];
+        const bytes = response.body;
+        if (extension === undefined || bytes.length === 0) {
           return { ok: false, reason: 'failed' };
         }
         return { ok: true, image: { data: bytes, extension } };

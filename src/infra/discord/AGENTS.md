@@ -55,6 +55,6 @@ carry the state too.
 
 ## Other helpers
 
-[Bounded HTTP](../http/index.ts) with zod validation for upstream calls,
-[paged replies](send-paged-reply.ts), [option readers](options.ts), and
+The [HTTP client](../http/index.ts), [`fetchCdnBytes`](image-download.ts) for CDN
+media, [paged replies](send-paged-reply.ts), [option readers](options.ts), and
 [`isSelfAssignableRole`](self-assignable-role.ts), rechecked on every role-button click.

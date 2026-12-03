@@ -10,6 +10,7 @@ import { XPlatform, type XTimelineSource } from '../../../../src/infra/social-fe
 import { X_PLATFORM_DISPLAY_NAME } from '../../../../src/infra/social-feed/platforms/x-types';
 import { err, isErr, isOk, ok } from '../../../../src/core/result';
 import { FeedError } from '../../../../src/core/errors';
+import { HttpError } from '../../../../src/infra/http';
 import { buildFeedPost } from '../../../fixtures/social-feed/fake-platform';
 import { invalidResponseError, type OgClient } from '../../../../src/infra/link-preview';
 
@@ -330,7 +331,7 @@ describe('XPlatform.fetchTimeline', () => {
     // not have to guard each platform with its own try/catch.
     const source: XTimelineSource = {
       fetchTimeline: vi.fn(async () => {
-        throw Object.assign(new Error('Not Found'), { response: { status: 404 } });
+        throw new HttpError('Not Found', { code: 'ERR_HTTP_STATUS', status: 404 });
       }),
     };
 
