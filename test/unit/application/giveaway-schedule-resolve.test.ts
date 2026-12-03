@@ -37,13 +37,12 @@ const makeRepos = () => ({
   },
 });
 
-// A sendable channel whose '🎉' reaction is absent, so the winner draw
-// resolves to the no-participants branch without further mocking.
+// A sendable channel; with no entrants the winner draw resolves to the
+// no-participants branch without further mocking.
 const makeChannel = () => ({
   isSendable: () => true,
   messages: {
     fetch: vi.fn().mockResolvedValue({
-      reactions: { cache: { get: () => undefined } },
       embeds: [],
       edit: vi.fn().mockResolvedValue(undefined),
     }),

@@ -18,16 +18,15 @@ const thresholdSchema = new Schema(
 
 const BALLOT_CHOICES = ['yes', 'no'] as const;
 const PUNISH_MODES = ['timeout', 'message_ban'] as const;
-const BALLOT_MODES = ['reaction', 'button'] as const;
+/** Written for earlier releases, which read a `timeout` vote without it as a reaction poll. */
+const BALLOT_MODES = ['button'] as const;
 
 /**
  * One moderation vote, shared by `/ban_user` (`timeout`) and
  * `/thread voteban` (`thread_ban`). `purge_at` drives the TTL: it starts
  * 30 days after the deadline and is reset to 30 days after closure.
- * Votes cast by button (every thread vote, and `/ban_user` votes started
- * since `ballot_mode` existed) keep their ballots here, keyed by voter ID.
- * A `timeout` vote without `ballot_mode` predates it and is counted from
- * its 👍 reactions. Thread votes hold `open_lock` while undecided so the
+ * Members vote with buttons; ballots are kept here, keyed by voter ID.
+ * Thread votes hold `open_lock` while undecided so the
  * partial unique indexes allow one open vote per target and per initiator
  * in a thread. A passed `timeout` vote records how it punished the target
  * (`punish_mode`) and until when (`punished_until`), so a restart restores

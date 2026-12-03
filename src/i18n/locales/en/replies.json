@@ -143,24 +143,16 @@
     "prompt_not_yours": "Only the member these settings belong to can view the full prompt."
   },
   "ban_user": {
-    "cannot_get_votes": "Could not get the vote count.",
     "cannot_ban_bot": "You want to ban a bot, huh?",
     "cannot_ban_admin": "Bot admins cannot be voted on.",
-    "cannot_timeout": "{{persona}} cannot time them out, so their messages shall be deleted for {{duration}} minutes, judged at once!",
     "failed": "Could not time out the user. (error code: {{traceId}})",
-    "vote_call": "**{{initiator}}** has called a trial!\nTime out **{{target}}** for {{duration}} minutes?\nIf **{{threshold}}** votes accumulate within **{{judgeTime}}** minutes they will be timed out.",
-    "vote_ping": "<@&{{role}}> {{flavor}}",
-    "timed_out": "{{user}} has been timed out by {{persona}} for {{duration}} minutes.",
-    "vote_failed": "{{count}} votes — the timeout threshold of {{threshold}} votes was not reached.",
     "timeout_reason": "{{persona}}'s timeout verdict!",
     "vote_cancelled": "This vote was cancelled because moderation votes were disabled or settings became unavailable.",
     "target_ineligible": "This member cannot be punished: the bot can neither time them out (Moderate Members and role order) nor delete their messages (Manage Messages). Check the bot’s permissions.",
-    "timeout_refused": "Discord refused the timeout and the bot cannot delete messages in this server. No punishment was applied.",
     "threshold_dynamic": "Active in this channel over the last 24 hours: {{active}} × {{ratio}}% → threshold {{threshold}} votes.",
     "threshold_dynamic_capped": "Active in this channel over the last 24 hours: at least {{active}} × {{ratio}}% → threshold {{threshold}} votes.",
     "activity_unavailable": "Could not read this channel’s recent activity to set the threshold. Please try again later.",
     "unavailable": "Moderation votes are temporarily unavailable. Please try again later.",
-    "vote_expired": "This vote ended while the bot was offline, so it was cancelled without a punishment.",
     "title": "Timeout vote",
     "rule": "Passes with at least {{threshold}} valid yes votes and more yes than no; a tie fails. One vote each: you can switch, and pressing the same button again withdraws it.",
     "field_target": "Member",
@@ -677,11 +669,11 @@
         "2": "2",
         "3": "3",
         "4": "4",
+        "7": "7",
         "5_lower": "5 Weak",
         "5_upper": "5 Strong",
         "6_lower": "6 Weak",
-        "6_upper": "6 Strong",
-        "7": "7"
+        "6_upper": "6 Strong"
       }
     },
     "report": {
@@ -1368,8 +1360,7 @@
       "threadmessagesources": "Thread reply sources",
       "threadmoderations": "Thread moderation",
       "userapisettings": "AI user settings",
-      "guildsettings": "Per-application server preferences and configuration revisions.",
-      "guildsettingsmigrations": "Fixed pre-rollout guild inventory for settings migration."
+      "guildsettings": "Per-application server preferences and configuration revisions."
     }
   },
   "settings": {

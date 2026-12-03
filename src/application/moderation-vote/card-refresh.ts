@@ -17,18 +17,25 @@ import type { ModerationVoteDeps } from './deps';
 export const VOTE_CARD_PREFIX = 'vote-card:';
 const voteCardKey = (voteId: string): string => `${VOTE_CARD_PREFIX}${voteId}`;
 
+type VoteKind = ModerationVote['kind'];
+type VoteOfKind<K extends VoteKind> = Extract<ModerationVote, { readonly kind: K }>;
+
+const isKind = <K extends VoteKind>(vote: ModerationVote, kind: K): vote is VoteOfKind<K> =>
+  vote.kind === kind;
+
 /** Redraw the card of a vote that is still open, from the stored ballots. */
-const redrawOpenCard = async (
+const redrawOpenCard = async <K extends VoteKind>(
   deps: ModerationVoteDeps,
   guildId: string,
   voteId: string,
-  render: (vote: ModerationVote) => ContainerBuilder,
+  kind: K,
+  render: (vote: VoteOfKind<K>) => ContainerBuilder,
 ): Promise<void> => {
   const repo = deps.registry.getRepos(guildId)?.moderationVote;
   if (!repo) return;
   const vote = unwrap(await repo.find(deps.botId, voteId));
   // A judging or closed vote belongs to the judgement or cancellation.
-  if (vote?.status !== 'open' || !vote.messageId) return;
+  if (vote?.status !== 'open' || !vote.messageId || !isKind(vote, kind)) return;
   const channel =
     deps.client.channels.cache.get(vote.channelId) ??
     (await deps.client.channels.fetch(vote.channelId).catch(() => null));
@@ -38,14 +45,15 @@ const redrawOpenCard = async (
 };
 
 /** Schedule a coalesced redraw of an open vote's card after a ballot. */
-export const requestVoteCardRefresh = (
+export const requestVoteCardRefresh = <K extends VoteKind>(
   deps: ModerationVoteDeps,
   guildId: string,
   voteId: string,
-  render: (vote: ModerationVote) => ContainerBuilder,
+  kind: K,
+  render: (vote: VoteOfKind<K>) => ContainerBuilder,
 ): void => {
   deps.cardRefresher.request(voteCardKey(voteId), async () => {
-    await redrawOpenCard(deps, guildId, voteId, render).catch((error: unknown) =>
+    await redrawOpenCard(deps, guildId, voteId, kind, render).catch((error: unknown) =>
       logError(deps.logger, guildId, error),
     );
   });

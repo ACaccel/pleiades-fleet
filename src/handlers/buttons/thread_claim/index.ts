@@ -49,7 +49,7 @@ export default class thread_claim extends ButtonHandler {
         throw new ThreadManagementError('claim_stale');
       }
       // Holding a delivered card is not enough: the presser must still be a reviewer.
-      if (!(await canReviewClaim(bot, guildId, interaction.user.id, claim)))
+      if (!(await canReviewClaim(bot, guildId, interaction.user.id)))
         throw new ThreadManagementError('claim_reviewer_only');
       if (claim.status !== 'pending') throw new ThreadManagementError('claim_already_reviewed');
       if (claim.expires_at <= Date.now()) throw new ThreadManagementError('claim_expired');

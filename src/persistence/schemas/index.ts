@@ -1,9 +1,4 @@
-import {
-  guildSettingsSchema,
-  guildSettingsMigrationSchema,
-  type GuildSettingsDoc,
-  type GuildSettingsMigrationDoc,
-} from './guild-settings.schema';
+import { guildSettingsSchema, type GuildSettingsDoc } from './guild-settings.schema';
 import {
   archiveInboxSchema,
   archiveJobSchema,
@@ -41,12 +36,7 @@ import {
 import { threadModerationSchema, type ThreadModerationDoc } from './thread-moderation.schema';
 import { userApiSettingSchema, type UserApiSettingDoc } from './user-api-setting.schema';
 export * from './archive.schema';
-export {
-  guildSettingsSchema,
-  guildSettingsMigrationSchema,
-  type GuildSettingsDoc,
-  type GuildSettingsMigrationDoc,
-} from './guild-settings.schema';
+export { guildSettingsSchema, type GuildSettingsDoc } from './guild-settings.schema';
 
 export { activitySchema, type ActivityDoc } from './activity.schema';
 export { announcementSchema, type AnnouncementDoc } from './announcement.schema';
@@ -79,7 +69,6 @@ export { userApiSettingSchema, type UserApiSettingDoc } from './user-api-setting
 
 export const SCHEMAS = {
   GuildSettings: guildSettingsSchema,
-  GuildSettingsMigration: guildSettingsMigrationSchema,
   ArchiveInbox: archiveInboxSchema,
   ArchiveJob: archiveJobSchema,
   ArchiveReaction: archiveReactionSchema,
@@ -112,7 +101,6 @@ export type SchemaName = keyof typeof SCHEMAS;
  */
 export interface DocByName {
   GuildSettings: GuildSettingsDoc;
-  GuildSettingsMigration: GuildSettingsMigrationDoc;
   ArchiveInbox: ArchiveInboxDocument;
   ArchiveJob: ArchiveJob;
   ArchiveReaction: ArchiveReactionDoc;

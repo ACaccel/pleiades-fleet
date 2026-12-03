@@ -11,12 +11,13 @@ import { v2Edit, v2Message } from '../../infra/discord/v2';
 import type {
   ClosedModerationVoteStatus,
   ModerationVote,
+  ThreadBanVote,
 } from '../../persistence/repositories/moderation-vote.repo';
 import type { ThreadModerationRepo } from '../../persistence/repositories/thread-moderation.repo';
 import { countValidBallots, fetchCurrentMember, rawTally } from './ballots';
 import { settleVoteCard } from './card-refresh';
 import { nowOf, type ModerationVoteDeps } from './deps';
-import { buildThreadVoteCard, threadVoteBanHours, type ThreadVoteResult } from './thread-vote-view';
+import { buildThreadVoteCard, type ThreadVoteResult } from './thread-vote-view';
 
 /** Permissions the bot needs in the thread to enforce a thread vote. */
 export const THREAD_VOTE_BOT_PERMISSIONS = [
@@ -84,7 +85,7 @@ const enforcementRefusal = async (
 const publishResult = async (
   deps: ModerationVoteDeps,
   thread: ThreadChannel,
-  vote: ModerationVote,
+  vote: ThreadBanVote,
   result: ThreadVoteResult,
 ): Promise<void> => {
   try {
@@ -105,7 +106,7 @@ const judgeThreadVote = async (
   deps: ModerationVoteDeps,
   guild: Guild,
   channel: ThreadChannel,
-  vote: ModerationVote,
+  vote: ThreadBanVote,
 ): Promise<ThreadVoteResult> => {
   const repo = deps.registry.getRepos(guild.id)?.threadModeration;
   if (!repo) throw new Error('Thread moderation repository unavailable');
@@ -123,7 +124,7 @@ const judgeThreadVote = async (
     deps.botId,
     channel.id,
     vote.targetId,
-    now + threadVoteBanHours(vote) * HOUR_MS,
+    now + vote.banDurationHours * HOUR_MS,
     now,
   );
   if (banned.ok)
@@ -142,7 +143,7 @@ const judgeThreadVote = async (
  */
 export const settleThreadVote = async (
   deps: ModerationVoteDeps,
-  vote: ModerationVote,
+  vote: ThreadBanVote,
 ): Promise<ClosedModerationVoteStatus> => {
   const guild =
     deps.client.guilds.cache.get(vote.guildId) ??

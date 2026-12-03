@@ -47,13 +47,9 @@ const GUILD_ID = 'g1';
 const TARGET_ID = 'u-target';
 
 interface Fixture {
-  /** Reaction count reported on the judgement message (excludes the bot's own). */
-  readonly votes: number;
   /** Whether `member.timeout` resolves. */
   readonly timeoutSucceeds: boolean;
   readonly targetIsBot?: boolean;
-  /** The guild's configured voter role; `null` leaves it unset. */
-  readonly voterRoleId?: string | null;
   readonly settings?: GuildSettings;
   readonly moderatable?: boolean;
   /** Whether the bot holds Manage Messages at guild level, for message bans. */
@@ -67,20 +63,9 @@ interface Fixture {
 const build = (fixture: Fixture) => {
   const reply = vi.fn(async () => undefined);
   const judgeMessage = {
-    reactions: {
-      resolve: () => ({
-        count: fixture.votes + 1,
-        users: {
-          fetch: vi.fn(
-            async () => new Collection([['eligible-voter', { id: 'eligible-voter', bot: false }]]),
-          ),
-        },
-      }),
-    },
     reply,
     edit: vi.fn(async (_view: unknown) => undefined),
     delete: vi.fn(async () => undefined),
-    react: vi.fn(async () => undefined),
     id: 'judge-1',
     guildId: GUILD_ID,
   };
@@ -133,10 +118,6 @@ const build = (fixture: Fixture) => {
           },
         }
       : {}),
-    getGuildInfo: () =>
-      fixture.voterRoleId === null
-        ? { roles: {} }
-        : { roles: { ban_user: { id: fixture.voterRoleId ?? 'role-1' } } },
   });
 
   const sink = newInteractionSink();
@@ -187,82 +168,12 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('ban_user judgement', () => {
-  it('times the target out when the vote threshold is met', async () => {
-    const { bot, interaction, timeout, reply, sink } = build({
-      votes: 5,
-      timeoutSucceeds: true,
-    });
-
-    await new BanUser().execute(interaction, bot);
-    expect(scheduledCallbacks).toHaveLength(1);
-    // The invoking acknowledgement is replaced by the public vote message.
-    expect(sink.defers).toEqual([{}]);
-    expect(sink.deletes).toEqual(['@original']);
-    scheduledCallbacks[0]?.();
-    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith('replies:ban_user.timed_out'));
-    expect(timeout).toHaveBeenCalledTimes(1);
-  });
-
-  it('logs the reason when the timeout is refused, then bans their messages', async () => {
-    const { bot, interaction, reply, error, punishments } = build({
-      votes: 5,
-      timeoutSucceeds: false,
-      manageMessages: true,
-    });
-
-    await new BanUser().execute(interaction, bot);
-    scheduledCallbacks[0]?.();
-    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith('replies:ban_user.cannot_timeout'));
-
-    // A bare `catch {}` used to hide whether this was a missing
-    // permission or a role-hierarchy problem.
-    expect(error).toHaveBeenCalled();
-    expect(punishments.messagesBlocked(GUILD_ID, TARGET_ID)).toBe(true);
-  });
-
-  it('applies nothing when the timeout is refused and messages cannot be deleted', async () => {
-    const { bot, interaction, reply, punishments } = build({ votes: 5, timeoutSucceeds: false });
-
-    await new BanUser().execute(interaction, bot);
-    scheduledCallbacks[0]?.();
-    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith('replies:ban_user.timeout_refused'));
-    expect(punishments.isEmpty()).toBe(true);
-  });
-
-  it('reports a vote that fell short without timing anyone out', async () => {
-    const { bot, interaction, timeout, reply } = build({ votes: 1, timeoutSucceeds: true });
-
-    await new BanUser().execute(interaction, bot);
-    scheduledCallbacks[0]?.();
-    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith('replies:ban_user.vote_failed'));
-
-    expect(timeout).not.toHaveBeenCalled();
-  });
-
-  it('routes a rejected judgement to the logger rather than an unhandled rejection', async () => {
-    const { bot, interaction, error } = build({ votes: 5, timeoutSucceeds: true });
-    await new BanUser().execute(interaction, bot);
-
-    // node-schedule discards the value its callback returns, so without
-    // the wrapper the rejection had no path back to this vote.
-    bot.translator = {
-      ...echoTranslator(),
-      t: () => {
-        throw new Error('catalog exploded');
-      },
-    };
-    expect(() => scheduledCallbacks[0]?.()).not.toThrow();
-    await vi.waitFor(() => expect(error).toHaveBeenCalled());
-  });
-});
-
-describe('ban_user vote call', () => {
+describe('ban_user preconditions', () => {
   it('refuses a bot target before any vote is posted', async () => {
-    const { bot, interaction, send, sink } = build({
-      votes: 5,
+    const { bot, interaction, send, sink, repo } = build({
       timeoutSucceeds: true,
       targetIsBot: true,
+      settings: guildSettings(),
     });
 
     await new BanUser().execute(interaction, bot);
@@ -270,33 +181,17 @@ describe('ban_user vote call', () => {
     expect(sink.editReplies).toEqual([{ content: 'replies:ban_user.cannot_ban_bot' }]);
     expect(sink.deletes).toEqual([]);
     expect(send).not.toHaveBeenCalled();
-    expect(scheduledCallbacks).toHaveLength(0);
+    expect(repo.votes.size).toBe(0);
   });
 
-  it('pings only the configured voter role', async () => {
-    const { bot, interaction, send } = build({ votes: 0, timeoutSucceeds: true });
+  it('starts no vote on a bot without server settings', async () => {
+    const { bot, interaction, send, sink, repo } = build({ timeoutSucceeds: true });
 
     await new BanUser().execute(interaction, bot);
 
-    expect(send).toHaveBeenCalledWith({
-      content: 'replies:ban_user.vote_call\nreplies:ban_user.vote_ping',
-      allowedMentions: { roles: ['role-1'] },
-    });
-  });
-
-  it('pings nobody when no voter role is configured', async () => {
-    const { bot, interaction, send } = build({
-      votes: 0,
-      timeoutSucceeds: true,
-      voterRoleId: null,
-    });
-
-    await new BanUser().execute(interaction, bot);
-
-    expect(send).toHaveBeenCalledWith({
-      content: 'replies:ban_user.vote_call',
-      allowedMentions: { parse: [] },
-    });
+    expect(sink.editReplies).toEqual([{ content: 'replies:ban_user.vote_cancelled' }]);
+    expect(send).not.toHaveBeenCalled();
+    expect(repo.votes.size).toBe(0);
   });
 });
 
@@ -338,8 +233,7 @@ const judgedCard = (judgeMessage: Built['judgeMessage']): string => {
 
 describe('guild-configured moderation votes', () => {
   it('pings the voter roles from a line, then posts the button card without pings', async () => {
-    const { bot, interaction, send, judgeMessage } = build({
-      votes: 100,
+    const { bot, interaction, send } = build({
       timeoutSucceeds: true,
       settings: guildSettings(),
     });
@@ -367,14 +261,12 @@ describe('guild-configured moderation votes', () => {
     );
     expect(translate).toHaveBeenCalledWith('replies:ban_user.rule', { threshold: 2 });
     expect(translate).toHaveBeenCalledWith('replies:ban_user.duration_minutes', { count: 3 });
-    // Ballots are buttons now: no reaction is added, and 👍 is never counted.
-    expect(judgeMessage.react).not.toHaveBeenCalled();
   });
 
   it('posts only the card when every member may vote', async () => {
     const settings = guildSettings();
     settings.moderationVote.voterRoleIds = [];
-    const { bot, interaction, send } = build({ votes: 0, timeoutSucceeds: true, settings });
+    const { bot, interaction, send } = build({ timeoutSucceeds: true, settings });
     await new BanUser().execute(interaction, bot);
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0]?.[0]).toMatchObject({ flags: MessageFlags.IsComponentsV2 });
@@ -382,7 +274,6 @@ describe('guild-configured moderation votes', () => {
 
   it('ignores 👍 reactions and fails without ballots', async () => {
     const { bot, interaction, send, timeout, reply, judgeMessage, repo } = build({
-      votes: 100,
       timeoutSucceeds: true,
       settings: guildSettings(),
     });
@@ -398,7 +289,6 @@ describe('guild-configured moderation votes', () => {
 
   it('cancels outstanding votes when moderation is switched off', async () => {
     const { bot, interaction, timeout, judgeMessage, repo } = build({
-      votes: 100,
       timeoutSucceeds: true,
       settings: guildSettings(),
     });
@@ -416,7 +306,6 @@ describe('guild-configured moderation votes', () => {
   it('cancels a poll when the saved voter-role policy changes', async () => {
     const settings = guildSettings();
     const { bot, interaction, timeout, judgeMessage, repo } = build({
-      votes: 100,
       timeoutSucceeds: true,
       settings,
     });
@@ -431,7 +320,6 @@ describe('guild-configured moderation votes', () => {
 
   it('refuses a target it can neither time out nor message-ban', async () => {
     const { bot, interaction, send, sink } = build({
-      votes: 100,
       timeoutSucceeds: true,
       settings: guildSettings(),
       moderatable: false,
@@ -446,7 +334,6 @@ describe('guild-configured moderation votes', () => {
     'refuses a configured bot admin (moderatable: %s)',
     async (moderatable) => {
       const { bot, interaction, send, sink } = build({
-        votes: 100,
         timeoutSucceeds: true,
         settings: guildSettings(),
         moderatable,
@@ -464,7 +351,6 @@ describe('guild-configured moderation votes', () => {
     ['a member Discord refuses to time out', { moderatable: true, timeoutSucceeds: false }],
   ])('message-bans %s and stores the punishment on the vote', async (_label, fixture) => {
     const { bot, interaction, judgeMessage, repo, timeout, punishments } = build({
-      votes: 100,
       settings: guildSettings(),
       manageMessages: true,
       ...fixture,
@@ -484,7 +370,6 @@ describe('guild-configured moderation votes', () => {
 
   it('reports no punishment when Discord refuses and messages cannot be deleted', async () => {
     const { bot, interaction, judgeMessage, repo, punishments } = build({
-      votes: 100,
       timeoutSucceeds: false,
       settings: guildSettings(),
     });
@@ -498,7 +383,6 @@ describe('guild-configured moderation votes', () => {
 
   it('applies the configured default duration after enough eligible yes ballots', async () => {
     const { bot, interaction, timeout, repo } = build({
-      votes: 0,
       timeoutSucceeds: true,
       settings: guildSettings(),
     });
@@ -512,7 +396,6 @@ describe('guild-configured moderation votes', () => {
 
   it('takes the ping line back when the card cannot be posted', async () => {
     const { bot, interaction, repo, send, judgeMessage } = build({
-      votes: 0,
       timeoutSucceeds: true,
       settings: guildSettings(),
     });
@@ -541,7 +424,6 @@ describe('persisted and dynamic /ban_user votes', () => {
 
   it('persists the vote, binds its message and closes it after judgement', async () => {
     const { bot, interaction, repo, judgeMessage } = build({
-      votes: 0,
       timeoutSucceeds: true,
       settings: guildSettings(),
     });
@@ -549,7 +431,6 @@ describe('persisted and dynamic /ban_user votes', () => {
     const [stored] = [...repo.votes.values()];
     expect(stored).toMatchObject({
       kind: 'timeout',
-      ballotMode: 'button',
       ballots: {},
       channelId: 'c1',
       messageId: 'judge-1',
@@ -570,7 +451,6 @@ describe('persisted and dynamic /ban_user votes', () => {
     settings.moderationVote.thresholdMode = 'dynamic';
     settings.moderationVote.activeRatioPercent = 50;
     const { bot, interaction, repo, channel, send } = build({
-      votes: 0,
       timeoutSucceeds: true,
       settings,
     });
@@ -601,7 +481,6 @@ describe('persisted and dynamic /ban_user votes', () => {
     const settings = guildSettings();
     settings.moderationVote.thresholdMode = 'dynamic';
     const { bot, interaction, repo, channel, send, sink } = build({
-      votes: 0,
       timeoutSucceeds: true,
       settings,
     });
@@ -618,7 +497,6 @@ describe('persisted and dynamic /ban_user votes', () => {
     const settings = guildSettings();
     settings.moderationVote.thresholdMode = 'dynamic';
     const { bot, interaction, repo, channel, send, sink } = build({
-      votes: 0,
       timeoutSucceeds: true,
       settings,
       appPermissions: [PermissionFlagsBits.ViewChannel],
@@ -635,7 +513,6 @@ describe('persisted and dynamic /ban_user votes', () => {
 
   it('refuses to start without a guild database', async () => {
     const { bot, interaction, send, sink } = build({
-      votes: 0,
       timeoutSucceeds: true,
       settings: guildSettings(),
     });
@@ -647,7 +524,6 @@ describe('persisted and dynamic /ban_user votes', () => {
 
   it('cancels the record when the vote message cannot be posted', async () => {
     const { bot, interaction, repo, send } = build({
-      votes: 0,
       timeoutSucceeds: true,
       settings: guildSettings(),
     });
@@ -661,7 +537,6 @@ describe('persisted and dynamic /ban_user votes', () => {
 describe('governed /ban_user edge paths', () => {
   it('reports when the invoking channel cannot receive the vote', async () => {
     const { bot, interaction, sink, send } = build({
-      votes: 0,
       timeoutSucceeds: true,
       settings: guildSettings(),
     });
@@ -673,7 +548,6 @@ describe('governed /ban_user edge paths', () => {
 
   it('still schedules the vote when binding its message fails', async () => {
     const { bot, interaction, repo, error } = build({
-      votes: 0,
       timeoutSucceeds: true,
       settings: guildSettings(),
     });
@@ -688,7 +562,7 @@ describe('governed /ban_user edge paths', () => {
   it('shows a capped dynamic threshold as a lower bound', async () => {
     const settings = guildSettings();
     settings.moderationVote.thresholdMode = 'dynamic';
-    const { bot, interaction, channel } = build({ votes: 0, timeoutSucceeds: true, settings });
+    const { bot, interaction, channel } = build({ timeoutSucceeds: true, settings });
     let next = 10_000;
     channel.messages.fetch = vi.fn(
       async () =>

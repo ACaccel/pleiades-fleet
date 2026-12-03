@@ -143,24 +143,16 @@
     "prompt_not_yours": "只有這份設定的主人可以查看完整提示詞。"
   },
   "ban_user": {
-    "cannot_get_votes": "無法取得投票數",
     "cannot_ban_bot": "還想ban機器人阿",
     "cannot_ban_admin": "無法對 bot 管理員發起投票禁言。",
-    "cannot_timeout": "雖然{{persona}}無法禁言對方，但將在 {{duration}} 分鐘內刪除對方的訊息，即刻裁決！",
     "failed": "無法禁言使用者 (錯誤代碼:{{traceId}})",
-    "vote_call": "**{{initiator}}** 發起了審判!\n是否禁言 **{{target}}** {{duration}} 分鐘?\n**{{judgeTime}}** 分鐘後累積 **{{threshold}}** 票則禁言!",
-    "vote_ping": "<@&{{role}}> {{flavor}}",
-    "timed_out": "{{user}} 已被{{persona}}禁言 {{duration}} 分鐘",
-    "vote_failed": "投票數 {{count}} 票,未達到禁言門檻 {{threshold}} 票",
     "timeout_reason": "{{persona}}的禁言裁決!",
     "vote_cancelled": "投票禁言已停用或設定暫時無法使用，此次投票已取消。",
     "target_ineligible": "目前無法處置此成員：機器人既無法禁言對方（需要「禁言成員」權限與足夠的身分組順序），也無法刪除對方的訊息（需要「管理訊息」權限）。請檢查機器人的權限。",
-    "timeout_refused": "Discord 拒絕執行禁言，機器人也無法刪除此伺服器的訊息，本次沒有套用任何處置。",
     "threshold_dynamic": "近 24 小時本頻道活躍 {{active}} 人 × {{ratio}}%，門檻 {{threshold}} 票。",
     "threshold_dynamic_capped": "近 24 小時本頻道活躍至少 {{active}} 人 × {{ratio}}%，門檻 {{threshold}} 票。",
     "activity_unavailable": "無法讀取本頻道近期的發言紀錄來計算門檻，請稍後再試。",
     "unavailable": "投票禁言暫時無法使用，請稍後再試。",
-    "vote_expired": "這場投票在機器人離線期間就已結束，已取消，不會執行處置。",
     "title": "投票禁言",
     "rule": "同意票達 {{threshold}} 票且多於反對票即禁言，平手不禁言。每人一票，可以改投；再按一次同一顆按鈕即撤回。",
     "field_target": "投票對象",
@@ -677,11 +669,11 @@
         "2": "2級",
         "3": "3級",
         "4": "4級",
+        "7": "7級",
         "5_lower": "5弱",
         "5_upper": "5強",
         "6_lower": "6弱",
-        "6_upper": "6強",
-        "7": "7級"
+        "6_upper": "6強"
       }
     },
     "report": {
@@ -1368,8 +1360,7 @@
       "threadmessagesources": "討論串回覆來源",
       "threadmoderations": "討論串管理",
       "userapisettings": "AI 使用者設定",
-      "guildsettings": "各應用程式的伺服器偏好設定與設定版本。",
-      "guildsettingsmigrations": "設定遷移使用的上線前伺服器固定清單。"
+      "guildsettings": "各應用程式的伺服器偏好設定與設定版本。"
     }
   },
   "settings": {

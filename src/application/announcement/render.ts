@@ -118,26 +118,15 @@ export const buildAnnouncementLine = (
         allowedMentions: announcementMentions(view.roleId),
       };
 
-/**
- * The public card. It never pings. `legacyRoleMention` keeps the role mention
- * text above the card of a post published before the separate line existed,
- * so editing it does not silently drop what members saw.
- */
+/** The public card. It never pings. */
 export const buildAnnouncementMessage = (
   view: AnnouncementView,
   t: BoundTranslate,
-  options: { readonly legacyRoleMention?: boolean } = {},
-): AnnouncementMessage => {
-  const legacy = options.legacyRoleMention === true && view.roleId !== null;
-  return {
-    flags: MessageFlags.IsComponentsV2,
-    components: [
-      ...(legacy ? [new TextDisplayBuilder().setContent(`<@&${view.roleId}>`)] : []),
-      buildAnnouncementContainer(view, t),
-    ],
-    allowedMentions: legacy ? announcementMentions(view.roleId) : CARD_MENTIONS,
-  };
-};
+): AnnouncementMessage => ({
+  flags: MessageFlags.IsComponentsV2,
+  components: [buildAnnouncementContainer(view, t)],
+  allowedMentions: CARD_MENTIONS,
+});
 
 interface ComponentJson {
   readonly type?: number;

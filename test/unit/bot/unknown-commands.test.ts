@@ -11,7 +11,7 @@ import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
 vi.mock('@cmd', () => ({
   ...barrelStubs.cmd,
   getSlashCommandClass: (name: string): unknown =>
-    ['help', 'settings'].includes(name) ? class {} : undefined,
+    ['help', 'settings', 'ban_user'].includes(name) ? class {} : undefined,
 }));
 vi.mock('@button', () => barrelStubs.button);
 vi.mock('@modal', () => barrelStubs.modal);
@@ -38,14 +38,19 @@ describe('BaseBot construction checks', () => {
 });
 
 describe('BaseBot config.commands validation', () => {
-  it('rejects settings on personalities without a settings service', () => {
-    expect(
-      () =>
-        new MinimalBot(client, testEnv({ TOKEN: 't', CLIENT_ID: 'bot-1' }), {
-          commands: ['settings'],
-        }),
-    ).toThrow('settings is available only on tomori and nijika');
-  });
+  it.each(['settings', 'ban_user'])(
+    'rejects %s on personalities without a settings service',
+    (name) => {
+      expect(
+        () =>
+          new MinimalBot(client, testEnv({ TOKEN: 't', CLIENT_ID: 'bot-1' }), {
+            commands: [name],
+          }),
+      ).toThrow(
+        `config.commands: ${name} needs server settings, available only on tomori and nijika`,
+      );
+    },
+  );
 
   it('accepts known command names', () => {
     expect(

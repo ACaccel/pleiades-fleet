@@ -540,8 +540,12 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     if ((config.commands ?? []).includes(DB_INSPECT_COMMAND) && !this.supportsDbInspect()) {
       throw new Error(`config.commands: ${DB_INSPECT_COMMAND} is available only on nijika`);
     }
-    if ((config.commands ?? []).includes('settings') && !this.supportsGuildSettings()) {
-      throw new Error('config.commands: settings is available only on tomori and nijika');
+    for (const name of ['settings', 'ban_user']) {
+      if ((config.commands ?? []).includes(name) && !this.supportsGuildSettings()) {
+        throw new Error(
+          `config.commands: ${name} needs server settings, available only on tomori and nijika`,
+        );
+      }
     }
     this.operatorTimeZone = config.timeZone ?? 'UTC';
     try {

@@ -175,20 +175,20 @@ describe('editAnnouncement', () => {
     });
   });
 
-  it('keeps the role mention above the card of a post from before the ping line', async () => {
+  it('edits a published card without pinging, leaving the ping line to its own message', async () => {
     const h = serviceHarness();
-    const legacy = announcementFixture({
+    const published = announcementFixture({
       status: 'published',
       roleId: ROLE_ID,
       messageId: '400000000000000001',
       publishedAt: NOW - 1000,
     });
-    h.repo.seed(legacy);
-    await editAnnouncement(h.deps, legacy, { title: 'Fixed' }, h.member(AUTHOR_ID) as never);
+    h.repo.seed(published);
+    await editAnnouncement(h.deps, published, { title: 'Fixed' }, h.member(AUTHOR_ID) as never);
     expect(h.edit).toHaveBeenCalledTimes(1);
     const [, payload] = h.edit.mock.calls[0] as unknown as [string, Record<string, unknown>];
-    expect(JSON.stringify(payload.components)).toContain(`<@&${ROLE_ID}>`);
-    expect(payload.allowedMentions).toEqual({ parse: [], roles: [ROLE_ID] });
+    expect(JSON.stringify(payload.components)).not.toContain(`<@&${ROLE_ID}>`);
+    expect(payload.allowedMentions).toEqual({ parse: [] });
   });
 
   it('reports a conflict when the post changed since the form opened', async () => {

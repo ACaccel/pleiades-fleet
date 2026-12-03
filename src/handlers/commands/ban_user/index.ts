@@ -7,7 +7,6 @@ import { getOptionalNumber, getRequiredString } from '../../../infra/discord/opt
 import { ancestorChannelIdsOf } from '../../../infra/discord';
 import { isPunishable } from '../../../application/moderation-vote/punish';
 import { startGovernedVote } from './governed-vote';
-import { startLegacyVote } from './legacy-vote';
 
 export default class ban_user extends Command {
   constructor() {
@@ -34,30 +33,26 @@ export default class ban_user extends Command {
   ): Promise<void> {
     await interaction.deferReply();
     try {
+      const guildId = interaction.guildId;
       const settings = bot.guildSettings;
-      // Copy so a running poll keeps its starting parameters after later saves.
-      const current = interaction.guildId
-        ? settings?.get(interaction.guildId)?.settings.moderationVote
-        : undefined;
-      const preferences = current ? structuredClone(current) : undefined;
-      const voteEnabled = (): boolean =>
-        !settings ||
-        (interaction.guildId !== null &&
-          JSON.stringify(
-            settings.get(interaction.guildId)?.settings.moderationVote.voterRoleIds.slice().sort(),
-          ) === JSON.stringify(preferences?.voterRoleIds.slice().sort()) &&
-          settings.isEnabled(
-            interaction.guildId,
-            'moderation_vote',
-            interaction.channelId,
-            ancestorChannelIdsOf(interaction.channel, interaction.guild?.channels.cache),
-          ));
-      if (settings && (!preferences || !voteEnabled())) {
+      const current = guildId ? settings?.get(guildId)?.settings.moderationVote : undefined;
+      if (
+        !guildId ||
+        !current ||
+        !settings?.isEnabled(
+          guildId,
+          'moderation_vote',
+          interaction.channelId,
+          ancestorChannelIdsOf(interaction.channel, interaction.guild?.channels.cache),
+        )
+      ) {
         await interaction.editReply({
           content: bot.translator?.t('replies:ban_user.vote_cancelled') ?? '',
         });
         return;
       }
+      // Copy so a running poll keeps its starting parameters after later saves.
+      const preferences = structuredClone(current);
       const user = getRequiredString(interaction, 'user');
       const guild = interaction.guild;
       const member = guild?.members.cache.get(user);
@@ -86,16 +81,11 @@ export default class ban_user extends Command {
       // Discord bounds the option to 1-5; clamp again for direct API calls.
       const duration = Math.min(
         5,
-        Math.max(
-          1,
-          getOptionalNumber(interaction, 'duration') ?? preferences?.durationMinutes ?? 1,
-        ),
+        Math.max(1, getOptionalNumber(interaction, 'duration') ?? preferences.durationMinutes),
       );
 
       const initiator = (interaction.member as GuildMember) || interaction.user;
-      if (preferences)
-        await startGovernedVote(interaction, bot, { preferences, member, initiator, duration });
-      else await startLegacyVote(interaction, bot, { member, initiator, duration, voteEnabled });
+      await startGovernedVote(interaction, bot, { preferences, member, initiator, duration });
     } catch (error) {
       await replyForError(
         interaction,

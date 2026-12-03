@@ -66,14 +66,14 @@ describe('Shared guild settings composition', () => {
       const { options } = build({ social_link_preview: config });
       expect(options.capabilities.socialProviders.includes('pixiv')).toBe(available);
       expect(
-        (await options.legacySeed(identity.guildId)).socialPreview.providers.includes('pixiv'),
+        defaultGuildSettings(options.capabilities).socialPreview.providers.includes('pixiv'),
       ).toBe(available);
     },
   );
-  it('does not seed Tomori earthquake delivery even when both sources are available', async () => {
+  it('starts Tomori earthquake delivery off even when both sources are available', () => {
     const { options } = build({}, { earthquake: { alerts: true, reports: true } });
     expect(options.capabilities.earthquake).toEqual({ alerts: true, reports: true });
-    expect((await options.legacySeed(identity.guildId)).earthquake).toEqual({
+    expect(defaultGuildSettings(options.capabilities).earthquake).toEqual({
       alertsEnabled: false,
       reportsEnabled: false,
       channelId: null,
@@ -154,24 +154,6 @@ describe('Shared guild settings composition', () => {
       'Gateway timeout',
     );
   });
-  it('seeds only supported destinations and leaves deployment-only settings intact', async () => {
-    const channels = {
-      debug: '500000000000000001',
-      event: '500000000000000002',
-      giveaway: '500000000000000003',
-      earthquake: '500000000000000004',
-    };
-    const { options } = build({ guilds: { [identity.guildId]: { channels } } });
-    const seed = await options.legacySeed(identity.guildId);
-    expect(seed.channels).toEqual({
-      debug: channels.debug,
-      event: channels.event,
-      giveaway: channels.giveaway,
-    });
-    expect(seed.autoReply.cooldownSeconds).toBe(2);
-    expect(seed.features.giveaways.enabled).toBe(true);
-  });
-
   it('forces a current member read rather than authorizing a cached role', async () => {
     const { options, fetch, permissions } = build();
     permissions.has.mockReturnValue(false);

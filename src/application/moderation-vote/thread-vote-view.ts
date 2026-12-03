@@ -5,6 +5,7 @@ import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
 import type {
   ClosedModerationVoteStatus,
   ModerationVote,
+  ThreadBanVote,
 } from '../../persistence/repositories/moderation-vote.repo';
 import { rawTally, type VoteTally } from './ballots';
 import { buildVoteCard, timeWithRelative } from './vote-card';
@@ -22,13 +23,6 @@ export interface ThreadVoteResult extends VoteTally {
   readonly reason?: string;
   readonly bannedUntil?: number;
 }
-
-/** Votes stored before the ban duration setting existed ban for this long. */
-const LEGACY_BAN_DURATION_HOURS = 24;
-
-/** How many hours a pass of this vote bans the target. */
-export const threadVoteBanHours = (vote: Pick<ModerationVote, 'banDurationHours'>): number =>
-  vote.banDurationHours ?? LEGACY_BAN_DURATION_HOURS;
 
 const thresholdText = (t: ReturnType<typeof bindTranslator>, vote: ModerationVote): string => {
   const { threshold } = vote;
@@ -92,7 +86,7 @@ interface ThreadVoteCardOptions {
  */
 export const buildThreadVoteCard = (
   translator: Translator | undefined,
-  vote: ModerationVote,
+  vote: ThreadBanVote,
   result?: ThreadVoteResult,
   { buttons = true }: ThreadVoteCardOptions = {},
 ): ContainerBuilder => {
@@ -117,7 +111,7 @@ export const buildThreadVoteCard = (
       [t('replies:thread_vote.field_deadline'), timeWithRelative(vote.endsAt)],
       [
         t('replies:thread_vote.field_ban_duration'),
-        t('replies:thread_vote.ban_duration', { count: threadVoteBanHours(vote) }),
+        t('replies:thread_vote.ban_duration', { count: vote.banDurationHours }),
       ],
       [t('replies:thread_vote.field_threshold'), thresholdText(t, vote)],
     ],

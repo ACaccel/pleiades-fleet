@@ -1,11 +1,5 @@
 /* eslint-disable import-x/first */
-import {
-  ButtonStyle,
-  Collection,
-  MessageFlags,
-  PermissionFlagsBits,
-  PermissionsBitField,
-} from 'discord.js';
+import { ButtonStyle, MessageFlags, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const scheduled: Array<{ when: Date; run: () => void }> = [];
@@ -34,6 +28,8 @@ import {
 import { EMBED_COLORS } from '../../../../src/infra/discord/presentation-colors';
 import { v2Message } from '../../../../src/infra/discord/v2';
 import type { ModerationVote } from '../../../../src/persistence/repositories/moderation-vote.repo';
+
+type TimeoutVote = Extract<ModerationVote, { readonly kind: 'timeout' }>;
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { v2Accent, v2Buttons, v2Text } from '../../../fixtures/v2-card';
@@ -52,14 +48,13 @@ const paramTranslator = () => {
   return { ...translator, t: vi.fn(translator.t) };
 };
 
-const vote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
+const vote = (overrides: Partial<TimeoutVote> = {}): TimeoutVote => ({
   id: ID,
   botId: 'bot-1',
   guildId: GUILD,
   channelId: 'c1',
   messageId: 'card',
   kind: 'timeout',
-  ballotMode: 'button',
   targetId: TARGET,
   initiatorId: voter(0),
   threshold: { mode: 'fixed', required: 2 },
@@ -445,47 +440,14 @@ describe('hybrid /ban_user punishment', () => {
 });
 
 describe('recovery of /ban_user votes after a restart', () => {
-  it('judges a button vote from its stored ballots and a reaction vote from its 👍', async () => {
+  it('judges an overdue vote from its stored ballots and reschedules a future one', async () => {
     const h = harness();
-    const reactionReply = vi.fn(async () => undefined);
-    const reactionMessage = {
-      reply: reactionReply,
-      reactions: {
-        resolve: () => ({
-          count: 3,
-          users: {
-            fetch: vi.fn(
-              async () =>
-                new Collection([
-                  [voter(7), { id: voter(7), bot: false }],
-                  [voter(8), { id: voter(8), bot: false }],
-                ]),
-            ),
-          },
-        }),
-      },
-    };
-    h.fetchMessage.mockImplementation(async (id?: unknown) =>
-      id === 'legacy-card'
-        ? (reactionMessage as never)
-        : ({ edit: h.edit, reply: h.reply, reactions: { resolve: () => null } } as never),
-    );
     h.repo.seed(vote());
-    h.repo.seed(
-      vote({
-        id: 'c'.repeat(24),
-        ballotMode: 'reaction',
-        messageId: 'legacy-card',
-        ballots: undefined,
-      }),
-    );
     h.repo.seed(vote({ id: 'd'.repeat(24), endsAt: NOW + 30_000 }));
     await rebootModerationVotes(h.deps);
     await vi.waitFor(() => expect(h.repo.votes.get(ID)?.status).toBe('passed'));
-    await vi.waitFor(() => expect(h.repo.votes.get('c'.repeat(24))?.status).toBe('passed'));
     expect(v2Text(editedCard(h.edit))).toContain('replies:ban_user.result_passed');
-    expect(reactionReply).toHaveBeenCalledWith('replies:ban_user.timed_out');
-    expect(h.timeout).toHaveBeenCalledTimes(2);
+    expect(h.timeout).toHaveBeenCalledTimes(1);
     expect(h.repo.votes.get('d'.repeat(24))?.status).toBe('open');
     expect(scheduled.map((job) => job.when)).toEqual([new Date(NOW + 30_000)]);
   });
@@ -616,8 +578,8 @@ describe('/ban_user card redraws', () => {
       h.edit.mockImplementationOnce(
         () => new Promise<undefined>((resolve) => (release = () => resolve(undefined))),
       );
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'timeout', render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'timeout', render);
       await vi.advanceTimersByTimeAsync(0);
       expect(h.edit).toHaveBeenCalledTimes(1);
 
@@ -630,7 +592,7 @@ describe('/ban_user card redraws', () => {
       expect(h.edit).toHaveBeenCalledTimes(2);
 
       // A ballot accepted just before the judgement asks for a redraw after it.
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'timeout', render);
       await vi.advanceTimersByTimeAsync(10_000);
       expect(h.edit).toHaveBeenCalledTimes(2);
       expect(h.repo.votes.get(ID)?.status).toBe('passed');
@@ -646,9 +608,9 @@ describe('/ban_user card redraws', () => {
     try {
       const h = harness();
       h.repo.seed(vote({ endsAt: NOW + 60_000 }));
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'timeout', render);
       await vi.advanceTimersByTimeAsync(0);
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'timeout', render);
       await cancelModerationVote(h.deps, { id: ID, guildId: GUILD });
       await vi.advanceTimersByTimeAsync(10_000);
       expect(h.edit).toHaveBeenCalledTimes(1);

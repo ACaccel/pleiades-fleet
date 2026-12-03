@@ -16,11 +16,6 @@ type ModerationVoteKind = ModerationVoteDoc['kind'];
 type ModerationVoteStatus = ModerationVoteDoc['status'];
 export type ClosedModerationVoteStatus = Exclude<ModerationVoteStatus, 'open' | 'judging'>;
 export type BallotChoice = 'yes' | 'no';
-/**
- * How members vote: Yes/No buttons with stored ballots, or 👍 reactions on
- * the vote message (`/ban_user` votes started before buttons existed).
- */
-type BallotMode = 'reaction' | 'button';
 /** How a passed `timeout` vote punished its target. */
 type VotePunishMode = NonNullable<ModerationVoteDoc['punish_mode']>;
 export type CreateModerationVoteOutcome = 'created' | 'target_busy' | 'initiator_busy';
@@ -38,40 +33,49 @@ export interface ModerationVoteThreshold {
   readonly ratioPercent?: number;
 }
 
-export interface ModerationVote {
+interface ModerationVoteFields {
   readonly id: string;
   readonly botId: string;
   readonly guildId: string;
   /** Text channel for `timeout`, thread for `thread_ban`. */
   readonly channelId: string;
   readonly messageId: string | null;
-  readonly kind: ModerationVoteKind;
   readonly targetId: string;
   readonly initiatorId: string;
   readonly threshold: ModerationVoteThreshold;
   readonly voterRoleIds: readonly string[];
-  readonly durationMinutes?: number;
-  /** Thread votes: how long a pass bans the target, fixed when the vote starts. */
-  readonly banDurationHours?: number;
   readonly endsAt: number;
   readonly status: ModerationVoteStatus;
   readonly createdAt: number;
   readonly closedAt?: number;
-  readonly ballotMode: BallotMode;
-  /** Button votes only: each voter's current choice, keyed by user ID. */
-  readonly ballots?: Readonly<Record<string, BallotChoice>>;
+  /** Each voter's current choice, keyed by user ID. */
+  readonly ballots: Readonly<Record<string, BallotChoice>>;
   /** Passed `timeout` votes: the punishment applied and when it ends. */
   readonly punishment?: { readonly mode: VotePunishMode; readonly until: number };
 }
 
-export type NewModerationVote = Omit<
-  ModerationVote,
-  'messageId' | 'status' | 'closedAt' | 'ballots' | 'punishment'
->;
+/** The kind-specific fields: a timeout's length, or how long a thread vote pass bans. */
+type ModerationVoteTerms =
+  | {
+      readonly kind: Extract<ModerationVoteKind, 'timeout'>;
+      readonly durationMinutes?: number;
+      readonly banDurationHours?: undefined;
+    }
+  | {
+      readonly kind: Extract<ModerationVoteKind, 'thread_ban'>;
+      readonly durationMinutes?: undefined;
+      /** Fixed when the vote starts. */
+      readonly banDurationHours: number;
+    };
 
-/** The stored mode, or the one a vote stored before `ballot_mode` existed used. */
-const ballotModeOf = (doc: Pick<ModerationVoteDoc, 'kind' | 'ballot_mode'>): BallotMode =>
-  doc.ballot_mode ?? (doc.kind === 'thread_ban' ? 'button' : 'reaction');
+export type ModerationVote = ModerationVoteFields & ModerationVoteTerms;
+export type ThreadBanVote = Extract<ModerationVote, { readonly kind: 'thread_ban' }>;
+
+export type NewModerationVote = Omit<
+  ModerationVoteFields,
+  'messageId' | 'status' | 'closedAt' | 'ballots' | 'punishment'
+> &
+  ModerationVoteTerms;
 
 /** Closed votes and abandoned records are purged this long after they end. */
 export const MODERATION_VOTE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -117,7 +121,6 @@ export interface ModerationVoteRepo {
   /**
    * Record a voter's choice on an open button vote before its deadline.
    * Repeating the current choice retracts it; another choice replaces it.
-   * A reaction vote is reported as closed.
    */
   castBallot(
     botId: string,
@@ -149,15 +152,24 @@ export interface ModerationVoteRepo {
 
 const SNOWFLAKE = /^\d{17,20}$/;
 
+const termsFromDoc = (doc: ModerationVoteDoc): ModerationVoteTerms => {
+  if (doc.kind === 'timeout')
+    return {
+      kind: 'timeout',
+      ...(doc.duration_minutes === undefined ? {} : { durationMinutes: doc.duration_minutes }),
+    };
+  if (doc.ban_duration_hours === undefined)
+    throw new Error(`Thread vote ${doc._id} has no ban_duration_hours`);
+  return { kind: 'thread_ban', banDurationHours: doc.ban_duration_hours };
+};
+
 const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => {
-  const ballotMode = ballotModeOf(doc);
   return {
     id: doc._id,
     botId: doc.bot_id,
     guildId: doc.guild_id,
     channelId: doc.channel_id,
     messageId: doc.message_id ?? null,
-    kind: doc.kind,
     targetId: doc.target_id,
     initiatorId: doc.initiator_id,
     threshold: {
@@ -172,14 +184,12 @@ const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => {
         : { ratioPercent: doc.threshold.ratio_percent }),
     },
     voterRoleIds: [...doc.voter_role_ids],
-    ...(doc.duration_minutes === undefined ? {} : { durationMinutes: doc.duration_minutes }),
-    ...(doc.ban_duration_hours === undefined ? {} : { banDurationHours: doc.ban_duration_hours }),
+    ...termsFromDoc(doc),
     endsAt: doc.ends_at,
     status: doc.status,
     createdAt: doc.created_at,
     ...(doc.closed_at === undefined ? {} : { closedAt: doc.closed_at }),
-    ballotMode,
-    ...(ballotMode === 'button' ? { ballots: { ...(doc.ballots ?? {}) } } : {}),
+    ballots: { ...(doc.ballots ?? {}) },
     ...(doc.punish_mode === undefined || doc.punished_until === undefined
       ? {}
       : { punishment: { mode: doc.punish_mode, until: doc.punished_until } }),
@@ -245,8 +255,9 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
       status: 'open',
       created_at: vote.createdAt,
       purge_at: new Date(vote.endsAt + MODERATION_VOTE_RETENTION_MS),
-      ballot_mode: vote.ballotMode,
-      ...(vote.ballotMode === 'button' ? { ballots: {} } : {}),
+      // Earlier releases count a `timeout` vote without this field from reactions.
+      ballot_mode: 'button',
+      ballots: {},
       ...(locked ? { open_lock: true } : {}),
     });
   }
@@ -352,14 +363,9 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
     // The user ID becomes a document path; anything but a snowflake is a programming error.
     if (!SNOWFLAKE.test(userId)) throw new TypeError('Ballot voter must be a user ID');
     return dbResult('MongoModerationVoteRepo.castBallot', async () => {
-      // Thread votes stored before `ballot_mode` existed always used buttons.
       const open = {
         _id: id,
         bot_id: botId,
-        $or: [
-          { ballot_mode: 'button' as const },
-          { kind: 'thread_ban' as const, ballot_mode: { $exists: false } },
-        ],
         status: 'open' as const,
         ends_at: { $gt: now },
       };

@@ -1,6 +1,7 @@
 import type { Interaction } from 'discord.js';
 import { ENTERTAINMENT_COMMANDS, type GuildFeature } from '../../core/guild-settings';
 
+/** Features of top-level command names, context menu IDs and modal ID prefixes. */
 const commandFeatures: Readonly<Record<string, GuildFeature>> = {
   ...Object.fromEntries(
     ENTERTAINMENT_COMMANDS.map((command) => [command, 'entertainment' as const]),
@@ -10,13 +11,9 @@ const commandFeatures: Readonly<Record<string, GuildFeature>> = {
   roll_call: 'roll_call',
   traffic: 'reports',
   level_detail: 'reports',
+  // Modal IDs.
   activity_create: 'activities',
   giveaway_create: 'giveaways',
-  temp_role: 'temp_roles',
-  role_message: 'role_panels',
-  thread_ban: 'thread_management',
-  thread_claim: 'thread_management',
-  thread_voteban: 'thread_vote',
 };
 
 /** Creation gates preserve participation, closure, unblock and expiry paths. */

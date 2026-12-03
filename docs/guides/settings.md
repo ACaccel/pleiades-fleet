@@ -155,12 +155,10 @@ turned on. Nijika keeps its deployment-configured channel and role.
 
 ## New servers and stored data
 
-Servers the bot had already joined when `/settings` arrived kept their behaviour,
-seeded once from `config.json`. Servers that join later start with automatic
-replies, social previews, event mirroring, command logs and moderation votes off,
-no output channels and manager-only editing. Later `config.json` edits never
-overwrite saved preferences, but deployment limits still apply.
+A server without saved settings starts with automatic replies, social previews,
+event mirroring, command logs and moderation votes off, no output channels and
+manager-only editing. `config.json` never overwrites saved preferences, but
+deployment limits still apply.
 
-Settings live in each server's database, plus one control database per bot
-application that records which servers were seeded; include both in backups.
-Leaving a server keeps its settings for a later rejoin.
+Settings live in each server's database; include it in backups. Leaving a server
+keeps its settings for a later rejoin.

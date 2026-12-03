@@ -43,7 +43,7 @@ export const isEligibleVoter = (
 
 /** Every stored ballot, without rechecking who cast it; for open cards and failed judgements. */
 export const rawTally = (vote: Pick<ModerationVote, 'ballots'>): VoteTally => {
-  const choices = Object.values(vote.ballots ?? {});
+  const choices = Object.values(vote.ballots);
   return {
     yes: choices.filter((choice) => choice === 'yes').length,
     no: choices.filter((choice) => choice === 'no').length,
@@ -98,7 +98,7 @@ export const countValidBallots = async (
   vote: Pick<ModerationVote, 'targetId' | 'voterRoleIds' | 'ballots'>,
   blocked: ReadonlySet<string> = new Set(),
 ): Promise<VoteTally> => {
-  const ballots = Object.entries(vote.ballots ?? {});
+  const ballots = Object.entries(vote.ballots);
   const members = await fetchCurrentMembers(
     guild,
     ballots.map(([userId]) => userId),

@@ -11,7 +11,6 @@ import {
 import type { Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
 import { dbResult } from '../error-translator';
-import type { GuildSettingsMigrationDoc } from '../schemas/guild-settings.schema';
 
 export interface GuildSettingsRepo {
   find(
@@ -26,17 +25,19 @@ export interface GuildSettingsRepo {
     settings: GuildSettings,
     audit: GuildSettingsAudit,
   ): Promise<Result<GuildSettingsSnapshot | undefined, DatabaseError>>;
-  getMigration(
-    botId: string,
-  ): Promise<Result<GuildSettingsMigrationDoc | undefined, DatabaseError>>;
-  fixMigration(
-    botId: string,
-    guildIds: readonly string[],
-  ): Promise<Result<GuildSettingsMigrationDoc, DatabaseError>>;
 }
+
+/** Why a stored record's schema version cannot be read by this release. */
+const unsupportedVersion = (version: number | undefined): Error =>
+  new Error(
+    version !== undefined && version > GUILD_SETTINGS_SCHEMA_VERSION
+      ? `Guild settings schema version ${String(version)} is newer than this release reads (${String(GUILD_SETTINGS_SCHEMA_VERSION)})`
+      : `Guild settings schema version ${String(version)} is older than this release upgrades; ` +
+          `restore a backup saved by a release that reads version ${String(GUILD_SETTINGS_SCHEMA_VERSION)}`,
+  );
 const snapshotFrom = (document: GuildSettingsSnapshot): GuildSettingsSnapshot => {
   if (document.schemaVersion !== GUILD_SETTINGS_SCHEMA_VERSION)
-    throw new Error('Unsupported guild settings schema version');
+    throw unsupportedVersion(document.schemaVersion);
   return {
     schemaVersion: document.schemaVersion,
     updatedAt: document.updatedAt ?? 0,
@@ -137,44 +138,6 @@ export class MongoGuildSettingsRepo implements GuildSettingsRepo {
       return doc ? snapshotFrom(doc) : undefined;
     });
   }
-  async getMigration(
-    botId: string,
-  ): Promise<Result<GuildSettingsMigrationDoc | undefined, DatabaseError>> {
-    return dbResult('MongoGuildSettingsRepo.getMigration', async () => {
-      const doc = await this.conn.models.GuildSettingsMigration.findOne({ botId })
-        .lean<GuildSettingsMigrationDoc>()
-        .exec();
-      return doc
-        ? { botId: doc.botId, guildIds: [...doc.guildIds], createdAt: doc.createdAt }
-        : undefined;
-    });
-  }
-  async fixMigration(
-    botId: string,
-    guildIds: readonly string[],
-  ): Promise<Result<GuildSettingsMigrationDoc, DatabaseError>> {
-    return dbResult('MongoGuildSettingsRepo.fixMigration', async () => {
-      await this.conn.models.GuildSettingsMigration.init();
-      try {
-        const doc = await this.conn.models.GuildSettingsMigration.findOneAndUpdate(
-          { botId },
-          { $setOnInsert: { botId, guildIds: [...new Set(guildIds)], createdAt: Date.now() } },
-          { upsert: true, returnDocument: 'after', runValidators: true },
-        )
-          .lean<GuildSettingsMigrationDoc>()
-          .exec();
-        if (!doc) throw new Error('Migration inventory returned no document');
-        return { botId: doc.botId, guildIds: [...doc.guildIds], createdAt: doc.createdAt };
-      } catch (error: unknown) {
-        if (!(error instanceof Error && 'code' in error && error.code === 11000)) throw error;
-        const doc = await this.conn.models.GuildSettingsMigration.findOne({ botId })
-          .lean<GuildSettingsMigrationDoc>()
-          .exec();
-        if (!doc) throw error;
-        return { botId: doc.botId, guildIds: [...doc.guildIds], createdAt: doc.createdAt };
-      }
-    });
-  }
   private async loadLatest(
     botId: string,
     guildId: string,
@@ -186,7 +149,7 @@ export class MongoGuildSettingsRepo implements GuildSettingsRepo {
       if (!document) return undefined;
       if (document.schemaVersion === GUILD_SETTINGS_SCHEMA_VERSION) return snapshotFrom(document);
       if (!UPGRADABLE_GUILD_SETTINGS_VERSIONS.includes(document.schemaVersion ?? 0))
-        throw new Error('Unsupported guild settings schema version');
+        throw unsupportedVersion(document.schemaVersion);
       const settings = upgradeGuildSettings(document.schemaVersion ?? 0, document.settings);
       try {
         const upgraded = await this.conn.models.GuildSettings.findOneAndUpdate(

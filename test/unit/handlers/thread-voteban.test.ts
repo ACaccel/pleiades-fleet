@@ -23,7 +23,7 @@ import {
   type OperatorCapabilities,
 } from '../../../src/core/guild-settings';
 import { ok } from '../../../src/core/result';
-import type { ModerationVote } from '../../../src/persistence/repositories/moderation-vote.repo';
+import type { ThreadBanVote } from '../../../src/persistence/repositories/moderation-vote.repo';
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import {
@@ -156,18 +156,18 @@ const harness = (options: Options = {}) => {
   return { votes, threadRepo, send, run, press, thread, settings, cardEdit };
 };
 
-const openVote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
+const openVote = (overrides: Partial<ThreadBanVote> = {}): ThreadBanVote => ({
   id: VOTE_ID,
   botId: 'bot-1',
   guildId: GUILD,
   channelId: THREAD,
   messageId: 'card',
   kind: 'thread_ban',
-  ballotMode: 'button',
   targetId: TARGET,
   initiatorId: INITIATOR,
   threshold: { mode: 'fixed', required: 2 },
   voterRoleIds: [],
+  banDurationHours: 24,
   endsAt: Date.now() + 60_000,
   status: 'open',
   createdAt: Date.now(),

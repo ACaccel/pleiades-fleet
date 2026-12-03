@@ -2,15 +2,12 @@
  * Who reviews `/thread claim` requests.
  *
  * A server's reviewers are the users and roles it lists in `/settings`, or
- * by default its managers (the owner and members with Manage Server). Bot
- * admins only decide claims created before server reviewers existed, which
- * were delivered to them.
+ * by default its managers (the owner and members with Manage Server).
  */
 import type { Guild, GuildMember } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { isGuildManager } from '../application/guild-settings/authority';
 import { isUnknownMemberError } from '../infra/discord/unknown-member';
-import type { ThreadClaim } from '../persistence/repositories/thread-moderation.repo';
 import { ThreadManagementError } from './thread-management-common';
 
 /** Most review cards one claim sends. */
@@ -106,17 +103,14 @@ export const resolveClaimRecipients = async (
 };
 
 /**
- * Whether `userId` may decide `claim` right now. A claim from before server
- * reviewers is decided by bot admins; any other by a current reviewer,
+ * Whether `userId` may decide a claim right now: only a current reviewer,
  * whose membership, roles and permissions are fetched fresh.
  */
 export const canReviewClaim = async (
   bot: BaseBot,
   guildId: string,
   userId: string,
-  claim: Pick<ThreadClaim, 'review_scope'>,
 ): Promise<boolean> => {
-  if (claim.review_scope !== 'server') return bot.isAdmin(userId);
   const reviewers = claimReviewers(bot, guildId);
   const guild = await bot.client.guilds.fetch(guildId);
   const member = await currentMember(guild, userId);

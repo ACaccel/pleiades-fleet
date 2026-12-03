@@ -53,7 +53,6 @@ const sendableChannel = () => ({
   isSendable: () => true,
   messages: {
     fetch: vi.fn().mockResolvedValue({
-      reactions: { cache: { get: () => undefined } },
       embeds: [],
       edit: vi.fn().mockResolvedValue(undefined),
     }),

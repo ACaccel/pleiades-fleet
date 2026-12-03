@@ -11,7 +11,7 @@ import { v2Message } from '../../../../src/infra/discord/v2';
 import { err, ok, type Result } from '../../../../src/core/result';
 import type { DatabaseError } from '../../../../src/core/errors';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
-import type { ModerationVote } from '../../../../src/persistence/repositories/moderation-vote.repo';
+import type { ThreadBanVote } from '../../../../src/persistence/repositories/moderation-vote.repo';
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { v2Buttons, v2Text } from '../../../fixtures/v2-card';
@@ -33,18 +33,18 @@ const paramTranslator = () => {
 };
 const voter = (index: number): string => String(200000000000000000n + BigInt(index));
 
-const vote = (overrides: Partial<ModerationVote> = {}): ModerationVote => ({
+const vote = (overrides: Partial<ThreadBanVote> = {}): ThreadBanVote => ({
   id: 'a'.repeat(24),
   botId: 'bot-1',
   guildId: GUILD,
   channelId: THREAD,
   messageId: 'card',
   kind: 'thread_ban',
-  ballotMode: 'button',
   targetId: TARGET,
   initiatorId: voter(0),
   threshold: { mode: 'dynamic', required: 3, active: 9, activeCapped: false, ratioPercent: 30 },
   voterRoleIds: [],
+  banDurationHours: 24,
   endsAt: NOW - 1,
   status: 'open',
   createdAt: NOW - 600_000,
@@ -167,7 +167,7 @@ const resultOf = (edit: ReturnType<typeof vi.fn>): string => {
 };
 
 describe('thread vote judgement', () => {
-  it('bans the target for the legacy 24 hours when the vote predates the setting', async () => {
+  it("bans the target for the vote's ban duration once it passes", async () => {
     const h = harness();
     h.repo.seed(vote({ ballots: { [voter(1)]: 'yes', [voter(2)]: 'yes', [voter(3)]: 'yes' } }));
     await settleModerationVote(h.deps, GUILD, 'a'.repeat(24));
@@ -368,12 +368,10 @@ describe('thread vote card', () => {
     expect(view.components).toHaveLength(1);
   });
 
-  it('states the snapshotted ban length, or 24 hours for a vote stored before it', () => {
+  it('states the snapshotted ban length', () => {
     const translator = paramTranslator();
     buildThreadVoteCard(translator, vote({ banDurationHours: 168 }));
     expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.ban_duration', { count: 168 });
-    buildThreadVoteCard(translator, vote());
-    expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.ban_duration', { count: 24 });
   });
 
   it('disables the buttons and shows the valid counts once closed', () => {
@@ -461,7 +459,7 @@ describe('thread vote judgement edge paths', () => {
 
 describe('thread vote card redraws', () => {
   const ID = 'a'.repeat(24);
-  const render = (latest: ModerationVote) => buildThreadVoteCard(echoTranslator(), latest);
+  const render = (latest: ThreadBanVote) => buildThreadVoteCard(echoTranslator(), latest);
   const lastEdit = (edit: ReturnType<typeof vi.fn>) =>
     edit.mock.calls.at(-1)?.[0] as Parameters<typeof v2Buttons>[0];
 
@@ -475,8 +473,8 @@ describe('thread vote card redraws', () => {
       h.edit.mockImplementationOnce(
         () => new Promise<undefined>((resolve) => (release = () => resolve(undefined))),
       );
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'thread_ban', render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'thread_ban', render);
       await vi.advanceTimersByTimeAsync(0);
       expect(h.edit).toHaveBeenCalledTimes(1);
 
@@ -489,7 +487,7 @@ describe('thread vote card redraws', () => {
       expect(h.edit).toHaveBeenCalledTimes(2);
 
       // A ballot accepted just before the judgement asks for a redraw after it.
-      requestVoteCardRefresh(h.deps, GUILD, ID, render);
+      requestVoteCardRefresh(h.deps, GUILD, ID, 'thread_ban', render);
       await vi.advanceTimersByTimeAsync(10_000);
       expect(h.edit).toHaveBeenCalledTimes(2);
       expect(h.repo.votes.get(ID)?.status).toBe('passed');
@@ -505,11 +503,11 @@ describe('thread vote card redraws', () => {
       const h = harness();
       h.deps.client.channels.cache.set(THREAD, { ...h.thread, isSendable: () => true } as never);
       h.repo.seed(vote({ endsAt: NOW + HOUR, ballots: {} }));
-      const counted = (latest: ModerationVote) =>
+      const counted = (latest: ThreadBanVote) =>
         buildThreadVoteCard(echoTranslatorWithParams(), latest);
       for (let i = 1; i <= 4; i += 1) {
         await h.repo.castBallot('bot-1', ID, voter(i), 'yes', NOW);
-        requestVoteCardRefresh(h.deps, GUILD, ID, counted);
+        requestVoteCardRefresh(h.deps, GUILD, ID, 'thread_ban', counted);
       }
       await vi.advanceTimersByTimeAsync(0);
       expect(h.edit).toHaveBeenCalledTimes(1);

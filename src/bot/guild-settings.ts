@@ -1,11 +1,8 @@
 import { PermissionFlagsBits, ChannelType, type Guild, type GuildMember } from 'discord.js';
 import { z } from 'zod';
 import type { BaseBot, Config } from './index';
-import { TOKENS } from './tokens';
-import { asGuildId } from '../core/ids';
 import {
   changedSettingsPaths,
-  defaultGuildSettings,
   FEATURES,
   ENTERTAINMENT_COMMANDS,
   GuildSettingsError,
@@ -15,13 +12,11 @@ import {
 } from '../core/guild-settings';
 import { GuildSettingsService } from '../application/guild-settings/service';
 import { assertSettingsAuthority, isGuildManager } from '../application/guild-settings/authority';
-import { parseAutoReplyConfig } from '../plugins/auto-reply/config';
 import { parseSocialLinkPreviewConfig } from '../plugins/social-link-preview/config';
 import { LINK_PREVIEW_PROVIDER_NAMES } from '../infra/link-preview';
 import { isUnknownMemberError } from '../infra/discord/unknown-member';
 
 interface SettingsConfig extends Config {
-  auto_reply?: unknown;
   social_link_preview?: unknown;
   guild_settings?: unknown;
 }
@@ -193,8 +188,6 @@ export const createGuildSettings = (
   options: Pick<OperatorCapabilities, 'earthquake'> = {},
 ): GuildSettingsService => {
   const capabilities = capabilitiesOf(config, options);
-  const auto = parseAutoReplyConfig(config.auto_reply);
-  const social = parseSocialLinkPreviewConfig(config.social_link_preview);
   return new GuildSettingsService({
     botId: bot.clientId,
     capabilities,
@@ -212,27 +205,6 @@ export const createGuildSettings = (
       const repo = bot.getRepos(guildId)?.guildSettings;
       if (!repo) throw new GuildSettingsError('unavailable');
       return repo;
-    },
-    migrationRepo: async () =>
-      (await bot.container.resolve(TOKENS.ReposFactory)(asGuildId(bot.clientId))).guildSettings,
-    legacySeed: (guildId) => {
-      const settings = defaultGuildSettings(capabilities);
-      for (const feature of FEATURES)
-        settings.features[feature].enabled = capabilities.features[feature];
-      const maps = config.guilds?.[guildId]?.channels;
-      settings.channels = {
-        debug: maps?.debug ?? null,
-        event: maps?.event ?? null,
-        giveaway: maps?.giveaway ?? null,
-      };
-      settings.autoReply.probability = Math.min(
-        auto.globalLuckyProbability,
-        capabilities.maxRandomProbability,
-      );
-      settings.autoReply.cooldownSeconds = capabilities.minCooldownSeconds;
-      settings.socialPreview.originalMessageStrategy = social.originalMessageStrategy;
-      settings.socialPreview.maxUrlsPerMessage = social.maxUrlsPerMessage;
-      return settings;
     },
     validateResources: (settings, actor, committed) =>
       validateResources(bot, settings, actor, committed),

@@ -40,7 +40,8 @@ v1.2.0 and earlier are in the Git history of this file.
 
 ## Server settings schema
 
-Tomori and Nijika upgrade stored settings on read and keep revisions and history.
+Tomori and Nijika read version 10 only and refuse older records; every production
+record was at version 10 when the earlier upgrade steps were removed.
 
 | Version | Adds                                                                    |
 | ------- | ----------------------------------------------------------------------- |
@@ -61,11 +62,18 @@ taken before the upgrade.
   bans their messages instead; message bans need Manage Messages. Votes and
   punishments are stored and survive restarts. Let open votes finish before a
   rollback: an earlier release cannot judge button votes.
+- **Legacy compatibility removed.** `/ban_user` needs server settings (Tomori, Nijika);
+  listing it elsewhere stops startup, and `guilds.<id>.roles.ban_user` is ignored. A
+  stored thread vote without its ban length is refused instead of banning 24 hours.
+  Editing an announcement published before the ping line drops its role mention.
+  Replies to bug-report DMs from before the card format no longer route by `#<number>`.
+  `config.json` no longer seeds `/settings`, so the `guildsettingsmigrations`
+  collection in each bot's control database (named after its client ID) may be dropped.
 - **Thread vote bans** now expire; bans from earlier vote passes stay until
   `/thread allow`.
 - **Thread claims** go to each server's managers or listed reviewers instead of the
-  bot admins; requests pending at the upgrade stay with the bot admins.
-- **Giveaways** use an entry button; running giveaways also count their 🎉 reactions.
+  bot admins, including requests sent to bot admins by earlier releases.
+- **Giveaways** use an entry button; 🎉 reactions no longer count as entries.
 - **`/change_avatar`** is limited to bot admins and Manage Server, once per ten minutes.
 - **Owner-only files.** Data and log files are created `0700`/`0600`. Once after
   deploying, run `chmod -R go-rwx` on `PLEIADES_DATA_DIR` and `LOG_DIR` as the service
