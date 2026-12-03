@@ -10,7 +10,7 @@ import { ArchiveScheduleSettings } from './control-schedule';
 import { archiveSnowflake, type ArchiveControlStores, type ControlResult } from './control-shared';
 import { ArchiveStatusQueries, type ArchiveGapPage, type ArchiveStatus } from './control-status';
 
-export { ARCHIVE_CONFIRMATION_TTL_MS, type ArchivePanelActor } from './control-confirmation';
+export type { ArchivePanelActor } from './control-confirmation';
 export type { ArchiveControlStores } from './control-shared';
 export type { ArchiveGapPage, ArchiveStatus } from './control-status';
 

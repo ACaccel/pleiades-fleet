@@ -14,10 +14,8 @@ import {
   type Message,
 } from 'discord.js';
 
-import {
-  renderPreview,
-  buildCardEmbed,
-} from '../../../../src/plugins/social-link-preview/internal/render';
+import { renderPreview } from '../../../../src/plugins/social-link-preview/internal/render';
+import { buildCardEmbed } from '../../../../src/infra/discord/social-preview';
 import type { Translator } from '../../../../src/core/i18n';
 import type {
   PostClip,

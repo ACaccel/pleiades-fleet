@@ -20,9 +20,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { createAllSlashCommands } from '../../../src/handlers/commands';
+import { createCommand } from '../../../src/handlers/commands';
 import { localizeCommandConfig, type CommandConfig } from '../../../src/handlers/commands/command';
 import { buildCommandJsonBody } from '../../../src/handlers/commands/command-builder';
+import { COMMAND_REGISTRY } from '../../../src/handlers/commands/registry.generated';
 import { echoTranslator } from '../../fixtures/runtime';
 
 /** True when any option asks Discord to query the handler as the member types. */
@@ -39,7 +40,11 @@ const declaresAutocompleteOption = (config: CommandConfig): boolean => {
   );
 };
 
-const registered = [...createAllSlashCommands().entries()];
+// The barrel is imported first: it loads the registry in the order the
+// circular `Command` import needs.
+const registered = Object.keys(COMMAND_REGISTRY).map(
+  (name) => [name, createCommand(name)!] as const,
+);
 
 describe('every registered command', () => {
   it('registers at least one command, so the sweep below is not vacuous', () => {
