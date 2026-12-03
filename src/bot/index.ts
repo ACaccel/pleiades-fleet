@@ -34,6 +34,7 @@ import { registerSSMs } from '@select-menu';
 import { createBootstrapLogger, type Env } from '../core/config';
 import { ConfigurationError, toError } from '../core/errors';
 import type { GuildRegistry } from './guild-registry';
+import type { Config } from './config-schema';
 import type { Translator } from '../core/i18n';
 import {
   bindTranslator,
@@ -115,29 +116,7 @@ const sharedConnectionManagerFor = (
   return created;
 };
 
-export interface Config {
-  /** Optional bot-scoped thread moderation, validated during construction. */
-  thread_moderation?: unknown;
-  /** Discord user ids granted bot-admin privileges (e.g. `/ai_whitelist_*`). */
-  admin?: string[];
-  guilds?: Record<string, GuildConfig>;
-  commands?: string[];
-  /**
-   * Default display locale for this bot's user-facing text. Optional —
-   * omit to use the framework default (`zh-TW`). Supported values are
-   * the members of `SUPPORTED_LOCALES` (`'zh-TW' | 'en'`). Typed as a
-   * plain `string` because it arrives from untrusted `config.json`; it
-   * is validated with `isLocale` in `buildHost`, and an unsupported
-   * value is ignored with a warning and falls back to the default.
-   */
-  language?: string;
-  /**
-   * IANA time zone for calendar boundaries and local times in reports,
-   * such as `/traffic` day buckets and heat maps. Defaults to `UTC`;
-   * an unknown zone fails construction.
-   */
-  timeZone?: string;
-}
+export type { Config } from './config-schema';
 
 export interface GuildInfo {
   readonly bot_name: string;
@@ -146,29 +125,6 @@ export interface GuildInfo {
   readonly roles?: Readonly<Record<string, Role>>;
   /** Per-guild repository bag built from the IoC container at connect time. */
   readonly repos?: Repos;
-}
-
-interface GuildConfig {
-  /**
-   * Symbolic channel-name -> Discord channel id. Optional: a guild that
-   * omits it (or omits the whole `guilds` block) keeps every feature but
-   * silently skips channel-bound side effects — debug logging and the
-   * guild-event mirror have nothing to send to. `GuildRegistrar` resolves
-   * a missing map to an empty record; consumers null-check downstream.
-   */
-  channels?: Record<string, string>;
-  /** Symbolic role-name -> Discord role id. Optional, same semantics as {@link channels}. */
-  roles?: Record<string, string>;
-  /**
-   * Privacy / clearance ranks for this guild's channels and roles, plus the
-   * per-feature channel-rank ceilings. Consumed by {@link
-   * TOKENS.PermissionRankPolicy}. Distinct from {@link roles} above: that map
-   * is symbolic-name -> id for `GuildRegistry.getRole`, whereas
-   * `permission_rank.roles` is keyed by raw Discord role id (the form
-   * `member.roles.cache.keys()` yields) -> numeric rank. Optional; an omitted
-   * block ranks every channel / user 0 and suppresses nothing.
-   */
-  permission_rank?: PermissionRankConfig;
 }
 
 /**
@@ -590,7 +546,10 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     } catch (err) {
       throw new Error(`Unknown config.timeZone: ${this.timeZone}`, { cause: err });
     }
-    this.threadModerationEnabled = parseThreadModerationConfig(config.thread_moderation);
+    // Only the personalities whose schema accepts the block can carry it.
+    this.threadModerationEnabled = parseThreadModerationConfig(
+      (config as { readonly thread_moderation?: unknown }).thread_moderation,
+    );
     if (this.threadModerationEnabled && this.mongoURI === undefined) {
       throw new Error('thread_moderation.enabled requires MONGO_URI');
     }

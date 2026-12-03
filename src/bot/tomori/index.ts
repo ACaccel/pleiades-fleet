@@ -1,9 +1,8 @@
 import { Tomori } from './tomori';
-import type configShape from './config.json';
 
 import { bootstrapPersonality, DM_PARTIALS, GUILD_OBSERVER_INTENTS } from '../bootstrap';
 
-bootstrapPersonality<typeof configShape>({
+bootstrapPersonality({
   name: 'tomori',
   intents: GUILD_OBSERVER_INTENTS,
   // `/bug_report` replies reach the bot as DMs.

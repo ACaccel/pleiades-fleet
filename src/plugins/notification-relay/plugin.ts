@@ -136,3 +136,6 @@ export const createNotificationRelayPlugin = (
     },
   };
 };
+
+/** The block schema, for the bot config registry (`src/bot/config-schema.ts`). */
+export { NotificationRoutesSchema as notificationRoutesSchema } from './internal/config';

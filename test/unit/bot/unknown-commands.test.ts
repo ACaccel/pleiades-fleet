@@ -27,7 +27,7 @@ const client = buildInertClient();
 
 describe('BaseBot construction checks', () => {
   it('refuses thread moderation on a bot without MONGO_URI', () => {
-    const config = { thread_moderation: { enabled: true } };
+    const config = { thread_moderation: { enabled: true } } as Config;
     expect(() => new MinimalBot(client, testEnv(), config)).toThrow(
       'thread_moderation.enabled requires MONGO_URI',
     );

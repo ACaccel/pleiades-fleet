@@ -11,6 +11,8 @@ import * as path from 'node:path';
 
 import { readBotConfigFile } from '../core/config';
 
+import { parseBotConfig, type BotConfig, type BotName } from './config-schema';
+
 /**
  * Load the personality's `.env` into `process.env` when the file exists.
  * Variables already set by the process win, and a missing file is not an
@@ -29,12 +31,13 @@ export const defaultBotConfigFile = (name: string): string =>
   path.resolve(__dirname, name, 'config.json');
 
 /**
- * Parse the personality's `config.json`, from `PLEIADES_CONFIG_FILE` or else
- * the file beside its entry point.
+ * Read and validate the personality's `config.json`, from
+ * `PLEIADES_CONFIG_FILE` or else the file beside its entry point.
  *
- * @throws {Error} when the file is unreadable, not JSON, or not a JSON object.
+ * @throws {Error} when the file is unreadable, not JSON, or fails the bot's
+ *   config schema (`src/bot/config-schema.ts`), listing every problem.
  */
-export const loadBotConfig = <C>(name: string): C => {
+export const loadBotConfig = <B extends BotName>(name: B): BotConfig<B> => {
   const file = readBotConfigFile(defaultBotConfigFile(name));
   let parsed: unknown;
   try {
@@ -44,8 +47,5 @@ export const loadBotConfig = <C>(name: string): C => {
       cause,
     });
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`Config for ${name} at ${file} must be a JSON object.`);
-  }
-  return parsed as C;
+  return parseBotConfig(name, parsed, file);
 };

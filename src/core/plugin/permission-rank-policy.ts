@@ -118,7 +118,7 @@ const featureCeilingSchema = z.object({ maxChannelRank: rankSchema.nullable() })
  * silently disabling privacy. A `null` `maxChannelRank` means "unbounded";
  * a missing feature key falls back to the code default.
  */
-const permissionRankConfigSchema = z
+export const permissionRankConfigSchema = z
   .object({
     channels: z.record(z.string(), rankSchema).default({}),
     roles: z.record(z.string(), rankSchema).default({}),

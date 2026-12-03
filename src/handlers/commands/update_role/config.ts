@@ -6,15 +6,13 @@
  */
 import { z } from 'zod';
 
-const ConfigSchema = z
-  .object({
-    /** `level_<n>` -> role ID; any key order. */
-    level_roles: z.record(
-      z.string().regex(/^level_\d+$/, 'level_roles keys must look like "level_<n>"'),
-      z.string().regex(/^\d{17,20}$/, 'level_roles values must be a role ID'),
-    ),
-  })
-  .loose();
+/** `level_<n>` -> role ID; any key order. */
+export const levelRolesSchema = z.record(
+  z.string().regex(/^level_\d+$/, 'level_roles keys must look like "level_<n>"'),
+  z.string().regex(/^\d{17,20}$/, 'level_roles values must be a role ID'),
+);
+
+const ConfigSchema = z.object({ level_roles: levelRolesSchema }).loose();
 
 type UpdateRoleConfig = z.infer<typeof ConfigSchema>;
 

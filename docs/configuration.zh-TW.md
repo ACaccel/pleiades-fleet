@@ -22,7 +22,7 @@
 | 功能或上限                         | `config.json`（供應商、代理清單、預覽數量、冷卻下限）；`/settings` 只能在其範圍內調整 |
 | 密鑰、端點、已安裝的指令           | 僅由環境與 `config.json` 決定；`/settings` 無法變更                                   |
 
-[`env.ts`](../src/core/config/env.ts) 負責驗證環境，嚴格的 schema 負責驗證 `config.json`：無效的值或未知的 key 會讓啟動中止。
+[`env.ts`](../src/core/config/env.ts) 負責驗證環境，嚴格的 schema 負責驗證 `config.json`：無效的值或未知的 key 會讓啟動中止。各 bot 可用的所有 `config.json` 欄位見自動產生的[參考文件](reference/config.md)（英文）。
 
 ## 環境變數
 

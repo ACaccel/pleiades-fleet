@@ -209,3 +209,6 @@ export type SocialLinkPreviewPluginConfig = z.infer<typeof ConfigSchema>;
  */
 export const parseSocialLinkPreviewConfig = (raw: unknown): SocialLinkPreviewPluginConfig =>
   ConfigSchema.parse(raw ?? {});
+
+/** The block schema, for the bot config registry (`src/bot/config-schema.ts`). */
+export { ConfigSchema as socialLinkPreviewConfigSchema };

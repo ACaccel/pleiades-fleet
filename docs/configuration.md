@@ -26,7 +26,8 @@ Precedence, highest first:
 | Secrets, endpoints, installed commands   | Environment and `config.json` only; `/settings` cannot change them                                   |
 
 [`env.ts`](../src/core/config/env.ts) validates the environment and strict schemas
-validate `config.json`: an invalid value or unknown key stops startup.
+validate `config.json`: an invalid value or unknown key stops startup. Every
+`config.json` field, per bot, is in the generated [reference](reference/config.md).
 
 ## Environment variables
 

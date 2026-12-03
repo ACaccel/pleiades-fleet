@@ -1,8 +1,8 @@
 import type { Client } from 'discord.js';
 import { ActivityType, Events } from 'discord.js';
-import type { Config } from '@bot';
 import { BaseBot } from '@bot';
 import type { Env } from '../../core/config';
+import type { BotConfig } from '../config-schema';
 import {
   createAutoReplyPlugin,
   createActivityPlugin,
@@ -26,43 +26,8 @@ import { TOKENS } from '../tokens';
 import { createGuildSettings } from '../guild-settings';
 import { commandsForBot } from '../default-commands';
 
-interface NijikaConfig extends Config {
-  /** Operator-only resource ceilings for the per-guild panel. */
-  guild_settings?: unknown;
-  level_roles: Record<string, string>;
-  /**
-   * Raw `auto_reply` block. Parsed and defaulted by the plugin
-   * (see `createAutoReplyPlugin`), so it is intentionally `unknown`
-   * here and may be omitted entirely.
-   */
-  auto_reply?: unknown;
-  /**
-   * Raw `social_link_preview` block. Parsed and defaulted by the plugin
-   * (see `createSocialLinkPreviewPlugin`), so it is intentionally
-   * `unknown` here and may be omitted entirely.
-   */
-  social_link_preview?: unknown;
-  /**
-   * Raw `social_feed` block. Parsed and defaulted by the plugin
-   * (see `createSocialFeedPlugin`), so it is intentionally `unknown`
-   * here and may be omitted entirely. Its `platforms` sub-block is also
-   * read here to build the shared platform registry.
-   */
-  social_feed?: unknown;
-  /**
-   * Raw `guild_events` block. Parsed and defaulted by the plugin
-   * (see `createGuildEventsPlugin`), so it is intentionally `unknown`
-   * here and may be omitted entirely.
-   */
-  guild_events?: unknown;
-  /** Raw `bug_report` block; validated by `/bug_report` and its plugin. */
-  bug_report?: unknown;
-  /**
-   * Raw `earthquake_alert` block. Parsed and defaulted by the earthquake
-   * plugin (see `createEarthquakePlugin`), so it may be omitted entirely.
-   */
-  earthquake_alert?: unknown;
-}
+/** `nijika`'s `config.json`, validated against its schema at startup. */
+type NijikaConfig = BotConfig<'nijika'>;
 
 /** The earthquake plugin's settings from the validated env. */
 interface EarthquakeSettings {

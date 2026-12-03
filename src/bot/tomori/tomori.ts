@@ -1,9 +1,9 @@
 import type { Client } from 'discord.js';
 import { ActivityType, Events } from 'discord.js';
 
-import type { Config } from '@bot';
 import { BaseBot } from '@bot';
 import type { Env } from '../../core/config';
+import type { BotConfig } from '../config-schema';
 import { TOKENS } from '../tokens';
 import { createGuildSettings } from '../guild-settings';
 import { commandsForBot } from '../default-commands';
@@ -25,36 +25,8 @@ import {
   parseFeedPlatformsConfig,
 } from '../../infra/social-feed';
 
-// Public guild preferences supplement the operator's capabilities and static
-// permission ranks.
-interface TomoriConfig extends Config {
-  /** Operator-only resource ceilings for the per-guild panel. */
-  guild_settings?: unknown;
-  /**
-   * Raw `social_link_preview` block. Parsed and defaulted by the plugin
-   * (see `createSocialLinkPreviewPlugin`), so it is intentionally
-   * `unknown` here and may be omitted entirely.
-   */
-  social_link_preview?: unknown;
-  /**
-   * Raw `auto_reply` block. Parsed and defaulted by the plugin
-   * (see `createAutoReplyPlugin`), so it is intentionally `unknown`
-   * here and may be omitted entirely.
-   */
-  auto_reply?: unknown;
-  /**
-   * Raw `guild_events` block. Parsed and defaulted by the plugin
-   * (see `createGuildEventsPlugin`), so it is intentionally `unknown`
-   * here and may be omitted entirely.
-   */
-  guild_events?: unknown;
-  /** Raw `bug_report` block; validated by `/bug_report` and its plugin. */
-  bug_report?: unknown;
-  /** Operator-controlled feed platforms and polling limits. */
-  social_feed?: unknown;
-  /** Operator-controlled early-warning ping threshold. */
-  earthquake_alert?: unknown;
-}
+/** `tomori`'s `config.json`, validated against its schema at startup. */
+type TomoriConfig = BotConfig<'tomori'>;
 
 interface EarthquakeSettings {
   readonly alertPort?: number | undefined;

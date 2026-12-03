@@ -8,14 +8,11 @@ import { z } from 'zod';
 
 const DEFAULT_MAX_ACTIVE_PER_MEMBER = 3;
 
-const ConfigSchema = z
-  .object({
-    temp_role: z
-      .object({ maxActivePerMember: z.number().int().min(1).max(50) })
-      .strict()
-      .optional(),
-  })
-  .loose();
+export const tempRoleBlockSchema = z
+  .object({ maxActivePerMember: z.number().int().min(1).max(50) })
+  .strict();
+
+const ConfigSchema = z.object({ temp_role: tempRoleBlockSchema.optional() }).loose();
 
 /** The per-member cap; throws on a malformed block so startup reports it. */
 export const parseTempRoleConfig = (botConfig: unknown): { maxActivePerMember: number } => ({

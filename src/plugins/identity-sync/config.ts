@@ -65,3 +65,6 @@ export type IdentitySyncPluginConfig = z.infer<typeof ConfigSchema>;
  */
 export const parseIdentitySyncConfig = (raw: unknown): IdentitySyncPluginConfig =>
   ConfigSchema.parse(raw ?? {});
+
+/** The block schema, for the bot config registry (`src/bot/config-schema.ts`). */
+export { ConfigSchema as identitySyncConfigSchema };

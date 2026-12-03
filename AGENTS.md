@@ -13,6 +13,7 @@ Test:       npm run test   (test:unit | test:int | test:contract | test:i18n | t
 Codegen:    npm run handlers:gen                 (after adding or removing a handler)
 Format:     npm run format
 Docs:       npm run docs:check                   (links, paths, budgets, twins, AGENTS index)
+Config ref: npm run config:docs                  (regenerates docs/reference/config.md)
 All gates:  npm run verify                       (same list as the pre-push hook and CI)
 Release:    npm run build:release
 ```

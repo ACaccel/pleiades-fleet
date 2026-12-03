@@ -30,13 +30,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/npm-install
-      # TypeScript imports gitignored per-bot config.json files. Seed
-      # placeholder copies for both noEmit and emit-mode checks.
-      - uses: ./.github/actions/seed-bot-config
       - run: npm run lint
       - run: npm run format:check
       - run: npm run docs:check
       - run: npm run handlers:gen:check
+      - run: npm run config:docs:check
       - run: npm run typecheck
       - run: npm run typecheck:emit
       - run: npm run knip
@@ -50,7 +48,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/npm-install
-      - uses: ./.github/actions/seed-bot-config
       - name: Run coverage and record per-project test counts
         shell: bash
         run: |

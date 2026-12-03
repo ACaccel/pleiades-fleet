@@ -108,7 +108,8 @@ describe('Tomori composition', () => {
     expect(
       () =>
         new Tomori(buildInertClient(), testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), {
-          earthquake_alert: { ping_min_local_intensity: '8' },
+          // An invalid value the schema type rejects, to exercise the runtime check.
+          earthquake_alert: { ping_min_local_intensity: '8' as never },
         }),
     ).toThrow(/Invalid earthquake_alert/);
   });

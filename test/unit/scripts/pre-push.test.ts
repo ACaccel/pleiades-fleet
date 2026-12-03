@@ -11,6 +11,7 @@ const checks = [
   'format:check',
   'docs:check',
   'handlers:gen:check',
+  'config:docs:check',
   'test:coverage',
   'knip',
   'security',

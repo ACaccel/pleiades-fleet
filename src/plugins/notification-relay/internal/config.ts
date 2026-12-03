@@ -12,7 +12,7 @@ const snowflake = z.string().regex(/^\d{17,20}$/, 'must be a Discord ID');
 
 const RouteSchema = z.object({ guildId: snowflake, channelId: snowflake }).strict();
 
-const NotificationRoutesSchema = z.record(
+export const NotificationRoutesSchema = z.record(
   z.string().regex(ROUTE_NAME_PATTERN, 'route names use lowercase letters, digits and hyphens'),
   RouteSchema,
 );

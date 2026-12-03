@@ -36,7 +36,11 @@ export { InteractionRouter, DoubleNextError } from './interaction-router';
 
 export type { GuildOnboardingPort, GuildOnboardingResult } from './guild-onboarding-port';
 
-export { createPermissionRankPolicy, RANKED_FEATURES } from './permission-rank-policy';
+export {
+  createPermissionRankPolicy,
+  permissionRankConfigSchema,
+  RANKED_FEATURES,
+} from './permission-rank-policy';
 export type {
   PermissionRankPolicy,
   RankedFeature,

@@ -5,14 +5,17 @@ Use for any new or changed environment variable, `config.json` field, command ID
 
 1. **Schema.** Environment variables go only in
    [`src/core/config/env.ts`](../../src/core/config/env.ts) (rule 2). `config.json`
-   blocks are validated by the owning zod schema (strict; unknown keys fail startup).
+   blocks are validated by the owning zod schema (strict; unknown keys fail startup); a
+   new block is registered with its bots in
+   [`config-schema.ts`](../../src/bot/config-schema.ts).
    Settings preferences follow
    [`src/application/guild-settings/AGENTS.md`](../../src/application/guild-settings/AGENTS.md).
 2. **Validation.** Invalid values fail at startup with a `ConfigurationError`; no
    silent defaults for secrets. Add a test for the accepted range and a rejection.
 3. **Examples.** Update every affected `src/bot/<bot>/config.example.json` with a
-   working placeholder value. CI seeds `config.json` from these examples.
-4. **Docs.** Update the owner documents from
+   working placeholder value; a test validates each example against its bot's schema.
+4. **Docs.** Run `npm run config:docs` to regenerate the
+   [reference](../reference/config.md), then update the owner documents from
    [`scripts/doc-owners.json`](../../scripts/doc-owners.json): usually a row in
    [`docs/configuration.md`](../configuration.md) and its `.zh-TW.md` twin. Describe
    only what the schema cannot express; link the schema for fields and defaults.

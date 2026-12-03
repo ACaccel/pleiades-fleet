@@ -1,9 +1,8 @@
 import { Konata } from './konata';
-import type configShape from './config.json';
 
 import { bootstrapPersonality, MESSAGE_BOT_INTENTS } from '../bootstrap';
 
-bootstrapPersonality<typeof configShape>({
+bootstrapPersonality({
   name: 'konata',
   intents: MESSAGE_BOT_INTENTS,
   // `loadEnv` already requires a long enough `NOTIFY_API_KEY` whenever

@@ -28,7 +28,7 @@
     "@core/*": ["src/core/*"],
     "@plugins": ["src/plugins/index.ts"]
   },
-  "ignoreDependencies": ["audit-ci", "prettier"],
+  "ignoreDependencies": ["audit-ci"],
   "ignore": [
     "src/persistence/index.ts",
     "src/persistence/repositories/index.ts",

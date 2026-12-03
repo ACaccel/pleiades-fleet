@@ -48,7 +48,8 @@ archive writer and control services.
 ## Startup and shutdown
 
 1. Bootstrap validates the environment ([`env.ts`](../src/core/config/env.ts)) and
-   `config.json`; invalid values throw `ConfigurationError` and exit 1.
+   `config.json` against the bot's composed schema
+   ([`config-schema.ts`](../src/bot/config-schema.ts)); invalid values exit 1.
 2. `BaseBot` receives that validated `Env` (it never reloads the environment), builds
    services and runs every plugin's `init`, then `start`.
 3. Listeners attach before guild registration. Database-backed bots wait for MongoDB

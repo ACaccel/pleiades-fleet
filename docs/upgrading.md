@@ -22,6 +22,11 @@ v1.2.0 and earlier are in the Git history of this file.
 - **Re-register** every bot after deploying (`npm run register`): commands were added,
   removed and changed (`/change_avatar` now defaults to Manage Server, and
   `/role sync` is hidden on bots without valid `level_roles`).
+- **`config.json` is validated whole.** Startup (and `bin/start.cjs --check`) rejects
+  an unknown key, a block on a bot that does not accept it (see the
+  [reference](reference/config.md)), an unsupported `language`, an unknown `timeZone`
+  and a malformed `level_roles`, which used to be ignored or only logged. Check each
+  instance with `--check` before deploying.
 - **MongoDB client.** Each bot opens one client and selects each guild's database on it,
   instead of one connection per guild; `MONGO_MAX_POOL_SIZE` (default 50) caps its pool.
   `MONGO_URI` must not name a database: a URI with a path other than `/` stops startup.
