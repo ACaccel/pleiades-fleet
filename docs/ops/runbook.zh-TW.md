@@ -23,8 +23,7 @@ SMOKE_TIMEOUT_MS=60000 npm run smoke -- --bot tomori
 - MongoDB 的暫時性故障會每隔 `MONGO_RECOVERY_INTERVAL_MS` 重試；恢復後的 guild
   會自動取回 repository 與排程工作，不需重新啟動。
 - 連線被拒：恢復 MongoDB 或其網路路由。驗證失敗或其他持續性故障：修正原因後重新啟動 bot。
-- 資料遺失或損毀：用 `lcm get backups pleiades` 列出 LCM 的備份組，並以
-  `lcm resource action pleiades restore --backup-id <id>` 還原其中一組。
+- 資料遺失或損毀：還原一份 LCM 備份；見[備份](#備份)。
 
 ## 當機迴圈與警示
 
@@ -86,6 +85,38 @@ SMOKE_TIMEOUT_MS=60000 npm run smoke -- --bot tomori
 
 只要帳號具備任何寫入權限，啟動時就會被拒絕。`/db` 會向 bot 管理員顯示每個
 guild 資料庫（包含訊息內容），並記錄每次讀取，但不記錄結果。
+
+## 備份
+
+LCM 的 `pleiades-backup` policy 負責備份 `pleiades` resource：
+
+| 項目 | 設定                                                                                 |
+| ---- | ------------------------------------------------------------------------------------ |
+| 排程 | 每天 03:30（Asia/Taipei）；失敗最多重試 3 次，間隔 1～10 分鐘；錯過時補跑一次        |
+| 內容 | 以 `mongodump --gzip` 備份所有資料庫及使用者與角色；狀態目錄的 `data`                |
+| 保留 | 最近 7 天與 4 週中，每天、每週最新的一份                                             |
+| 位置 | 本機的 `/var/backups/lcm-services/pleiades/<id>/`，僅 root 可讀，附 SHA-256 manifest |
+| 警示 | 備份失敗時通知 LCM 的 `discord` 目標；沒有設定 heartbeat 檢查                        |
+
+目前沒有異地備份，主機遺失就會失去所有備份。請每天把最新一份複製到其他機器
+（例如用 root 的 timer 對 `/var/backups/lcm-services/pleiades` 執行 `restic` 或 `rsync`）。
+
+### 還原演練
+
+每季，以及升級 MongoDB 或 schema 之後執行一次，不動到正式環境：
+
+1. 執行 `lcm get backups pleiades`，挑選最新一份可還原的備份；
+   `lcm resource action pleiades restore --backup-id <id> --dry-run` 會顯示還原計畫。
+2. 以 root 把該備份的 `*-mongodb.archive` 與 `manifest.json` 複製到暫存目錄，並用
+   `sha256sum` 與 manifest 比對。
+3. 用 `/opt/pleiades-mongo/runtime/bin` 啟動一個臨時的 `mongod --dbpath <空目錄> --port 27099`，執行
+   `mongorestore --gzip --archive=<file> --port 27099`，再比對幾個伺服器資料庫的 collection 筆數與正式環境。
+4. `tar -tf <set>/*-files.tar | head` 必須列出附件封存。
+5. 停止臨時伺服器、刪除暫存目錄，並記錄日期與備份 ID。
+
+實際還原使用 `lcm resource action pleiades restore --backup-id <id>`：它會停止 bot、保留一份
+`pre-restore` 備份，再重新啟動 bot。只有在需要找回 MongoDB 帳號時才加上
+`--restore-users --confirm pleiades`。
 
 ## 相依套件 override
 
