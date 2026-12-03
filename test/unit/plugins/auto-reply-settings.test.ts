@@ -211,4 +211,21 @@ describe('guild-scoped automatic replies', () => {
     cooldown.clear();
     expect(cooldown.reserve('overflow', 5000)).toBeTypeOf('function');
   });
+
+  it('sweeps expired reservations once a minute, and reuses an expired key at once', () => {
+    vi.useFakeTimers();
+    const cooldown = new ReplyCooldown();
+    const stored = () => (cooldown as unknown as { entries: Map<string, unknown> }).entries.size;
+    cooldown.reserve('a', 1000)?.();
+    vi.advanceTimersByTime(2000);
+    cooldown.reserve('b', 1000)?.();
+    expect(stored()).toBe(2);
+    const release = cooldown.reserve('a', 1000);
+    expect(release).toBeTypeOf('function');
+    release?.();
+    expect(stored()).toBe(2);
+    vi.advanceTimersByTime(60_000);
+    cooldown.reserve('c', 1000);
+    expect(stored()).toBe(1);
+  });
 });

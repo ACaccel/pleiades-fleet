@@ -10,9 +10,13 @@ export type EntertainmentAccess =
   | { readonly allowed: false; readonly reason: 'disabled' }
   | { readonly allowed: false; readonly reason: 'cooldown'; readonly seconds: number };
 
+/** Expired deadlines are swept at most this often, or when the map is full. */
+const SWEEP_INTERVAL_MS = 60_000;
+
 /** Per-member command cooldowns are isolated by application, guild and command. */
 export class EntertainmentGate {
   private readonly deadlines = new Map<string, number>();
+  private nextSweepAt = 0;
   constructor(
     private readonly now: () => number = Date.now,
     private readonly maximum = 10000,
@@ -32,8 +36,12 @@ export class EntertainmentGate {
     const deadline = this.deadlines.get(key) ?? 0;
     if (deadline > now)
       return { allowed: false, reason: 'cooldown', seconds: Math.ceil((deadline - now) / 1000) };
-    for (const [existing, expires] of this.deadlines)
-      if (expires <= now) this.deadlines.delete(existing);
+    // Sweeping on every call made each command walk the whole map.
+    if (now >= this.nextSweepAt || this.deadlines.size >= this.maximum) {
+      for (const [existing, expires] of this.deadlines)
+        if (expires <= now) this.deadlines.delete(existing);
+      this.nextSweepAt = now + SWEEP_INTERVAL_MS;
+    }
     if (this.deadlines.size >= this.maximum) {
       // Refuse new reservations until the earliest expires; eviction permits bypasses.
       const earliest = Math.min(...this.deadlines.values());
