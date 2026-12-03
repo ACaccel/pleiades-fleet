@@ -11,7 +11,7 @@ import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
 vi.mock('@cmd', () => ({
   ...barrelStubs.cmd,
   getSlashCommandClass: (name: string): unknown =>
-    ['help', 'settings', 'ban_user'].includes(name) ? class {} : undefined,
+    ['help', 'settings', 'vote'].includes(name) ? class {} : undefined,
 }));
 vi.mock('@button', () => barrelStubs.button);
 vi.mock('@modal', () => barrelStubs.modal);
@@ -38,7 +38,7 @@ describe('BaseBot construction checks', () => {
 });
 
 describe('BaseBot config.commands validation', () => {
-  it.each(['settings', 'ban_user'])(
+  it.each(['settings', 'vote'])(
     'rejects %s on personalities without a settings service',
     (name) => {
       expect(

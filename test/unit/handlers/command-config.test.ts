@@ -1,10 +1,10 @@
 /**
- * Operator-config parsing for `/role sync`'s `level_roles` block, which an
+ * Operator-config parsing for `/level sync`'s `level_roles` block, which an
  * absent block leaves unused and a malformed one reports.
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { parseUpdateRoleConfig } from '../../../src/handlers/commands/role/shared/level-roles-config';
+import { parseUpdateRoleConfig } from '../../../src/handlers/commands/level/shared/config';
 
 describe('parseUpdateRoleConfig', () => {
   it('accepts a well-formed level_roles map', () => {

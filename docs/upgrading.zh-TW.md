@@ -6,17 +6,23 @@
 
 ## 設定與指令
 
-- **已移除 `/random_restaurant`。** 請從 `commands` 移除 `random_restaurant` 並刪除其區塊；`npm run register` 會拒絕未知的指令名稱。
-- **`/announce`。** 將 `announce` 加入 Tomori 與 Nijika 的 `commands`。
-- **`/thread voteban`。** 適用於啟用 `thread_moderation` 且列出 `thread` 的 bot。
+- **`/announce`** 需要在 Tomori 與 Nijika 的 `commands` 列出 `announce`；**`/thread voteban`** 需要啟用 `thread_moderation` 並列出 `thread`。
 - **訂閱。** 在 `social_feed.platforms` 中啟用各平台（`bahamut`、`youtube`）；省略的區塊維持關閉。`/feed` 的選項現在是 `platform`、`target` 與 `channel`；過濾條件移到私人編輯器。已儲存的訂閱與 cursor 不需遷移。
 - **訂閱關鍵字**是布林運算式。已儲存的關鍵字若含有完整單字的 `and`/`or`/`not`、`&`、`|`、開頭的 `!` 或成對括號，現在會被解析為運算式；請用引號儲存以維持字面比對。
 - **E-Hentai 閱讀器。** `social_link_preview.providers` 清單必須包含 `ehentai`。
-- 部署後請**重新註冊**每個 bot（`npm run register`）：指令有新增、移除與變更（`/change_avatar` 現在預設為管理伺服器權限，沒有有效 `level_roles` 的 bot 會隱藏 `/role sync`，`/thread manager list` 移除了 `page` 選項）。
 - **`config.json` 會整份驗證。** 啟動（以及 `bin/start.cjs --check`）會拒絕未知的 key、放在不支援該區塊之 bot 上的區塊（見[參考文件](reference/config.md)）、不支援的 `language`、未知的 `timeZone`，以及格式錯誤的 `level_roles`；這些過去會被忽略或只記 log。部署前請對每個實例執行 `--check`。
 - **`npm run register` 的選項要放在 `--` 之後**（`npm run register -- -t nijika`）；被 npm 吃掉選項時指令會拒絕執行。它會像 bot 一樣驗證設定，並在搭配 `-t` 時採用 `PLEIADES_CONFIG_FILE`。
 - **MongoDB client。** 每個 bot 改為開一個 client，並在其上選用各 guild 的資料庫，不再每個 guild 各開一條連線；連線池上限由 `MONGO_MAX_POOL_SIZE`（預設 50）控制。`MONGO_URI` 不可指定資料庫：路徑不是 `/` 的 URI 會讓啟動失敗。
 - **防洪限制**（選用，皆有預設值）：Gopher 的 `llm_auto_reply` 新增 `forcedCooldownSeconds`（10）與 `maxConcurrent`（2）；Nijika 與 Tomori 的 `auto_reply` 新增 `/reply add` 用的 `maxRepliesPerMember`（50）與 `maxRepliesPerGuild`（1000）。已超過上限的既有項目會保留，只是不能再新增。
+- **指令重新分組（不相容變更）。** 依下表更新每份 `config.json` 的 `commands`（未知名稱會讓啟動失敗），再重新註冊每個 bot（`npm run register`），Discord 上的舊名稱就會消失，指令說明也會依成員的用戶端語言顯示英文或繁體中文；已儲存的設定沿用原本的 key。`/giveaway delete` 與 `/role temp delete` 改名為 `cancel`；`/change_avatar` 預設為管理伺服器權限，沒有有效 `level_roles` 時不提供 `/level sync`，`/thread manager list` 移除了 `page` 選項。
+
+| 原本                          | 改為                           | `commands` 項目 |
+| ----------------------------- | ------------------------------ | --------------- |
+| `/gay`、`/give_score`         | `/fun gay`、`/fun score`       | `fun`           |
+| `/level_detail`、`/role sync` | `/level detail`、`/level sync` | `level`         |
+| `/ban_user`                   | `/vote timeout`                | `vote`          |
+| `/roll_call`                  | `/activity rollcall`           | `activity`      |
+| `/random_restaurant`          | 已移除；請刪除其區塊           | 無              |
 
 ## 伺服器設定 schema
 
@@ -35,8 +41,8 @@ Tomori 與 Nijika 只讀取版本 10，並拒絕較舊的記錄；移除早期�
 
 ## 行為變更
 
-- **`/ban_user`** 改用是／否按鈕；當禁言無法套用到目標時，會改為封鎖其訊息，封鎖訊息需要管理訊息權限。投票與處罰都會儲存，重新啟動後仍保留。rollback 之前請讓進行中的投票結束：較早的 release 無法判定按鈕投票。
-- **移除舊版相容。** `/ban_user` 需要伺服器設定（Tomori、Nijika），在其他 bot 列出會讓啟動失敗；`guilds.<id>.roles.ban_user` 不再使用。缺少封鎖時長的已儲存討論串投票會被拒絕，不再以 24 小時處理。編輯在提及訊息出現前發布的公告時，不再保留其身分組提及。回覆卡片格式之前的問題回報私訊時，不再依 `#<編號>` 轉送。`config.json` 不再為 `/settings` 帶入初始值，因此可以刪除各 bot 控制資料庫（以其 client ID 命名）中的 `guildsettingsmigrations` collection。
+- **`/vote timeout`**（原 `/ban_user`）改用是／否按鈕；當禁言無法套用到目標時，會改為封鎖其訊息，封鎖訊息需要管理訊息權限。投票與處罰都會儲存，重新啟動後仍保留。rollback 之前請讓進行中的投票結束：較早的 release 無法判定按鈕投票。
+- **移除舊版相容。** `vote` 需要伺服器設定（Tomori、Nijika），在其他 bot 列出會讓啟動失敗；`guilds.<id>.roles.ban_user` 不再使用。缺少封鎖時長的已儲存討論串投票會被拒絕，不再以 24 小時處理。編輯在提及訊息出現前發布的公告時，不再保留其身分組提及。回覆卡片格式之前的問題回報私訊時，不再依 `#<編號>` 轉送。`config.json` 不再為 `/settings` 帶入初始值，因此可以刪除各 bot 控制資料庫（以其 client ID 命名）中的 `guildsettingsmigrations` collection。
 - **討論串投票封鎖**現在會到期；先前投票通過的封鎖會持續到 `/thread allow`。
 - **討論串認領**改交給各伺服器的管理員或所列的審核者，不再交給 bot 管理員；較早 release 送給 bot 管理員的請求也一樣。
 - **抽獎**使用參加按鈕；🎉 表情符號不再計為參加。Discord 無法確認參加者時，抽獎會延後五分鐘再試。

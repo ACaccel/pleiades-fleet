@@ -1,7 +1,7 @@
 /**
  * ModerationVotePlugin — reschedules persisted moderation votes and
- * restores the `/ban_user` punishments still in force on startup and guild
- * database recovery, through the service the `/ban_user` and
+ * restores the `/vote timeout` punishments still in force on startup and guild
+ * database recovery, through the service the `/vote timeout` and
  * `/thread voteban` handlers share in `application/moderation-vote`, and
  * drops pending vote-card redraws on shutdown.
  */

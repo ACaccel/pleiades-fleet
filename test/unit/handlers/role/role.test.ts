@@ -4,8 +4,7 @@ import Role from '../../../../src/handlers/commands/role';
 import RolePanelAction from '../../../../src/handlers/commands/role/actions/panel';
 import TempRoleCreateAction from '../../../../src/handlers/commands/role/actions/temp-create';
 import TempRoleListAction from '../../../../src/handlers/commands/role/actions/temp-list';
-import TempRoleDeleteAction from '../../../../src/handlers/commands/role/actions/temp-delete';
-import LevelRoleSyncAction from '../../../../src/handlers/commands/role/actions/sync';
+import TempRoleCancelAction from '../../../../src/handlers/commands/role/actions/temp-cancel';
 import { localizeCommandConfig } from '../../../../src/handlers/commands/command';
 import { buildCommandJsonBody } from '../../../../src/handlers/commands/command-builder';
 import { chatInputBody } from '../../../helpers/command-body';
@@ -40,7 +39,6 @@ describe('/role', () => {
     expect(body.options?.map(({ name, type }) => [name, type])).toEqual([
       ['temp', ApplicationCommandOptionType.SubcommandGroup],
       ['panel', ApplicationCommandOptionType.Subcommand],
-      ['sync', ApplicationCommandOptionType.Subcommand],
     ]);
     expect(body.options).toEqual(
       expect.arrayContaining([
@@ -72,7 +70,7 @@ describe('/role', () => {
             }),
             expect.objectContaining({ name: 'list' }),
             expect.objectContaining({
-              name: 'delete',
+              name: 'cancel',
               options: [expect.objectContaining({ name: 'role', type: 8, required: true })],
             }),
           ],
@@ -81,30 +79,17 @@ describe('/role', () => {
     );
   });
 
-  it('offers /role sync only where level roles are configured', () => {
-    const syncRoute = (config: unknown): boolean => {
-      const command = new Role();
-      command.applyBotConfig(config);
-      return command.config.subcommands?.some((entry) => entry.name === 'sync') === true;
-    };
-    expect(syncRoute({ level_roles: { level_5: '100000000000000001' } })).toBe(true);
-    expect(syncRoute({})).toBe(false);
-    expect(syncRoute({ level_roles: { level_5: 'Veteran' } })).toBe(false);
-  });
-
   it.each([
     { group: null, name: 'panel', action: RolePanelAction },
-    { group: null, name: 'sync', action: LevelRoleSyncAction },
     { group: 'temp', name: 'create', action: TempRoleCreateAction },
     { group: 'temp', name: 'list', action: TempRoleListAction },
-    { group: 'temp', name: 'delete', action: TempRoleDeleteAction },
+    { group: 'temp', name: 'cancel', action: TempRoleCancelAction },
   ])('routes $group/$name to its action', async ({ group, name, action }) => {
     const actions = [
       RolePanelAction,
-      LevelRoleSyncAction,
       TempRoleCreateAction,
       TempRoleListAction,
-      TempRoleDeleteAction,
+      TempRoleCancelAction,
     ];
     const spies = actions.map((command) =>
       vi.spyOn(command.prototype, 'execute').mockResolvedValue(undefined),
@@ -123,6 +108,8 @@ describe('/role', () => {
 
   it.each([
     { group: null, name: 'create' },
+    { group: null, name: 'sync' },
+    { group: 'temp', name: 'delete' },
     { group: 'temp', name: 'panel' },
     { group: 'unknown', name: 'list' },
   ])('rejects an unknown path privately: $group/$name', async ({ group, name }) => {

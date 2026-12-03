@@ -64,11 +64,14 @@ paths; see [deployment](ops/deploy.md#instance-settings).
 | `language`                    | `zh-TW` (default) or `en`, also for registered command text                             |
 | `timeZone`                    | IANA zone for report calendars and dates, default `UTC`                                 |
 | `commands`                    | Command IDs to expose; grouped roots such as `feed` or `thread`, never subcommand paths |
+| `disabled_command_routes`     | Routes of listed grouped commands to leave out, such as `fun gay` or `role temp create` |
 | `guilds.<id>.channels`        | Symbolic channel names mapped to channel IDs                                            |
 | `guilds.<id>.roles`           | Symbolic role names mapped to role IDs                                                  |
 | `guilds.<id>.permission_rank` | [Channel privacy](#channel-privacy) ranks and member clearance                          |
 
-After changing `commands`, [register the commands again](ops/local-setup.md#registering-slash-commands).
+A disabled route is missing from Discord and `/help`, and a stale registration of it is
+refused privately; an entry that names no route of a listed command stops startup. After
+changing either field, [register the commands again](ops/local-setup.md#registering-slash-commands).
 
 ### Symbolic channels and roles
 
@@ -98,7 +101,7 @@ fields and defaults; the matching `config.example.json` shows a working value.
 | `thread_moderation`                 | nijika, tomori | [`thread-moderation.ts`](../src/bot/thread-moderation.ts); requires `MONGO_URI`                                        |
 | `bug_report`                        | nijika, tomori | [`bug-report/config.ts`](../src/application/bug-report/config.ts)                                                      |
 | `temp_role`                         | nijika, tomori | [`role/shared/config.ts`](../src/handlers/commands/role/shared/config.ts)                                              |
-| `level_roles`                       | nijika         | [`role/shared/level-roles-config.ts`](../src/handlers/commands/role/shared/level-roles-config.ts)                      |
+| `level_roles`                       | nijika         | [`level/shared/config.ts`](../src/handlers/commands/level/shared/config.ts)                                            |
 | `earthquake_alert`                  | nijika, tomori | [`alert-config.ts`](../src/plugins/earthquake/internal/alert-config.ts)                                                |
 | `ai`                                | konata         | [`ai/policy.ts`](../src/application/ai/policy.ts)                                                                      |
 | `notificationRoutes`                | konata         | [`notification-relay/internal/config.ts`](../src/plugins/notification-relay/internal/config.ts)                        |
@@ -108,7 +111,7 @@ fields and defaults; the matching `config.example.json` shows a working value.
 
 Notes that the schemas cannot express:
 
-- **Level roles depend on MEE6.** `/level_detail` and `/role sync` read MEE6's
+- **Level roles depend on MEE6.** `/level detail` and `/level sync` read MEE6's
   public leaderboard through the unofficial `mee6-levels-api` package. The endpoint
   is undocumented, MEE6 temporarily bans clients that poll it too often, and it may
   change or disappear without notice; both commands then stop working.

@@ -18,8 +18,10 @@ import { bugReportBlockSchema } from '../application/bug-report/config';
 import { ArchivePolicySchema } from '../core/archive/policy';
 import { SUPPORTED_LOCALES } from '../core/i18n';
 import { permissionRankConfigSchema } from '../core/plugin';
+import { getSlashCommandClass } from '../handlers/commands';
+import { GroupedCommand } from '../handlers/commands/grouped-command';
 import { tempRoleBlockSchema } from '../handlers/commands/role/shared/config';
-import { levelRolesSchema } from '../handlers/commands/role/shared/level-roles-config';
+import { levelRolesSchema } from '../handlers/commands/level/shared/config';
 import { autoReplyConfigSchema } from '../plugins/auto-reply/config';
 import { earthquakeAlertConfigSchema } from '../plugins/earthquake/plugin';
 import { guildEventsConfigSchema } from '../plugins/guild-events/config';
@@ -85,6 +87,14 @@ const baseShape = {
     .array(z.string().min(1))
     .optional()
     .describe('Command IDs to expose; grouped roots such as `feed`, never subcommand paths'),
+  disabled_command_routes: z
+    .array(
+      z.string().regex(/^[a-z0-9_-]+( [a-z0-9_-]+){1,2}$/, 'must be `<command> [group] <route>`'),
+    )
+    .optional()
+    .describe(
+      'Grouped-command routes this bot does not offer, such as `fun gay` or `role temp create`',
+    ),
   guilds: z
     .record(z.string(), guildConfigSchema)
     .optional()
@@ -179,8 +189,8 @@ export const CONFIG_BLOCKS = {
   level_roles: {
     schema: levelRolesSchema,
     bots: SETTINGS_BOTS,
-    owner: 'src/handlers/commands/role/shared/level-roles-config.ts',
-    description: '`level_<n>` thresholds mapped to the role IDs `/role sync` grants',
+    owner: 'src/handlers/commands/level/shared/config.ts',
+    description: '`level_<n>` thresholds mapped to the role IDs `/level sync` grants',
   },
   ai: {
     schema: aiConfigBlockSchema,
@@ -254,6 +264,29 @@ type BotSchema<B extends BotName> = z.ZodObject<typeof baseShape & BlockShape<B>
 /** The configuration a bot accepts, as written in its `config.json`. */
 export type BotConfig<B extends BotName> = z.input<BotSchema<B>>;
 
+/**
+ * Each `disabled_command_routes` entry must name a route of a grouped
+ * command the bot lists in `commands`; anything else is a typo that would
+ * silently leave the route on.
+ */
+const checkDisabledRoutes = (
+  config: { commands?: string[] | undefined; disabled_command_routes?: string[] | undefined },
+  ctx: z.RefinementCtx,
+): void => {
+  const listed = new Set(config.commands ?? []);
+  (config.disabled_command_routes ?? []).forEach((entry, index) => {
+    const [name = ''] = entry.split(' ');
+    const Command = listed.has(name) ? getSlashCommandClass(name) : undefined;
+    const command = Command === undefined ? undefined : new Command();
+    if (command instanceof GroupedCommand && command.routePaths().includes(entry)) return;
+    ctx.addIssue({
+      code: 'custom',
+      path: ['disabled_command_routes', index],
+      message: `"${entry}" is not a route of a grouped command listed in \`commands\``,
+    });
+  });
+};
+
 /** The composed, strict schema of one bot's `config.json`. */
 export const botConfigSchema = <B extends BotName>(bot: B): BotSchema<B> => {
   const shape: Record<string, z.ZodType> = { ...baseShape };
@@ -261,7 +294,12 @@ export const botConfigSchema = <B extends BotName>(bot: B): BotSchema<B> => {
     if (!block.bots.includes(bot)) continue;
     shape[key] = block.required === true ? block.schema : block.schema.optional();
   }
-  return z.object(shape).strict() as unknown as BotSchema<B>;
+  return z
+    .object(shape)
+    .strict()
+    .superRefine((config, ctx) =>
+      checkDisabledRoutes(config as Parameters<typeof checkDisabledRoutes>[0], ctx),
+    ) as unknown as BotSchema<B>;
 };
 
 /**

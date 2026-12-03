@@ -11,18 +11,17 @@ const GUILD_ONLY = [
   'activity',
   'ai',
   'archive',
-  'ban_user',
   'change_avatar',
   'feed',
-  'gay',
+  'fun',
   'giveaway',
-  'level_detail',
+  'level',
   'reply',
   'role',
-  'roll_call',
   'talk',
   'thread',
   'traffic',
+  'vote',
 ] as const satisfies readonly (keyof typeof COMMAND_REGISTRY)[];
 
 describe('guild-only commands', () => {

@@ -56,11 +56,35 @@ export class EntertainmentGate {
   }
 }
 
+/**
+ * Slash paths of the entertainment switches that are subcommands. Their
+ * stored keys predate `/fun` and stay unchanged; every other key is a
+ * context-menu command ID.
+ */
+const SUBCOMMAND_PATHS: Partial<Record<EntertainmentCommand, readonly [string, string]>> = {
+  gay: ['fun', 'gay'],
+  give_score: ['fun', 'score'],
+};
+
+/** The top-level command that `config.json` lists to offer `command`. */
+export const entertainmentCommandName = (command: EntertainmentCommand): string =>
+  SUBCOMMAND_PATHS[command]?.[0] ?? command;
+
 export const entertainmentCommandFor = (
   interaction: Interaction,
   commandId?: string,
 ): EntertainmentCommand | undefined => {
-  if (!interaction.isChatInputCommand() && !interaction.isContextMenuCommand()) return undefined;
+  if (interaction.isChatInputCommand()) {
+    const name = commandId ?? interaction.commandName;
+    const subcommand = interaction.options.getSubcommand(false);
+    return ENTERTAINMENT_COMMANDS.find((command) => {
+      const path = SUBCOMMAND_PATHS[command];
+      return path !== undefined && path[0] === name && path[1] === subcommand;
+    });
+  }
+  if (!interaction.isContextMenuCommand()) return undefined;
   const name = commandId ?? interaction.commandName;
-  return ENTERTAINMENT_COMMANDS.find((command) => command === name);
+  return ENTERTAINMENT_COMMANDS.find(
+    (command) => SUBCOMMAND_PATHS[command] === undefined && command === name,
+  );
 };

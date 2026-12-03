@@ -202,4 +202,16 @@ describe('Shared guild settings composition', () => {
     expect(options.capabilities.features.giveaways).toBe(true);
     expect(options.capabilities.features.social_preview).toBe(false);
   });
+  it.each([
+    [['fun'], ['entertainment']],
+    [['menu_get_avatar'], ['entertainment']],
+    [['level'], ['reports']],
+    [['vote'], ['moderation_vote']],
+    [['activity'], ['activities', 'roll_call']],
+  ] as const)('offers the features behind commands %j', (commands, expected) => {
+    const { options } = build({ commands: [...commands] });
+    const { features } = options.capabilities;
+    for (const feature of ['entertainment', 'reports', 'moderation_vote', 'roll_call'] as const)
+      expect(features[feature], feature).toBe(expected.some((name) => name === feature));
+  });
 });

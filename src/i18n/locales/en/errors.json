@@ -1,6 +1,7 @@
 {
   "command": {
     "not_found": "Command /{{name}} was not found. Use /help to see the list of available commands.",
+    "route_disabled": "/{{name}} is not available on this bot.",
     "guild_only": "This command can only be used inside a server.",
     "guild_not_found": "Server not found.",
     "guild_info_not_found": "Server information not found.",

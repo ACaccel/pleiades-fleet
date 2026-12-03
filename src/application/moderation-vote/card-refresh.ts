@@ -1,5 +1,5 @@
 /**
- * Coalesced redraws of open `/ban_user` and `/thread voteban` cards. A
+ * Coalesced redraws of open `/vote timeout` and `/thread voteban` cards. A
  * ballot schedules a redraw; the judgement and cancellation draw the
  * closed card through {@link settleVoteCard}, which waits for a redraw in
  * flight and replaces a pending one, so a closed card is never redrawn

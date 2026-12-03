@@ -79,7 +79,7 @@ export class Tomori extends BaseBot<TomoriConfig> {
       }),
     );
     this.use(createGiveawayPlugin());
-    // Persisted `/ban_user` and thread votes are rescheduled after restarts.
+    // Persisted `/vote timeout` and thread votes are rescheduled after restarts.
     this.use(
       createModerationVotePlugin({
         botId: this.clientId,

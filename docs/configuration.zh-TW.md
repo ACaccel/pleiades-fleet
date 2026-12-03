@@ -52,17 +52,18 @@
 
 ## 常用 `config.json` 欄位
 
-| 欄位                          | 用途                                                                          |
-| ----------------------------- | ----------------------------------------------------------------------------- |
-| `admin`                       | bot 管理員的使用者 ID：`/ai whitelist`、匿名 `/talk`、`/db`、`/archive`、通知 |
-| `language`                    | `zh-TW`（預設）或 `en`，也套用於已註冊的指令文字                              |
-| `timeZone`                    | 報表月曆與日期使用的 IANA 時區，預設 `UTC`                                    |
-| `commands`                    | 要提供的指令 ID；使用 `feed`、`thread` 這類分組根指令，不可寫子指令路徑       |
-| `guilds.<id>.channels`        | 符號頻道名稱對應到頻道 ID                                                     |
-| `guilds.<id>.roles`           | 符號身分組名稱對應到身分組 ID                                                 |
-| `guilds.<id>.permission_rank` | [頻道隱私](#頻道隱私)等級與成員許可等級                                       |
+| 欄位                          | 用途                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `admin`                       | bot 管理員的使用者 ID：`/ai whitelist`、匿名 `/talk`、`/db`、`/archive`、通知  |
+| `language`                    | `zh-TW`（預設）或 `en`，也套用於已註冊的指令文字                               |
+| `timeZone`                    | 報表月曆與日期使用的 IANA 時區，預設 `UTC`                                     |
+| `commands`                    | 要提供的指令 ID；使用 `feed`、`thread` 這類分組根指令，不可寫子指令路徑        |
+| `disabled_command_routes`     | 不提供的分組指令路徑，例如 `fun gay` 或 `role temp create`，須屬於已列出的指令 |
+| `guilds.<id>.channels`        | 符號頻道名稱對應到頻道 ID                                                      |
+| `guilds.<id>.roles`           | 符號身分組名稱對應到身分組 ID                                                  |
+| `guilds.<id>.permission_rank` | [頻道隱私](#頻道隱私)等級與成員許可等級                                        |
 
-變更 `commands` 之後，請[重新註冊指令](ops/local-setup.zh-TW.md#註冊-slash-command)。
+停用的路徑不會出現在 Discord 與 `/help`，舊註冊被呼叫時會私下拒絕；項目若不是已列出指令的路徑，啟動會失敗。變更任一欄位後，請[重新註冊指令](ops/local-setup.zh-TW.md#註冊-slash-command)。
 
 ### 符號頻道與身分組
 
@@ -90,7 +91,7 @@
 | `thread_moderation`                 | nijika, tomori | [`thread-moderation.ts`](../src/bot/thread-moderation.ts)；需要 `MONGO_URI`                                            |
 | `bug_report`                        | nijika, tomori | [`bug-report/config.ts`](../src/application/bug-report/config.ts)                                                      |
 | `temp_role`                         | nijika, tomori | [`role/shared/config.ts`](../src/handlers/commands/role/shared/config.ts)                                              |
-| `level_roles`                       | nijika         | [`role/shared/level-roles-config.ts`](../src/handlers/commands/role/shared/level-roles-config.ts)                      |
+| `level_roles`                       | nijika         | [`level/shared/config.ts`](../src/handlers/commands/level/shared/config.ts)                                            |
 | `earthquake_alert`                  | nijika, tomori | [`alert-config.ts`](../src/plugins/earthquake/internal/alert-config.ts)                                                |
 | `ai`                                | konata         | [`ai/policy.ts`](../src/application/ai/policy.ts)                                                                      |
 | `notificationRoutes`                | konata         | [`notification-relay/internal/config.ts`](../src/plugins/notification-relay/internal/config.ts)                        |
@@ -100,7 +101,7 @@
 
 schema 無法表達的注意事項：
 
-- **等級身分組依賴 MEE6。** `/level_detail` 與 `/role sync` 透過非官方的 `mee6-levels-api` 套件讀取 MEE6 的公開排行榜。該端點沒有公開文件，輪詢過於頻繁的用戶端會被 MEE6 暫時封鎖，端點也可能在未事先通知的情況下變更或消失；屆時這兩個指令都會停止運作。
+- **等級身分組依賴 MEE6。** `/level detail` 與 `/level sync` 透過非官方的 `mee6-levels-api` 套件讀取 MEE6 的公開排行榜。該端點沒有公開文件，輪詢過於頻繁的用戶端會被 MEE6 暫時封鎖，端點也可能在未事先通知的情況下變更或消失；屆時這兩個指令都會停止運作。
 - **圖庫閱讀器**（nhentai、wnacg、E-Hentai）只會在年齡限制頻道運作；`gallery.prefetchPages` 請保持適中，因為 E-Hentai 會封鎖速度過快的用戶端。
 - **封存政策**的變更只套用於新訊息，不會刪除已儲存的訊息。
 - **Gopher** 只在啟動時讀取一次 LLM 端點；變更後請重新啟動。

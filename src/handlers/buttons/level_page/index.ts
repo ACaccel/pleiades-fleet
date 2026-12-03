@@ -1,5 +1,5 @@
 /**
- * The ◀ / ▶ buttons under a `/level_detail` leaderboard.
+ * The ◀ / ▶ buttons under a `/level detail` leaderboard.
  *
  * Only the member who ran the command may page, so a busy channel
  * cannot fight over one message. Each press re-reads the cached
@@ -13,9 +13,9 @@ import { ButtonHandler } from '@button';
 import { logError } from '@core/logger';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { noticeContainer, v2Edit } from '../../../infra/discord/v2';
-import { decodeLevelPageCustomId } from '../../commands/level_detail/custom-id';
-import { buildLeaderboardReply } from '../../commands/level_detail/view';
-import { fetchMee6Leaderboard, type Mee6Player } from '../../commands/mee6-shared/leaderboard';
+import { decodeLevelPageCustomId } from '../../commands/level/shared/detail-custom-id';
+import { buildLeaderboardReply } from '../../commands/level/shared/detail-view';
+import { fetchMee6Leaderboard, type Mee6Player } from '../../commands/level/shared/leaderboard';
 
 export default class level_page extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {

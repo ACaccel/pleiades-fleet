@@ -16,7 +16,7 @@ import { ButtonHandler } from '../button-handler';
 const ID = /^ban_vote\|(yes|no|cancel)\|([a-f0-9]{24})$/;
 
 /**
- * Ballot and cancel buttons on a `/ban_user` card. Eligible members vote
+ * Ballot and cancel buttons on a `/vote timeout` card. Eligible members vote
  * until the deadline; the initiator and configured bot admins may cancel.
  * A ballot is answered privately at once and the card's tally follows in a
  * coalesced redraw; a cancellation redraws the card as its closing edit.

@@ -1,5 +1,5 @@
 /**
- * In-memory index of the `/ban_user` punishments in force, keyed by guild
+ * In-memory index of the `/vote timeout` punishments in force, keyed by guild
  * and member, for the hot path that gates every message and interaction.
  *
  * Persisted votes rebuild it after a restart (see `rebootModerationVotes`);

@@ -4,13 +4,14 @@ import {
   type SlashCommandSubcommandBuilder,
 } from 'discord.js';
 import type { LocalizedCommandConfig, LocalizedCommandOption } from './command';
+import { checkedLocalizations, type DescribedOption } from './command-localizations';
 
 /**
  * Reject option metadata Discord will not accept on the declared type:
  * `autocomplete` and length bounds on non-string options, value bounds
  * on non-numeric ones, and `autocomplete` alongside `choices`.
  *
- * Each is an authoring mistake in a handler's `setConfig` that would
+ * Each is an authoring mistake in a command's options that would
  * otherwise surface as an opaque REST 400 during `npm run register` —
  * with no indication of which option of which command caused it.
  * Failing here catches them in the unit suite instead, since every
@@ -61,26 +62,32 @@ export const addCommandOptions = (
     ChannelType.GuildForum,
   ] as const;
 
+  const describe = <T extends DescribedOption>(o: T, e: LocalizedCommandOption): T =>
+    o
+      .setName(e.name)
+      .setDescription(e.description)
+      .setDescriptionLocalizations(checkedLocalizations(commandName, e.descriptionLocalizations))
+      .setRequired(e.required);
+
   const optionHandlers = {
-    user: (e: LocalizedCommandOption) =>
-      builder.addUserOption((o) =>
-        o.setName(e.name).setDescription(e.description).setRequired(e.required),
-      ),
+    user: (e: LocalizedCommandOption) => builder.addUserOption((o) => describe(o, e)),
 
     channel: (e: LocalizedCommandOption) =>
       builder.addChannelOption((o) =>
-        o
-          .setName(e.name)
-          .setDescription(e.description)
-          .setRequired(e.required)
-          .addChannelTypes(...(e.channelTypes ?? channelTypes)),
+        describe(o, e).addChannelTypes(...(e.channelTypes ?? channelTypes)),
       ),
 
     string: (e: LocalizedCommandOption) =>
       builder.addStringOption((o) => {
-        o.setName(e.name).setDescription(e.description).setRequired(e.required);
+        describe(o, e);
         if (e.choices) {
-          o.addChoices(...e.choices);
+          o.addChoices(
+            ...e.choices.map((choice) => ({
+              name: choice.name,
+              value: choice.value,
+              name_localizations: checkedLocalizations(commandName, choice.nameLocalizations),
+            })),
+          );
         }
         if (e.autocomplete === true) o.setAutocomplete(true);
         if (typeof e.minLength === 'number') o.setMinLength(e.minLength);
@@ -90,7 +97,7 @@ export const addCommandOptions = (
 
     integer: (e: LocalizedCommandOption) =>
       builder.addIntegerOption((o) => {
-        o.setName(e.name).setDescription(e.description).setRequired(e.required);
+        describe(o, e);
         if (typeof e.min === 'number') o.setMinValue(e.min);
         if (typeof e.max === 'number') o.setMaxValue(e.max);
         return o;
@@ -98,26 +105,17 @@ export const addCommandOptions = (
 
     float: (e: LocalizedCommandOption) =>
       builder.addNumberOption((o) => {
-        o.setName(e.name).setDescription(e.description).setRequired(e.required);
+        describe(o, e);
         if (typeof e.min === 'number') o.setMinValue(e.min);
         if (typeof e.max === 'number') o.setMaxValue(e.max);
         return o;
       }),
 
-    boolean: (e: LocalizedCommandOption) =>
-      builder.addBooleanOption((o) =>
-        o.setName(e.name).setDescription(e.description).setRequired(e.required),
-      ),
+    boolean: (e: LocalizedCommandOption) => builder.addBooleanOption((o) => describe(o, e)),
 
-    role: (e: LocalizedCommandOption) =>
-      builder.addRoleOption((o) =>
-        o.setName(e.name).setDescription(e.description).setRequired(e.required),
-      ),
+    role: (e: LocalizedCommandOption) => builder.addRoleOption((o) => describe(o, e)),
 
-    attachment: (e: LocalizedCommandOption) =>
-      builder.addAttachmentOption((o) =>
-        o.setName(e.name).setDescription(e.description).setRequired(e.required),
-      ),
+    attachment: (e: LocalizedCommandOption) => builder.addAttachmentOption((o) => describe(o, e)),
   } as const satisfies Record<
     keyof NonNullable<LocalizedCommandConfig['options']>,
     (e: LocalizedCommandOption) => unknown

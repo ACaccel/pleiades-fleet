@@ -35,7 +35,7 @@ import { v2Text } from '../../../fixtures/v2-card';
 const GUILD = 'g1';
 const NOW = 10_000_000;
 
-/** A `/ban_user` vote with two yes ballots. */
+/** A `/vote timeout` vote with two yes ballots. */
 const vote = (overrides: Partial<TimeoutVote> = {}): TimeoutVote => ({
   id: 'vote-1',
   botId: 'bot-1',

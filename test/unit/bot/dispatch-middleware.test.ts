@@ -103,7 +103,7 @@ describe('dispatch middleware', () => {
   it('allows cleanup after the feature is disabled', async () => {
     const interaction = buildChatInputInteraction({
       commandName: 'giveaway',
-      subcommand: 'delete',
+      subcommand: 'cancel',
       guildId: 'guild-1',
     });
     const { bot: configured } = buildFakeBot({
@@ -130,7 +130,8 @@ describe('dispatch middleware', () => {
     userId = 'u-1',
   ) => {
     const interaction = buildChatInputInteraction({
-      commandName: 'gay',
+      commandName: 'fun',
+      subcommand: 'gay',
       guildId: 'guild-1',
       userId,
     });

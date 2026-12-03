@@ -64,7 +64,7 @@ const buildBridgeFakeClient = (): BridgeFakeClient => {
   };
 };
 
-/** Claims server settings so `/ban_user` passes the construction check. */
+/** Claims server settings so `/vote timeout` passes the construction check. */
 class MinimalBot extends BaseBot<Config> {
   protected override supportsGuildSettings(): boolean {
     return true;
@@ -101,8 +101,8 @@ describe('BaseBot event-bridge attachment', () => {
   });
 
   it.each([
-    ['blocks', ['ban_user'], 0],
-    ['leaves alone without /ban_user', [], 1],
+    ['blocks', ['vote'], 0],
+    ['leaves alone without /vote timeout', [], 1],
   ] as const)(
     '%s punished members on the shared punishment index',
     async (_label, commands, dispatched) => {

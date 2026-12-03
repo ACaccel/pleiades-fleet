@@ -49,7 +49,7 @@
       "docs": ["docs/guides/thread-moderation.md", "docs/guides/settings.md"]
     },
     {
-      "paths": ["src/handlers/commands/gay/**", "src/persistence/**/gay-*"],
+      "paths": ["src/handlers/commands/fun/**", "src/persistence/**/gay-*"],
       "docs": ["docs/guides/fun-readings.md"]
     },
     {

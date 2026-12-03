@@ -37,21 +37,31 @@ describe('buildCommandsFromConfig', () => {
   it('builds one body per configured command, in order', () => {
     const logger = { warn: vi.fn() };
 
-    const body = buildCommandsFromConfig(['help', 'give_score'], translator, {}, logger);
+    const body = buildCommandsFromConfig(['help', 'fun'], translator, {}, logger);
 
-    expect(namesOf(body)).toEqual(['help', 'give_score']);
+    expect(namesOf(body)).toEqual(['help', 'fun']);
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
-  it('leaves /role sync out unless level roles are configured', () => {
+  it('leaves /level sync out unless level roles are configured', () => {
     const syncOffered = (config: unknown): boolean => {
-      const [role] = buildCommandsFromConfig(['role'], translator, config, { warn: vi.fn() }) as {
+      const [level] = buildCommandsFromConfig(['level'], translator, config, { warn: vi.fn() }) as {
         options: { name: string }[];
       }[];
-      return role!.options.some((option) => option.name === 'sync');
+      return level!.options.some((option) => option.name === 'sync');
     };
     expect(syncOffered({})).toBe(false);
     expect(syncOffered({ level_roles: { level_5: '100000000000000001' } })).toBe(true);
+  });
+
+  it('registers no route the bot disables', () => {
+    const [fun] = buildCommandsFromConfig(
+      ['fun'],
+      translator,
+      { disabled_command_routes: ['fun gay'] },
+      { warn: vi.fn() },
+    ) as { options: { name: string }[] }[];
+    expect(fun!.options.map((option) => option.name)).toEqual(['score']);
   });
 
   it('throws on a name that matches no handler', () => {

@@ -235,7 +235,7 @@ describe('MongoModerationVoteRepo (integration)', () => {
     });
   });
 
-  it('takes ballots on /ban_user votes and stores the mode earlier releases read', async () => {
+  it('takes ballots on /vote timeout votes and stores the mode earlier releases read', async () => {
     await withFreshConnection(async (connection) => {
       const repo = await buildRepo(new StaticConnectionManager(connection));
       const voter = '300000000000000009';

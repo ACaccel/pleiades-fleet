@@ -479,7 +479,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   public set personaName(value: string) {
     this.defaultPersonaName = value;
   }
-  /** The bot's closing line on a `/ban_user` vote call; may be empty. */
+  /** The bot's closing line on a `/vote timeout` vote call; may be empty. */
   private defaultVoteFlavor = '';
   public get voteFlavor(): string {
     return this.guildLocaleContext.active && this.#translator
@@ -557,7 +557,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     if ((config.commands ?? []).includes(DB_INSPECT_COMMAND) && !this.supportsDbInspect()) {
       throw new Error(`config.commands: ${DB_INSPECT_COMMAND} is available only on nijika`);
     }
-    for (const name of ['settings', 'ban_user']) {
+    for (const name of ['settings', 'vote']) {
       if ((config.commands ?? []).includes(name) && !this.supportsGuildSettings()) {
         throw new Error(
           `config.commands: ${name} needs server settings, available only on tomori and nijika`,
@@ -694,7 +694,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   }
 
   /**
-   * This bot's `/ban_user` punishments in force — the same index plugins
+   * This bot's `/vote timeout` punishments in force — the same index plugins
    * resolve as `TOKENS.MemberPunishments`.
    */
   public get memberPunishments(): MemberPunishments {
@@ -766,8 +766,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
         router: this.interactionRouter,
         guildInfo: () => this.allGuildInfo(),
         suppression: this.eventBridgeSuppression(),
-        // Only `/ban_user` adds punishments, so other bots skip the gate.
-        ...((this.config.commands ?? []).includes('ban_user')
+        // Only `/vote timeout` adds punishments, so other bots skip the gate.
+        ...((this.config.commands ?? []).includes('vote')
           ? {
               punishments: new PunishmentGate({
                 punishments: this.#punishments,

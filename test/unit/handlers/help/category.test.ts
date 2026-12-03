@@ -22,7 +22,7 @@ beforeAll(async () => {
   });
 });
 
-const fixture = (values: string[] = ['community'], isAdmin = false) => {
+const fixture = (values: string[] = ['moderation'], isAdmin = false) => {
   const admin = vi.fn(() => isAdmin);
   const sink = newInteractionSink();
   const interaction = buildStringSelectInteraction({
@@ -39,7 +39,7 @@ const fixture = (values: string[] = ['community'], isAdmin = false) => {
         {
           config: {
             name: 'staff',
-            category: 'community',
+            category: 'moderation',
             subcommands: [{ name: 'run', adminOnly: true }],
           },
         } as unknown as Command,
@@ -65,7 +65,7 @@ describe('/help category menu', () => {
     expect(sink.updates).toHaveLength(1);
     expect(admin).toHaveBeenCalledWith('member-1');
     const text = shownText(sink.updates[0]);
-    expect(text).toContain('Community');
+    expect(text).toContain('Moderation');
     expect(text).toContain('**/thread**');
   });
 
@@ -80,7 +80,7 @@ describe('/help category menu', () => {
   });
 
   it('rechecks admin status on each selection after permissions change', async () => {
-    const { handler, bot, interaction, admin, sink } = fixture(['community'], true);
+    const { handler, bot, interaction, admin, sink } = fixture(['moderation'], true);
 
     await handler.execute(interaction, bot);
     admin.mockReturnValue(false);
@@ -103,7 +103,7 @@ describe('/help category menu', () => {
     expect(text).toContain('Personality introduction');
     const menu = ofType(expectV2Edit(sink.updates[0] ?? {}), ComponentType.StringSelect)[0] as
       { options: { value: string }[] } | undefined;
-    expect(menu?.options.map((option) => option.value)).toEqual(['overview', 'community']);
+    expect(menu?.options.map((option) => option.value)).toEqual(['overview', 'moderation']);
   });
 
   it('shows an empty-state message for a valid category with no loaded commands', async () => {

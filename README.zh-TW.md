@@ -19,12 +19,12 @@
 | `gopher`      | `npm run gopher`      | `TOKEN`, `CLIENT_ID`              | 自架的 LLM 自動回覆，以及每日頭像與暱稱同步；不使用資料庫                         |
 | `msg-archive` | `npm run msg-archive` | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | 唯一寫入[訊息封存](docs/guides/message-archive.zh-TW.md)的 bot；只提供 `/archive` |
 
-每個 bot 只會提供其 `config.json` 中列出的指令。`/help` 會顯示成員可執行的指令，並隱藏僅限管理員的項目。
+每個 bot 只會提供其 `config.json` 中列出的指令。`/help` 會顯示成員可執行的指令，並隱藏僅限管理員的項目。指令名稱維持英文；Discord 會依各成員的用戶端語言，以英文或繁體中文顯示指令說明，回覆則依伺服器語言。
 
 ## 功能
 
 - **伺服器設定。** Tomori 與 Nijika 的私人 [`/settings`](docs/guides/settings.zh-TW.md) 面板，讓各伺服器自行管理功能、頻道、語言與時區。
-- **管理。** `/ban_user` 按鈕投票，可處以禁言或封鎖訊息；另有[討論串管理](docs/guides/thread-moderation.zh-TW.md)，包含投票封鎖與經私訊審核的代理人。
+- **管理。** `/vote timeout` 按鈕投票，可處以禁言或封鎖訊息；另有[討論串管理](docs/guides/thread-moderation.zh-TW.md)，包含投票封鎖與經私訊審核的代理人。
 - **公告。** [`/announce`](docs/guides/announcements.zh-TW.md) 可預覽、發布或排程 Components V2 公告，並可附上圖片與身分組提及。
 - **社群工具。** 抽獎、活動與點名、臨時與自助身分組、MEE6 等級身分組與排行榜，以及[每日趣味運勢](docs/guides/fun-readings.zh-TW.md)。
 - **自動回覆。** 以 `/reply` 管理關鍵字、隨機、骰子與特殊表情符號回覆。
@@ -67,7 +67,7 @@ npm run nijika
 | 管理討論串                | [討論串管理](docs/guides/thread-moderation.zh-TW.md)             |
 | 發布公告                  | [公告](docs/guides/announcements.zh-TW.md)                       |
 | 操作封存與 `/traffic`     | [訊息封存](docs/guides/message-archive.zh-TW.md)                 |
-| 了解 `/gay` 運勢          | [每日趣味運勢](docs/guides/fun-readings.zh-TW.md)                |
+| 了解 `/fun gay` 運勢      | [每日趣味運勢](docs/guides/fun-readings.zh-TW.md)                |
 | 在本機安裝與執行          | [本機設定](docs/ops/local-setup.zh-TW.md)                        |
 | 建置與部署                | [部署](docs/ops/deploy.zh-TW.md)                                 |
 | 維運、復原或重建部署環境  | [維運手冊](docs/ops/runbook.zh-TW.md)                            |

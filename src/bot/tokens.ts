@@ -83,7 +83,7 @@ interface Tokens {
    */
   readonly CardRefresher: ServiceToken<CardRefresher>;
   /**
-   * Bot-scoped index of `/ban_user` punishments in force. The vote
+   * Bot-scoped index of `/vote timeout` punishments in force. The vote
    * judgement adds to it, the moderation-vote plugin rebuilds it after a
    * restart, and the event bridge's punishment gate enforces it.
    */

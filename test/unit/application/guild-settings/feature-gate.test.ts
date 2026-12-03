@@ -16,6 +16,12 @@ describe('guild feature creation gates', () => {
     ['thread', 'ban', undefined, 'thread_management'],
     ['thread', 'add', 'manager', 'thread_management'],
     ['traffic', 'overview', undefined, 'reports'],
+    ['activity', 'rollcall', undefined, 'roll_call'],
+    ['level', 'detail', undefined, 'reports'],
+    ['vote', 'timeout', undefined, 'moderation_vote'],
+    ['fun', 'gay', undefined, 'entertainment'],
+    ['fun', 'score', undefined, 'entertainment'],
+    ['talk', undefined, undefined, 'talk'],
   ] as const)(
     'gates %s %s through its feature',
     (commandName, subcommand, subcommandGroup, expected) => {
@@ -29,9 +35,10 @@ describe('guild feature creation gates', () => {
   it.each([
     ['activity', 'close', undefined],
     ['activity', 'cancel', undefined],
-    ['giveaway', 'delete', undefined],
+    ['giveaway', 'cancel', undefined],
+    ['level', 'sync', undefined],
     ['announce', 'manage', undefined],
-    ['role', 'delete', 'temp'],
+    ['role', 'cancel', 'temp'],
     ['thread', 'allow', undefined],
     ['thread', 'remove', 'manager'],
     ['reply', 'add', undefined],

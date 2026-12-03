@@ -84,4 +84,35 @@ describe('bot config schema', () => {
     const config = { commands: ['help'] };
     expect(parseBotConfig('gopher', config, 'x')).toBe(config);
   });
+
+  describe('disabled_command_routes', () => {
+    const accepts = (commands: string[], routes: string[]) =>
+      botConfigSchema('tomori').safeParse({ commands, disabled_command_routes: routes }).success;
+
+    it('accepts routes of listed grouped commands, grouped or not', () => {
+      expect(accepts(['fun', 'role'], ['fun gay', 'role temp create'])).toBe(true);
+      expect(accepts(['fun'], [])).toBe(true);
+    });
+
+    it.each([
+      ['a command not in commands', ['help'], ['fun gay']],
+      ['an unknown route', ['fun'], ['fun dance']],
+      ['a group without its route', ['role'], ['role temp']],
+      ['a command without groups', ['help'], ['help command']],
+      ['a malformed entry', ['fun'], ['/fun gay']],
+      ['a bare command', ['fun'], ['fun']],
+    ])('rejects %s', (_label, commands, routes) => {
+      expect(accepts(commands, routes)).toBe(false);
+    });
+
+    it('names the entry that matches no route', () => {
+      expect(() =>
+        parseBotConfig(
+          'nijika',
+          { commands: ['fun'], disabled_command_routes: ['fun dance'] },
+          'x',
+        ),
+      ).toThrow(/"fun dance" is not a route of a grouped command listed in `commands`/);
+    });
+  });
 });

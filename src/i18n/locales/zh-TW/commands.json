@@ -1,12 +1,17 @@
 {
-  "ban_user": {
-    "description": "依照伺服器設定發起禁言投票，禁言時間為 1–5 分鐘",
-    "options": {
-      "user": {
-        "description": "要投票禁言的成員"
-      },
-      "duration": {
-        "description": "覆寫預設禁言時間，單位為分鐘（1–5）"
+  "vote": {
+    "description": "由成員投票的管理處置",
+    "subcommands": {
+      "timeout": {
+        "description": "依照伺服器設定發起禁言投票，禁言時間為 1–5 分鐘",
+        "options": {
+          "user": {
+            "description": "要投票禁言的成員"
+          },
+          "duration": {
+            "description": "覆寫預設禁言時間，單位為分鐘（1–5）"
+          }
+        }
       }
     }
   },
@@ -21,25 +26,30 @@
       }
     }
   },
-  "gay": {
-    "description": "測量成員的 gay 指數,或兩人的 CP 指數(純娛樂)",
-    "options": {
-      "user": {
-        "description": "要測量的成員"
+  "fun": {
+    "description": "純娛樂的小占卜",
+    "subcommands": {
+      "gay": {
+        "description": "測量成員的 gay 指數,或兩人的 CP 指數(純娛樂)",
+        "options": {
+          "user": {
+            "description": "要測量的成員"
+          },
+          "user2": {
+            "description": "第二位成員,填了就改測兩人的 CP 指數"
+          }
+        }
       },
-      "user2": {
-        "description": "第二位成員,填了就改測兩人的 CP 指數"
-      }
-    }
-  },
-  "give_score": {
-    "description": "幫任何東西打 0-10 分,每天結果固定",
-    "options": {
-      "subject": {
-        "description": "要評分的東西(不填則幫你自己打分)"
-      },
-      "user": {
-        "description": "要評分的成員"
+      "score": {
+        "description": "幫任何東西打 0-10 分,每天結果固定",
+        "options": {
+          "subject": {
+            "description": "要評分的東西(不填則幫你自己打分)"
+          },
+          "user": {
+            "description": "要評分的成員"
+          }
+        }
       }
     }
   },
@@ -51,14 +61,22 @@
       }
     }
   },
-  "level_detail": {
-    "description": "查看 MEE6 等級排行榜,或某位成員的等級卡片",
-    "options": {
-      "rank": {
-        "description": "跳到這個名次所在的頁面並標示出來"
+  "level": {
+    "description": "MEE6 等級:排行榜、等級卡片與等級身分組",
+    "subcommands": {
+      "detail": {
+        "description": "查看 MEE6 等級排行榜,或某位成員的等級卡片",
+        "options": {
+          "rank": {
+            "description": "跳到這個名次所在的頁面並標示出來"
+          },
+          "member": {
+            "description": "查看這位成員的等級卡片(與 rank 同時填寫時以此為準)"
+          }
+        }
       },
-      "member": {
-        "description": "查看這位成員的等級卡片(與 rank 同時填寫時以此為準)"
+      "sync": {
+        "description": "依 MEE6 等級立即同步等級身分組"
       }
     }
   },
@@ -76,23 +94,6 @@
   },
   "menu_delete_msg": {
     "name": "刪除這則 bot 訊息"
-  },
-  "roll_call": {
-    "description": "點名成員、身分組或活動參加者,被點到的人按按鈕簽到",
-    "options": {
-      "role": {
-        "description": "要點名的身分組"
-      },
-      "users": {
-        "description": "要點名的成員,直接 @ 提及,可以多個"
-      },
-      "activity": {
-        "description": "點名這個活動的參加者"
-      },
-      "deadline": {
-        "description": "多久後自動結束(例:10m、2h,最長 1d)"
-      }
-    }
   },
   "talk": {
     "description": "讓 bot 代你發言(預設會署名)",
@@ -244,6 +245,23 @@
             "description": "要取消的活動"
           }
         }
+      },
+      "rollcall": {
+        "description": "點名成員、身分組或活動參加者,被點到的人按按鈕簽到",
+        "options": {
+          "role": {
+            "description": "要點名的身分組"
+          },
+          "users": {
+            "description": "要點名的成員,直接 @ 提及,可以多個"
+          },
+          "activity": {
+            "description": "點名這個活動的參加者"
+          },
+          "deadline": {
+            "description": "多久後自動結束(例:10m、2h,最長 1d)"
+          }
+        }
       }
     }
   },
@@ -262,7 +280,7 @@
           }
         }
       },
-      "delete": {
+      "cancel": {
         "description": "取消進行中的抽獎"
       }
     }
@@ -609,9 +627,6 @@
             "description": "要放上面板的身分組,直接 @ 提及,可以多個"
           }
         }
-      },
-      "sync": {
-        "description": "依 MEE6 等級立即同步等級身分組"
       }
     },
     "groups": {
@@ -632,11 +647,11 @@
           "list": {
             "description": "列出進行中的暫時通知身分組"
           },
-          "delete": {
-            "description": "提前刪除暫時通知身分組(建立者或管理員)",
+          "cancel": {
+            "description": "提前取消並刪除暫時通知身分組(建立者或管理員)",
             "options": {
               "role": {
-                "description": "要刪除的暫時通知身分組"
+                "description": "要取消的暫時通知身分組"
               }
             }
           }

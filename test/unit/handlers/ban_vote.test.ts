@@ -99,7 +99,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('/ban_user ballot buttons', () => {
+describe('/vote timeout ballot buttons', () => {
   it('casts, switches and withdraws a ballot, answering privately at once', async () => {
     const h = harness();
     h.votes.seed(openVote());

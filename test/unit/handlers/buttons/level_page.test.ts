@@ -1,5 +1,5 @@
 /**
- * The ◀ / ▶ buttons under a `/level_detail` leaderboard: only the
+ * The ◀ / ▶ buttons under a `/level detail` leaderboard: only the
  * invoker may page, each press re-reads the cached board and clamps the
  * page, and a failed read leaves the shown page in place.
  */
@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ComponentType, MessageFlags } from 'discord.js';
 
 const { fetchMee6Leaderboard } = vi.hoisted(() => ({ fetchMee6Leaderboard: vi.fn() }));
-vi.mock('../../../../src/handlers/commands/mee6-shared/leaderboard', () => ({
+vi.mock('../../../../src/handlers/commands/level/shared/leaderboard', () => ({
   fetchMee6Leaderboard: (...args: unknown[]) => fetchMee6Leaderboard(...args),
 }));
 
@@ -20,7 +20,7 @@ import {
 } from '../../../fixtures/discord/interaction-builder';
 import { expectV2Edit } from '../../../helpers/v2-edit';
 import { ofType, texts } from '../../../helpers/v2-message';
-import { board } from '../level_detail/fixtures';
+import { board } from '../level/fixtures';
 
 const press = async (customId: string, pressedBy = 'invoker') => {
   const sink = newInteractionSink();

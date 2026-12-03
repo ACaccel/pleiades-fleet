@@ -14,6 +14,7 @@ export const CATEGORY_ORDER: readonly CommandCategory[] = [
   'events',
   'stats',
   'community',
+  'moderation',
   'utility',
   'ai',
   'admin',

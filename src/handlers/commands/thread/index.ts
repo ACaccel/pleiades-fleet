@@ -10,7 +10,7 @@ export default class Thread extends GroupedCommand {
   constructor() {
     super({
       name: 'thread',
-      category: 'community',
+      category: 'moderation',
       guildOnly: true,
       routes: [
         { name: 'ban', action: new ThreadBanAction() },

@@ -12,6 +12,7 @@ Every field each bot accepts in its `config.json`, generated from the zod schema
 | `language`                | yes    | yes    | yes         | yes    | yes    |
 | `timeZone`                | yes    | yes    | yes         | yes    | yes    |
 | `commands`                | yes    | yes    | yes         | yes    | yes    |
+| `disabled_command_routes` | yes    | yes    | yes         | yes    | yes    |
 | `guilds`                  | yes    | yes    | yes         | yes    | yes    |
 | `guild_settings`          |        |        |             | yes    | yes    |
 | `thread_moderation`       |        |        |             | yes    | yes    |
@@ -37,25 +38,26 @@ Every field each bot accepts in its `config.json`, generated from the zod schema
 
 Accepted by every bot.
 
-| Field                                                                  | Type                | Required | Default | Description                                                                        |
-| ---------------------------------------------------------------------- | ------------------- | -------- | ------- | ---------------------------------------------------------------------------------- |
-| `admin`                                                                | array of string     |          |         | Bot-admin user IDs: `/ai whitelist`, anonymous `/talk`, `/db`, `/archive`, notices |
-| `language`                                                             | "zh-TW", "en"       |          |         | Default display locale, also for registered command text; `zh-TW` when omitted     |
-| `timeZone`                                                             | string              |          |         | IANA zone for report calendars and dates; `UTC` when omitted                       |
-| `commands`                                                             | array of string     |          |         | Command IDs to expose; grouped roots such as `feed`, never subcommand paths        |
-| `guilds`                                                               | map of object       |          |         | Per-guild channels, roles and permission ranks, keyed by guild ID                  |
-| `guilds.<key>.channels`                                                | map of string       |          |         | Symbolic channel names (`debug`, `event`, `giveaway`) mapped to channel IDs        |
-| `guilds.<key>.roles`                                                   | map of string       |          |         | Symbolic role names mapped to role IDs                                             |
-| `guilds.<key>.permission_rank`                                         | object              |          |         | Channel privacy ranks, member clearance and per-feature channel ceilings           |
-| `guilds.<key>.permission_rank.channels`                                | map of integer ≥ 0  |          | `{}`    |                                                                                    |
-| `guilds.<key>.permission_rank.roles`                                   | map of integer ≥ 0  |          | `{}`    |                                                                                    |
-| `guilds.<key>.permission_rank.features`                                | object              |          | `{}`    |                                                                                    |
-| `guilds.<key>.permission_rank.features.guild_events`                   | object              |          |         |                                                                                    |
-| `guilds.<key>.permission_rank.features.guild_events.maxChannelRank`    | integer ≥ 0 or null | yes      |         |                                                                                    |
-| `guilds.<key>.permission_rank.features.channel_logging`                | object              |          |         |                                                                                    |
-| `guilds.<key>.permission_rank.features.channel_logging.maxChannelRank` | integer ≥ 0 or null | yes      |         |                                                                                    |
-| `guilds.<key>.permission_rank.features.social_preview`                 | object              |          |         |                                                                                    |
-| `guilds.<key>.permission_rank.features.social_preview.maxChannelRank`  | integer ≥ 0 or null | yes      |         |                                                                                    |
+| Field                                                                  | Type                                                        | Required | Default | Description                                                                             |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------- | -------- | ------- | --------------------------------------------------------------------------------------- |
+| `admin`                                                                | array of string                                             |          |         | Bot-admin user IDs: `/ai whitelist`, anonymous `/talk`, `/db`, `/archive`, notices      |
+| `language`                                                             | "zh-TW", "en"                                               |          |         | Default display locale, also for registered command text; `zh-TW` when omitted          |
+| `timeZone`                                                             | string                                                      |          |         | IANA zone for report calendars and dates; `UTC` when omitted                            |
+| `commands`                                                             | array of string                                             |          |         | Command IDs to expose; grouped roots such as `feed`, never subcommand paths             |
+| `disabled_command_routes`                                              | array of string matching `^[a-z0-9_-]+( [a-z0-9_-]+){1,2}$` |          |         | Grouped-command routes this bot does not offer, such as `fun gay` or `role temp create` |
+| `guilds`                                                               | map of object                                               |          |         | Per-guild channels, roles and permission ranks, keyed by guild ID                       |
+| `guilds.<key>.channels`                                                | map of string                                               |          |         | Symbolic channel names (`debug`, `event`, `giveaway`) mapped to channel IDs             |
+| `guilds.<key>.roles`                                                   | map of string                                               |          |         | Symbolic role names mapped to role IDs                                                  |
+| `guilds.<key>.permission_rank`                                         | object                                                      |          |         | Channel privacy ranks, member clearance and per-feature channel ceilings                |
+| `guilds.<key>.permission_rank.channels`                                | map of integer ≥ 0                                          |          | `{}`    |                                                                                         |
+| `guilds.<key>.permission_rank.roles`                                   | map of integer ≥ 0                                          |          | `{}`    |                                                                                         |
+| `guilds.<key>.permission_rank.features`                                | object                                                      |          | `{}`    |                                                                                         |
+| `guilds.<key>.permission_rank.features.guild_events`                   | object                                                      |          |         |                                                                                         |
+| `guilds.<key>.permission_rank.features.guild_events.maxChannelRank`    | integer ≥ 0 or null                                         | yes      |         |                                                                                         |
+| `guilds.<key>.permission_rank.features.channel_logging`                | object                                                      |          |         |                                                                                         |
+| `guilds.<key>.permission_rank.features.channel_logging.maxChannelRank` | integer ≥ 0 or null                                         | yes      |         |                                                                                         |
+| `guilds.<key>.permission_rank.features.social_preview`                 | object                                                      |          |         |                                                                                         |
+| `guilds.<key>.permission_rank.features.social_preview.maxChannelRank`  | integer ≥ 0 or null                                         | yes      |         |                                                                                         |
 
 ## `guild_settings`
 
@@ -183,7 +185,7 @@ Early-warning ping threshold. Owner: `src/plugins/earthquake/internal/alert-conf
 
 ## `level_roles`
 
-`level_<n>` thresholds mapped to the role IDs `/role sync` grants. Owner: `src/handlers/commands/role/shared/level-roles-config.ts`.
+`level_<n>` thresholds mapped to the role IDs `/level sync` grants. Owner: `src/handlers/commands/level/shared/config.ts`.
 
 | Field         | Type                                 | Required | Default | Description |
 | ------------- | ------------------------------------ | -------- | ------- | ----------- |

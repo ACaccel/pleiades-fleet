@@ -377,4 +377,68 @@ describe('buildCommandJsonBody', () => {
 
     expect(() => buildCommandJsonBody(config)).toThrow(/integer and float options only/);
   });
+
+  const texts = (text: string) => ({ 'en-US': text, 'en-GB': text, 'zh-TW': `${text}（中）` });
+
+  it('emits description and choice-name localizations at every level, never name localizations', () => {
+    const json = chatInputBody(
+      buildCommandJsonBody({
+        name: 'feed',
+        description: 'Feeds',
+        descriptionLocalizations: texts('Feeds'),
+        subcommandGroups: [
+          {
+            name: 'admin',
+            description: 'Admin',
+            descriptionLocalizations: texts('Admin'),
+            subcommands: [
+              { name: 'reset', description: 'Reset', descriptionLocalizations: texts('Reset') },
+            ],
+          },
+        ],
+        subcommands: [
+          {
+            name: 'list',
+            description: 'List',
+            descriptionLocalizations: texts('List'),
+            options: {
+              string: [
+                {
+                  name: 'kind',
+                  description: 'Kind',
+                  descriptionLocalizations: texts('Kind'),
+                  required: false,
+                  choices: [{ name: 'Posts', value: 'posts', nameLocalizations: texts('Posts') }],
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    expect(json.description_localizations).toEqual(texts('Feeds'));
+    expect(json.name_localizations).toBeUndefined();
+    const [group, list] = json.options ?? [];
+    expect(group).toMatchObject({ description_localizations: texts('Admin') });
+    expect(group && 'options' in group ? group.options?.[0] : undefined).toMatchObject({
+      description_localizations: texts('Reset'),
+    });
+    const kind = list && 'options' in list ? list.options?.[0] : undefined;
+    expect(kind).toMatchObject({
+      name: 'kind',
+      description_localizations: texts('Kind'),
+      choices: [{ name: 'Posts', value: 'posts', name_localizations: texts('Posts') }],
+    });
+    expect(kind?.name_localizations).toBeUndefined();
+  });
+
+  it.each(['', 'x'.repeat(101)])('rejects a localized text Discord would refuse: %j', (text) => {
+    expect(() =>
+      buildCommandJsonBody({
+        name: 'note',
+        description: 'Take a note',
+        descriptionLocalizations: { 'en-US': 'Take a note', 'en-GB': 'Take a note', 'zh-TW': text },
+      }),
+    ).toThrow(/zh-TW text must be 1-100 characters/);
+  });
 });

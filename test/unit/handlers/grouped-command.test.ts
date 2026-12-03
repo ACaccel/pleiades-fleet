@@ -134,6 +134,58 @@ describe('GroupedCommand route availability', () => {
   });
 });
 
+describe('GroupedCommand disabled routes', () => {
+  const buildDisabled = () => {
+    const disabled = new Action();
+    const command = new GroupedCommand({
+      name: 'example',
+      category: 'utility',
+      routes: [
+        { name: 'list', action: new Action() },
+        { group: 'manager', name: 'add', action: disabled },
+        { group: 'manager', name: 'remove', action: new Action() },
+      ],
+    });
+    command.applyBotConfig({ disabled_command_routes: ['example manager add'] });
+    return { command, disabled };
+  };
+
+  it('names each route as typed after the slash', () => {
+    expect(buildDisabled().command.routePaths()).toEqual([
+      'example list',
+      'example manager add',
+      'example manager remove',
+    ]);
+  });
+
+  it('leaves a disabled route out of registration and /help', () => {
+    const { command } = buildDisabled();
+    expect(command.config.subcommands?.map((entry) => entry.name)).toEqual(['list']);
+    expect(command.config.subcommandGroups?.[0]?.subcommands.map((entry) => entry.name)).toEqual([
+      'remove',
+    ]);
+  });
+
+  it('refuses a stale registration of a disabled route privately', async () => {
+    const { command, disabled } = buildDisabled();
+    const { interaction, sink } = chatRequest('add', 'manager');
+    await command.execute(interaction, buildFakeBot().bot);
+    expect(disabled.execute).not.toHaveBeenCalled();
+    expect(sink.replies).toEqual([
+      { content: 'errors:command.route_disabled', flags: MessageFlags.Ephemeral },
+    ]);
+    const { interaction: typing } = autocompleteRequest('add', 'manager');
+    expect(await command.autocomplete!(typing, buildFakeBot().bot)).toEqual([]);
+    expect(disabled.autocomplete).not.toHaveBeenCalled();
+  });
+
+  it('enables every route again when the configuration lists none', () => {
+    const { command } = buildDisabled();
+    command.applyBotConfig({});
+    expect(command.config.subcommandGroups?.[0]?.subcommands).toHaveLength(2);
+  });
+});
+
 describe('GroupedCommand startup validation', () => {
   it('validates a shared child once while also validating distinct children', () => {
     const shared = new Action();

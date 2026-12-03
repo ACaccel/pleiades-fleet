@@ -98,7 +98,7 @@ describe('/help execute', () => {
     expect(menu).toMatchObject({ custom_id: 'help_category' });
     expect(menu?.options.map((option) => option.value)).toEqual([
       'overview',
-      'community',
+      'moderation',
       'utility',
     ]);
   });

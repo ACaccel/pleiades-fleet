@@ -3,7 +3,7 @@ import { ApplicationCommandType, escapeMarkdown } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { Command } from '@cmd';
 
-import { scoreFor } from '../give_score/score';
+import { scoreFor } from '../fun/shared/score';
 
 const PREVIEW_LENGTH = 100;
 

@@ -1,12 +1,17 @@
 {
-  "ban_user": {
-    "description": "Start a server-configured moderation vote for a 1–5 minute timeout",
-    "options": {
-      "user": {
-        "description": "Member to vote on"
-      },
-      "duration": {
-        "description": "Override the default timeout in minutes (1–5)"
+  "vote": {
+    "description": "Member votes on moderation",
+    "subcommands": {
+      "timeout": {
+        "description": "Start a server-configured moderation vote for a 1–5 minute timeout",
+        "options": {
+          "user": {
+            "description": "Member to vote on"
+          },
+          "duration": {
+            "description": "Override the default timeout in minutes (1–5)"
+          }
+        }
       }
     }
   },
@@ -21,25 +26,30 @@
       }
     }
   },
-  "gay": {
-    "description": "Read a member's gay meter, or two members' ship meter (just for fun)",
-    "options": {
-      "user": {
-        "description": "Member to read"
+  "fun": {
+    "description": "Readings just for fun",
+    "subcommands": {
+      "gay": {
+        "description": "Read a member's gay meter, or two members' ship meter (just for fun)",
+        "options": {
+          "user": {
+            "description": "Member to read"
+          },
+          "user2": {
+            "description": "A second member, to read the pair instead"
+          }
+        }
       },
-      "user2": {
-        "description": "A second member, to read the pair instead"
-      }
-    }
-  },
-  "give_score": {
-    "description": "Score anything from 0 to 10; the result holds all day",
-    "options": {
-      "subject": {
-        "description": "What to score (omit to score yourself)"
-      },
-      "user": {
-        "description": "Member to score"
+      "score": {
+        "description": "Score anything from 0 to 10; the result holds all day",
+        "options": {
+          "subject": {
+            "description": "What to score (omit to score yourself)"
+          },
+          "user": {
+            "description": "Member to score"
+          }
+        }
       }
     }
   },
@@ -51,14 +61,22 @@
       }
     }
   },
-  "level_detail": {
-    "description": "Show the MEE6 level leaderboard, or one member's level card",
-    "options": {
-      "rank": {
-        "description": "Open the page holding this rank and mark it"
+  "level": {
+    "description": "MEE6 levels: leaderboard, level cards and level roles",
+    "subcommands": {
+      "detail": {
+        "description": "Show the MEE6 level leaderboard, or one member's level card",
+        "options": {
+          "rank": {
+            "description": "Open the page holding this rank and mark it"
+          },
+          "member": {
+            "description": "Show this member's level card (takes priority over rank)"
+          }
+        }
       },
-      "member": {
-        "description": "Show this member's level card (takes priority over rank)"
+      "sync": {
+        "description": "Sync level roles from MEE6 now"
       }
     }
   },
@@ -76,23 +94,6 @@
   },
   "menu_delete_msg": {
     "name": "Delete bot message"
-  },
-  "roll_call": {
-    "description": "Call members, a role or an activity's participants; called members check in with a button",
-    "options": {
-      "role": {
-        "description": "Role to call"
-      },
-      "users": {
-        "description": "Members to call; mention one or more"
-      },
-      "activity": {
-        "description": "Call this activity's participants"
-      },
-      "deadline": {
-        "description": "Close automatically after (e.g. 10m, 2h; at most 1d)"
-      }
-    }
   },
   "talk": {
     "description": "Have the bot speak for you (signed by default)",
@@ -244,6 +245,23 @@
             "description": "Activity to cancel"
           }
         }
+      },
+      "rollcall": {
+        "description": "Call members, a role or an activity's participants; called members check in with a button",
+        "options": {
+          "role": {
+            "description": "Role to call"
+          },
+          "users": {
+            "description": "Members to call; mention one or more"
+          },
+          "activity": {
+            "description": "Call this activity's participants"
+          },
+          "deadline": {
+            "description": "Close automatically after (e.g. 10m, 2h; at most 1d)"
+          }
+        }
       }
     }
   },
@@ -262,7 +280,7 @@
           }
         }
       },
-      "delete": {
+      "cancel": {
         "description": "Cancel an active giveaway"
       }
     }
@@ -609,9 +627,6 @@
             "description": "Roles to offer; mention one or more"
           }
         }
-      },
-      "sync": {
-        "description": "Sync level roles from MEE6 now"
       }
     },
     "groups": {
@@ -632,11 +647,11 @@
           "list": {
             "description": "List active temporary roles"
           },
-          "delete": {
-            "description": "Delete a temporary role early (its creator or a moderator)",
+          "cancel": {
+            "description": "Cancel a temporary role early and delete it (its creator or a moderator)",
             "options": {
               "role": {
-                "description": "Temporary role to delete"
+                "description": "Temporary role to cancel"
               }
             }
           }

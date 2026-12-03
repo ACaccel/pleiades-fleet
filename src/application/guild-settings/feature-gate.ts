@@ -1,16 +1,18 @@
 import type { Interaction } from 'discord.js';
 import { ENTERTAINMENT_COMMANDS, type GuildFeature } from '../../core/guild-settings';
+import { entertainmentCommandName } from './entertainment';
 
 /** Features of top-level command names, context menu IDs and modal ID prefixes. */
 const commandFeatures: Readonly<Record<string, GuildFeature>> = {
   ...Object.fromEntries(
-    ENTERTAINMENT_COMMANDS.map((command) => [command, 'entertainment' as const]),
+    ENTERTAINMENT_COMMANDS.map((command) => [
+      entertainmentCommandName(command),
+      'entertainment' as const,
+    ]),
   ),
-  ban_user: 'moderation_vote',
+  vote: 'moderation_vote',
   talk: 'talk',
-  roll_call: 'roll_call',
   traffic: 'reports',
-  level_detail: 'reports',
   // Modal IDs.
   activity_create: 'activities',
   giveaway_create: 'giveaways',
@@ -30,6 +32,7 @@ export const featureForInteraction = (
       if (action === 'rollcall') return 'roll_call';
       return undefined;
     }
+    if (command === 'level') return action === 'detail' ? 'reports' : undefined;
     if (command === 'giveaway') return action === 'create' ? 'giveaways' : undefined;
     if (command === 'announce') return action === 'create' ? 'announcements' : undefined;
     if (command === 'role') {

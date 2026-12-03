@@ -151,7 +151,8 @@ describe.each(['en', 'zh-TW'] as const)('feed target integration in %s', (locale
         }
       }
       if (subcommand.name !== 'list') {
-        expect(subcommand.options?.find(({ name }) => name === 'platform')?.choices).toEqual([
+        const choices = subcommand.options?.find(({ name }) => name === 'platform')?.choices;
+        expect(choices?.map(({ name, value }) => ({ name, value }))).toEqual([
           { name: 'X (Twitter)', value: 'x' },
           { name: 'Bahamut', value: 'bahamut' },
           { name: 'YouTube', value: 'youtube' },

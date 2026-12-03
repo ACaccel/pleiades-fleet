@@ -1,5 +1,5 @@
 /**
- * Moderation vote lifecycle shared by `/ban_user`, its components and the
+ * Moderation vote lifecycle shared by `/vote timeout`, its components and the
  * recovery plugin: schedule a persisted vote's judgement, settle it at most
  * once, and reschedule every open vote after a restart.
  */
@@ -80,7 +80,7 @@ export const scheduleModerationVote = (
 
 /**
  * Reschedule every open vote, for all guilds or the one whose database
- * recovered, and restore the `/ban_user` punishments still in force. Votes a
+ * recovered, and restore the `/vote timeout` punishments still in force. Votes a
  * restart interrupted mid-judgement are reopened first, so they are judged
  * again instead of holding their lock until purged.
  */
@@ -115,7 +115,7 @@ export const rebootModerationVotes = async (
   );
 };
 
-/** Re-enter the punishments of passed `/ban_user` votes still in force into the index. */
+/** Re-enter the punishments of passed `/vote timeout` votes still in force into the index. */
 const restorePunishments = async (
   deps: ModerationVoteDeps,
   guildId: string,

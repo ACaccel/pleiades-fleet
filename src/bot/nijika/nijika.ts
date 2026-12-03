@@ -82,7 +82,7 @@ export class Nijika extends BaseBot<NijikaConfig> {
       }),
     );
     this.use(createGiveawayPlugin());
-    // Persisted `/ban_user` and thread votes are rescheduled after restarts.
+    // Persisted `/vote timeout` and thread votes are rescheduled after restarts.
     this.use(
       createModerationVotePlugin({
         botId: this.clientId,

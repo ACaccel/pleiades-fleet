@@ -7,6 +7,7 @@ import {
 } from 'discord.js';
 import type { LocalizedCommandConfig } from './command';
 import { addCommandOptions } from './command-options';
+import { checkedLocalizations } from './command-localizations';
 
 /**
  * Translates a {@link LocalizedCommandConfig} into the Discord REST JSON
@@ -29,7 +30,10 @@ export const buildCommandJsonBody = (
 
   const slashCommand = new SlashCommandBuilder()
     .setName(config.name)
-    .setDescription(config.description);
+    .setDescription(config.description)
+    .setDescriptionLocalizations(
+      checkedLocalizations(config.name, config.descriptionLocalizations),
+    );
 
   if (config.defaultMemberPermissions !== undefined) {
     slashCommand.setDefaultMemberPermissions(config.defaultMemberPermissions);
@@ -43,10 +47,20 @@ export const buildCommandJsonBody = (
     }
     for (const group of config.subcommandGroups ?? []) {
       slashCommand.addSubcommandGroup((builder) => {
-        builder.setName(group.name).setDescription(group.description);
+        builder
+          .setName(group.name)
+          .setDescription(group.description)
+          .setDescriptionLocalizations(
+            checkedLocalizations(config.name, group.descriptionLocalizations),
+          );
         for (const subcommand of group.subcommands) {
           builder.addSubcommand((subcommandBuilder) => {
-            subcommandBuilder.setName(subcommand.name).setDescription(subcommand.description);
+            subcommandBuilder
+              .setName(subcommand.name)
+              .setDescription(subcommand.description)
+              .setDescriptionLocalizations(
+                checkedLocalizations(config.name, subcommand.descriptionLocalizations),
+              );
             addCommandOptions(subcommandBuilder, subcommand.options, config.name);
             return subcommandBuilder;
           });
@@ -56,7 +70,12 @@ export const buildCommandJsonBody = (
     }
     for (const subcommand of config.subcommands ?? []) {
       slashCommand.addSubcommand((builder) => {
-        builder.setName(subcommand.name).setDescription(subcommand.description);
+        builder
+          .setName(subcommand.name)
+          .setDescription(subcommand.description)
+          .setDescriptionLocalizations(
+            checkedLocalizations(config.name, subcommand.descriptionLocalizations),
+          );
         addCommandOptions(builder, subcommand.options, config.name);
         return builder;
       });

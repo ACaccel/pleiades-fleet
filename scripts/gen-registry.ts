@@ -74,7 +74,7 @@ const TARGETS: readonly RegistryTarget[] = [
 interface HandlerEntry {
   /** Subdirectory name == registry key. */
   readonly name: string;
-  /** Relative import path from the generated file (e.g. `'./give_score'`). */
+  /** Relative import path from the generated file (e.g. `'./help'`). */
   readonly importPath: string;
 }
 

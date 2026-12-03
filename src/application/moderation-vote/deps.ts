@@ -20,7 +20,7 @@ export interface ModerationVoteDeps {
   readonly registry: GuildLookup<'moderationVote' | 'threadModeration'>;
   readonly jobMap: Map<string, Job>;
   readonly cardRefresher: CardRefresher;
-  /** `/ban_user` punishments in force, which the event gate enforces. */
+  /** `/vote timeout` punishments in force, which the event gate enforces. */
   readonly punishments: MemberPunishments;
   readonly logger: Logger;
   readonly translator: Translator;

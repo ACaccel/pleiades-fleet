@@ -75,7 +75,7 @@ const build = async () => {
   return { start, message, emit, advance, lookup, llmReply };
 };
 
-describe('/ban_user message ban auto-reply suppression', () => {
+describe('/vote timeout message ban auto-reply suppression', () => {
   it.each(['2d6', '長髮男', '<@bot> hello'])(
     'blocks all reply paths before deletion finishes: %s',
     async (content) => {

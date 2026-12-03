@@ -16,7 +16,7 @@ import type {
 } from 'discord.js';
 import type { BaseBot } from '@bot';
 
-import type { Translator } from '../../core/i18n';
+import type { Locale, Translator } from '../../core/i18n';
 
 /**
  * Grouping key used by `/help` to render commands under a labelled
@@ -25,7 +25,7 @@ import type { Translator } from '../../core/i18n';
  * that omits `category` falls into `'other'`.
  */
 export type CommandCategory =
-  'fun' | 'events' | 'stats' | 'community' | 'utility' | 'admin' | 'ai' | 'other';
+  'fun' | 'events' | 'stats' | 'community' | 'moderation' | 'utility' | 'admin' | 'ai' | 'other';
 
 /**
  * Self-describing slash-command metadata, without display text:
@@ -118,6 +118,20 @@ interface CommandChoice {
 }
 
 /**
+ * Discord client locales that get their own descriptions and choice
+ * names, and the catalog each is read from. Command and option names are
+ * never localized, so a command is typed the same in every client.
+ */
+const DISCORD_LOCALE_CATALOGS = {
+  'en-US': 'en',
+  'en-GB': 'en',
+  'zh-TW': 'zh-TW',
+} as const satisfies Readonly<Record<string, Locale>>;
+
+/** Per-client-locale text for a description or a choice name. */
+export type CommandLocalizations = Readonly<Record<keyof typeof DISCORD_LOCALE_CATALOGS, string>>;
+
+/**
  * A {@link CommandConfig} whose i18n-keyed metadata has been resolved
  * to concrete display strings by {@link localizeCommandConfig}. The
  * Discord command-JSON builder consumes this stricter shape so the
@@ -125,6 +139,8 @@ interface CommandChoice {
  */
 export interface LocalizedCommandConfig extends CommandConfig {
   description: string;
+  /** Absent for context-menu commands, which carry no description. */
+  descriptionLocalizations?: CommandLocalizations;
   subcommands?: LocalizedCommandSubcommand[];
   subcommandGroups?: LocalizedCommandSubcommandGroup[];
   options?: {
@@ -141,23 +157,28 @@ export interface LocalizedCommandConfig extends CommandConfig {
 
 interface LocalizedCommandSubcommand extends CommandSubcommand {
   description: string;
+  descriptionLocalizations?: CommandLocalizations;
   options?: LocalizedCommandConfig['options'];
 }
 
 interface LocalizedCommandSubcommandGroup extends CommandSubcommandGroup {
   description: string;
+  descriptionLocalizations?: CommandLocalizations;
   subcommands: LocalizedCommandSubcommand[];
 }
 
 /** A {@link CommandOption} with its description and choices resolved. */
 export interface LocalizedCommandOption extends CommandOption {
   description: string;
+  descriptionLocalizations?: CommandLocalizations;
   choices?: LocalizedCommandChoice[];
 }
 
 /** A {@link CommandChoice} with its display label resolved. */
 interface LocalizedCommandChoice extends CommandChoice {
   name: string;
+  /** Absent for a choice whose label came with it rather than from the catalog. */
+  nameLocalizations?: CommandLocalizations;
 }
 
 /**
@@ -284,26 +305,39 @@ export abstract class Command {
  *   - option description -> `commands:<name>.options.<opt>.description`
  *   - choice label -> `commands:<name>.options.<opt>.choices.<value>`
  *
- * Resolution happens against the translator's default locale. Returns
- * a shallow copy; the input is not mutated.
+ * Display text resolves against the translator's default locale (the
+ * bot's configured language); descriptions and catalog choice labels also
+ * carry {@link CommandLocalizations} for Discord clients in other
+ * languages. Returns a shallow copy; the input is not mutated.
  */
 export const localizeCommandConfig = (
   config: CommandConfig,
   translator: Translator,
 ): LocalizedCommandConfig => {
   const t = (key: string): string => translator.t(key);
+  const localized = (key: string): CommandLocalizations => {
+    const byLocale = (locale: Locale): string => translator.t(key, undefined, locale);
+    return {
+      'en-US': byLocale(DISCORD_LOCALE_CATALOGS['en-US']),
+      'en-GB': byLocale(DISCORD_LOCALE_CATALOGS['en-GB']),
+      'zh-TW': byLocale(DISCORD_LOCALE_CATALOGS['zh-TW']),
+    };
+  };
   const isContextMenu = config.type !== undefined;
   const localizeOption = (opt: CommandOption, prefix: string): LocalizedCommandOption => {
     const { choices, ...rest } = opt;
-    const localizedChoices = choices?.map((choice): LocalizedCommandChoice => ({
-      value: choice.value,
+    const localizedChoices = choices?.map((choice): LocalizedCommandChoice => {
       // A choice that already carries a `name` (data-file sourced)
       // keeps it; otherwise the label is resolved by stable `value`.
-      name: choice.name ?? t(`${prefix}.options.${opt.name}.choices.${choice.value}`),
-    }));
+      if (choice.name !== undefined) return { value: choice.value, name: choice.name };
+      const key = `${prefix}.options.${opt.name}.choices.${choice.value}`;
+      return { value: choice.value, name: t(key), nameLocalizations: localized(key) };
+    });
+    const descriptionKey = `${prefix}.options.${opt.name}.description`;
     return {
       ...rest,
-      description: t(`${prefix}.options.${opt.name}.description`),
+      description: t(descriptionKey),
+      descriptionLocalizations: localized(descriptionKey),
       ...(localizedChoices ? { choices: localizedChoices } : {}),
     };
   };
@@ -329,6 +363,7 @@ export const localizeCommandConfig = (
       return {
         name: subcommand.name,
         description: t(`${subcommandPrefix}.description`),
+        descriptionLocalizations: localized(`${subcommandPrefix}.description`),
         ...(options ? { options } : {}),
       };
     });
@@ -340,6 +375,7 @@ export const localizeCommandConfig = (
     return {
       name: group.name,
       description: t(`${groupPrefix}.description`),
+      descriptionLocalizations: localized(`${groupPrefix}.description`),
       subcommands: localizeSubcommands(group.subcommands, groupPrefix),
     };
   });
@@ -358,6 +394,9 @@ export const localizeCommandConfig = (
     ...(config.guildOnly !== undefined ? { guildOnly: config.guildOnly } : {}),
     // Context-menu commands carry no description; chat-input commands do.
     description: isContextMenu ? '' : t(`commands:${config.name}.description`),
+    ...(isContextMenu
+      ? {}
+      : { descriptionLocalizations: localized(`commands:${config.name}.description`) }),
     ...(localizedOptions ? { options: localizedOptions } : {}),
     ...(localizedGroups ? { subcommandGroups: localizedGroups } : {}),
     ...(localizedSubcommands ? { subcommands: localizedSubcommands } : {}),

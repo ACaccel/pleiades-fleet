@@ -11,8 +11,8 @@ import type { ActivityDoc } from '../../../persistence/schemas/activity.schema';
 import { canManageActivity } from '../../commands/activity/shared/authority';
 import { buildActivityDepsFromBot } from '../../commands/activity/shared/deps-from-bot';
 import { renderActivityList } from '../../commands/activity/shared/list-view';
-import { buildRollCallDepsFromBot } from '../../commands/roll_call/deps-from-bot';
-import { ROLL_CALL_MAX_TARGETS } from '../../commands/roll_call/resolve-targets';
+import { buildRollCallDepsFromBot } from '../../commands/activity/shared/rollcall-deps';
+import { ROLL_CALL_MAX_TARGETS } from '../../commands/activity/shared/rollcall-resolve-targets';
 
 /** Why a join did not change anything, read back from the stored state. */
 const joinRefusal = (doc: ActivityDoc, userId: string): string =>

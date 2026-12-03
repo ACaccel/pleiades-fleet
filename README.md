@@ -21,12 +21,14 @@ system, with English and Traditional Chinese replies throughout.
 | `msg-archive` | `npm run msg-archive` | `TOKEN`, `CLIENT_ID`, `MONGO_URI` | The only [message archive](docs/guides/message-archive.md) writer; exposes only `/archive` |
 
 A bot exposes only the commands listed in its `config.json`. `/help` shows what a
-member may run, with admin-only paths hidden.
+member may run, with admin-only paths hidden. Command names are English; Discord shows
+their descriptions in English or Traditional Chinese to match each member's client, and
+replies follow the server's language.
 
 ## Features
 
 - **Server settings.** Tomori and Nijika's private [`/settings`](docs/guides/settings.md) panel lets each server manage its features, channels, language and time zone.
-- **Moderation.** `/ban_user` button votes with timeouts or message bans, and [thread moderation](docs/guides/thread-moderation.md) with vote bans and DM-reviewed delegates.
+- **Moderation.** `/vote timeout` button votes with timeouts or message bans, and [thread moderation](docs/guides/thread-moderation.md) with vote bans and DM-reviewed delegates.
 - **Announcements.** [`/announce`](docs/guides/announcements.md) previews, publishes or schedules Components V2 announcements with an optional image and role ping.
 - **Community tools.** Giveaways, activities and roll calls, temporary and self-service roles, MEE6 level roles and leaderboards, and [daily fun readings](docs/guides/fun-readings.md).
 - **Automatic replies.** Keyword, random, dice and special-reaction replies managed with `/reply`.
@@ -73,7 +75,7 @@ Global registration prunes guild-scoped commands; see
 | Moderate threads                           | [Thread moderation](docs/guides/thread-moderation.md)      |
 | Publish announcements                      | [Announcements](docs/guides/announcements.md)              |
 | Operate the archive and `/traffic`         | [Message archive](docs/guides/message-archive.md)          |
-| Understand `/gay` readings                 | [Daily fun readings](docs/guides/fun-readings.md)          |
+| Understand `/fun gay` readings             | [Daily fun readings](docs/guides/fun-readings.md)          |
 | Install and run locally                    | [Local setup](docs/ops/local-setup.md)                     |
 | Build and deploy                           | [Deployment](docs/ops/deploy.md)                           |
 | Operate, recover or rebuild the deployment | [Runbook](docs/ops/runbook.md)                             |

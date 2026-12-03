@@ -1,5 +1,5 @@
 /**
- * The hybrid `/ban_user` punishment: a Discord timeout when the bot can
+ * The hybrid `/vote timeout` punishment: a Discord timeout when the bot can
  * apply one, otherwise a guild-wide message ban the bot enforces itself
  * by deleting the target's new messages. Either way the target cannot use
  * this bot in the guild until the punishment ends.

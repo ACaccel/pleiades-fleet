@@ -7,27 +7,19 @@ v1.2.0 and earlier are in the Git history of this file.
 
 ## Configuration and commands
 
-- **`/random_restaurant` removed.** Remove `random_restaurant` from `commands` and
-  delete its block; `npm run register` refuses unknown command names.
-- **`/announce`.** Add `announce` to Tomori's and Nijika's `commands`.
-- **`/thread voteban`.** Works on bots that enable `thread_moderation` and list `thread`.
+- **`/announce`** needs `announce` in Tomori's and Nijika's `commands`; **`/thread voteban`** needs `thread_moderation` and `thread`.
 - **Feeds.** Enable each platform in `social_feed.platforms` (`bahamut`, `youtube`);
-  omitted blocks stay off. `/feed` options are now `platform`, `target` and
-  `channel`; filters moved to a private editor. Stored subscriptions and cursors
-  need no migration.
+  omitted blocks stay off. `/feed` options are now `platform`, `target` and `channel`;
+  filters moved to a private editor. Stored subscriptions and cursors need no migration.
 - **Feed keywords** are boolean expressions. A stored keyword containing a whole-word
   `and`/`or`/`not`, `&`, `|`, a leading `!` or balanced parentheses now parses as an
   expression; save it in quotes to keep a literal match.
 - **E-Hentai readers.** A `social_link_preview.providers` list must include `ehentai`.
-- **Re-register** every bot after deploying (`npm run register`): commands were added,
-  removed and changed (`/change_avatar` now defaults to Manage Server,
-  `/role sync` is hidden on bots without valid `level_roles`, and
-  `/thread manager list` lost its `page` option).
-- **`config.json` is validated whole.** Startup (and `bin/start.cjs --check`) rejects
-  an unknown key, a block on a bot that does not accept it (see the
-  [reference](reference/config.md)), an unsupported `language`, an unknown `timeZone`
-  and a malformed `level_roles`, which used to be ignored or only logged. Check each
-  instance with `--check` before deploying.
+- **`config.json` is validated whole.** Startup (and `bin/start.cjs --check`) rejects an
+  unknown key, a block on a bot that does not accept it (see the
+  [reference](reference/config.md)), an unsupported `language`, an unknown `timeZone` and
+  a malformed `level_roles`, which used to be ignored or only logged. Check each instance
+  with `--check` before deploying.
 - **`npm run register` options go after `--`** (`npm run register -- -t nijika`); the
   command refuses options npm consumed. It validates configs like the bots do and
   honours `PLEIADES_CONFIG_FILE` with `-t`.
@@ -38,6 +30,20 @@ v1.2.0 and earlier are in the Git history of this file.
   `forcedCooldownSeconds` (10) and `maxConcurrent` (2); Nijika and Tomori `auto_reply`
   gain `maxRepliesPerMember` (50) and `maxRepliesPerGuild` (1000) for `/reply add`.
   Entries already over a cap stay; only new additions are refused.
+- **Commands regrouped (breaking).** Update each `config.json` `commands` per the table
+  (unknown names stop startup), then re-register every bot (`npm run register`); Discord
+  drops the old names and shows descriptions in each member's client language (English or
+  Traditional Chinese). Stored settings keep their keys. `/giveaway delete` and
+  `/role temp delete` became `cancel`; `/change_avatar` defaults to Manage Server,
+  `/level sync` needs valid `level_roles`, and `/thread manager list` lost `page`.
+
+| Before                        | After                          | `commands` entry |
+| ----------------------------- | ------------------------------ | ---------------- |
+| `/gay`, `/give_score`         | `/fun gay`, `/fun score`       | `fun`            |
+| `/level_detail`, `/role sync` | `/level detail`, `/level sync` | `level`          |
+| `/ban_user`                   | `/vote timeout`                | `vote`           |
+| `/roll_call`                  | `/activity rollcall`           | `activity`       |
+| `/random_restaurant`          | removed; delete its block      | none             |
 
 ## Server settings schema
 
@@ -59,19 +65,18 @@ taken before the upgrade.
 
 ## Behaviour changes
 
-- **`/ban_user`** uses Yes/No buttons and, when a timeout cannot reach the target,
+- **`/vote timeout`** (was `/ban_user`) uses Yes/No buttons and, when a timeout cannot reach the target,
   bans their messages instead; message bans need Manage Messages. Votes and
   punishments are stored and survive restarts. Let open votes finish before a
   rollback: an earlier release cannot judge button votes.
-- **Legacy compatibility removed.** `/ban_user` needs server settings (Tomori, Nijika);
+- **Legacy compatibility removed.** `vote` needs server settings (Tomori, Nijika);
   listing it elsewhere stops startup, and `guilds.<id>.roles.ban_user` is ignored. A
   stored thread vote without its ban length is refused instead of banning 24 hours.
   Editing an announcement published before the ping line drops its role mention.
   Replies to bug-report DMs from before the card format no longer route by `#<number>`.
   `config.json` no longer seeds `/settings`, so the `guildsettingsmigrations`
   collection in each bot's control database (named after its client ID) may be dropped.
-- **Thread vote bans** now expire; bans from earlier vote passes stay until
-  `/thread allow`.
+- **Thread vote bans** now expire; bans from earlier vote passes stay until `/thread allow`.
 - **Thread claims** go to each server's managers or listed reviewers instead of the
   bot admins, including requests sent to bot admins by earlier releases.
 - **Giveaways** use an entry button; 🎉 reactions no longer count as entries. A draw
@@ -102,8 +107,7 @@ taken before the upgrade.
 ## Runtime
 
 `.nvmrc` pins the official Node.js 24.22.1 with npm 10.9.2 under `.runtime/`. Run
-`bash scripts/setup-env.sh` once.
-Deployments use the [LCM release](ops/deploy.md) instead of a checkout.
+`bash scripts/setup-env.sh` once. Deployments use the [LCM release](ops/deploy.md).
 
 - **Compiled releases.** `npm run build:release` type-checks and compiles `src/` into
   `.release/dist/`, and the launcher runs that JavaScript (about 1 s and 200 MB to

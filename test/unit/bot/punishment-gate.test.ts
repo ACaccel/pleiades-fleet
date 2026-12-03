@@ -1,5 +1,5 @@
 /**
- * `/ban_user` punishments enforced at the event bridge: message bans delete
+ * `/vote timeout` punishments enforced at the event bridge: message bans delete
  * new messages anywhere in the guild before plugin fan-out, every
  * punishment refuses the member's interactions with this bot, and both
  * compose with thread moderation.

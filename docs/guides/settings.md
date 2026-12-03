@@ -83,13 +83,13 @@ itself follows each editor's Discord language.
 
 ## Entertainment
 
-A master switch and scope cover `/gay`, `/give_score` and the avatar, sticker and
+A master switch and scope cover `/fun gay`, `/fun score` and the avatar, sticker and
 score context menus; each also has its own switch and a per-member cooldown of 0 to
 86400 seconds (0 means none). Cooldowns reset when the bot restarts.
 
 ## Moderation votes
 
-`/ban_user` starts a public vote card with **Yes**, **No** and **Cancel vote**.
+`/vote timeout` starts a public vote card with **Yes**, **No** and **Cancel vote**.
 
 | Preference      | Accepted values                   | Default                   |
 | --------------- | --------------------------------- | ------------------------- |

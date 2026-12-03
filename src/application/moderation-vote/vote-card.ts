@@ -1,5 +1,5 @@
 /**
- * The Components V2 layout shared by `/thread voteban` and `/ban_user`
+ * The Components V2 layout shared by `/thread voteban` and `/vote timeout`
  * cards: heading and rule (or result), the vote's facts, the tally, and
  * the ballot buttons inside the container.
  */

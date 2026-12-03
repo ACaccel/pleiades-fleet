@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessageContextMenuCommandInteraction } from 'discord.js';
 
 import MenuGiveScore from '../../../../src/handlers/commands/menu_give_score';
-import { scoreFor } from '../../../../src/handlers/commands/give_score/score';
+import { scoreFor } from '../../../../src/handlers/commands/fun/shared/score';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 
 const NOW = Date.UTC(2026, 9, 14, 18);

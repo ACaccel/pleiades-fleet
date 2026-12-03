@@ -66,5 +66,5 @@ a dry-run-first one-off script under `tools/`, never a startup migration.
 
 Only msg-archive initializes archive collections and indexes, after acquiring
 ownership. `buildRepos` holds no archive writer: other bots get only
-`ArchiveStatsRepo` and `GayStatsRepo`; daily `/gay` scores use the separate
+`ArchiveStatsRepo` and `GayStatsRepo`; daily `/fun gay` scores use the separate
 `GayReadingRepo`. See [`src/plugins/message-backup/AGENTS.md`](../plugins/message-backup/AGENTS.md).

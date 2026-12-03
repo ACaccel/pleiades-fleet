@@ -19,7 +19,7 @@ const isUnknownMessage = (err: unknown): boolean =>
   typeof err === 'object' && err !== null && 'code' in err && err.code === 10008;
 
 /**
- * Enforces `/ban_user` punishments before event fan-out, in every channel of
+ * Enforces `/vote timeout` punishments before event fan-out, in every channel of
  * the punished member's guild: a message ban deletes new messages and keeps
  * them from plugins and auto-replies, and any punishment refuses the
  * member's interactions with this bot. Bots and bot admins are exempt.
@@ -28,7 +28,7 @@ const isUnknownMessage = (err: unknown): boolean =>
  * The event bridge runs this gate before thread moderation in the same
  * pre-fan-out sequence, and the first gate that refuses an event stops it,
  * so the two compose and a bot without thread moderation still enforces
- * punishments. Only bots that expose `/ban_user` get the gate, since
+ * punishments. Only bots that expose `/vote timeout` get the gate, since
  * nothing else adds punishments. Expired entries are ignored and pruned by
  * `MemberPunishments`.
  */

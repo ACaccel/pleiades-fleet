@@ -1,5 +1,5 @@
 /**
- * `ModerationVoteRepo` — durable state for `/ban_user` and thread votes.
+ * `ModerationVoteRepo` — durable state for `/vote timeout` and thread votes.
  *
  * Votes survive restarts so the plugin can reschedule their judgement.
  * Every state change is a conditional update on `status`, so a vote is

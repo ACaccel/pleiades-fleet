@@ -5,7 +5,7 @@ English | [繁體中文](message-archive.zh-TW.md)
 `msg-archive` is the only bot that writes the message archive. It captures messages
 live, runs resumable full backups and optional periodic scans, and is controlled
 through `/archive` in each guild's debug channel. Any bot can read the archive for
-[`/traffic`](#activity-reports) and [`/gay`](fun-readings.md).
+[`/traffic`](#activity-reports) and [`/fun gay`](fun-readings.md).
 
 ## What is archived
 

@@ -4,7 +4,7 @@ import { ButtonHandler } from '@button';
 
 import { checkIn, closeRollCall } from '../../../application/roll-call/roll-call';
 import { canManageActivity } from '../../commands/activity/shared/authority';
-import { buildRollCallDepsFromBot } from '../../commands/roll_call/deps-from-bot';
+import { buildRollCallDepsFromBot } from '../../commands/activity/shared/rollcall-deps';
 
 /** A roll call's buttons: called members check in; the caller or a manager closes it. */
 export default class roll_call extends ButtonHandler {

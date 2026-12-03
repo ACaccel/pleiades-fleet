@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EntertainmentGate,
   entertainmentCommandFor,
+  entertainmentCommandName,
 } from '../../../../src/application/guild-settings/entertainment';
 import {
   defaultGuildSettings,
@@ -9,7 +10,10 @@ import {
   type GuildSettingsRuntime,
   type OperatorCapabilities,
 } from '../../../../src/core/guild-settings';
-import { buildChatInputInteraction } from '../../../fixtures/discord/interaction-builder';
+import {
+  buildChatInputInteraction,
+  buildUserContextMenuInteraction,
+} from '../../../fixtures/discord/interaction-builder';
 
 const capabilities: OperatorCapabilities = {
   features: Object.fromEntries(
@@ -112,17 +116,36 @@ describe('guild entertainment access', () => {
     expect(stored()).toBe(1);
   });
 
+  it('maps /fun subcommands onto their stored keys', () => {
+    const fun = (subcommand: string | null) =>
+      entertainmentCommandFor(buildChatInputInteraction({ commandName: 'fun', subcommand }));
+    expect(fun('gay')).toBe('gay');
+    expect(fun('score')).toBe('give_score');
+    expect(fun('unknown')).toBeUndefined();
+    expect(fun(null)).toBeUndefined();
+    expect(
+      entertainmentCommandFor(buildChatInputInteraction({ commandName: 'gay', subcommand: null })),
+    ).toBeUndefined();
+    expect(entertainmentCommandName('gay')).toBe('fun');
+    expect(entertainmentCommandName('give_score')).toBe('fun');
+    expect(entertainmentCommandName('menu_get_avatar')).toBe('menu_get_avatar');
+  });
+
   it('uses canonical context command IDs and ignores unrelated interactions', () => {
-    const command = buildChatInputInteraction({ commandName: 'gay' });
-    expect(entertainmentCommandFor(command)).toBe('gay');
+    const command = buildUserContextMenuInteraction({
+      commandName: 'Get user avatar URL',
+      targetUser: { id: 'u-2', displayName: 'target', avatarUrl: 'https://cdn.example/a.png' },
+    });
     expect(entertainmentCommandFor(command, 'menu_get_avatar')).toBe('menu_get_avatar');
+    expect(entertainmentCommandFor(command, 'gay')).toBeUndefined();
     expect(entertainmentCommandFor(command, 'help')).toBeUndefined();
+    const chat = buildChatInputInteraction({ commandName: 'fun', subcommand: 'gay' });
     expect(
       entertainmentCommandFor({
-        ...command,
+        ...chat,
         isChatInputCommand: () => false,
         isContextMenuCommand: () => false,
-      } as typeof command),
+      } as typeof chat),
     ).toBeUndefined();
   });
 });

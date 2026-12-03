@@ -59,7 +59,7 @@ export interface ClientEventBridgeSuppression {
  * bridge resolves every other dependency it needs through `container`.
  */
 interface ClientEventBridgeConfig {
-  /** `/ban_user` punishments, enforced in every channel of the guild. */
+  /** `/vote timeout` punishments, enforced in every channel of the guild. */
   readonly punishments?: PunishmentGate;
   readonly moderation?: ThreadModeration;
   readonly container: ServiceContainer;

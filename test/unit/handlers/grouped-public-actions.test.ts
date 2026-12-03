@@ -4,6 +4,7 @@ import Activity from '../../../src/handlers/commands/activity';
 import ActivityCreate from '../../../src/handlers/commands/activity/actions/create';
 import ActivityList from '../../../src/handlers/commands/activity/actions/list';
 import ActivityCancel from '../../../src/handlers/commands/activity/actions/cancel';
+import ActivityRollCall from '../../../src/handlers/commands/activity/actions/rollcall';
 import AddReply from '../../../src/handlers/commands/reply/actions/add';
 import DeleteReply from '../../../src/handlers/commands/reply/actions/delete';
 import Feed from '../../../src/handlers/commands/feed';
@@ -12,7 +13,15 @@ import FeedSubscribe from '../../../src/handlers/commands/feed/actions/subscribe
 import FeedUnsubscribe from '../../../src/handlers/commands/feed/actions/unsubscribe';
 import Giveaway from '../../../src/handlers/commands/giveaway';
 import GiveawayCreate from '../../../src/handlers/commands/giveaway/actions/create';
-import GiveawayDelete from '../../../src/handlers/commands/giveaway/actions/delete';
+import GiveawayCancel from '../../../src/handlers/commands/giveaway/actions/cancel';
+import Fun from '../../../src/handlers/commands/fun';
+import FunGay from '../../../src/handlers/commands/fun/actions/gay';
+import FunScore from '../../../src/handlers/commands/fun/actions/score';
+import Level from '../../../src/handlers/commands/level';
+import LevelDetail from '../../../src/handlers/commands/level/actions/detail';
+import LevelSync from '../../../src/handlers/commands/level/actions/sync';
+import Vote from '../../../src/handlers/commands/vote';
+import VoteTimeout from '../../../src/handlers/commands/vote/actions/timeout';
 import ListReply from '../../../src/handlers/commands/reply/actions/list';
 import Reply from '../../../src/handlers/commands/reply';
 import type { CommandAction } from '../../../src/handlers/commands/command';
@@ -48,6 +57,7 @@ const families = [
       { name: 'create', Action: ActivityCreate },
       { name: 'list', Action: ActivityList },
       { name: 'cancel', Action: ActivityCancel },
+      { name: 'rollcall', Action: ActivityRollCall },
     ],
   },
   {
@@ -55,8 +65,29 @@ const families = [
     Root: Giveaway,
     actions: [
       { name: 'create', Action: GiveawayCreate },
-      { name: 'delete', Action: GiveawayDelete },
+      { name: 'cancel', Action: GiveawayCancel },
     ],
+  },
+  {
+    name: 'fun',
+    Root: Fun,
+    actions: [
+      { name: 'gay', Action: FunGay },
+      { name: 'score', Action: FunScore },
+    ],
+  },
+  {
+    name: 'level',
+    Root: Level,
+    actions: [
+      { name: 'detail', Action: LevelDetail },
+      { name: 'sync', Action: LevelSync },
+    ],
+  },
+  {
+    name: 'vote',
+    Root: Vote,
+    actions: [{ name: 'timeout', Action: VoteTimeout }],
   },
 ];
 

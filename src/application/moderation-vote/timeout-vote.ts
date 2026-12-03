@@ -17,7 +17,7 @@ import {
   type TimeoutVoteResult,
 } from './timeout-vote-view';
 
-/** Restarted `/ban_user` votes this far past their deadline are cancelled, not enforced. */
+/** Restarted `/vote timeout` votes this far past their deadline are cancelled, not enforced. */
 export const TIMEOUT_VOTE_GRACE_MS = 5 * 60 * 1000;
 
 const sameIds = (left: readonly string[], right: readonly string[]): boolean =>
@@ -88,7 +88,7 @@ const publishTimeoutResult = async (
 };
 
 /**
- * Judge a persisted `/ban_user` vote, or cancel it when it is too stale to
+ * Judge a persisted `/vote timeout` vote, or cancel it when it is too stale to
  * enforce, and show the result on its card.
  */
 export const settleTimeoutVote = async (

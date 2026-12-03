@@ -173,7 +173,7 @@ afterEach(() => {
   scheduled.length = 0;
 });
 
-describe('button /ban_user judgement', () => {
+describe('button /vote timeout judgement', () => {
   it('times the target out on enough yes ballots and shows the result on the card', async () => {
     const h = harness();
     const translator = paramTranslator();
@@ -357,7 +357,7 @@ describe('button /ban_user judgement', () => {
   });
 });
 
-describe('hybrid /ban_user punishment', () => {
+describe('hybrid /vote timeout punishment', () => {
   it('times out a moderatable target, records it and restricts only their interactions', async () => {
     const h = harness({ manageMessages: true });
     h.repo.seed(vote());
@@ -439,7 +439,7 @@ describe('hybrid /ban_user punishment', () => {
   });
 });
 
-describe('recovery of /ban_user votes after a restart', () => {
+describe('recovery of /vote timeout votes after a restart', () => {
   it('judges an overdue vote from its stored ballots and reschedules a future one', async () => {
     const h = harness();
     h.repo.seed(vote());
@@ -453,7 +453,7 @@ describe('recovery of /ban_user votes after a restart', () => {
   });
 });
 
-describe('/ban_user card and ping line', () => {
+describe('/vote timeout card and ping line', () => {
   it('shows the facts, the live tally and Yes/No/Cancel inside one container', () => {
     const translator = paramTranslator();
     const view = v2Message([
@@ -564,7 +564,7 @@ describe('/ban_user card and ping line', () => {
   });
 });
 
-describe('/ban_user card redraws', () => {
+describe('/vote timeout card redraws', () => {
   const render = (latest: ModerationVote) => buildTimeoutVoteCard(echoTranslator(), latest);
   const lastEdit = (edit: ReturnType<typeof vi.fn>) =>
     edit.mock.calls.at(-1)?.[0] as Parameters<typeof v2Buttons>[0];

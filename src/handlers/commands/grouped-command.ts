@@ -2,6 +2,7 @@ import type { AutocompleteInteraction, ChatInputCommandInteraction } from 'disco
 import type { BaseBot } from '@bot';
 import { Command, type CommandAction, type CommandConfig } from './command';
 import { replyTranslated } from '../reply-translated';
+import { disabledRoutesOf } from './disabled-routes';
 
 interface CommandRoute {
   readonly group?: string;
@@ -29,6 +30,8 @@ export class GroupedCommand extends Command {
   private readonly routes: readonly CommandRoute[];
 
   private readonly baseConfig: Omit<GroupedCommandConfig, 'routes'>;
+
+  private disabled: ReadonlySet<string> = new Set();
 
   constructor({ routes, ...config }: GroupedCommandConfig) {
     super();
@@ -73,22 +76,46 @@ export class GroupedCommand extends Command {
     };
   }
 
+  /** Each route as typed after the slash, such as `role temp create`. */
+  public routePaths(): string[] {
+    return this.routes.map((route) => this.pathOf(route));
+  }
+
+  private pathOf(route: CommandRoute): string {
+    return [this.baseConfig.name, route.group, route.name].filter(Boolean).join(' ');
+  }
+
+  /**
+   * Registers only the routes this bot offers: neither unavailable for its
+   * configuration nor listed in `disabled_command_routes`. A disabled route
+   * also refuses a stale registration; an unavailable one still answers.
+   */
   public override applyBotConfig(botConfig: unknown): void {
+    this.disabled = disabledRoutesOf(botConfig);
     this.setConfig(
       this.buildConfig(
         this.routes.filter(
-          (route) => route.isAvailable === undefined || route.isAvailable(botConfig),
+          (route) =>
+            !this.disabled.has(this.pathOf(route)) &&
+            (route.isAvailable === undefined || route.isAvailable(botConfig)),
         ),
       ),
     );
   }
 
+  private resolveRoute(
+    interaction: ChatInputCommandInteraction | AutocompleteInteraction,
+  ): CommandRoute | undefined {
+    const group = interaction.options.getSubcommandGroup(false) ?? undefined;
+    const name = interaction.options.getSubcommand(false);
+    return this.routes.find((route) => route.group === group && route.name === name);
+  }
+
   private resolve(
     interaction: ChatInputCommandInteraction | AutocompleteInteraction,
   ): CommandAction | undefined {
-    const group = interaction.options.getSubcommandGroup(false) ?? undefined;
-    const name = interaction.options.getSubcommand(false);
-    return this.routes.find((route) => route.group === group && route.name === name)?.action;
+    const route = this.resolveRoute(interaction);
+    return route && !this.disabled.has(this.pathOf(route)) ? route.action : undefined;
   }
 
   public override validateBotConfig(config: unknown): void {
@@ -101,7 +128,14 @@ export class GroupedCommand extends Command {
     interaction: ChatInputCommandInteraction,
     bot: BaseBot,
   ): Promise<void> {
-    const action = this.resolve(interaction);
+    const route = this.resolveRoute(interaction);
+    if (route && this.disabled.has(this.pathOf(route))) {
+      await replyTranslated(interaction, bot.translator, 'errors:command.route_disabled', {
+        name: this.pathOf(route),
+      });
+      return;
+    }
+    const action = route?.action;
     if (!action) {
       await replyTranslated(interaction, bot.translator, 'errors:command.not_found', {
         name: this.config.name,

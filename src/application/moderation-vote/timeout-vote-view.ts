@@ -1,5 +1,5 @@
 /**
- * The `/ban_user` vote card and its ping line.
+ * The `/vote timeout` vote card and its ping line.
  *
  * Following the notification rule, a vote that restricts its voters to
  * roles is announced by a plain-text line holding the role mentions (the
@@ -25,7 +25,7 @@ import { buildVoteCard, timeWithRelative } from './vote-card';
 
 const TIMEOUT_VOTE_BUTTON = 'ban_vote';
 
-/** Why a closed `/ban_user` vote applied no punishment, beyond falling short. */
+/** Why a closed `/vote timeout` vote applied no punishment, beyond falling short. */
 type TimeoutVoteReason =
   'disabled' | 'expired' | 'target_ineligible' | 'timeout_refused' | 'judgement_failed';
 
@@ -135,7 +135,7 @@ interface TimeoutVoteCardOptions {
 }
 
 /**
- * The public `/ban_user` card. An open card counts current ballots; a
+ * The public `/vote timeout` card. An open card counts current ballots; a
  * closed one shows the valid ballots the judgement counted, the result
  * and its reason, with its buttons disabled. Send it with
  * `allowedMentions: { parse: [] }`; the ping is the line's job.

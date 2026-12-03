@@ -2,7 +2,7 @@ English | [繁體中文](fun-readings.zh-TW.md)
 
 # Daily fun readings
 
-`/gay user:<member>` gives a member a daily entertainment score from 0 to 100;
+`/fun gay user:<member>` gives a member a daily entertainment score from 0 to 100;
 adding a different `user2` gives a pair score instead. Readings are for fun and do
 not infer anyone's sexuality or relationships. Dates follow the bot's time zone.
 

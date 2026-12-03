@@ -19,6 +19,20 @@ const bracketTranslator = (): Translator => ({
   listMissingKeys: () => ({ en: [], 'zh-TW': [] }),
 });
 
+/** Translator stub that tags the requested key with its locale, `default` when none. */
+const localeTranslator = (): Translator => ({
+  t: (key, _params, locale) => `${locale ?? 'default'}:${key}`,
+  tStrict: (key, _params, locale) => `${locale ?? 'default'}:${key}`,
+  listMissingKeys: () => ({ en: [], 'zh-TW': [] }),
+});
+
+/** The localizations of `key` under {@link bracketTranslator}. */
+const bracketed = (key: string) => ({
+  'en-US': `[${key}]`,
+  'en-GB': `[${key}]`,
+  'zh-TW': `[${key}]`,
+});
+
 describe('localizeCommandConfig', () => {
   it('localizes groups, nested subcommands, options, and choices without mutation', () => {
     const config: CommandConfig = {
@@ -46,10 +60,14 @@ describe('localizeCommandConfig', () => {
     expect(localized.subcommandGroups?.[0]).toEqual({
       name: 'schedule',
       description: '[commands:archive.groups.schedule.description]',
+      descriptionLocalizations: bracketed('commands:archive.groups.schedule.description'),
       subcommands: [
         {
           name: 'interval',
           description: '[commands:archive.groups.schedule.subcommands.interval.description]',
+          descriptionLocalizations: bracketed(
+            'commands:archive.groups.schedule.subcommands.interval.description',
+          ),
           options: {
             string: [
               {
@@ -57,10 +75,16 @@ describe('localizeCommandConfig', () => {
                 required: true,
                 description:
                   '[commands:archive.groups.schedule.subcommands.interval.options.preset.description]',
+                descriptionLocalizations: bracketed(
+                  'commands:archive.groups.schedule.subcommands.interval.options.preset.description',
+                ),
                 choices: [
                   {
                     value: 'hourly',
                     name: '[commands:archive.groups.schedule.subcommands.interval.options.preset.choices.hourly]',
+                    nameLocalizations: bracketed(
+                      'commands:archive.groups.schedule.subcommands.interval.options.preset.choices.hourly',
+                    ),
                   },
                 ],
               },
@@ -120,7 +144,49 @@ describe('localizeCommandConfig', () => {
     expect(localized.options?.string?.[0]?.choices?.[0]).toEqual({
       value: 'asc',
       name: '[commands:sample_command.options.frequency.choices.asc]',
+      nameLocalizations: bracketed('commands:sample_command.options.frequency.choices.asc'),
     });
+  });
+
+  it('keeps the default text in the bot language and localizes descriptions per client', () => {
+    const config: CommandConfig = {
+      name: 'feed',
+      subcommands: [
+        {
+          name: 'list',
+          options: { string: [{ name: 'kind', required: false, choices: [{ value: 'x' }] }] },
+        },
+      ],
+    };
+    const localized = localizeCommandConfig(config, localeTranslator());
+    const perClient = (key: string) => ({
+      'en-US': `en:${key}`,
+      'en-GB': `en:${key}`,
+      'zh-TW': `zh-TW:${key}`,
+    });
+    expect(localized.name).toBe('feed');
+    expect(localized.description).toBe('default:commands:feed.description');
+    expect(localized.descriptionLocalizations).toEqual(perClient('commands:feed.description'));
+    const [list] = localized.subcommands ?? [];
+    expect(list?.descriptionLocalizations).toEqual(
+      perClient('commands:feed.subcommands.list.description'),
+    );
+    const [kind] = list?.options?.string ?? [];
+    expect(kind?.name).toBe('kind');
+    expect(kind?.descriptionLocalizations).toEqual(
+      perClient('commands:feed.subcommands.list.options.kind.description'),
+    );
+    expect(kind?.choices?.[0]?.nameLocalizations).toEqual(
+      perClient('commands:feed.subcommands.list.options.kind.choices.x'),
+    );
+  });
+
+  it('localizes no context-menu command', () => {
+    const localized = localizeCommandConfig(
+      { name: 'menu_get_avatar', type: ApplicationCommandType.User },
+      localeTranslator(),
+    );
+    expect(localized.descriptionLocalizations).toBeUndefined();
   });
 
   it('keeps a data-file-sourced choice name verbatim', () => {

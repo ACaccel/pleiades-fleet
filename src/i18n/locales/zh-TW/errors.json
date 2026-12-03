@@ -1,6 +1,7 @@
 {
   "command": {
     "not_found": "找不到指令 /{{name}},請使用 /help 查看可用指令清單。",
+    "route_disabled": "這個 bot 未開放 /{{name}}。",
     "guild_only": "此指令只能在伺服器中使用。",
     "guild_not_found": "找不到伺服器",
     "guild_info_not_found": "找不到伺服器資訊",

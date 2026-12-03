@@ -12,6 +12,7 @@ import {
 } from '../core/guild-settings';
 import { GuildSettingsService } from '../application/guild-settings/service';
 import { assertSettingsAuthority, isGuildManager } from '../application/guild-settings/authority';
+import { entertainmentCommandName } from '../application/guild-settings/entertainment';
 import { parseSocialLinkPreviewConfig } from '../plugins/social-link-preview/config';
 import { LINK_PREVIEW_PROVIDER_NAMES } from '../infra/link-preview';
 import { isUnknownMemberError } from '../infra/discord/unknown-member';
@@ -61,11 +62,13 @@ const capabilitiesOf = (
     role_panels: commands.has('role'),
     thread_management: commands.has('thread'),
     thread_vote: commands.has('thread'),
-    reports: commands.has('traffic') || commands.has('level_detail'),
-    entertainment: ENTERTAINMENT_COMMANDS.some((name) => commands.has(name)),
-    moderation_vote: commands.has('ban_user'),
+    reports: commands.has('traffic') || commands.has('level'),
+    entertainment: ENTERTAINMENT_COMMANDS.some((name) =>
+      commands.has(entertainmentCommandName(name)),
+    ),
+    moderation_vote: commands.has('vote'),
     talk: commands.has('talk'),
-    roll_call: commands.has('roll_call') || commands.has('activity'),
+    roll_call: commands.has('activity'),
     announcements: commands.has('announce'),
   });
   return {

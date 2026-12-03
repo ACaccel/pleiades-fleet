@@ -22,7 +22,7 @@ const PUNISH_MODES = ['timeout', 'message_ban'] as const;
 const BALLOT_MODES = ['button'] as const;
 
 /**
- * One moderation vote, shared by `/ban_user` (`timeout`) and
+ * One moderation vote, shared by `/vote timeout` (`timeout`) and
  * `/thread voteban` (`thread_ban`). `purge_at` drives the TTL: it starts
  * 30 days after the deadline and is reset to 30 days after closure.
  * Members vote with buttons; ballots are kept here, keyed by voter ID.

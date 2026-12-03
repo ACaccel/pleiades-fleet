@@ -1,7 +1,7 @@
 import { Schema, type InferSchemaType } from 'mongoose';
 
 /**
- * A `/roll_call` post: who was called, who has checked in, and when it
+ * A `/activity rollcall` post: who was called, who has checked in, and when it
  * closes. Kept a week after closing (TTL on `purge_at`).
  */
 export const rollCallSchema = new Schema({

@@ -21,7 +21,6 @@ import { executeAutocomplete } from './autocomplete';
 import { COMMAND_REGISTRY } from './registry.generated';
 
 export { Command, localizeCommandConfig, buildCommandJsonBody, executeAutocomplete };
-export type { CommandSuggestions } from './command';
 
 export const getCommandJsonBody = (
   commandHandlers: Map<string, Command>,

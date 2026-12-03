@@ -48,12 +48,12 @@ const updated = (sink: ReturnType<typeof newInteractionSink>) =>
 
 describe('help_page button', () => {
   it('opens a command detail page with a way back to its category page', async () => {
-    const { handler, bot, interaction, sink } = fixture('help_page|cmd|thread|community|0');
+    const { handler, bot, interaction, sink } = fixture('help_page|cmd|thread|moderation|0');
 
     await handler.execute(interaction, bot);
 
     expect(updated(sink)).toContain('## /thread');
-    expect(JSON.stringify(sink.updates[0]?.components)).toContain('help_page|cat|community|0');
+    expect(JSON.stringify(sink.updates[0]?.components)).toContain('help_page|cat|moderation|0');
   });
 
   it('returns to the overview', async () => {
@@ -66,7 +66,7 @@ describe('help_page button', () => {
   });
 
   it('turns a category page in place', async () => {
-    const { handler, bot, interaction, sink } = fixture('help_page|cat|community|5');
+    const { handler, bot, interaction, sink } = fixture('help_page|cat|moderation|5');
 
     await handler.execute(interaction, bot);
 
@@ -74,8 +74,8 @@ describe('help_page button', () => {
   });
 
   it('rechecks admin status on every press', async () => {
-    const member = fixture('help_page|cmd|thread|community|0', false);
-    const admin = fixture('help_page|cmd|thread|community|0', true);
+    const member = fixture('help_page|cmd|thread|moderation|0', false);
+    const admin = fixture('help_page|cmd|thread|moderation|0', true);
 
     await member.handler.execute(member.interaction, member.bot);
     await admin.handler.execute(admin.interaction, admin.bot);
@@ -86,7 +86,7 @@ describe('help_page button', () => {
 
   it('answers a stale or unknown target privately without touching the message', async () => {
     const stale = fixture('help_page|cat|nope|0');
-    const gone = fixture('help_page|cmd|removed|community|0');
+    const gone = fixture('help_page|cmd|removed|moderation|0');
 
     await stale.handler.execute(stale.interaction, stale.bot);
     await gone.handler.execute(gone.interaction, gone.bot);
