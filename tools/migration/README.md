@@ -120,8 +120,7 @@ MongoDB remains running; bots are not started. Update webhook/API routing if use
 No slash-command registration is needed. This recovery tool does not install
 systemd services. For temporary operation with the current launcher, select the
 official prefix containing the resolved `bin/node` as `PLEIADES_NODE_PREFIX`, set
-`PLEIADES_CONDA_PREFIX="$CONDA_PREFIX"` and `PLEIADES_FONT_DIR="$CONDA_PREFIX/fonts"`
-for bot commands, and verify the checkout's pinned Node/npm versions. Historical
+`PLEIADES_FONT_DIR="$CONDA_PREFIX/fonts"` for bot commands, and verify the checkout's pinned Node/npm versions. Historical
 source commits retain their own launcher contract. Otherwise complete the split
 setup below before starting bots.
 For persistent deployment, complete the split-runtime transition below and follow

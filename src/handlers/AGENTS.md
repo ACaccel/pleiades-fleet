@@ -35,7 +35,8 @@ actions use `action.ts` and localize under `commands:<root>.subcommands.<action>
 
 ## Size cap and autocomplete
 
-ESLint caps `<type>/<name>/index.ts` at 150 lines. Extract pure logic into sibling
+ESLint caps every file under `src/handlers/` at 150 lines (the command framework
+`commands/command.ts` excepted). Extract pure logic into sibling
 kebab-case files with named exports; move code to `src/application/` only when a
 plugin also needs it. Autocomplete answers from database or cache only (three-second
 deadline), returns `[]` for unusable states and applies the command's visibility checks.

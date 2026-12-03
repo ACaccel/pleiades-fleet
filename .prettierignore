@@ -1,29 +1,8 @@
-node_modules
-dist
-coverage
+# Prettier also skips every path in .gitignore (operator files, runtimes,
+# logs, data, .plan/, .release), so only tracked exceptions are listed here.
 package-lock.json
 *.generated.ts
-
-# Operator-owned, gitignored: real credentials and live config.
-src/bot/**/config.json
-src/bot/**/.env
-
-# Gitignored working directories. Formatting them would fail the gate
-# on files that never reach the repository.
-.plan/
-/logs
-/data
-tools/**/config.json
 .vitest-*.json
 
 # Upstream HTML captured verbatim; reformatting would change what the parsers are tested against.
 test/fixtures/ehentai/*.html
-
-# Project runtime and operator-owned deployment state.
-/.conda/
-/.deploy/
-/deployment.json
-
-/.runtime/
-/.conda-fonts/
-.release

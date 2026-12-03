@@ -40,7 +40,8 @@ const violations = async (file: string, source: string): Promise<readonly string
 const imports = (specifier: string): string =>
   `import type * as imported from '${specifier}';\nexport type T = typeof imported;\n`;
 
-describe('layer-boundary ESLint rules', () => {
+// Linting through the project config costs seconds per case under a full parallel run.
+describe('layer-boundary ESLint rules', { timeout: 20_000 }, () => {
   it.each([
     [CORE, '../../persistence/repositories'],
     [CORE, '../../infra/mongo'],

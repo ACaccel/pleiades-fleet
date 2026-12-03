@@ -138,9 +138,10 @@ export default defineConfig(
   // `tools/` is in scope too: an ops CLI reaching for a raw env var is
   // the same defect, and the two legitimate writes (forcing `LOG_DIR`
   // empty to keep a one-shot tool out of the bot's log tree) carry an
-  // explanatory inline disable.
+  // explanatory inline disable. Tests and scripts set up environments
+  // on purpose and are exempt (see their override below).
   {
-    files: ['src/**/*.ts', 'test/**/*.ts', 'tools/**/*.ts'],
+    files: ['src/**/*.ts', 'tools/**/*.ts'],
     ignores: ['src/core/config/env.ts'],
     rules: {
       'no-restricted-syntax': ['error', ...PROCESS_ENV_SELECTORS],
@@ -203,12 +204,6 @@ export default defineConfig(
           ],
         },
       ],
-    },
-  },
-  {
-    files: ['src/i18n/**/*.ts'],
-    rules: {
-      'no-restricted-imports': ['error', { patterns: [IOC_IMPORT_PATTERN] }],
     },
   },
   {
@@ -366,12 +361,11 @@ export default defineConfig(
     ignores: [
       // Codegen artifact — one import per handler, naturally long.
       'src/handlers/**/registry.generated.ts',
-      // Handler-framework base class + localizer (single function file);
-      // revisit only when functional changes land.
+      // The command framework (config types, the base class and the
+      // localizer), not a handler: the cap keeps handler entry points
+      // short, while splitting this one module would only scatter its
+      // types across files that always change together.
       'src/handlers/commands/command.ts',
-      // Shared Discord helpers used by many handlers. Follow-up: keep
-      // until a refactor extracts cohesive sub-modules.
-      'src/handlers/commands/discord-helpers.ts',
     ],
     rules: {
       'max-lines': ['error', { max: 150, skipBlankLines: false, skipComments: false }],
