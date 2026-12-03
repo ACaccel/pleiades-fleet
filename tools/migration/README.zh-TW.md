@@ -100,7 +100,7 @@ MongoDB 目錄預設為 checkout 旁的 `mongodb-<checkout-name>`；可用 `--mo
 MongoDB 會持續執行；bot 不會啟動。若有使用 webhook/API，請更新其路由。
 不需要註冊 slash command。此復原工具不會安裝 systemd 服務。若要用目前的 launcher 暫時運作，
 請把包含解析出的 `bin/node` 的官方 prefix 設為 `PLEIADES_NODE_PREFIX`，並為 bot 指令設定
-`PLEIADES_CONDA_PREFIX="$CONDA_PREFIX"` 與 `PLEIADES_FONT_DIR="$CONDA_PREFIX/fonts"`，同時確認 checkout 固定的 Node/npm 版本。
+`PLEIADES_FONT_DIR="$CONDA_PREFIX/fonts"`，同時確認 checkout 固定的 Node/npm 版本。
 歷史來源 commit 保有各自的 launcher 約定。否則請先完成下方的分離設定，再啟動 bot。
 若要長期部署，請完成下方的分離 runtime 轉換，並參閱[部署](../../docs/ops/deploy.zh-TW.md)。
 bot 啟動前要再次檢查時：
