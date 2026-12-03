@@ -1,6 +1,5 @@
 /**
- * Giveaway draws pick distinct winners from every entrant (button entries
- * and, for giveaways posted before the button, every 🎉 reactor), the
+ * Giveaway draws pick distinct winners from every button entrant, the
  * card then shows the winners, cancelling checks who asks and marks the
  * card, and the entry button toggles a member's entry.
  */
@@ -40,11 +39,6 @@ const legacyEmbed = {
   fields: [{ value: '<@owner>' }, { value: '2' }, { value: 'soon' }, { value: 'legacy notes' }],
 };
 
-const usersPage = (ids: readonly string[]) => {
-  const page = new Map(ids.map((id) => [id, { id, bot: id.startsWith('bot') }]));
-  return Object.assign(page, { lastKey: () => ids[ids.length - 1] });
-};
-
 const build = (
   entrantIds: readonly string[],
   cachedIds: readonly string[],
@@ -54,15 +48,9 @@ const build = (
   const membersFetch = vi.fn(async ({ user }: { user: string[] }) => {
     for (const id of user) members.set(id, { id });
   });
-  const pages = [entrantIds.slice(0, 100), entrantIds.slice(100)];
-  const usersFetch = vi.fn(async () => usersPage(pages.shift() ?? []));
+  const giveaway = { ...stored, participants: [...stored.participants, ...entrantIds] };
   const edit = vi.fn(async (_options: unknown) => undefined);
-  const removeAll = vi.fn(async () => undefined);
   const message = {
-    reactions: {
-      cache: { get: () => (entrantIds.length > 0 ? { users: { fetch: usersFetch } } : undefined) },
-      removeAll,
-    },
     embeds: [legacyEmbed],
     edit,
   };
@@ -73,7 +61,7 @@ const build = (
   };
   const repos = {
     giveaway: {
-      findByMessageId: vi.fn(async () => ok(stored)),
+      findByMessageId: vi.fn(async () => ok(giveaway)),
       deleteByMessageId: vi.fn(async () => ok(true)),
       addParticipant: vi.fn(async () => ok(true)),
       removeParticipant: vi.fn(async () => ok(true)),
@@ -92,7 +80,7 @@ const build = (
     logger: { warn: vi.fn(), error: vi.fn() },
     translator: echoTranslator(),
   } as unknown as GiveawayDeps;
-  return { deps, channel, repos, usersFetch, membersFetch, edit, removeAll };
+  return { deps, channel, repos, membersFetch, edit };
 };
 
 describe('drawWinners', () => {
@@ -112,21 +100,20 @@ describe('drawWinners', () => {
 });
 
 describe('scheduleGiveaway entrants', () => {
-  it('reads every reaction page and fetches members missing from the cache', async () => {
+  it('fetches members missing from the cache, 100 at a time', async () => {
     const entrants = Array.from({ length: 150 }, (_, i) => `u${String(i)}`);
-    const { deps, channel, usersFetch, membersFetch } = build(entrants, ['u0']);
+    const { deps, channel, membersFetch } = build(entrants, ['u0']);
 
     await scheduleGiveaway(deps, GUILD_ID, MESSAGE_ID);
 
-    expect(usersFetch).toHaveBeenCalledTimes(2);
-    expect(membersFetch).toHaveBeenCalled();
+    expect(membersFetch).toHaveBeenCalledTimes(2);
     const sent = channel.send.mock.calls[0]?.[0] as { allowedMentions: { users: string[] } };
     expect(sent.allowedMentions.users).toHaveLength(3);
     expect(sent.allowedMentions.users).toContain('owner');
   });
 
-  it('draws from button entries and 🎉 reactions together, once per member', async () => {
-    const { deps, channel } = build(['r1', 'both'], [], {
+  it('draws each entered member once', async () => {
+    const { deps, channel } = build(['both'], [], {
       ...record,
       winner_num: 10,
       participants: ['b1', 'both'],
@@ -135,7 +122,8 @@ describe('scheduleGiveaway entrants', () => {
     await scheduleGiveaway(deps, GUILD_ID, MESSAGE_ID);
 
     const sent = channel.send.mock.calls[0]?.[0] as { allowedMentions: { users: string[] } };
-    expect(new Set(sent.allowedMentions.users)).toEqual(new Set(['r1', 'both', 'b1', 'owner']));
+    expect(sent.allowedMentions.users).toHaveLength(3);
+    expect(new Set(sent.allowedMentions.users)).toEqual(new Set(['both', 'b1', 'owner']));
   });
 
   it('shows the winners on the card, converting a legacy embed without pinging', async () => {
@@ -197,7 +185,7 @@ describe('deleteGiveaway', () => {
   });
 
   it('removes the record and marks the announcement cancelled', async () => {
-    const { deps, repos, edit, removeAll } = build([], []);
+    const { deps, repos, edit } = build([], []);
 
     const outcome = await deleteGiveaway(deps, GUILD_ID, MESSAGE_ID, (owner) => owner === 'owner');
 
@@ -208,8 +196,6 @@ describe('deleteGiveaway', () => {
     expect(payload).toMatchObject({ content: '', embeds: [], flags: MessageFlags.IsComponentsV2 });
     expect(cardText(payload.components)).toContain('replies:giveaway.cancelled_footer');
     expect(cardButtonIds(payload.components)).toEqual([]);
-    // Legacy giveaways carry 🎉 reactions; they go with the cancellation.
-    expect(removeAll).toHaveBeenCalled();
   });
 
   it('prefers the stored description over the legacy embed', async () => {

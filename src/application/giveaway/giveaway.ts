@@ -10,7 +10,7 @@
  */
 import { randomInt } from 'node:crypto';
 
-import type { Client, Guild, GuildMember, Channel, Message, MessageReaction } from 'discord.js';
+import type { Client, Guild, GuildMember, Channel, Message } from 'discord.js';
 import type { Job } from 'node-schedule';
 
 import type { GuildLookup } from '../guild-lookup';
@@ -177,12 +177,9 @@ export const scheduleGiveaway = async (
   const message = await giveawayChannel.messages.fetch(message_id).catch(() => null);
   if (!message) return { status: 'message_not_found' };
 
-  // Giveaways posted before the entry button collect 🎉 reactions; read both.
-  const reaction = message.reactions.cache.get('🎉');
-  const reacted = reaction === undefined ? [] : await fetchReactionUserIds(reaction);
   const participants = await eligibleMembers(
     guild,
-    [...new Set([...reacted, ...(giveaway.participants ?? [])])],
+    [...new Set(giveaway.participants ?? [])],
     deps.logger,
   );
   const winners = drawWinners(participants, giveaway.winner_num);
@@ -266,8 +263,6 @@ const markAnnouncementCancelled = async (
       const message = await fetchCard(deps, guild, giveaway);
       if (message === null) return;
       await editCard(deps, message, giveaway, { kind: 'cancelled' });
-      // Giveaways posted before the entry button carry 🎉 reactions.
-      await message.reactions.removeAll().catch(() => undefined);
     });
   } catch (error) {
     deps.logger.warn(
@@ -349,21 +344,8 @@ export const toggleGiveawayEntry = async (
   return outcome;
 };
 
-/** Discord pages reaction users 100 at a time. */
-const REACTION_PAGE_SIZE = 100;
-
-/** Every non-bot user who reacted, page by page. */
-const fetchReactionUserIds = async (reaction: MessageReaction): Promise<string[]> => {
-  const userIds: string[] = [];
-  let after: string | undefined;
-  for (;;) {
-    const page = await reaction.users.fetch({ limit: REACTION_PAGE_SIZE, after });
-    for (const user of page.values()) if (!user.bot) userIds.push(user.id);
-    if (page.size < REACTION_PAGE_SIZE) break;
-    after = page.lastKey();
-  }
-  return userIds;
-};
+/** Discord returns at most 100 members per request by user ID. */
+const MEMBER_BATCH_SIZE = 100;
 
 /** The entrants still in the guild, fetching members the cache lacks. */
 const eligibleMembers = async (
@@ -372,9 +354,9 @@ const eligibleMembers = async (
   logger: Logger,
 ): Promise<GuildMember[]> => {
   const missing = userIds.filter((id) => !guild.members.cache.has(id));
-  for (let i = 0; i < missing.length; i += REACTION_PAGE_SIZE) {
+  for (let i = 0; i < missing.length; i += MEMBER_BATCH_SIZE) {
     await guild.members
-      .fetch({ user: missing.slice(i, i + REACTION_PAGE_SIZE) })
+      .fetch({ user: missing.slice(i, i + MEMBER_BATCH_SIZE) })
       .catch((error: unknown) => logger.warn({ err: error }, 'could not fetch giveaway entrants'));
   }
   // Members who left the guild are not eligible.
