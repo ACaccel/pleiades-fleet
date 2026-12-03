@@ -135,8 +135,6 @@ the bots, keeps a `pre-restore` set and starts them again. Add
 - `undici`: recheck the security override on each discord.js upgrade and remove it
   once upstream includes the fix. It is also a direct dependency (the HTTP client's
   address guard); keep both specs equal, or npm refuses the install.
-- `tinypool` (Vitest only): remove the scoped override when a Vitest release ships
-  a patched pool.
 
 Run `npm explain <package>` before adding an override.
 

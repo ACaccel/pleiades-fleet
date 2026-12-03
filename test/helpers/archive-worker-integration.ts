@@ -5,7 +5,7 @@
  * of channel collection and storage sampling, which Vitest hoists per file.
  */
 import { type Client } from 'discord.js';
-import { expect, vi } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
 import { type ConnectionManager } from '../../src/infra/mongo/connection-manager';
 import type { ArchiveWorker } from '../../src/plugins/message-backup/runtime/worker';
 import type {
@@ -38,9 +38,9 @@ export const fixture = (
   manager: ConnectionManager,
   read: () => Record<string, unknown> = rawMessage,
   notifications?: {
-    send: ReturnType<typeof vi.fn>;
-    patch: ReturnType<typeof vi.fn>;
-    delete?: ReturnType<typeof vi.fn>;
+    send: Mock;
+    patch: Mock;
+    delete?: Mock;
   },
   config: Record<string, unknown> = {},
   extra: Partial<ConstructorParameters<typeof ArchiveWorker>[0]> = {},

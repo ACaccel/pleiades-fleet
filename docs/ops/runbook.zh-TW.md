@@ -121,7 +121,6 @@ LCM 的 `pleiades-backup` policy 負責備份 `pleiades` resource：
 ## 相依套件 override
 
 - `undici`：每次升級 discord.js 時重新檢查這個安全性 override，待上游包含修正後移除。它也是直接相依套件（HTTP client 的位址防護），兩處版本範圍須保持一致，否則 npm 會拒絕安裝。
-- `tinypool`（僅 Vitest）：待 Vitest release 帶有已修補的 pool 後，移除限定範圍的 override。
 
 新增 override 前先執行 `npm explain <package>`。
 

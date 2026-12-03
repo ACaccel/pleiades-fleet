@@ -16,11 +16,6 @@ updates:
       # Native compiler; ts-node and typescript-eslint cannot run on it.
       - dependency-name: typescript
         versions: ['>=7']
-      # v4+ V8 coverage measures the same suite below the gate floors.
-      - dependency-name: vitest
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@vitest/*'
-        update-types: ['version-update:semver-major']
       # Must match the Node 24 runtime pinned in .nvmrc.
       - dependency-name: '@types/node'
         versions: ['>=25']

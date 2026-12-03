@@ -19,10 +19,14 @@ import { loadEnv } from '../../../src/core/config/env';
 import { Gopher } from '../../../src/bot/gopher/gopher';
 import '../../../src/bot/gopher/index';
 
+// The entry point calls bootstrapPersonality on import; capture it before
+// Vitest clears mock history ahead of the first test.
+const startupCalls = [...vi.mocked(bootstrapPersonality).mock.calls];
+
 describe('Gopher startup', () => {
   it('validates and constructs with only Discord credentials', () => {
-    expect(bootstrapPersonality).toHaveBeenCalledTimes(1);
-    const [options] = vi.mocked(bootstrapPersonality).mock.calls[0]!;
+    expect(startupCalls).toHaveLength(1);
+    const [options] = startupCalls[0]!;
     const env = loadEnv({
       ...options.env,
       exitOnFailure: false,

@@ -536,7 +536,9 @@ describe('GuildSettingsService', () => {
     const delayed = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const write = vi.spyOn(repo, 'compareAndSwap').mockImplementationOnce(async (...args) => {
+    // spyOn returns the spy installed above; drop its first call.
+    const write = vi.spyOn(repo, 'compareAndSwap').mockClear();
+    write.mockImplementationOnce(async (...args) => {
       entered();
       await delayed;
       return MemoryRepo.prototype.compareAndSwap.apply(repo, args);
