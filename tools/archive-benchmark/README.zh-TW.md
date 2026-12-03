@@ -7,7 +7,7 @@
 操作者設定或任何正式環境輸入。
 
 repair-service 基準測試（`run.ts`）與 durable enrichment 批次比較（`enrichment.ts`）量測的是一次性的 repair 工作流程，
-該流程已停用；其記錄結果保留在[效能決策紀錄](../../docs/decisions/archive-performance.zh-TW.md)的 Git 歷史中。
+該流程已停用；其記錄結果保留在 Git 歷史中。
 面向操作者的工作流程記錄於[訊息封存指南](../../docs/guides/message-archive.zh-TW.md)。
 
 ## Pipeline、CPU 與發布 probe
@@ -35,7 +35,7 @@ CPU probe 以帶版本的 BSON 輸入、上限 4 MiB 的批次、完整的 snaps
 它使用實際的 notifier 與完整備份的面板 renderer，邏輯節奏為 5 秒，搭配隔離的 majority/journaled 進度寫入與 mock payload 編碼；
 遠端 Discord 的延遲不在其結論範圍內。進行中的發布、retry、coalescing 與終止時的排空行為另有獨立測試。
 
-採用決策記錄於[效能決策紀錄](../../docs/decisions/archive-performance.zh-TW.md)。
+採用的結果保留在 Git 歷史中。
 
 ## Worker、重新觀察與儲存 probe
 

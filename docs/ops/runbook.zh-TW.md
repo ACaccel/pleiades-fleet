@@ -23,7 +23,7 @@ SMOKE_TIMEOUT_MS=60000 npm run smoke -- --bot tomori
 - MongoDB 的暫時性故障會每隔 `MONGO_RECOVERY_INTERVAL_MS` 重試；恢復後的 guild
   會自動取回 repository 與排程工作，不需重新啟動。
 - 連線被拒：恢復 MongoDB 或其網路路由。驗證失敗或其他持續性故障：修正原因後重新啟動 bot。
-- 資料遺失或損毀：還原一份 LCM 備份；見[備份](#備份)。
+- 資料遺失或損毀：還原一份 [LCM](https://github.com/ACaccel/LCM)（另一個獨立專案，負責部署與維運）的備份；見[備份](#備份)。
 
 ## 當機迴圈與警示
 

@@ -3,7 +3,7 @@ English | [繁體中文](local-setup.zh-TW.md)
 # Local setup
 
 How to install the development runtime, run a bot and register its commands.
-Deployed instances use the [LCM release](deploy.md) instead.
+Deployed instances use the release built by [LCM](https://github.com/ACaccel/LCM), a separate deployment project; see [deployment](deploy.md).
 
 ## Prerequisites
 
@@ -21,33 +21,30 @@ bash scripts/setup-env.sh
 export PATH="$(dirname "$(node scripts/runtime.mjs path)"):$PATH"
 ```
 
-Setup downloads the [chart fonts](#fonts) and the Node.js version pinned in
-[`.nvmrc`](../../.nvmrc) from nodejs.org, verifies their SHA-256 checksums, installs
-npm 10.9.2 under `.runtime/`, removes runtimes it installed for an earlier pin (unless
-`.runtime` is a symlink or a process still runs from one), runs `npm ci` and checks
-that Chinese text and colour emoji render. npm scripts
-always run through [`scripts/runtime.mjs`](../../scripts/runtime.mjs), which picks
-that runtime; the `export` makes the same npm your default in this shell.
+Setup downloads the [chart fonts](#fonts) and the Node.js version pinned in [`.nvmrc`](../../.nvmrc) from
+nodejs.org, verifies their SHA-256 checksums, installs npm 10.9.2 under `.runtime/`, removes runtimes it
+installed for an earlier pin (unless `.runtime` is a symlink or a process still runs from one), runs `npm ci`
+and checks that Chinese text and colour emoji render. npm scripts always run through
+[`scripts/runtime.mjs`](../../scripts/runtime.mjs), which picks that runtime; the `export` makes the same npm
+your default in this shell.
 
 - `npm run install-lock` reinstalls locked dependencies; `npm run setup` updates the
   environment.
-- `PLEIADES_NODE_PREFIX` selects another Node prefix for commands (unset it during
-  setup); `PLEIADES_FONT_DIR` (absolute) selects another font directory.
+- `PLEIADES_NODE_PREFIX` selects another Node prefix for commands (unset it during setup);
+  `PLEIADES_FONT_DIR` (absolute) selects another font directory.
 
 ## Fonts
 
-[`scripts/setup-fonts.mjs`](../../scripts/setup-fonts.mjs) downloads the chart fonts
-from pinned GitHub releases into `.fonts/` and checks each SHA-256; no font file is
-committed. A checkout set up before `.fonts/` keeps using `.conda-fonts/fonts` until
-setup runs again.
+[`scripts/setup-fonts.mjs`](../../scripts/setup-fonts.mjs) downloads the chart fonts from pinned GitHub
+releases into `.fonts/` and checks each SHA-256; no font file is committed. A checkout set up before
+`.fonts/` keeps using `.conda-fonts/fonts` until setup runs again.
 
 | Release                | File                   | Needed for                                       |
 | ---------------------- | ---------------------- | ------------------------------------------------ |
 | Noto Sans CJK 2.004    | `NotoSansCJKtc-VF.ttf` | Chart text; required                             |
 | Noto Color Emoji 2.034 | `NotoColorEmoji.ttf`   | Colour emoji in charts; optional, text otherwise |
 
-Keep a CBDT build of `NotoColorEmoji.ttf` when upgrading: node-canvas's cairo cannot
-draw COLRv1 colour fonts.
+Keep a CBDT build of `NotoColorEmoji.ttf` when upgrading: node-canvas's cairo cannot draw COLRv1 colour fonts.
 
 ## Git hooks
 
@@ -63,10 +60,18 @@ bash scripts/install-hooks.sh
 | `commit-msg` | Rejects subjects that are not `<type>(<scope>): <subject>`                                                     |
 | `pre-push`   | gitleaks on the pushed commits (when installed); every quality gate (`npm run verify`) before a push to `main` |
 
-The pre-commit Prettier check reads the working-tree version of each staged file.
-The owner-doc warning lists documents from
-[`scripts/doc-owners.json`](../../scripts/doc-owners.json) when you stage code
-without them.
+The pre-commit Prettier check reads the working-tree version of each staged file. The owner-doc warning
+lists documents from [`scripts/doc-owners.json`](../../scripts/doc-owners.json) when you stage code without them.
+
+## Discord application setup
+
+Create one application per bot in the [Discord Developer Portal](https://discord.com/developers/applications).
+`CLIENT_ID` is the application ID and `TOKEN` comes from the Bot page.
+
+- Enable the privileged gateway intents on the Bot page: Server Members and Message Content for every
+  bot, plus Presence for the guild-observer bots (nijika, tomori, msg-archive). Without them login
+  fails with `Used disallowed intents`.
+- Invite each bot with the `bot` and `applications.commands` scopes and the permissions its features need.
 
 ## Configure a bot
 
@@ -74,9 +79,8 @@ without them.
 cp src/bot/nijika/config.example.json src/bot/nijika/config.json
 ```
 
-Create `src/bot/nijika/.env` with `TOKEN`, `CLIENT_ID`, `MONGO_URI` and the keys
-your features need; see [configuration](../configuration.md). Both files are
-ignored by Git.
+Create `src/bot/nijika/.env` with `TOKEN`, `CLIENT_ID`, `MONGO_URI` and the keys your features need; see
+[configuration](../configuration.md). Both files are ignored by Git.
 
 ## Run
 
@@ -99,8 +103,7 @@ npm run register nijika                              # global
   command refuses to run. It loads and validates each bot's config as the bot does;
   with `PLEIADES_CONFIG_FILE` set, name the bot.
 - **Global registration removes guild-scoped commands in every guild.** Add
-  `--keep-guild-commands` to keep them, or `--cleanup-guild-commands` to only remove
-  them.
+  `--keep-guild-commands` to keep them, or `--cleanup-guild-commands` to only remove them.
 - Global changes can take up to an hour to appear.
 - Without a bot name, a failing bot does not stop the others, but the command exits
   non-zero and names the failures. `--dev-guild` needs a bot name.

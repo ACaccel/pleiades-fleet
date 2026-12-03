@@ -64,37 +64,37 @@ domain contracts: `src/core/archive/`; control and panels: `src/application/arch
 - A completed backup settles Gateway continuity against its first-start origin and
   completes with known gaps. Its terminal state is written before the work slot is
   released. Shutdown never writes a terminal state; the next boot resumes the job.
-- Periodic scheduling, live capture and full backups stay separate: disabling the
-  schedule never stops capture or a backup, and schedule updates are idempotent.
-- Transient source failures retry from the checkpoint behind waiting sources, never
-  holding a reader. Progress excludes restored work from recent throughput.
+- Periodic scheduling, live capture and full backups stay separate: disabling the schedule never stops
+  capture or a backup, and schedule updates are idempotent.
+- Transient source failures retry from the checkpoint behind waiting sources, never holding a reader.
+  Progress excludes restored work from recent throughput.
 - Job and run records are pruned to the ten newest finished ones, never an active
   backup, the newest complete one or the newest resumable one.
 
 ## Capture and continuity
 
-- Gateway events go to the durable `archive_inbox` before the capture call returns;
-  each guild reduces its inbox in its own loop. History pages never wait for it.
-- A Gateway gap (queue overflow, failed inbox write, closed shard) requires a full
-  reconciliation, recorded durably before capture returns. Restarts and replaced
-  sessions only bound an incremental rescan.
-- Failed reconciliations are routed by typed error cause
-  ([`inbox-failure.ts`](runtime/inbox-failure.ts)); dead letters are rescanned by the
-  next periodic run and reported as known gaps.
+- Gateway events go to the durable `archive_inbox` before the capture call returns; each guild reduces its
+  inbox in its own loop. History pages never wait for it.
+- A Gateway gap (queue overflow, failed inbox write, closed shard) requires a full reconciliation, recorded
+  durably before capture returns. Restarts and replaced sessions only bound an incremental rescan.
+- Failed reconciliations are routed by typed error cause ([`inbox-failure.ts`](runtime/inbox-failure.ts));
+  dead letters are rescanned by the next periodic run and reported as known gaps.
 
 ## Discord load
 
-- The shared SDK REST manager owns retries and quotas; the owner scheduler adds fair
-  admission across guilds and reserves live capacity. Admission allows one request
-  per route and channel.
-- While Discord's invalid-request count is high, background reads are capped; live
-  capture and live message reads never are.
-- History and reaction staging share a 128 MiB logical budget with a reserved
-  reaction lane; oversized pages produce partial coverage, never a silent checkpoint.
+- The shared SDK REST manager owns retries and quotas; the owner scheduler adds fair admission across guilds
+  and reserves live capacity. Admission allows one request per route and channel.
+- While Discord's invalid-request count is high, background reads are capped; live capture and live message
+  reads never are.
+- History and reaction staging share a 128 MiB logical budget with a reserved reaction lane; oversized pages
+  produce partial coverage, never a silent checkpoint.
 
 ## Benchmarks
 
-Compare with the [isolated benchmarks](../../../tools/archive-benchmark/README.md),
-never production messages; keep resources, durability, dataset and cache mode
-comparable, and record decisions in
-[`archive-performance.md`](../../../docs/decisions/archive-performance.md).
+Compare with the [isolated benchmarks](../../../tools/archive-benchmark/README.md), never production
+messages; keep resources, durability, dataset and cache mode comparable. Adopted constraints:
+
+- Full backups scan sources largest-first; periodic passes keep discovery order.
+- The reaction lane reserves 256 KiB per reaction read, not the 4 MiB page maximum.
+- Never segment one channel (segments share its REST queues); no CPU workers (startup and memory cost).
+- Statistics use one `$facet` scan, an explicit index hint and 15-minute UTC buckets.

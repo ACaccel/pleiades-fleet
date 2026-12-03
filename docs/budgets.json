@@ -17,10 +17,6 @@
       "max": 150,
       "bilingual": true
     },
-    "docs/upgrading.md": {
-      "max": 140,
-      "bilingual": true
-    },
     "docs/guides/settings.md": {
       "max": 200,
       "bilingual": true
@@ -55,10 +51,6 @@
     },
     "docs/ops/releasing.md": {
       "max": 50,
-      "bilingual": true
-    },
-    "docs/decisions/archive-performance.md": {
-      "max": 30,
       "bilingual": true
     },
     "tools/migration/README.md": {

@@ -5,6 +5,8 @@
 以 TypeScript、discord.js 和 MongoDB 打造的多人格 Discord bot 框架。
 每個 bot 以獨立的 process 執行，並由共用的 plugin 系統組合出各自的功能，所有回覆都支援英文與繁體中文。
 
+這是自行架設的專案：沒有可供邀請的公開 bot，你需要自己執行這些 bot，並為每個 bot 建立各自的 Discord application。
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-24.22.1-brightgreen)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](tsconfig.json)
@@ -27,8 +29,8 @@
 - **管理。** `/vote timeout` 按鈕投票，可處以禁言或封鎖訊息；另有[討論串管理](docs/guides/thread-moderation.zh-TW.md)，包含投票封鎖與經私訊審核的代理人。
 - **公告。** [`/announce`](docs/guides/announcements.zh-TW.md) 可預覽、發布或排程 Components V2 公告，並可附上圖片與身分組提及。
 - **社群工具。** 抽獎、活動與點名、臨時與自助身分組、MEE6 等級身分組與排行榜、[每日趣味運勢](docs/guides/fun-readings.zh-TW.md)，以及各伺服器可用 `/change_avatar` 切換的 bot [角色](docs/guides/settings.zh-TW.md#換頭像角色)。
-- **自動回覆。** 關鍵字、隨機、骰子與特殊表情符號回覆；成員以 `/reply add` 新增，並在私人的 `/reply list` 面板瀏覽或刪除自己新增的回覆。
-- **社群媒體。** 預覽 X、Facebook、Threads、Instagram、Reddit、Bilibili 與 Pixiv 連結，在年齡限制頻道提供圖庫閱讀器，並以 `/feed` 訂閱 X、巴哈姆特與 YouTube，支援關鍵字過濾。
+- **自動回覆。** 關鍵字、隨機、骰子與特殊表情符號回覆；成員以 `/reply add` 新增，`/reply list` 會開啟私人面板，所有人都能瀏覽全部回覆並刪除自己新增的回覆（管理員可刪除任何一則）。
+- **社群媒體。** 預覽 X、Facebook、Threads、Instagram、Reddit、Bilibili、Pixiv 與巴哈姆特連結，在年齡限制頻道提供圖庫閱讀器，並以 `/feed` 訂閱 X、巴哈姆特與 YouTube，支援關鍵字過濾。
 - **LLM 聊天。** 透過 `/ai` 使用 OpenAI、Anthropic、Gemini 與 xAI 聊天，可設定各模型的允許清單與用量限制。
 - **訊息封存。** 即時擷取、可續傳的完整備份，以及選用的定期排程，皆由 `/archive` 控制。
 - **活動報表。** 由封存資料產生、並依頻道可見度過濾的 [`/traffic`](docs/guides/message-archive.zh-TW.md#活動報表) 儀表板。
@@ -38,7 +40,7 @@
 
 ## 快速開始
 
-需求：Linux x64 或 arm64、用於啟動的 Node.js 18+、支援 xz 的 `tar`、MongoDB（gopher 以外的每個 bot 都需要），以及每個 bot 各一個 Discord application。
+需求：Linux x64 或 arm64、用於啟動的 Node.js 18+、支援 xz 的 `tar`、MongoDB（gopher 以外的每個 bot 都需要），以及每個 bot 各一個 Discord application；設定方式見 [Discord 應用程式設定](docs/ops/local-setup.zh-TW.md#discord-應用程式設定)。
 
 ```bash
 git clone https://github.com/ACaccel/pleiades-fleet.git
@@ -71,13 +73,13 @@ npm run nijika
 | 在本機安裝與執行          | [本機設定](docs/ops/local-setup.zh-TW.md)                        |
 | 建置與部署                | [部署](docs/ops/deploy.zh-TW.md)                                 |
 | 維運、復原或重建部署環境  | [維運手冊](docs/ops/runbook.zh-TW.md)                            |
-| 升級既有安裝              | [升級說明](docs/upgrading.zh-TW.md)                              |
+| 升級既有安裝              | [升級說明](CHANGELOG.md)（英文）                                 |
 | 發布版本                  | [發布](docs/ops/releasing.zh-TW.md)                              |
 | 遷移到另一台主機          | [遷移手冊](tools/migration/README.zh-TW.md)                      |
 | 量測封存效能              | [封存效能測試](tools/archive-benchmark/README.zh-TW.md)          |
 | 從 Windows 發送地震警報   | [Windows 呼叫端](tools/earthquake-alert/windows/README.zh-TW.md) |
-| 了解設計                  | [架構](docs/architecture.md)                                     |
-| 檢視各版本異動            | [Changelog](CHANGELOG.md)                                        |
+| 了解設計                  | [架構](docs/architecture.md)（英文）                             |
+| 檢視各版本異動            | [Changelog](CHANGELOG.md)（英文）                                |
 
 ## 貢獻與安全
 

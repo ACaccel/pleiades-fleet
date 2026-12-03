@@ -19,9 +19,9 @@ Use for any new or changed environment variable, `config.json` field, command ID
    [`scripts/doc-owners.json`](../../scripts/doc-owners.json): usually a row in
    [`docs/configuration.md`](../configuration.md) and its `.zh-TW.md` twin. Describe
    only what the schema cannot express; link the schema for fields and defaults.
-5. **Upgrade note.** If an existing deployment must act (new required key, renamed or
-   removed field, new command to register), add a line to
-   [`docs/upgrading.md`](../upgrading.md) and its twin.
+5. **Upgrade notes.** If an existing deployment must act (new required key, renamed or
+   removed field, new command to register), add a `BREAKING CHANGE:` footer to the
+   commit; the release's upgrade notes pick it up (see [release](release.md)).
 6. **Deployed instances.** If the live deployment needs the change, follow
    [deploy-config](deploy-config.md).
 7. Run `npm run verify`.

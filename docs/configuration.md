@@ -9,12 +9,12 @@ JSON **strings** for Discord IDs, and keep `config.json` and `.env` out of Git.
 
 ## Configuration layers
 
-| Layer                        | Holds                                                         | Edited by       | Takes effect                       |
-| ---------------------------- | ------------------------------------------------------------- | --------------- | ---------------------------------- |
-| Process environment          | Secrets, ports, paths; on LCM the instance's environment file | Operator        | Restart                            |
-| `src/bot/<bot>/.env`         | The same keys for local development                           | Developer       | Restart                            |
-| `config.json`                | Commands, guild channel/role maps, feature blocks, ceilings   | Operator        | Restart; commands also re-register |
-| `/settings` (guild database) | Per-server features, scopes, channels, language, time zone    | Server managers | Immediately                        |
+| Layer                        | Holds                                                                                                                           | Edited by       | Takes effect                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------- | ---------------------------------- |
+| Process environment          | Secrets, ports, paths; on [LCM](https://github.com/ACaccel/LCM) (a separate deployment project) the instance's environment file | Operator        | Restart                            |
+| `src/bot/<bot>/.env`         | The same keys for local development                                                                                             | Developer       | Restart                            |
+| `config.json`                | Commands, guild channel/role maps, feature blocks, ceilings                                                                     | Operator        | Restart; commands also re-register |
+| `/settings` (guild database) | Per-server features, scopes, channels, language, time zone                                                                      | Server managers | Immediately                        |
 
 Precedence, highest first:
 

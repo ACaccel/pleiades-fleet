@@ -2,7 +2,7 @@
 
 # 部署
 
-自行架設的控制平面 LCM 會把各 bot 建置成單一唯讀 release，並從中為每個 bot
+自行架設的控制平面 [LCM](https://github.com/ACaccel/LCM)（另一個獨立專案，負責部署與維運）會把各 bot 建置成單一唯讀 release，並從中為每個 bot
 執行一個 `<service>@<instance>` systemd unit。LCM 會在 CI 通過後部署 `main` 的 commit。
 repository 沒有其他部署工具。
 
@@ -41,21 +41,23 @@ npm run build:release   # Node 24 and npm on PATH, network access; no Conda, no 
 
 所有執行個體共用同一個 release；每個執行個體各有自己的環境變數檔與 `config.json`。
 
-| 設定                                        | 執行個體的值                                                     |
-| ------------------------------------------- | ---------------------------------------------------------------- |
-| `TOKEN`, `CLIENT_ID`, `MONGO_URI`, API keys | 環境變數檔；不需要 `.env`                                        |
-| `PLEIADES_BOT`                              | 該 bot，除非以第一個引數傳入                                     |
-| `PLEIADES_CONFIG_FILE`                      | 該 bot 的 `config.json` 絕對路徑                                 |
-| `PLEIADES_DATA_DIR`, `LOG_DIR`              | 可寫入狀態目錄中的絕對路徑；兩者都必須設定                       |
-| `NOTIFY_API_PORT`, `EARTHQUAKE_ALERT_PORT`  | LCM 分配給該執行個體的 port；bot 會忽略 `PORT` 與 `HOST`         |
-| `HEALTH_PORT`                               | msg-archive 分配到的 port，供 [`/healthz`](#健康檢查與警示) 使用 |
+| 設定                                                      | 執行個體的值                                             |
+| --------------------------------------------------------- | -------------------------------------------------------- |
+| `TOKEN`, `CLIENT_ID`, `MONGO_URI`, API keys               | 環境變數檔；不需要 `.env`                                |
+| `PLEIADES_BOT`                                            | 該 bot，除非以第一個引數傳入                             |
+| `PLEIADES_CONFIG_FILE`                                    | 該 bot 的 `config.json` 絕對路徑                         |
+| `PLEIADES_DATA_DIR`, `LOG_DIR`                            | 可寫入狀態目錄中的絕對路徑；兩者都必須設定               |
+| `NOTIFY_API_PORT`, `EARTHQUAKE_ALERT_PORT`, `HEALTH_PORT` | LCM 分配給該執行個體的 port；bot 會忽略 `PORT` 與 `HOST` |
 
-| Bot                | 各 bot 的金鑰                                               | Port (127.0.0.1)        |
-| ------------------ | ----------------------------------------------------------- | ----------------------- |
-| `konata`           | `TOKEN`, `CLIENT_ID`, `XAI_API_KEY`, `NOTIFY_API_KEY`       | `NOTIFY_API_PORT`       |
-| `nijika`, `tomori` | `TOKEN`, `CLIENT_ID`, `EARTHQUAKE_ALERT_KEY`, `CWA_API_KEY` | `EARTHQUAKE_ALERT_PORT` |
-| 僅 `nijika`        | `MONGO_INSPECT_URI`（啟用 `/db` 後）                        |                         |
-| `msg-archive`      | `TOKEN`, `CLIENT_ID`                                        | `HEALTH_PORT`           |
+| Bot           | 各 bot 的金鑰                                               | Port 設定               | Port |
+| ------------- | ----------------------------------------------------------- | ----------------------- | ---- |
+| `nijika`      | `TOKEN`, `CLIENT_ID`, `EARTHQUAKE_ALERT_KEY`, `CWA_API_KEY` | `EARTHQUAKE_ALERT_PORT` | 4000 |
+| `tomori`      | `TOKEN`, `CLIENT_ID`, `EARTHQUAKE_ALERT_KEY`, `CWA_API_KEY` | `EARTHQUAKE_ALERT_PORT` | 4001 |
+| `konata`      | `TOKEN`, `CLIENT_ID`, `XAI_API_KEY`, `NOTIFY_API_KEY`       | `NOTIFY_API_PORT`       | 4100 |
+| `msg-archive` | `TOKEN`, `CLIENT_ID`                                        | `HEALTH_PORT`           | 4101 |
+
+Port 只綁定 127.0.0.1，且都會回應 `/healthz`。40xx 是地震警報 API；41xx 給其他 API 與僅提供健康檢查的監聽器。
+`nijika` 在啟用 `/db` 後另需 `MONGO_INSPECT_URI`。
 
 `MONGO_URI` 以及選用的 logging 與等待設定可放在同一個共用環境變數檔。每個使用資料庫的 bot 會在登入前等待
 MongoDB，逾時則以 1 結束，因此 `Restart=on-failure` 能涵蓋資料庫持續停擺的情況。
@@ -96,7 +98,7 @@ spec:
 ## 操作
 
 - **更新與 rollback。** LCM 從 `main` 重新建置並保留先前的 release。rollback 只還原程式碼與相依套件，
-  不還原設定、資料庫寫入或 Discord 訊息；rollback 前請先查看[升級說明](../upgrading.zh-TW.md)。
+  不還原設定、資料庫寫入或 Discord 訊息；rollback 前請先查看該版本的[升級說明](../../CHANGELOG.md)（英文）。
 - **新指令。** 指令必須先列入該執行個體的 `config.json`、重新啟動執行個體，並從擁有相同 `commands`
   與 `CLIENT_ID` 的 checkout 執行 `npm run register <bot>`，才會出現在 Discord。
 - **重新啟動與 log。** 設定變更後執行 `systemctl restart <service>@<instance>`。log 請看 `LOG_DIR`

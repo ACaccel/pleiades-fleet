@@ -26,7 +26,7 @@ and exits 1. It does not exercise commands, plugins or HTTP routes.
   guilds get their repositories and scheduled jobs back without a restart.
 - Refused connections: restore MongoDB or its network route. Authentication or
   other persistent failures: fix the cause, then restart the bot.
-- Lost or corrupted data: restore an LCM backup set; see [backups](#backups).
+- Lost or corrupted data: restore a backup set from [LCM](https://github.com/ACaccel/LCM), the separate deployment project; see [backups](#backups).
 
 ## Crash loops and alerts
 

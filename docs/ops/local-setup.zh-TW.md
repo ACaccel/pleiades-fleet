@@ -3,7 +3,7 @@
 # 本機設定
 
 如何安裝開發用 runtime、執行 bot 並註冊其指令。
-已部署的執行個體改用 [LCM release](deploy.zh-TW.md)。
+已部署的執行個體改用 [LCM](https://github.com/ACaccel/LCM)（另一個獨立專案，負責部署與維運）建置的 release，見[部署](deploy.zh-TW.md)。
 
 ## 前置需求
 
@@ -60,6 +60,16 @@ bash scripts/install-hooks.sh
 pre-commit 的 Prettier 檢查讀取每個已 stage 檔案在工作目錄中的版本。
 當你只 stage 程式碼而沒有對應文件時，owner-doc 警告會列出
 [`scripts/doc-owners.json`](../../scripts/doc-owners.json) 中的文件。
+
+## Discord 應用程式設定
+
+在 [Discord Developer Portal](https://discord.com/developers/applications) 為每個 bot 各建立一個 application。
+`CLIENT_ID` 是 application ID，`TOKEN` 取自 Bot 頁面。
+
+- 在 Bot 頁面開啟 privileged gateway intents：每個 bot 都需要 Server Members 與 Message Content，
+  guild-observer 類 bot（nijika、tomori、msg-archive）另需 Presence。未開啟時登入會失敗並出現
+  `Used disallowed intents`。
+- 以 `bot` 與 `applications.commands` 兩個 scope 邀請 bot，並授予其功能所需的權限。
 
 ## 設定 bot
 

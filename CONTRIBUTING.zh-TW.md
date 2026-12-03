@@ -2,13 +2,13 @@
 
 # 貢獻指南
 
-感謝你協助改進 Pleiades。本頁說明如何提出變更；專案規則本身寫在 [AGENTS.md](AGENTS.md)，人與 coding agent 都遵循同一份。
+感謝你協助改進 Pleiades。本頁說明如何提出變更；專案規則本身寫在 [AGENTS.md](AGENTS.md)（英文），人與 coding agent 都遵循同一份。
 
 ## 開始之前
 
 1. 依[本機設定](docs/ops/local-setup.zh-TW.md)準備執行環境與測試用 bot。
 2. 每個 clone 只需安裝一次 Git hook：`bash scripts/install-hooks.sh`。
-3. 閱讀 [AGENTS.md](AGENTS.md) 了解四項架構規則與「修改 X 之前先讀 Y」對照表，並閱讀[架構](docs/architecture.md)了解各層如何配合。
+3. 閱讀 [AGENTS.md](AGENTS.md)（英文）了解四項架構規則與「修改 X 之前先讀 Y」對照表，並閱讀[架構](docs/architecture.md)（英文）了解各層如何配合。
 
 ## 提出變更
 

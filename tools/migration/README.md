@@ -152,7 +152,7 @@ To transition the recovered host to the normal split layout:
    do not combine this transition with a database upgrade.
 3. Update local migration configuration to the new application and database
    prefixes. Preserve the restored data path, MongoDB configuration, and credentials.
-4. Register the services in LCM ([deployment](../../docs/ops/deploy.md)),
+4. Register the services in [LCM](https://github.com/ACaccel/LCM), a separate deployment project ([deployment](../../docs/ops/deploy.md)),
    stop the recovery server cleanly, and cut over once. Do not run two servers against
    the same `dbPath`. Validate readiness before enabling bots.
 

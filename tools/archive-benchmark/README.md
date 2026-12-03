@@ -10,8 +10,7 @@ operator configuration or production input.
 
 The repair-service benchmark (`run.ts`) and the durable enrichment batching
 comparison (`enrichment.ts`) measured the one-shot repair workflow, which is
-retired; their recorded results remain in the Git history of the
-[performance decision record](../../docs/decisions/archive-performance.md).
+retired; their recorded results remain in the Git history.
 Operator-facing workflows are documented in the
 [message archive guide](../../docs/guides/message-archive.md).
 
@@ -48,8 +47,7 @@ isolated majority/journaled progress writes and mock payload encoding; remote
 Discord latency is outside its claim. In-flight publication,
 retry, coalescing and terminal drain behavior are tested independently.
 
-Adoption decisions are recorded in the
-[performance decision record](../../docs/decisions/archive-performance.md).
+Adopted results are kept in the Git history.
 
 ## Worker, re-observation and storage probes
 

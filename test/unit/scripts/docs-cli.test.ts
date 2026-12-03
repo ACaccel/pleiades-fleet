@@ -116,7 +116,7 @@ describe('docs:check --owners-staged', () => {
 });
 
 describe('docs:drift CLI', () => {
-  it('reports budget headroom, owner drift and a missing tag without failing', () => {
+  it('reports budget headroom and owner drift without failing', () => {
     git('add', '.');
     git('commit', '--quiet', '-m', 'test: seed');
     write('src/x.ts', 'export const x = 1;\n');
@@ -127,21 +127,6 @@ describe('docs:drift CLI', () => {
     expect(result.stdout).toContain('README.md 2/5');
     expect(result.stdout).toMatch(/README\.md: 1 commit\(s\) touched src\/\*\*/);
     expect(result.stdout).toContain('feat: change code');
-    expect(result.stdout).toContain('no release tag reachable');
-  });
-
-  it('lists upgrade notes that were added before the latest tag', () => {
-    write('docs/upgrading.md', '# Upgrading\n## Old note\ntext\n');
-    git('add', '.');
-    git('commit', '--quiet', '-m', 'docs: add note');
-    git('tag', 'v1.0.0');
-    write('docs/upgrading.md', '# Upgrading\n## Old note\ntext\n## New note\ntext\n');
-    git('add', '.');
-    git('commit', '--quiet', '-m', 'docs: add new note');
-    const result = run(driftCheck);
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('"Old note" was added in');
-    expect(result.stdout).not.toContain('New note');
   });
 
   it('exits 1 when docs:check reports problems', () => {

@@ -6,6 +6,9 @@ A multi-personality Discord bot framework built with TypeScript, discord.js and 
 Each bot runs as its own process and composes its features from a shared plugin
 system, with English and Traditional Chinese replies throughout.
 
+This is a self-hosted project: there is no public bot to invite. You run the bots yourself,
+each as its own Discord application.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-24.22.1-brightgreen)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](tsconfig.json)
@@ -32,8 +35,8 @@ replies follow the server's language.
 - **Moderation.** `/vote timeout` button votes with timeouts or message bans, and [thread moderation](docs/guides/thread-moderation.md) with vote bans and DM-reviewed delegates.
 - **Announcements.** [`/announce`](docs/guides/announcements.md) previews, publishes or schedules Components V2 announcements with an optional image and role ping.
 - **Community tools.** Giveaways, activities and roll calls, temporary and self-service roles, MEE6 level roles and leaderboards, [daily fun readings](docs/guides/fun-readings.md), and per-server bot [personas](docs/guides/settings.md#personas) for `/change_avatar`.
-- **Automatic replies.** Keyword, random, dice and special-reaction replies; members add them with `/reply add` and browse or delete their own in the private `/reply list` panel.
-- **Social media.** Previews for X, Facebook, Threads, Instagram, Reddit, Bilibili and Pixiv links, gallery readers in age-restricted channels, and `/feed` subscriptions to X, Bahamut and YouTube with keyword filters.
+- **Automatic replies.** Keyword, random, dice and special-reaction replies; members add them with `/reply add`, and `/reply list` opens a private panel where everyone browses all replies and deletes their own (managers can delete any).
+- **Social media.** Previews for X, Facebook, Threads, Instagram, Reddit, Bilibili, Pixiv and Bahamut links, gallery readers in age-restricted channels, and `/feed` subscriptions to X, Bahamut and YouTube with keyword filters.
 - **LLM chat.** OpenAI, Anthropic, Gemini and xAI chat with per-model allowlists and usage limits through `/ai`.
 - **Message archive.** Live capture, resumable full backups and an optional periodic schedule, controlled through `/archive`.
 - **Activity reports.** [`/traffic`](docs/guides/message-archive.md#activity-reports) dashboards built from the archive and filtered by channel visibility.
@@ -44,7 +47,8 @@ replies follow the server's language.
 ## Quick start
 
 Requirements: Linux x64 or arm64, a bootstrap Node.js 18+, `tar` with xz, MongoDB
-(every bot except gopher) and a Discord application per bot.
+(every bot except gopher) and a Discord application per bot; see
+[Discord application setup](docs/ops/local-setup.md#discord-application-setup).
 
 ```bash
 git clone https://github.com/ACaccel/pleiades-fleet.git
@@ -80,7 +84,7 @@ Global registration prunes guild-scoped commands; see
 | Install and run locally                    | [Local setup](docs/ops/local-setup.md)                     |
 | Build and deploy                           | [Deployment](docs/ops/deploy.md)                           |
 | Operate, recover or rebuild the deployment | [Runbook](docs/ops/runbook.md)                             |
-| Upgrade an existing installation           | [Upgrade notes](docs/upgrading.md)                         |
+| Upgrade an existing installation           | [Upgrade notes](CHANGELOG.md)                              |
 | Release a version                          | [Releasing](docs/ops/releasing.md)                         |
 | Move to another host                       | [Migration runbook](tools/migration/README.md)             |
 | Measure archive performance                | [Archive benchmarks](tools/archive-benchmark/README.md)    |

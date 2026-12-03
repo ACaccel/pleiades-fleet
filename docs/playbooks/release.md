@@ -16,13 +16,14 @@ The human overview is [releasing](../ops/releasing.md). Release work happens on
    Describe the outcome for a user or operator, not the implementation. Omit people,
    personal services and guild-specific content; sanitize rather than drop. Merge only
    entries that share a commit. Mark operator actions as
-   `(**breaking** — see [README.md](README.md))`.
+   `(**breaking** — see [Upgrade notes](#upgrade-notes))`.
 
 4. Choose the version by Semantic Versioning (breaking → major, features → minor).
    Bump `version` in `package.json` and `package-lock.json`.
 5. Run `npm run verify`, commit as `chore(release): vX.Y.Z`, push and wait for green CI.
 6. Tag `vX.Y.Z` on that commit, push the tag and publish the GitHub Release with the
    changelog section.
-7. Trim [`docs/upgrading.md`](../upgrading.md) and its twin to notes since the new
-   tag (`npm run docs:drift` lists stale ones) in a follow-up `docs(upgrading): ...`
-   commit.
+7. Write the release's `### Upgrade notes` subsection in the same changelog section:
+   operator actions (config keys, commands to re-register, one-off tools, schema
+   versions) and rollback impact, found from commits with a `BREAKING CHANGE:` footer
+   or `git log --grep`. Omit the subsection when there is nothing to do.

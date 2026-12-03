@@ -125,7 +125,7 @@ runtime 執行檔與各機器專屬的 systemd 部署狀態都不會複製。
 2. 執行 `bash scripts/setup-mongo.sh /absolute/mongodb-pleiades/.conda` 準備獨立的資料庫 runtime。
    確認其版本與 `runtime.conf` 相符；不要把這個轉換與資料庫升級合併進行。
 3. 把本機的遷移設定更新為新的應用程式與資料庫 prefix。保留已還原的資料路徑、MongoDB 設定與憑證。
-4. 在 LCM 註冊服務（[部署](../../docs/ops/deploy.zh-TW.md)），乾淨地停止復原用伺服器，並一次完成 cutover。
+4. 在 [LCM](https://github.com/ACaccel/LCM)（另一個獨立專案，負責部署與維運）註冊服務（[部署](../../docs/ops/deploy.zh-TW.md)），乾淨地停止復原用伺服器，並一次完成 cutover。
    不要讓兩個伺服器對同一個 `dbPath` 執行。啟用 bot 前先確認就緒。
 
 另一種做法是在還原前先備妥兩個 runtime（版本與匯出時相同），在外部的目標設定中設定 `environment` 與

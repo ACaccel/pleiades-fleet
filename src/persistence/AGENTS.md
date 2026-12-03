@@ -59,7 +59,7 @@ a dry-run-first one-off script under `tools/`, never a startup migration.
 - Guild settings use versioned schemas upgraded on read with compare-and-swap; follow
   [`src/application/guild-settings/AGENTS.md`](../application/guild-settings/AGENTS.md).
 - Data rewrites that cannot be done on read ship as an operator tool with a dry run
-  and an [upgrade note](../../docs/upgrading.md); see
+  and an upgrade note in the release's `CHANGELOG.md` section; see
   `docs/playbooks/retire-legacy.md`.
 
 ## Archive boundary

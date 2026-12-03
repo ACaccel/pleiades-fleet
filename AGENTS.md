@@ -31,7 +31,7 @@ ESLint enforces the layer boundaries in [architecture](docs/architecture.md#laye
 
 - `npm run verify` passes locally; never use `--no-verify`, skip tests or loosen assertions.
 - Behaviour changes and bug fixes have tests; user-facing text exists in `en` and `zh-TW`.
-- Owner docs, `config.example.json` files and upgrade notes are updated (see playbooks).
+- Owner docs and `config.example.json` files are updated, and operator actions carry a `BREAKING CHANGE:` footer (see playbooks).
 - Commit to `main` as `<type>(<scope>): <subject>` (`feat|fix|refactor|chore|docs|test`) with a why-body; use a PR only for large or risky work.
 - After pushing, `gh run list --branch main` shows the CI run green; fix red at once.
 - gitleaks runs in CI and, when installed, in the pre-push hook; CodeQL runs only on GitHub. A verified gitleaks false positive goes in `.gitleaksignore` by fingerprint with a reason.
@@ -59,7 +59,7 @@ Nested `AGENTS.md` files load automatically only in some tools; open them explic
 
 - One authoritative place per fact; link instead of copying. Human docs (README,
   CONTRIBUTING, SECURITY, `docs/guides`, `docs/ops`, `docs/configuration.md`,
-  `docs/upgrading.md`, `tools/*/README.md`) have an English `x.md` and a Taiwan
+  `tools/*/README.md`) have an English `x.md` and a Taiwan
   Traditional Chinese `x.zh-TW.md` with the same headings; agent docs are English only.
 - Human guides describe behaviour, not mechanics. Mechanics go in JSDoc on the owning
   module; invariants future changes must keep go in the nested `AGENTS.md`. Feature
@@ -67,5 +67,6 @@ Nested `AGENTS.md` files load automatically only in some tools; open them explic
 - Line budgets are in [`docs/budgets.json`](docs/budgets.json). Raise a budget only in
   a dedicated `docs(budget): ...` commit that states the reason.
 - A new rule must be enforceable by a check, or replace an existing line.
-- `npm run docs:drift` (weekly in CI) reports owner docs older than their code and
-  stale upgrade notes.
+- `npm run docs:drift` (weekly in CI) reports owner docs older than their code.
+- Upgrade notes live in each release's `CHANGELOG.md` section; commits that need an
+  operator action carry a `BREAKING CHANGE:` footer.

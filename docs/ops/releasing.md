@@ -4,10 +4,10 @@ English | [繁體中文](releasing.zh-TW.md)
 
 ## Branches
 
-| Branch      | Purpose                                                                        |
-| ----------- | ------------------------------------------------------------------------------ |
-| `main`      | The only long-lived branch; routine work is committed directly; LCM deploys it |
-| `feature/*` | Optional for large or risky work; branch from `main` and merge back by PR      |
+| Branch      | Purpose                                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| `main`      | The only long-lived branch; routine work is committed directly; [LCM](https://github.com/ACaccel/LCM) deploys it |
+| `feature/*` | Optional for large or risky work; branch from `main` and merge back by PR                                        |
 
 `main` blocks deletion and force-pushes. The pre-push hook runs every gate before a
 push to `main`, and LCM deploys a `main` commit only after its CI run passes. A pull
@@ -17,7 +17,7 @@ request needs the full CI gate set and a filled-in template.
 
 Versions follow [Semantic Versioning](https://semver.org/). A release is a tag
 `vX.Y.Z` on a `main` commit plus a GitHub Release; there are no release branches.
-`CHANGELOG.md` is written only when a release is cut.
+`CHANGELOG.md` is written only when a release is cut; upgrade notes live in each release's section.
 
 Dependabot ignores majors the project holds: `typescript` 7+ (native compiler, no ts-node or
 typescript-eslint support), `@types/node` 25+ (must match Node 24 in `.nvmrc`) and `undici`
@@ -30,4 +30,5 @@ majors (the override must stay on the major discord.js uses).
    [release playbook](../playbooks/release.md) has the entry rules.
 2. Bump `version` in `package.json`, commit, push and wait for green CI.
 3. Tag `vX.Y.Z` on that commit, push the tag and publish the GitHub Release.
-4. Trim [upgrade notes](../upgrading.md) to the changes since the new tag.
+4. Put operator actions and rollback impact in the release's `### Upgrade notes`
+   subsection of the changelog; breaking commits carry a `BREAKING CHANGE:` footer.
