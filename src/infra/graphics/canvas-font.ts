@@ -11,8 +11,8 @@ export const canvasFont = (size: number, bold = false): string =>
 
 let registered = false;
 
-/** Path of a font asset in the selected fonts-only environment or legacy Conda layout. */
-export const condaFontPath = (file: string): string => join(readCanvasFontDirectory(), file);
+/** Path of a font asset in the Canvas font directory. */
+export const fontAssetPath = (file: string): string => join(readCanvasFontDirectory(), file);
 
 const fontUnavailable = (fontPath: string, reason: string): ConfigurationError =>
   new ConfigurationError({
@@ -31,7 +31,7 @@ const fontUnavailable = (fontPath: string, reason: string): ConfigurationError =
  */
 export const ensureCanvasFont = (): void => {
   if (registered) return;
-  const fontPath = condaFontPath('NotoSansCJKtc-VF.ttf');
+  const fontPath = fontAssetPath('NotoSansCJKtc-VF.ttf');
   if (!existsSync(fontPath)) {
     throw fontUnavailable(fontPath, 'missing; run bash scripts/setup-env.sh');
   }
