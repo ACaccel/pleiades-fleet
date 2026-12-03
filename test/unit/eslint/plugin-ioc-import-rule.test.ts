@@ -26,6 +26,8 @@ const createLinter = (): ESLint =>
   new ESLint({
     cwd: PROJECT_ROOT,
     overrideConfigFile: path.join(PROJECT_ROOT, 'eslint.config.mjs'),
+    // Cycle detection walks every import's module graph (seconds for `bot`); it has its own test.
+    overrideConfig: { rules: { 'import-x/no-cycle': 'off' } },
   });
 
 const restrictedMessages = async (source: string): Promise<readonly string[]> => {

@@ -71,7 +71,14 @@ describe('/role', () => {
             expect.objectContaining({ name: 'list' }),
             expect.objectContaining({
               name: 'cancel',
-              options: [expect.objectContaining({ name: 'role', type: 8, required: true })],
+              options: [
+                expect.objectContaining({
+                  name: 'role',
+                  type: ApplicationCommandOptionType.String,
+                  required: true,
+                  autocomplete: true,
+                }),
+              ],
             }),
           ],
         }),

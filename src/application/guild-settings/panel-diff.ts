@@ -1,3 +1,4 @@
+import { escapeMarkdown } from 'discord.js';
 import { ENTERTAINMENT_COMMANDS, FEATURES, type GuildSettings } from '../../core/guild-settings';
 import { readSettingsPath } from './paths';
 
@@ -139,7 +140,7 @@ const fieldValue = (
         : String(value);
   if ((path === 'personas.items' || path === 'profileRotation.profiles') && Array.isArray(value))
     return summarizeSettingsList(
-      value.map((entry: { readonly name: string }) => entry.name),
+      value.map((entry: { readonly name: string }) => escapeMarkdown(entry.name)),
       t,
     );
   if (path === 'profileRotation.startDate' || path === 'profileRotation.endDate')

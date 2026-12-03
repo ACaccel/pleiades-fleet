@@ -17,7 +17,7 @@
 - **回覆類型（不相容變更）。** `/reply add` 改用 `type`（關鍵字或隨機）取代 `[*]` 關鍵字；`/reply list` 改為可篩選、翻頁與刪除的私人面板，取代 `/reply delete`。請重新註冊 Tomori 與 Nijika，再以各 bot 的 `.env` 執行一次 [`reply-type.ts`](../tools/migration/README.zh-TW.md#一次性回覆類型)（先試跑，再加 `--apply`）；執行前隨機插話不會出現。Rollback 後已轉換的項目不會出現，關鍵字回覆照常運作。
 - **成員與身分組選擇器（不相容變更）。** 移除 `/role panel roles`、`/activity rollcall users` 與 `/thread ban|allow users`：各指令改為只填一個 `role`／`user`，不填時開啟含身分組或成員選單的表單。請重新註冊 Tomori 與 Nijika。
 - **Nijika 的地震通知改由 `/settings` 設定**，與 Tomori 相同。部署前先執行[一次性工具](../tools/migration/one-off/README.zh-TW.md#nijika-地震通知路由)（先 dry run，再加 `--apply`），再從 Nijika 的 `config.json` 刪除 `channels.earthquake`，並從每個 bot 的 `config.json` 刪除 `guilds.<id>.roles`（現在會被拒絕）。請保留副本：rollback 時需要把這些 key 加回去。
-- **指令重新分組（不相容變更）。** 依下表更新每份 `config.json` 的 `commands`（未知名稱會讓啟動失敗），再重新註冊每個 bot（`npm run register`），Discord 上的舊名稱就會消失，指令說明也會依成員的用戶端語言顯示英文或繁體中文；已儲存的設定沿用原本的 key。`/giveaway delete` 與 `/role temp delete` 改名為 `cancel`；沒有有效 `level_roles` 時不提供 `/level sync`，`/thread manager list` 移除了 `page` 選項。
+- **指令重新分組（不相容變更）。** 依下表更新每份 `config.json` 的 `commands`（未知名稱會讓啟動失敗），再重新註冊每個 bot（`npm run register`），Discord 上的舊名稱就會消失，指令說明也會依成員的用戶端語言顯示英文或繁體中文；已儲存的設定沿用原本的 key。`/giveaway delete` 與 `/role temp delete` 改名為 `cancel`，後者改為從有效的臨時身分組自動完成清單選擇；沒有有效 `level_roles` 時不提供 `/level sync`，`/thread manager list` 移除了 `page` 選項。
 
 | 原本                          | 改為                           | `commands` 項目 |
 | ----------------------------- | ------------------------------ | --------------- |

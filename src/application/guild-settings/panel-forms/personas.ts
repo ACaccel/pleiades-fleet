@@ -3,6 +3,7 @@
  * remove some, and the server-wide cooldown. Managers only: persona paths
  * belong to no delegable category.
  */
+import { escapeMarkdown } from 'discord.js';
 import { GUILD_IMAGE_ENTRY_LIMIT, GuildSettingsError } from '../../../core/guild-settings';
 import { canEdit, type PanelContext } from '../panel-context';
 import {
@@ -32,7 +33,7 @@ export const personaForms = (): SettingsForm[] => [
     summary: (settings, ctx) =>
       settings.personas.items.length
         ? list(
-            settings.personas.items.map((persona) => persona.name),
+            settings.personas.items.map((persona) => escapeMarkdown(persona.name)),
             ctx,
             GUILD_IMAGE_ENTRY_LIMIT,
           )

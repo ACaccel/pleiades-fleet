@@ -1,4 +1,5 @@
 import {
+  escapeMarkdown,
   MessageFlags,
   time,
   TimestampStyles,
@@ -100,7 +101,10 @@ export default class change_avatar extends Command {
       bot.updateBotName(guild.id, persona.name);
       await swapColorRole(me, persona, settings.items);
       await interaction.editReply({
-        content: bot.t('replies:change_avatar.changed', { oldName, newName: persona.name }),
+        content: bot.t('replies:change_avatar.changed', {
+          oldName: escapeMarkdown(oldName),
+          newName: escapeMarkdown(persona.name),
+        }),
         allowedMentions: { parse: [] },
       });
     } catch (error) {

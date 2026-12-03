@@ -507,6 +507,18 @@ describe('persona forms', () => {
     const empty = defaultGuildSettings(fullCapabilities);
     expect(form('personas-remove').available(panelContext({ settings: empty }))).toBe(false);
   });
+  it('escapes markdown in the persona names the summary lists', () => {
+    const settings = fullSettings();
+    settings.personas.items = [
+      { name: '**Bold** _it_', colorRoleId: null, avatarFile: IMAGE },
+      { name: '`code` __under__', colorRoleId: null, avatarFile: IMAGE },
+    ];
+
+    const summary = form('personas-add').summary(settings, panelContext({ settings }));
+
+    expect(summary).toContain('\\*\\*Bold\\*\\* \\_it\\_');
+    expect(summary).toContain('\\`code\\` \\_\\_under\\_\\_');
+  });
   it('bounds the server cooldown and keeps the section manager-only', () => {
     expect(applied(form('personas-cooldown'), { cooldown: '30' }).personas.cooldownMinutes).toBe(
       30,
@@ -560,6 +572,14 @@ describe('profile rotation forms', () => {
     expect(() => add('spring server')).toThrow(SettingsInputError);
     expect(() => add('x')).toThrow(SettingsInputError);
     expect(form('profile_rotation-add').uploads?.[0]?.kind).toBe('guild-profiles');
+  });
+  it('escapes markdown in the profile names the summary lists', () => {
+    const settings = fullSettings();
+    settings.profileRotation.profiles = [{ name: '||spoiler|| *star*', iconFile: IMAGE }];
+
+    const summary = form('profile_rotation-add').summary(settings, panelContext({ settings }));
+
+    expect(summary).toContain('\\|\\|spoiler\\|\\| \\*star\\*');
   });
   it('turns the rotation off when its last profile is removed', () => {
     const settings = fullSettings();

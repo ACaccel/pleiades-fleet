@@ -3,6 +3,7 @@
  * range), adding a profile (name and icon upload) and removing profiles.
  * Managers only: rotation paths belong to no delegable category.
  */
+import { escapeMarkdown } from 'discord.js';
 import {
   GUILD_IMAGE_ENTRY_LIMIT,
   GuildSettingsError,
@@ -122,7 +123,7 @@ export const profileRotationForms = (): SettingsForm[] => [
     summary: (settings, ctx) =>
       settings.profileRotation.profiles.length
         ? list(
-            settings.profileRotation.profiles.map((profile) => profile.name),
+            settings.profileRotation.profiles.map((profile) => escapeMarkdown(profile.name)),
             ctx,
             GUILD_IMAGE_ENTRY_LIMIT,
           )

@@ -17,4 +17,13 @@ describe('help details', () => {
     );
     expect(details.every((text) => typeof text === 'string' && text.length > 0)).toBe(true);
   });
+
+  it('describes giveaway entry as the card button, not a reaction', () => {
+    for (const catalog of [zh, en]) {
+      expect(catalog.help.details.giveaway).not.toContain('🎉');
+      expect(catalog.help.details.giveaway).toContain(
+        catalog.giveaway.button_enter.slice(2).trim(),
+      );
+    }
+  });
 });

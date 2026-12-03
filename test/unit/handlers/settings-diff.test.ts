@@ -76,6 +76,22 @@ describe.each(['en', 'zh-TW'] as const)('settings differences in %s', (locale) =
     expect(result).toContain(t('field.allowed'));
     expect(result).not.toContain('features.auto_reply.channelIds');
   });
+  it('escapes markdown in persona and profile names shown in a preview', () => {
+    const before = defaultGuildSettings(capabilities);
+    const after = cloneSettings(before);
+    after.personas.items = [{ name: '**Bold** _it_', colorRoleId: null, avatarFile: 'a.png' }];
+    after.profileRotation.profiles = [{ name: '||spoiler||', iconFile: 'b.png' }];
+    const result = previewSettingsChanges(
+      before,
+      after,
+      changedSettingsPaths(before, after),
+      t,
+      resources,
+    );
+    expect(result).toContain('\\*\\*Bold\\*\\* \\_it\\_');
+    expect(result).toContain('\\|\\|spoiler\\|\\|');
+    expect(result).not.toContain('**Bold**');
+  });
   it('redacts unavailable channels and role IDs from delegated previews', () => {
     const before = defaultGuildSettings(capabilities);
     before.channels.event = hiddenChannel;

@@ -320,6 +320,8 @@ interface BuildAutocompleteInteractionInput {
   readonly options?: Readonly<Record<string, string | number | boolean | null>>;
   /** The invoking channel; also backs `interaction.channelId`. */
   readonly channel?: ResolvedChannelOption | null;
+  /** Flags the invoker holds in the channel; omitted means `memberPermissions` is `null`. */
+  readonly memberPermissions?: readonly bigint[];
   /** The routed subcommand `options.getSubcommand` reports; omitted means none. */
   readonly subcommand?: string | null;
   /** The routed subcommand group `options.getSubcommandGroup` reports; omitted means none. */
@@ -359,6 +361,7 @@ export const buildAutocompleteInteraction = (
     user: { id: input.userId ?? 'u-1', displayName: 'tester' },
     guild,
     guildId: guild?.id ?? null,
+    memberPermissions: memberPermissionsFrom(input.memberPermissions),
     channelId: input.channel?.id ?? 'c-1',
     applicationId: input.applicationId ?? 'app-1',
     createdTimestamp: input.createdTimestamp ?? Date.now(),

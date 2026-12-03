@@ -6,8 +6,8 @@
  * the client, so the reader checks the component type the form declared
  * and the snowflake shape, and the caller rechecks everything it resolves.
  */
+import type { ComponentType } from 'discord.js';
 import {
-  ComponentType,
   LabelBuilder,
   RoleSelectMenuBuilder,
   UserSelectMenuBuilder,

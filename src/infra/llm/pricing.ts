@@ -29,6 +29,7 @@ const MODEL_PRICING_USD_PER_M: Record<string, [number, number]> = {
   // Anthropic (https://www.anthropic.com/pricing). Claude Haiku 5.5 is
   // priced for prompts up to 100K tokens; the higher long-prompt tier is not
   // modelled. Retired ids are omitted so they can never be picked as a default.
+  'claude-fable-5': [10, 50],
   'claude-fable-5-2': [8, 40],
   'claude-fable-5-1': [10, 50],
   'claude-opus-5-5': [4, 20],

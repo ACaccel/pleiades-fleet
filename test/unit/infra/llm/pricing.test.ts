@@ -65,6 +65,7 @@ describe('calculateCost', () => {
     ] as const;
 
   it.each([
+    ['claude-fable-5', 10, 50],
     ['claude-fable-5-2', 8, 40],
     ['claude-fable-5-1', 10, 50],
     ['claude-opus-5-5', 4, 20],

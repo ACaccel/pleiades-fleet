@@ -6,6 +6,7 @@ import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import { buildFakeBot } from '../../../fixtures/discord/bot-fake';
 import {
+  buildAutocompleteInteraction,
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
@@ -37,7 +38,8 @@ const build = ({
   const guild = { roles: { delete: deleteRole }, channels: { cache: new Map() } };
   const findByRoleId = vi.fn().mockResolvedValue(ok(doc));
   const deleteByRoleId = vi.fn().mockResolvedValue(ok(true));
-  const repos = { tempRole: { findByRoleId, deleteByRoleId } };
+  const listAll = vi.fn().mockResolvedValue(ok([]));
+  const repos = { tempRole: { findByRoleId, deleteByRoleId, listAll } };
   const getRepos = vi.fn().mockReturnValue(repos);
   const cancel = vi.fn();
   const jobMap = new Map([[`temp-role:${ROLE_ID}`, { cancel }]]);
@@ -46,6 +48,7 @@ const build = ({
       guilds: { cache: new Map([[GUILD_ID, guild]]) },
       channels: { fetch: vi.fn().mockResolvedValue(null) },
     },
+    getRepos,
     guildRegistry: { getRepos },
     jobMap,
     cardRefresher: new CardRefreshCoalescer({ intervalMs: 0 }),
@@ -68,6 +71,7 @@ const build = ({
     sink,
     findByRoleId,
     deleteByRoleId,
+    listAll,
     deleteRole,
     getRepos,
     jobMap,
@@ -171,6 +175,99 @@ describe('/role temp cancel', () => {
     await new TempRoleDelete().execute(interaction, bot);
 
     expect(sink.editReplies).toEqual([{ content: 'replies:temp_role.failed' }]);
+    expect(deleteByRoleId).not.toHaveBeenCalled();
+  });
+});
+
+describe('/role temp cancel autocomplete', () => {
+  const FUTURE = Date.now() + 86_400_000;
+  const stored = (roleId: string, creatorId: string, name: string, expiresAt = FUTURE) => ({
+    role_id: roleId,
+    creator_id: creatorId,
+    role_name: name,
+    channel_id: 'channel-1',
+    message_id: 'message-1',
+    expires_at: expiresAt,
+  });
+  const suggest = async (
+    docs: ReturnType<typeof stored>[],
+    input: {
+      userId?: string;
+      admin?: boolean;
+      manageRoles?: boolean;
+      focused?: string;
+      listFails?: boolean;
+      db?: boolean;
+    } = {},
+  ) => {
+    const { bot, listAll, getRepos } = build({ userId: input.userId, admin: input.admin });
+    if (input.listFails === true) {
+      listAll.mockResolvedValue(
+        err(databaseErrorFrom(new Error('database unavailable'), { operation: 'temp_role.test' })),
+      );
+    } else {
+      listAll.mockResolvedValue(ok(docs));
+    }
+    if (input.db === false) getRepos.mockReturnValue(undefined);
+    const interaction = buildAutocompleteInteraction({
+      userId: input.userId ?? 'other-member',
+      guildId: GUILD_ID,
+      focused: input.focused ?? '',
+      memberPermissions: input.manageRoles === true ? [PermissionFlagsBits.ManageRoles] : [],
+    });
+    return new TempRoleDelete().autocomplete(interaction, bot);
+  };
+
+  it('offers only active temp roles the member may cancel, soonest expiry first', async () => {
+    const suggestions = await suggest(
+      [
+        stored('r-late', CREATOR_ID, '🔔 Late', FUTURE + 1000),
+        stored('r-soon', CREATOR_ID, '🔔 Soon', FUTURE),
+        stored('r-expired', CREATOR_ID, '🔔 Expired', Date.now() - 1000),
+        stored('r-theirs', 'someone-else', '🔔 Theirs'),
+      ],
+      { userId: CREATOR_ID },
+    );
+
+    expect(suggestions).toEqual([
+      { name: '🔔 Soon', value: 'r-soon' },
+      { name: '🔔 Late', value: 'r-late' },
+    ]);
+  });
+
+  it('offers every active temp role to a bot admin or a Manage Roles holder', async () => {
+    const docs = [stored('r-1', CREATOR_ID, '🔔 One'), stored('r-2', 'someone-else', '🔔 Two')];
+
+    expect(await suggest(docs, { admin: true, userId: 'admin-1' })).toHaveLength(2);
+    expect(await suggest(docs, { manageRoles: true })).toHaveLength(2);
+    expect(await suggest(docs)).toEqual([]);
+  });
+
+  it('filters by what the member typed, ignoring case', async () => {
+    const suggestions = await suggest(
+      [stored('r-1', CREATOR_ID, '🔔 Raid night'), stored('r-2', CREATOR_ID, '🔔 Movie')],
+      { userId: CREATOR_ID, focused: 'RAID' },
+    );
+
+    expect(suggestions).toEqual([{ name: '🔔 Raid night', value: 'r-1' }]);
+  });
+
+  it('suggests nothing when the store is unavailable or unreadable', async () => {
+    const docs = [stored('r-1', CREATOR_ID, '🔔 One')];
+
+    expect(await suggest(docs, { userId: CREATOR_ID, db: false })).toEqual([]);
+    expect(await suggest(docs, { userId: CREATOR_ID, listFails: true })).toEqual([]);
+  });
+
+  it('refuses privately a typed value that is not a stored temp role', async () => {
+    const { bot, interaction, sink, findByRoleId, deleteByRoleId } = build({ admin: true });
+    findByRoleId.mockResolvedValue(ok(undefined));
+
+    await new TempRoleDelete().execute(interaction, bot);
+
+    expect(sink.defers).toEqual([{ flags: MessageFlags.Ephemeral }]);
+    expect(sink.editReplies).toEqual([{ content: 'replies:temp_role.not_temp_role' }]);
+    expect(sink.replies).toEqual([]);
     expect(deleteByRoleId).not.toHaveBeenCalled();
   });
 });

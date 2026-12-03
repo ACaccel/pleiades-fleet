@@ -284,7 +284,7 @@
       "change_avatar": "Switch the bot's avatar, nickname and colour; Discord limits how often the avatar can change. Bot admins and members with Manage Server only; the avatar applies to every server, so changes are spaced ten minutes apart.",
       "feed": "Configure public social, forum and video subscriptions in a private platform-specific editor.",
       "fun": "Just for fun: `gay` reads a member's gay meter, or two members' ship meter; `score` scores anything from 0 to 10. Results hold all day.",
-      "giveaway": "`create` opens a form for the prize, winners and duration (1 minute-30 days); members enter with 🎉. `cancel` cancels your own giveaways; moderators can cancel any.",
+      "giveaway": "`create` opens a form for the prize, winners and duration (1 minute-30 days); members enter with the Enter button. `cancel` cancels your own giveaways; moderators can cancel any.",
       "help": "Without options it shows the overview; with `command` it shows one command in full.",
       "level": "`detail`: Without options it shows the MEE6 leaderboard, ten members per page; only the member who ran it can turn the pages. `rank` opens the page holding that rank and marks it. `member` shows one member's card with level progress, average XP per message, an estimate of the messages to the next level and the gap to the rank above; it takes priority when `rank` is also given. The leaderboard must be public, covers the top 1,000 members and is cached for five minutes. `sync` syncs MEE6 level roles (requires Manage Roles), at most once every ten minutes, and is offered only where level roles are configured.",
       "menu_get_avatar": "Shows a member's avatar, preferring their server avatar.",

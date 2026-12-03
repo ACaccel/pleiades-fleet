@@ -47,8 +47,8 @@ users` and `/thread ban|allow users` are gone: each takes one `role`/`user` and,
   (unknown names stop startup), then re-register every bot (`npm run register`); Discord
   drops the old names and shows descriptions in each member's client language (English or
   Traditional Chinese). Stored settings keep their keys. `/giveaway delete` and
-  `/role temp delete` became `cancel`; `/level sync` needs valid
-  `level_roles`, and `/thread manager list` lost `page`.
+  `/role temp delete` became `cancel`, now an autocomplete of active temp roles;
+  `/level sync` needs valid `level_roles`, and `/thread manager list` lost `page`.
 
 | Before                        | After                          | `commands` entry |
 | ----------------------------- | ------------------------------ | ---------------- |

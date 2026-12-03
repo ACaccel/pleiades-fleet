@@ -24,7 +24,7 @@ minimum the SUT reads — no third-party mock libraries.
   that posts a message and later deletes it.
 - `interaction-builder.ts` — `buildChatInputInteraction({ commandName, userId, username, guildId, guild, member, options, channels, users, channel, memberPermissions, subcommand, subcommandGroup, sink })`,
   `buildButtonInteraction({ customId, userId, guildId, guild, message, channel, member, memberPermissions, sink })`,
-  `buildAutocompleteInteraction({ commandName, userId, guild, options, channel, subcommand, subcommandGroup, focusedOption, focused, respondError, sink })`,
+  `buildAutocompleteInteraction({ commandName, userId, guild, options, channel, memberPermissions, subcommand, subcommandGroup, focusedOption, focused, respondError, sink })`,
   `buildModalSubmitInteraction({ customId, userId, guildId, guild, channel, member, memberPermissions, textInputs, selectValues, selects, sink })`,
   `buildStringSelectInteraction({ customId, values, userId, guildId, guild, memberPermissions, channelMessages, sink })`
   and `buildUserContextMenuInteraction({ commandName, targetUser, targetMember, guildId, sink })`.

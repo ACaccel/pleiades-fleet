@@ -96,6 +96,11 @@ export default defineConfig(
       },
     },
     settings: {
+      // Without the extension and parser lists import-x skips `.ts` modules, so
+      // `import-x/no-cycle` would never follow an import into one.
+      'import-x/extensions': importX.flatConfigs.typescript.settings['import-x/extensions'],
+      'import-x/external-module-folders': ['node_modules', 'node_modules/@types'],
+      'import-x/parsers': { '@typescript-eslint/parser': ['.ts', '.tsx', '.cts', '.mts'] },
       'import-x/resolver-next': [createTypeScriptImportResolver({ project: './tsconfig.json' })],
     },
     rules: {
@@ -350,6 +355,16 @@ export default defineConfig(
         },
       ],
     },
+  },
+  // Handler classes extend the base class through its barrel (`@cmd`, `@button`,
+  // `@modal`, `@select-menu`), and the barrel imports every handler through the
+  // generated registry: an inherent cycle, ordered on purpose (see the barrels).
+  {
+    files: [
+      'src/handlers/{buttons,commands,modals,select-menus}/index.ts',
+      'src/handlers/{buttons,commands,modals,select-menus}/*/index.ts',
+    ],
+    rules: { 'import-x/no-cycle': 'off' },
   },
   // Handler index files must stay readable. Cap any file under
   // src/handlers/**/*.ts at 150 visible lines (imports + JSDoc + blanks

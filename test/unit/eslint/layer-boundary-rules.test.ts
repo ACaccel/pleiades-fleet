@@ -30,6 +30,8 @@ const violations = async (file: string, source: string): Promise<readonly string
   const eslint = new ESLint({
     cwd: PROJECT_ROOT,
     overrideConfigFile: path.join(PROJECT_ROOT, 'eslint.config.mjs'),
+    // Cycle detection walks every import's module graph (seconds for `bot`); it has its own test.
+    overrideConfig: { rules: { 'import-x/no-cycle': 'off' } },
   });
   const [result] = await eslint.lintText(source, { filePath: path.join(PROJECT_ROOT, file) });
   if (result === undefined) throw new Error(`ESLint returned no result for ${file}`);
