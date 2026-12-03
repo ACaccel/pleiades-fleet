@@ -182,6 +182,42 @@ describe('MongoAnnouncementRepo (integration)', () => {
     });
   });
 
+  it('changes only the fields an edit names and can move the publish time', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = await buildRepo(new StaticConnectionManager(connection));
+      const created = unwrap(await repo.create(post(), 1_000_000));
+      const bodyOnly = unwrap(
+        await repo.updateContent(botId, 'post-1', 0, ['scheduled'], { body: 'Only the body' }, 2),
+      );
+      expect(bodyOnly).toMatchObject({
+        title: created.title,
+        body: 'Only the body',
+        channelId: created.channelId,
+        roleId: created.roleId,
+        publishAt: created.publishAt,
+        revision: 1,
+      });
+      const moved = unwrap(
+        await repo.updateContent(botId, 'post-1', 1, ['scheduled'], { publishAt: 9_000_000 }, 3),
+      );
+      expect(moved).toMatchObject({ publishAt: 9_000_000, body: 'Only the body', revision: 2 });
+    });
+  });
+
+  it('stores a post without an image and claims it without image bytes', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = await buildRepo(new StaticConnectionManager(connection));
+      const created = unwrap(
+        await repo.create(post({ image: undefined, roleId: null }), 1_000_000),
+      );
+      expect(created.image).toBeNull();
+      expect(created.imageData).toBeUndefined();
+      const claimed = unwrap(await repo.claim(botId, 'post-1', 'process-1', 2_000_000));
+      expect(claimed).toMatchObject({ status: 'publishing', image: null });
+      expect(claimed?.imageData).toBeUndefined();
+    });
+  });
+
   it('reschedules failed posts, cancels pending ones and deletes published ones', async () => {
     await withFreshConnection(async (connection) => {
       const repo = await buildRepo(new StaticConnectionManager(connection));

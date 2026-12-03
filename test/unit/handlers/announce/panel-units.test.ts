@@ -111,6 +111,46 @@ describe('draft sessions and nonces', () => {
   });
 });
 
+describe('draft and nonce limits', () => {
+  it('refuses a new draft once the store is full and frees room as drafts expire', () => {
+    let now = 0;
+    const sessions = new AnnounceSessions(() => now);
+    for (let i = 0; i < 500; i += 1) sessions.open(actor, draft());
+    expect(() => sessions.open(actor, draft())).toThrow('replies:announce.busy');
+    now = 31 * 60 * 1000;
+    expect(sessions.open(actor, draft()).expiresAt).toBeGreaterThan(now);
+  });
+
+  it('keeps an expired draft that is still being committed', () => {
+    let now = 0;
+    const sessions = new AnnounceSessions(() => now);
+    const session = sessions.open(actor, draft());
+    session.busy = true;
+    now = 31 * 60 * 1000;
+    expect(() => sessions.get(session.id, actor, undefined)).toThrow('replies:announce.busy');
+  });
+
+  it('closes a draft for good', () => {
+    const sessions = new AnnounceSessions();
+    const session = sessions.open(actor, draft());
+    sessions.close(session.id);
+    expect(() => sessions.get(session.id, actor, undefined)).toThrow('replies:announce.expired');
+  });
+
+  it('refuses a new stored-post form once the store is full and expires old ones', () => {
+    let now = 0;
+    const nonces = new StoredNonces(() => now);
+    const first = nonces.issue(actor, 'post', 's_edit', 1);
+    for (let i = 1; i < 2000; i += 1) nonces.issue(actor, 'post', 's_edit', 1);
+    expect(() => nonces.issue(actor, 'post', 's_edit', 1)).toThrow('replies:announce.busy');
+    now = 16 * 60 * 1000;
+    expect(() => nonces.consume(first, actor, 'post', 's_edit')).toThrow(
+      'replies:announce.expired',
+    );
+    expect(nonces.issue(actor, 'post', 's_edit', 2)).toEqual(expect.any(String));
+  });
+});
+
 describe('form parsing', () => {
   it('reads content, normalising the title and trimming the body', () => {
     expect(

@@ -181,3 +181,65 @@ describe('BaseBot container-backed accessors', () => {
     expect(bot.requireLogger()).toBe(logger);
   });
 });
+
+describe('BaseBot guildInfo channel slots from guild settings', () => {
+  const withSettings = (
+    bot: TestBot,
+    channels: Partial<Record<'debug' | 'event' | 'giveaway', string | null>> | undefined,
+  ): void => {
+    bot.container.registerSingleton(
+      TOKENS.GuildSettings,
+      () =>
+        ({
+          get: () => (channels === undefined ? undefined : { settings: { channels } }),
+        }) as never,
+    );
+  };
+
+  it('returns the registered info untouched without settings or for an unknown guild', () => {
+    const bot = buildBot();
+    const info: GuildInfo = { bot_name: 'A', guild: fakeGuild('g-1') };
+    bot.registerGuildSlotInternal('g-1', info);
+    expect(bot.getGuildInfo('g-1')).toBe(info);
+    withSettings(bot, { debug: 'c-1' });
+    expect(bot.getGuildInfo('missing')).toBeUndefined();
+  });
+
+  it('uses the channels the settings choose and ignores the deploy-time ones', () => {
+    const bot = buildBot();
+    const configured = buildTextChannel({ id: 'configured' });
+    const chosen = buildTextChannel({ id: 'chosen' });
+    const guild = buildGuild({ id: 'g-1', channels: [chosen, configured] });
+    Object.assign(chosen, { guildId: 'g-1' });
+    bot.registerGuildSlotInternal('g-1', {
+      bot_name: 'A',
+      guild,
+      channels: { debug: configured, event: configured },
+    });
+    withSettings(bot, { debug: 'chosen', event: null, giveaway: undefined });
+    const info = bot.getGuildInfo('g-1');
+    expect(info?.channels).toEqual({ debug: chosen });
+  });
+
+  it('drops a chosen channel that is missing or belongs to another server', () => {
+    const bot = buildBot();
+    const foreign = buildTextChannel({ id: 'foreign' });
+    Object.assign(foreign, { guildId: 'other-guild' });
+    const guild = buildGuild({ id: 'g-1', channels: [foreign] });
+    bot.registerGuildSlotInternal('g-1', { bot_name: 'A', guild });
+    withSettings(bot, { debug: 'foreign', event: 'gone', giveaway: 'gone' });
+    expect(bot.getGuildInfo('g-1')?.channels).toEqual({});
+  });
+
+  it('shows no channels when the settings of the guild are not loaded', () => {
+    const bot = buildBot();
+    const channel = buildTextChannel({ id: 'configured' });
+    bot.registerGuildSlotInternal('g-1', {
+      bot_name: 'A',
+      guild: fakeGuild('g-1'),
+      channels: { debug: channel },
+    });
+    withSettings(bot, undefined);
+    expect(bot.getGuildInfo('g-1')?.channels).toEqual({});
+  });
+});

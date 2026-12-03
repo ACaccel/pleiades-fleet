@@ -274,3 +274,231 @@ describe('complete guild discovery', () => {
     expect(result.liveChannelIds.has('3')).toBe(true);
   });
 });
+
+describe('collectChannels inventory fallbacks and history access', () => {
+  const textChannel = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    type: ChannelType.GuildText,
+    name: `name-${id}`,
+    messages: { fetch: vi.fn() },
+    threads: { fetchArchived: vi.fn(async () => ({ threads: new Map(), hasMore: false })) },
+    ...extra,
+  });
+  const guildOf = (channels: Record<string, unknown>, rest: unknown = { get: vi.fn() }) =>
+    ({ id: 'guild', channels, client: { rest } }) as unknown as Guild;
+
+  it('falls back to the raw inventory when the SDK listing fails and reports both', async () => {
+    const parent = textChannel('1');
+    const channels = {
+      cache: new Map([['1', parent]]),
+      fetch: vi.fn(async () => Promise.reject(new Error('sdk down'))),
+      fetchActiveThreads: vi.fn(async () => ({ threads: new Map() })),
+    };
+    const get = vi.fn(async () => [{ id: '1', type: ChannelType.GuildText, name: 'raw-name' }]);
+    const result = await collectChannels(guildOf(channels, { get }), spyLogger());
+    expect(result.gaps).toContainEqual({
+      pass: 'channels',
+      reason: 'sdk-inventory:Error: sdk down',
+    });
+    expect(get).toHaveBeenCalledOnce();
+    expect(result.channels.map((channel) => channel.id)).toEqual(['1']);
+    expect(result.locations[0]).toMatchObject({ id: '1', name: 'raw-name', source: parent });
+  });
+
+  it('reports a raw inventory that cannot be read and keeps what the SDK listed', async () => {
+    const parent = textChannel('1');
+    const channels = {
+      cache: new Map([['1', parent]]),
+      fetch: vi.fn(
+        async () =>
+          new Map<string, unknown>([
+            ['1', parent],
+            ['9', null],
+          ]),
+      ),
+      fetchActiveThreads: vi.fn(async () => ({ threads: new Map() })),
+    };
+    const get = vi.fn(async () => Promise.reject(new Error('rest down')));
+    const result = await collectChannels(guildOf(channels, { get }), spyLogger());
+    expect(result.gaps).toContainEqual({
+      pass: 'channels',
+      reason: 'raw-inventory:Error: rest down',
+    });
+    expect(result.channels.map((channel) => channel.id)).toEqual(['1']);
+    expect(result.complete).toBe(false);
+  });
+
+  it('reports a channel only the raw inventory knows as not materialized', async () => {
+    const channels = {
+      cache: new Map(),
+      fetch: vi.fn(async () => Promise.reject(new Error('sdk down'))),
+      fetchActiveThreads: vi.fn(async () => ({ threads: new Map() })),
+    };
+    const get = vi.fn(async () => [{ id: '5', type: ChannelType.GuildText, parent_id: '2' }]);
+    const logger = spyLogger();
+    const result = await collectChannels(guildOf(channels, { get }), logger);
+    expect(result.channels).toEqual([]);
+    expect(result.gaps).toContainEqual({
+      pass: 'history',
+      channelId: '5',
+      reason: 'message-channel-not-materialized',
+    });
+    expect(logger.error).toHaveBeenCalled();
+  });
+
+  it('skips a channel the bot cannot read and reports why', async () => {
+    const hidden = textChannel('1', {
+      guild: { members: { me: {} } },
+      permissionsFor: () => ({ has: () => false }),
+    });
+    const waiting = textChannel('2', { guild: { members: { me: null } } });
+    const channels = {
+      cache: new Map([
+        ['1', hidden],
+        ['2', waiting],
+      ]),
+      fetch: vi.fn(
+        async () =>
+          new Map([
+            ['1', hidden],
+            ['2', waiting],
+          ]),
+      ),
+      fetchActiveThreads: vi.fn(async () => ({ threads: new Map() })),
+    };
+    const result = await collectChannels(guildOf(channels), spyLogger());
+    expect(result.channels).toEqual([]);
+    expect(result.gaps).toEqual(
+      expect.arrayContaining([
+        { pass: 'history', channelId: '1', reason: 'missing-view-channel' },
+        { pass: 'history', channelId: '2', reason: 'bot-member-unavailable' },
+      ]),
+    );
+  });
+
+  it('reports an archived listing for a parent the SDK has not materialized', async () => {
+    const parent = textChannel('1');
+    const channels = {
+      cache: new Map(),
+      fetch: vi.fn(async () => new Map([['1', parent]])),
+      fetchActiveThreads: vi.fn(async () => ({ threads: new Map() })),
+    };
+    const result = await collectChannels(guildOf(channels), spyLogger());
+    expect(result.gaps).toContainEqual({
+      pass: 'public',
+      channelId: '1',
+      reason: 'Error: thread-parent-not-materialized',
+    });
+  });
+
+  it('asks for public, all private and joined private archives with their own paging options', async () => {
+    const fetchArchived = vi.fn(
+      async (query: { type: string; before?: Date | string; fetchAll: boolean }) => {
+        if (query.type === 'private' && query.fetchAll) throw new Error('403');
+        return {
+          threads: new Map([['77', { id: '77', type: ChannelType.PrivateThread, messages: {} }]]),
+          hasMore: undefined,
+        };
+      },
+    );
+    const parent = textChannel('1', { threads: { fetchArchived } });
+    const channels = {
+      cache: new Map([['1', parent]]),
+      fetch: vi.fn(async () => new Map([['1', parent]])),
+      fetchActiveThreads: vi.fn(async () => ({ threads: new Map() })),
+    };
+    await collectChannels(guildOf(channels), spyLogger());
+    expect(fetchArchived).toHaveBeenCalledWith({ type: 'public', fetchAll: false, limit: 100 });
+    expect(fetchArchived).toHaveBeenCalledWith({ type: 'private', fetchAll: true, limit: 100 });
+    expect(fetchArchived).toHaveBeenCalledWith({ type: 'private', fetchAll: false, limit: 100 });
+  });
+
+  it('continues archived listings before the oldest thread seen so far', async () => {
+    const thread = (id: string, archivedAt?: Date) => ({
+      id,
+      type: ChannelType.PublicThread,
+      messages: {},
+      ...(archivedAt === undefined ? {} : { archivedAt }),
+    });
+    const fetchArchived = vi.fn(
+      async (query: { type: string; fetchAll: boolean; before?: Date | string }) => {
+        if (query.type === 'private' && query.fetchAll) throw new Error('403');
+        if (query.before !== undefined) return { threads: new Map(), hasMore: false };
+        return query.type === 'public'
+          ? {
+              threads: new Map([['a', thread('a', new Date('2026-01-02T00:00:00.000Z'))]]),
+              hasMore: true,
+            }
+          : {
+              threads: new Map([
+                ['66', thread('66')],
+                ['77', thread('77')],
+              ]),
+              hasMore: true,
+            };
+      },
+    );
+    const parent = textChannel('1', { threads: { fetchArchived } });
+    const channels = {
+      cache: new Map([['1', parent]]),
+      fetch: vi.fn(async () => new Map([['1', parent]])),
+      fetchActiveThreads: vi.fn(async () => ({ threads: new Map() })),
+    };
+    await collectChannels(guildOf(channels), spyLogger());
+    expect(fetchArchived).toHaveBeenCalledWith({
+      type: 'public',
+      fetchAll: false,
+      limit: 100,
+      before: new Date('2026-01-02T00:00:00.000Z'),
+    });
+    expect(fetchArchived).toHaveBeenCalledWith({
+      type: 'private',
+      fetchAll: false,
+      limit: 100,
+      before: '66',
+    });
+  });
+
+  it('runs every inventory request through the supplied scheduler', async () => {
+    const parent = textChannel('1');
+    const channels = {
+      cache: new Map([['1', parent]]),
+      fetch: vi.fn(async () => new Map([['1', parent]])),
+      fetchActiveThreads: vi.fn(async () => ({ threads: new Map() })),
+    };
+    const keys: string[] = [];
+    const request = async <T>(key: string, operation: () => Promise<T>): Promise<T> => {
+      keys.push(key);
+      return operation();
+    };
+    await collectChannels(guildOf(channels), spyLogger(), { request });
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'discovery:guild:sdk-channels',
+        'discovery:guild:active',
+        'discovery:1:public:',
+        'discovery:1:private:',
+      ]),
+    );
+  });
+
+  it('treats a read that finishes after cancellation as cancelled', async () => {
+    const controller = new AbortController();
+    const parent = textChannel('1');
+    const channels = {
+      cache: new Map([['1', parent]]),
+      fetch: vi.fn(async () => {
+        controller.abort();
+        return new Map([['1', parent]]);
+      }),
+      fetchActiveThreads: vi.fn(async () => ({ threads: new Map() })),
+    };
+    const result = await collectChannels(guildOf(channels), spyLogger(), {
+      signal: controller.signal,
+    });
+    expect(result.complete).toBe(false);
+    expect(result.gaps.some((gap) => gap.reason.includes('archive-discovery-cancelled'))).toBe(
+      true,
+    );
+  });
+});

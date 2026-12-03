@@ -186,3 +186,149 @@ describe('DiscordGalleryStaging.cleanup', () => {
     expect(deleted).toEqual(['old-1', 'old-2']);
   });
 });
+
+describe('DiscordGalleryStaging expiry parsing', () => {
+  const unsigned = (url: string) => async (payload: { files: Array<{ name: string }> }) => ({
+    attachments: new Collection(
+      payload.files.map((f, index) => [
+        String(index),
+        { name: f.name, url, proxyURL: 'https://media.discordapp.net/x' },
+      ]),
+    ),
+  });
+
+  it.each([
+    ['without an ex parameter', 'https://cdn.discordapp.com/attachments/1/2/a.webp?is=0'],
+    [
+      'with a non-hexadecimal ex parameter',
+      'https://cdn.discordapp.com/attachments/1/2/a.webp?ex=zz',
+    ],
+  ])('falls back to the retention cap for a URL %s', async (_name, url) => {
+    const { staging } = build({ send: unsigned(url) });
+    const [staged] = await staging.stage([file('a.webp')]);
+    expect(staged).toEqual({ url, expiresAt: NOW + DAY });
+  });
+});
+
+describe('DiscordGalleryStaging channel checks', () => {
+  it('stages nothing and warns once when the channel cannot be fetched or is not a guild text channel', async () => {
+    const { staging, client, logger, send } = build();
+    vi.mocked(client.channels.fetch).mockRejectedValue(new Error('Unknown Channel'));
+    expect(await staging.stage([file('a.webp')])).toEqual([undefined]);
+    expect(await staging.stage([file('b.webp')])).toEqual([undefined]);
+    expect(send).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+      { channelId: '123456789012345678', reason: 'not_found' },
+      expect.stringContaining('staging channel unusable'),
+    );
+  });
+
+  it('does not treat a direct-message channel as a staging channel', async () => {
+    const { staging, client, logger } = build();
+    vi.mocked(client.channels.fetch).mockResolvedValue({
+      isTextBased: () => true,
+      isDMBased: () => true,
+    } as never);
+    expect(await staging.stage([file('a.webp')])).toEqual([undefined]);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'not_found' }),
+      expect.any(String),
+    );
+  });
+
+  it('asks again on every call until the client has logged in, without warning', async () => {
+    const { staging, client, logger, send } = build();
+    Object.assign(client, { user: undefined });
+    expect(await staging.stage([file('a.webp')])).toEqual([undefined]);
+    expect(await staging.stage([file('a.webp')])).toEqual([undefined]);
+    expect(client.channels.fetch).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+    Object.assign(client, { user: { id: 'self' } });
+    const [staged] = await staging.stage([file('a.webp')]);
+    expect(staged).toBeDefined();
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it('retries an unusable channel only after the back-off', async () => {
+    let now = NOW;
+    const client = buildFakeClient({
+      user: { id: 'self' },
+      channels: { fetch: vi.fn(async () => null) },
+    });
+    const staging = new DiscordGalleryStaging({
+      client,
+      channelId: '1',
+      retentionMs: DAY,
+      logger: spyLogger(),
+      now: () => now,
+    });
+    await staging.stage([file('a.webp')]);
+    await staging.stage([file('a.webp')]);
+    expect(client.channels.fetch).toHaveBeenCalledTimes(1);
+    now += 60 * 60 * 1000;
+    await staging.stage([file('a.webp')]);
+    expect(client.channels.fetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('DiscordGalleryStaging lifecycle and cleanup', () => {
+  it('cleans up at once on start, then hourly, and stops cleanly', async () => {
+    vi.useFakeTimers({ now: NOW });
+    try {
+      const { staging, client } = build();
+      const channel = (await client.channels.fetch('1')) as unknown as {
+        messages: { fetch: ReturnType<typeof vi.fn> };
+      };
+      const reads = channel.messages.fetch;
+      staging.start();
+      staging.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(reads).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+      expect(reads).toHaveBeenCalledTimes(2);
+      staging.stop();
+      staging.stop();
+      await vi.advanceTimersByTimeAsync(3 * 60 * 60 * 1000);
+      expect(reads).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('deletes a lone expired message directly instead of bulk deleting it', async () => {
+    const { staging, bulkDeleted, deleted } = build({
+      history: [{ id: 'only', authorId: 'self', createdTimestamp: NOW - 2 * DAY }],
+    });
+    await staging.cleanup();
+    expect(bulkDeleted).toEqual([]);
+    expect(deleted).toEqual(['only']);
+  });
+
+  it('bulk deletes in chunks of a hundred', async () => {
+    const history = Array.from({ length: 101 }, (_, i) => ({
+      id: `m${i}`,
+      authorId: 'self',
+      createdTimestamp: NOW - 2 * DAY,
+    }));
+    const { staging, bulkDeleted, deleted } = build({ history });
+    await staging.cleanup();
+    expect(bulkDeleted.map((chunk) => chunk.length)).toEqual([100]);
+    expect(deleted).toEqual(['m100']);
+  });
+
+  it('logs a failed cleanup instead of rejecting', async () => {
+    const { staging, logger, client } = build();
+    const channel = await client.channels.fetch('1');
+    vi.mocked((channel as { messages: { fetch: () => unknown } }).messages.fetch).mockRejectedValue(
+      new Error('missing access'),
+    );
+    await expect(staging.cleanup()).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalledOnce();
+  });
+
+  it('does nothing before the client has logged in', async () => {
+    const { staging, client } = build();
+    Object.assign(client, { user: undefined });
+    await expect(staging.cleanup()).resolves.toBeUndefined();
+  });
+});

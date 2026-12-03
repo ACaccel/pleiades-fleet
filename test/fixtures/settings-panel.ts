@@ -110,6 +110,7 @@ export const panelSession = (
 export type SubmittedField =
   | { readonly type: ComponentType.TextInput; readonly value: string }
   | { readonly type: ComponentType.RadioGroup; readonly value: string | null }
+  | { readonly type: ComponentType.Checkbox; readonly value: boolean }
   | {
       readonly type:
         | ComponentType.StringSelect

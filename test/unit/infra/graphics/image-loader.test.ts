@@ -135,4 +135,46 @@ describe('createImageLoader', () => {
     expect(images.every((image) => image !== null)).toBe(true);
     expect(peak).toBe(2);
   });
+
+  it.each([
+    ['a non-object rejection', 'plain string', 'unknown'],
+    [
+      'a socket error code',
+      Object.assign(new Error('reset'), { code: 'ECONNRESET' }),
+      'ECONNRESET',
+    ],
+    ['an error name', new RangeError('too big'), 'RangeError'],
+    ['an object without any label', { name: 42 }, 'unknown'],
+    ['a null rejection', null, 'unknown'],
+  ])('labels %s in the failure log', async (_name, failure, label) => {
+    const warn = vi.fn();
+    const loader = createImageLoader({
+      fetchBytes: async () => {
+        throw failure;
+      },
+      logger: { warn } as never,
+    });
+    expect(await loader.load(url('a'))).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toContain(`cdn.discordapp.com (${label})`);
+  });
+
+  it('downloads again every time when the cache is switched off', async () => {
+    const fetchBytes = vi.fn(async (_u: string, _t: number) => PNG);
+    const loader = createImageLoader({ fetchBytes, cacheSize: 0 });
+    expect(await loader.load(url('a'))).not.toBeNull();
+    expect(await loader.load(url('a'))).not.toBeNull();
+    expect(fetchBytes).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats a decoded picture without size as unusable without logging a failure', async () => {
+    const warn = vi.fn();
+    const loader = createImageLoader({
+      fetchBytes: async () => PNG,
+      decode: async () => ({ width: 0, height: 0 }) as Image,
+      logger: { warn } as never,
+    });
+    expect(await loader.load(url('empty'))).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
 });

@@ -336,4 +336,69 @@ describe('MongoGuildSettingsRepo', () => {
       expect(unwrap(await repo.find(botId, guildId))?.revision).toBe(55);
     });
   });
+
+  it('answers undefined for a guild that was never seeded and refuses a swap against it', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = new MongoGuildSettingsRepo(
+        await new StaticConnectionManager(connection).getConnection(asGuildId(guildId)),
+      );
+      expect(unwrap(await repo.find(botId, guildId))).toBeUndefined();
+      const swap = await repo.compareAndSwap(botId, guildId, 0, defaultGuildSettings(caps), {
+        operationId: 'orphan',
+        revision: 1,
+        userId: '500000000000000001',
+        at: 0,
+        paths: [],
+      });
+      expect(unwrap(swap)).toBeUndefined();
+      expect(unwrap(await repo.find(botId, guildId))).toBeUndefined();
+    });
+  });
+
+  it('rejects an audit entry that does not follow the expected revision', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = new MongoGuildSettingsRepo(
+        await new StaticConnectionManager(connection).getConnection(asGuildId(guildId)),
+      );
+      unwrap(await repo.seed(seed()));
+      const result = await repo.compareAndSwap(botId, guildId, 0, defaultGuildSettings(caps), {
+        operationId: 'skips-ahead',
+        revision: 2,
+        userId: '500000000000000001',
+        at: 0,
+        paths: [],
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect((result.error.cause as Error).message).toBe('Invalid audit revision');
+      const after = unwrap(await repo.find(botId, guildId));
+      expect(after).toMatchObject({ revision: 0, lastOperationId: 'seed', audit: [] });
+    });
+  });
+
+  it('reads a record that predates the update timestamp and author as untouched', async () => {
+    await withFreshConnection(async (connection) => {
+      const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));
+      const repo = new MongoGuildSettingsRepo(guild);
+      unwrap(await repo.seed(seed()));
+      await guild.models.GuildSettings.collection.updateOne(
+        { botId, guildId },
+        { $unset: { updatedAt: '', updatedBy: '' } },
+      );
+      const loaded = unwrap(await repo.find(botId, guildId));
+      expect(loaded).toMatchObject({ updatedAt: 0, updatedBy: null });
+    });
+  });
+
+  it('returns the existing record when a seed arrives for a guild that already has one', async () => {
+    await withFreshConnection(async (connection) => {
+      const guild = await new StaticConnectionManager(connection).getConnection(asGuildId(guildId));
+      const repo = new MongoGuildSettingsRepo(guild);
+      const first = unwrap(await repo.seed(seed()));
+      const customised = defaultGuildSettings(caps);
+      customised.autoReply.dice = false;
+      const second = unwrap(await repo.seed({ ...seed(), settings: customised }));
+      expect(second.settings.autoReply.dice).toBe(first.settings.autoReply.dice);
+      expect(second.revision).toBe(0);
+    });
+  });
 });

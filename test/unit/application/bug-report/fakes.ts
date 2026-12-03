@@ -20,7 +20,7 @@ export const ticket = (overrides: Record<string, unknown> = {}) => ({
 });
 
 export const buildRepo = () => ({
-  createNumbered: vi.fn(async () => ok(ticket())),
+  createNumbered: vi.fn(async (_input: unknown) => ok(ticket())),
   setThread: vi.fn(async () => ok(undefined)),
   deleteByNumber: vi.fn(async () => ok(undefined)),
   findByNumber: vi.fn(async () => ok(ticket() as never)),

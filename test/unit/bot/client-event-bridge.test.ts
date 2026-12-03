@@ -11,7 +11,7 @@
  *   6. router throw → fallback reply with traceId
  *   7. sendRebootMessages is best-effort over guildInfo
  */
-import { Events } from 'discord.js';
+import { Events, MessageFlags } from 'discord.js';
 import type { Channel, Client, ClientEvents, Guild } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -24,7 +24,7 @@ import { TOKENS } from '../../../src/bot/tokens';
 import { systemClock } from '../../../src/core/time';
 import { ok } from '../../../src/core/result';
 import type { GuildOnboardingPort, InteractionRouter, PluginHost } from '../../../src/core/plugin';
-import { echoTranslator, silentLogger } from '../../fixtures/runtime';
+import { echoTranslator, silentLogger, spyLogger } from '../../fixtures/runtime';
 import { expectV2Payload, texts } from '../../helpers/v2-message';
 import { EMBED_COLORS } from '../../../src/infra/discord/presentation-colors';
 
@@ -463,5 +463,204 @@ describe('ClientEventBridge thread moderation', () => {
     await fake.fire(Events.InteractionCreate, target);
     expect(target.reply).toHaveBeenCalledOnce();
     expect(dispatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('ClientEventBridge failure isolation', () => {
+  const gateThatThrows = (failure: Error) => ({
+    allowMessage: async () => true,
+    allowInteraction: async () => {
+      throw failure;
+    },
+  });
+
+  it('logs a failing interaction gate under the interaction guild and keeps the listener alive', async () => {
+    const fake = buildFakeClient();
+    const logger = spyLogger();
+    const failure = new Error('gate down');
+    const bridge = new ClientEventBridge(fake.client, logger);
+    bridge.attach({
+      ...baseConfig({ router: fakeRouter() }),
+      punishments: gateThatThrows(failure) as never,
+    });
+
+    await fake.fire(Events.InteractionCreate, { guildId: 'g-7', isRepliable: () => false });
+    await fake.fire(Events.InteractionCreate, { guildId: null, isRepliable: () => false });
+
+    expect(logger.error).toHaveBeenCalledTimes(2);
+    expect(logger.error).toHaveBeenCalledWith({ err: failure }, 'errorLogger');
+  });
+
+  it('logs a failing guild onboarding instead of rejecting the event', async () => {
+    const fake = buildFakeClient();
+    const logger = spyLogger();
+    const failure = new Error('db unreachable');
+    const bridge = new ClientEventBridge(fake.client, logger);
+    bridge.attach(
+      baseConfig({
+        onboardingPort: {
+          onboardGuild: async () => {
+            throw failure;
+          },
+        },
+      }),
+    );
+
+    await expect(fake.fire(Events.GuildCreate, { id: 'g-9' } as Guild)).resolves.toBeUndefined();
+
+    expect(logger.error).toHaveBeenCalledWith({ err: failure }, 'errorLogger');
+  });
+
+  it('ignores events delivered by a listener that outlived detach', async () => {
+    const fake = buildFakeClient();
+    const onboardGuild = vi.fn(async () => ({
+      guildId: 'g-9',
+      databaseConnected: false,
+      commandsRegistered: false,
+    }));
+    const dispatch = vi.fn(async () => {});
+    const bridge = new ClientEventBridge(fake.client, silent);
+    bridge.attach(baseConfig({ router: fakeRouter(dispatch), onboardingPort: { onboardGuild } }));
+    const interactionListener = fake.listeners.get(Events.InteractionCreate)![0]!;
+    const guildListener = fake.listeners.get(Events.GuildCreate)![0]!;
+    bridge.detach();
+
+    await interactionListener({ guildId: 'g-1', isRepliable: () => true });
+    await guildListener({ id: 'g-9' });
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(onboardGuild).not.toHaveBeenCalled();
+  });
+});
+
+describe('ClientEventBridge without a router', () => {
+  const interactionOf = (overrides: Record<string, unknown>) => ({
+    guildId: 'g-1',
+    isAutocomplete: () => false,
+    isRepliable: () => true,
+    reply: vi.fn(async () => {}),
+    ...overrides,
+  });
+
+  it('answers a command privately that the bot is not ready', async () => {
+    const fake = buildFakeClient();
+    const bridge = new ClientEventBridge(fake.client, silent);
+    bridge.attach(baseConfig({ router: undefined }));
+    const interaction = interactionOf({});
+
+    await fake.fire(Events.InteractionCreate, interaction);
+
+    expect(interaction.reply).toHaveBeenCalledExactlyOnceWith({
+      content: 'errors:command.handler_not_initialised',
+      flags: MessageFlags.Ephemeral,
+    });
+  });
+
+  it.each([
+    ['an autocomplete', { isAutocomplete: () => true }],
+    ['an interaction that cannot be replied to', { isRepliable: () => false }],
+  ])('stays silent for %s', async (_name, overrides) => {
+    const fake = buildFakeClient();
+    const bridge = new ClientEventBridge(fake.client, silent);
+    bridge.attach(baseConfig({ router: undefined }));
+    const interaction = interactionOf(overrides);
+
+    await fake.fire(Events.InteractionCreate, interaction);
+
+    expect(interaction.reply).not.toHaveBeenCalled();
+  });
+});
+
+describe('ClientEventBridge router failure replies', () => {
+  const failingRouter = () =>
+    fakeRouter(
+      vi.fn(async () => {
+        throw new Error('handler boom');
+      }),
+    );
+  const interactionOf = (overrides: Record<string, unknown>) => ({
+    guildId: 'g-1',
+    isAutocomplete: () => false,
+    isRepliable: () => true,
+    deferred: false,
+    replied: false,
+    reply: vi.fn(async () => {}),
+    followUp: vi.fn(async () => {}),
+    ...overrides,
+  });
+
+  it('follows up privately when the interaction was already acknowledged', async () => {
+    const fake = buildFakeClient();
+    const bridge = new ClientEventBridge(fake.client, silent);
+    bridge.attach(baseConfig({ router: failingRouter() }));
+    const interaction = interactionOf({ deferred: true });
+
+    await fake.fire(Events.InteractionCreate, interaction);
+
+    expect(interaction.reply).not.toHaveBeenCalled();
+    expect(interaction.followUp).toHaveBeenCalledExactlyOnceWith({
+      content: expect.stringMatching(/^errors:unexpected\|\{"traceId":"[0-9a-f]{8}"\}$/),
+      flags: MessageFlags.Ephemeral,
+    });
+  });
+
+  it('records a skipped error reply when Discord refuses it', async () => {
+    const fake = buildFakeClient();
+    const logger = spyLogger();
+    const bridge = new ClientEventBridge(fake.client, logger);
+    bridge.attach(baseConfig({ router: failingRouter() }));
+    const interaction = interactionOf({
+      reply: vi.fn(async () => {
+        throw new Error('Unknown interaction');
+      }),
+    });
+
+    await fake.fire(Events.InteractionCreate, interaction);
+
+    expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('reply_skipped'));
+  });
+
+  it('only logs when the interaction cannot be replied to', async () => {
+    const fake = buildFakeClient();
+    const logger = spyLogger();
+    const bridge = new ClientEventBridge(fake.client, logger);
+    bridge.attach(baseConfig({ router: failingRouter() }));
+    const interaction = interactionOf({ isRepliable: () => false });
+
+    await fake.fire(Events.InteractionCreate, interaction);
+
+    expect(logger.error).toHaveBeenCalledOnce();
+    expect(interaction.reply).not.toHaveBeenCalled();
+    expect(interaction.followUp).not.toHaveBeenCalled();
+  });
+});
+
+describe('ClientEventBridge reboot notices without setup', () => {
+  it('sends nothing before attach', async () => {
+    const bridge = new ClientEventBridge(buildFakeClient().client, silent);
+    await expect(bridge.sendRebootMessages(identityTranslator)).resolves.toBeUndefined();
+  });
+
+  it('lists no checks by default and skips a guild whose notice translates to nothing', async () => {
+    const sent: unknown[] = [];
+    const channel = {
+      isSendable: () => true,
+      send: async (message: unknown) => {
+        sent.push(message);
+      },
+    } as unknown as Channel;
+    const info = (id: string): [string, GuildInfo] => [
+      id,
+      { bot_name: 'Botty', guild: { id } as Guild, channels: { debug: channel } },
+    ];
+    const bridge = new ClientEventBridge(buildFakeClient().client, silent);
+    bridge.attach(baseConfig({ guildInfo: new Map([info('g-1')]) }));
+
+    await bridge.sendRebootMessages(identityTranslator);
+    expect(sent).toHaveLength(1);
+
+    const silentTranslator: Translator = { ...identityTranslator, t: () => '' };
+    await bridge.sendRebootMessages(silentTranslator);
+    expect(sent).toHaveLength(1);
   });
 });

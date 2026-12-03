@@ -494,6 +494,54 @@ describe('createReportPoller', () => {
     expect(published()).toEqual([6]);
   });
 
+  it.each([
+    ['a status code', Object.assign(new Error('x'), { status: 503 }), 'HTTP 503'],
+    [
+      'a response that does not parse',
+      Object.assign(new Error('x'), { name: 'ZodError' }),
+      'invalid response body',
+    ],
+    ['a socket error code', Object.assign(new Error('x'), { code: 'ECONNRESET' }), 'ECONNRESET'],
+    ['a plain error', new RangeError('x'), 'RangeError'],
+  ])('names a failure by %s', async (_name, failure, description) => {
+    const { poller, warn } = setup(failure);
+    await poller.poll();
+    expect(warn.mock.calls[0]?.[0]).toMatchObject({ failure: description });
+  });
+
+  it('describes a thrown non-error value as an unknown failure', async () => {
+    const fetchReports = vi.fn(async () => Promise.reject('plain text'));
+    const log = makeLogger();
+    const poller = createReportPoller({
+      fetchReports,
+      publish: vi.fn(),
+      logger: log.logger,
+    });
+    await poller.poll();
+    expect(log.warn.mock.calls[0]?.[0]).toMatchObject({ failure: 'unknown error' });
+  });
+
+  it('logs a different failure again and a malformed report again after it cleared', async () => {
+    const rejected: ParsedReports = {
+      reports: [report(5)],
+      rejected: [{ index: 1, number: 4, paths: ['EarthquakeInfo'] }],
+    };
+    const { poller, warn } = setup(
+      Object.assign(new Error('x'), { status: 500 }),
+      Object.assign(new Error('x'), { status: 502 }),
+      rejected,
+      batch(5),
+      rejected,
+    );
+    for (let i = 0; i < 5; i += 1) await poller.poll();
+    expect(warn.mock.calls.map((call) => (call[0] as { failure?: string }).failure)).toEqual([
+      'HTTP 500',
+      'HTTP 502',
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('logs a malformed report once while it stays in the window', async () => {
     const withRejected: ParsedReports = {
       reports: [report(5)],

@@ -214,4 +214,168 @@ describe('Shared guild settings composition', () => {
     for (const feature of ['entertainment', 'reports', 'moderation_vote', 'roll_call'] as const)
       expect(features[feature], feature).toBe(expected.some((name) => name === feature));
   });
+
+  it('treats a member who left the server as unauthorized', async () => {
+    const { options, fetch } = build();
+    fetch.mockRejectedValue(Object.assign(new Error('Unknown Member'), { code: 10007 }));
+    await expect(options.resolveActor?.(identity)).rejects.toMatchObject({ code: 'forbidden' });
+    const committed = defaultGuildSettings(options.capabilities);
+    await expect(
+      options.validateResources?.(cloneSettings(committed), actor, committed),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('does not hide other member lookup failures behind a refusal', async () => {
+    const { options, fetch } = build();
+    fetch.mockRejectedValue(new Error('Gateway timeout'));
+    await expect(options.resolveActor?.(identity)).rejects.toThrow('Gateway timeout');
+  });
+
+  it('refuses a server the bot is no longer in', async () => {
+    const { options } = build();
+    const lost = { ...identity, guildId: '200000000000000099' };
+    await expect(options.resolveActor?.(lost)).rejects.toMatchObject({ code: 'forbidden' });
+    const committed = defaultGuildSettings(options.capabilities);
+    await expect(
+      options.validateResources?.(cloneSettings(committed), { ...actor, ...lost }, committed),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('hands out the repository of a connected server and refuses one without a database', () => {
+    const guildSettings = { find: vi.fn() };
+    const { bot } = buildFakeBot({
+      clientId: identity.botId,
+      client: { guilds: { cache: new Map() } },
+      getRepos: (guildId: string) => (guildId === identity.guildId ? { guildSettings } : undefined),
+    });
+    createGuildSettings(bot, {});
+    const options = hooks.options.mock.lastCall?.[0] as GuildSettingsServiceOptions;
+    expect(options.repo(identity.guildId)).toBe(guildSettings);
+    expect(() => options.repo('200000000000000002')).toThrow(
+      expect.objectContaining({ code: 'unavailable' }),
+    );
+  });
+
+  it('requires a destination before earthquake notifications can be switched on', async () => {
+    const { options } = build({}, { earthquake: { alerts: true, reports: true } });
+    const committed = defaultGuildSettings(options.capabilities);
+    const draft = cloneSettings(committed);
+    draft.earthquake.reportsEnabled = true;
+    await expect(options.validateResources?.(draft, actor, committed)).rejects.toMatchObject({
+      code: 'invalid',
+      message: 'Earthquake notifications require a destination',
+    });
+  });
+
+  it('fetches the bot member when the cache has not seen it', async () => {
+    const { options, guild } = build();
+    const fetchMe = vi.fn(async () => ({ id: 'bot-member' }));
+    Object.assign(guild.members, { me: null, fetchMe });
+    const committed = defaultGuildSettings(options.capabilities);
+    await expect(
+      options.validateResources?.(cloneSettings(committed), actor, committed),
+    ).resolves.toBeUndefined();
+    expect(fetchMe).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['includes', 'channelIds'],
+    ['excludes', 'excludedChannelIds'],
+  ] as const)('rechecks that the editor can see a channel a feature %s', async (_name, key) => {
+    const { options, fetchChannel } = build();
+    const committed = defaultGuildSettings(options.capabilities);
+    const draft = cloneSettings(committed);
+    draft.features.giveaways[key] = ['500000000000000001'];
+    const has = vi.fn(() => true);
+    fetchChannel.mockResolvedValue({
+      guildId: identity.guildId,
+      permissionsFor: () => ({ has }),
+    });
+    await expect(options.validateResources?.(draft, actor, committed)).resolves.toBeUndefined();
+    expect(fetchChannel).toHaveBeenCalledWith('500000000000000001', { force: true });
+    has.mockReturnValue(false);
+    await expect(options.validateResources?.(draft, actor, committed)).rejects.toMatchObject({
+      code: 'invalid',
+      message: 'Channel is unavailable',
+    });
+    fetchChannel.mockResolvedValue(null);
+    await expect(options.validateResources?.(draft, actor, committed)).rejects.toMatchObject({
+      code: 'invalid',
+    });
+  });
+
+  it.each([
+    [
+      'access.roleIds',
+      (draft: ReturnType<typeof cloneSettings>, id: string) => draft.access.roleIds.push(id),
+    ],
+    [
+      'moderationVote.voterRoleIds',
+      (draft: ReturnType<typeof cloneSettings>, id: string) =>
+        draft.moderationVote.voterRoleIds.push(id),
+    ],
+    [
+      'threadVote.voterRoleIds',
+      (draft: ReturnType<typeof cloneSettings>, id: string) =>
+        draft.threadVote.voterRoleIds.push(id),
+    ],
+    [
+      'announcements.publisherRoleIds',
+      (draft: ReturnType<typeof cloneSettings>, id: string) =>
+        draft.announcements.publisherRoleIds.push(id),
+    ],
+  ] as const)('only accepts roles of this server in %s', async (_path, add) => {
+    const { options, guild } = build();
+    const committed = defaultGuildSettings(options.capabilities);
+    const draft = cloneSettings(committed);
+    add(draft, '600000000000000001');
+    guild.roles.fetch.mockResolvedValue({ guild: { id: identity.guildId } });
+    await expect(options.validateResources?.(draft, actor, committed)).resolves.toBeUndefined();
+    guild.roles.fetch.mockResolvedValue({ guild: { id: '200000000000000002' } });
+    await expect(options.validateResources?.(draft, actor, committed)).rejects.toMatchObject({
+      code: 'invalid',
+      message: 'Editor role is unavailable',
+    });
+  });
+
+  it('rechecks the earthquake role whenever notifications stay active after a related change', async () => {
+    const { options, guild, fetchChannel } = build(
+      {},
+      { earthquake: { alerts: true, reports: true } },
+    );
+    const committed = defaultGuildSettings(options.capabilities);
+    committed.earthquake = {
+      alertsEnabled: true,
+      reportsEnabled: false,
+      channelId: '500000000000000001',
+      roleId: '600000000000000001',
+    };
+    const draft = cloneSettings(committed);
+    draft.earthquake.reportsEnabled = true;
+    fetchChannel.mockResolvedValue({
+      guildId: identity.guildId,
+      type: ChannelType.GuildAnnouncement,
+      permissionsFor: () => ({ has: () => true }),
+    });
+    guild.roles.fetch.mockResolvedValue(null);
+    await expect(options.validateResources?.(draft, actor, committed)).rejects.toMatchObject({
+      message: 'Editor role is unavailable',
+    });
+    expect(guild.roles.fetch).toHaveBeenCalledWith('600000000000000001', { force: true });
+  });
+
+  it.each([
+    ['a missing channel', null],
+    ['a voice channel', { guildId: identity.guildId, type: ChannelType.GuildVoice }],
+  ])('rejects %s as a destination', async (_name, channel) => {
+    const { options, fetchChannel } = build();
+    const committed = defaultGuildSettings(options.capabilities);
+    const draft = cloneSettings(committed);
+    draft.channels.event = '500000000000000001';
+    fetchChannel.mockResolvedValue(channel);
+    await expect(options.validateResources?.(draft, actor, committed)).rejects.toMatchObject({
+      code: 'invalid',
+      message: 'Destination is unavailable',
+    });
+  });
 });

@@ -369,6 +369,84 @@ describe('guild-events disclosure gating by permission_rank', () => {
     expect(logGuildEvent).toHaveBeenCalledTimes(1);
   });
 
+  describe('role changes with guild settings and partial members', () => {
+    const memberFor = (ids: string[], overrides: Record<string, unknown> = {}) => ({
+      partial: false,
+      user: {
+        id: 'u1',
+        username: 'user',
+        displayAvatarURL: () => 'https://example.test/a.png',
+      },
+      guild: { id: 'g1', name: 'Guild' },
+      roles: { cache: new Collection(ids.map((id) => [id, { id }])) },
+      ...overrides,
+    });
+
+    const fireRoleChange = async (
+      settings: { get: (guildId: string) => unknown } | undefined,
+      before: ReturnType<typeof memberFor>,
+      after: ReturnType<typeof memberFor>,
+    ) => {
+      const { channel, send } = buildSendableChannel();
+      const plugin = createGuildEventsPlugin(
+        { attachment_cache: { enabled: false } },
+        { settings: settings as never },
+      );
+      const ctx = buildGuildEventsContext({ registry: registryWith(channel), policy });
+      await plugin.init?.(ctx);
+      await plugin.events?.guildMemberUpdate?.(ctx, before as never, after as never);
+      return send;
+    };
+
+    it('keeps the audit line but posts no card when the server switched guild events off', async () => {
+      const settings = {
+        get: () => ({ settings: { features: { guild_events: { enabled: false } } } }),
+      };
+      const send = await fireRoleChange(settings, memberFor(['r1']), memberFor(['r1', 'r2']));
+      expect(send).not.toHaveBeenCalled();
+      expect(logGuildEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('posts the card when the server keeps guild events on', async () => {
+      const settings = {
+        get: () => ({ settings: { features: { guild_events: { enabled: true } } } }),
+      };
+      const send = await fireRoleChange(settings, memberFor(['r1']), memberFor(['r1', 'r2']));
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('treats a server without loaded settings as having guild events off', async () => {
+      const send = await fireRoleChange({ get: () => undefined }, memberFor([]), memberFor(['r1']));
+      expect(send).not.toHaveBeenCalled();
+      expect(logGuildEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores an update that changed no roles, without fetching partial members', async () => {
+      const fetch = vi.fn(async () => undefined);
+      const send = await fireRoleChange(
+        undefined,
+        memberFor(['r1'], { partial: true, fetch }),
+        memberFor(['r1'], { partial: true, fetch }),
+      );
+      expect(send).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+      expect(logGuildEvent).not.toHaveBeenCalled();
+    });
+
+    it('completes partial members before reading the change', async () => {
+      const oldFetch = vi.fn(async () => undefined);
+      const newFetch = vi.fn(async () => undefined);
+      const send = await fireRoleChange(
+        undefined,
+        memberFor(['r1'], { partial: true, fetch: oldFetch }),
+        memberFor(['r1', 'r2'], { partial: true, fetch: newFetch }),
+      );
+      expect(oldFetch).toHaveBeenCalledOnce();
+      expect(newFetch).toHaveBeenCalledOnce();
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('archives a deleted attachment in a suppressed channel — disclosure withheld, file still saved', async () => {
     const { channel, send } = buildSendableChannel();
     const { plugin, ctx } = await initedPlugin(registryWith(channel), policy);

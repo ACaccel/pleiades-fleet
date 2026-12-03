@@ -194,6 +194,112 @@ describe('wnacg source', () => {
   });
 });
 
+describe('nhentai source edge cases', () => {
+  const routes = (gallery: unknown) => ({
+    [`${NH_API}/galleries/123456`]: gallery,
+    [`${NH_API}/cdn`]: nhCdn,
+  });
+
+  it('answers null for ids that cannot be a gallery without any request', async () => {
+    const http = fakeHttp(routes(nhGallery));
+    for (const id of ['', 'abc', '0123456789012']) {
+      expect(await createNhentaiSource(http).fetch(id, 1000)).toEqual(ok(null));
+    }
+    expect(http.calls).toEqual([]);
+  });
+
+  it('passes a failed gallery or image-server request through', async () => {
+    const noGallery = createNhentaiSource(fakeHttp({ [`${NH_API}/cdn`]: nhCdn }));
+    expect((await noGallery.fetch('123456', 1000)).ok).toBe(false);
+    const noCdn = createNhentaiSource(fakeHttp({ [`${NH_API}/galleries/123456`]: nhGallery }));
+    expect((await noCdn.fetch('123456', 1000)).ok).toBe(false);
+  });
+
+  it('refuses an image server list in an unexpected shape', async () => {
+    const source = createNhentaiSource(
+      fakeHttp({
+        [`${NH_API}/galleries/123456`]: nhGallery,
+        [`${NH_API}/cdn`]: { image_servers: 'https://i1.nhentai.net' },
+      }),
+    );
+    expect((await source.fetch('123456', 1000)).ok).toBe(false);
+  });
+
+  it.each([
+    ['no usable title', { ...nhGallery, title: {} }],
+    ['no pages', { ...nhGallery, pages: [] }],
+  ])('answers null for a gallery with %s', async (_name, gallery) => {
+    const source = createNhentaiSource(fakeHttp(routes(gallery)));
+    expect(await source.fetch('123456', 1000)).toEqual(ok(null));
+  });
+
+  it('omits the subtitle, favorites and upload date it was not given', async () => {
+    const gallery = {
+      ...nhGallery,
+      title: { english: 'Same', japanese: 'Same' },
+      num_favorites: undefined,
+      upload_date: undefined,
+    };
+    const result = await createNhentaiSource(fakeHttp(routes(gallery))).fetch('123456', 1000);
+    expect(result.ok && result.value).toMatchObject({ title: 'Same' });
+    const value = (result as unknown as { value: Record<string, unknown> }).value;
+    expect(value).not.toHaveProperty('subtitle');
+    expect(value).not.toHaveProperty('favorites');
+    expect(value).not.toHaveProperty('uploadedAt');
+  });
+
+  it('keeps the japanese title as the subtitle when it differs and there is no english one', async () => {
+    const gallery = { ...nhGallery, title: { pretty: 'Pretty', japanese: 'Japanese' } };
+    const result = await createNhentaiSource(fakeHttp(routes(gallery))).fetch('123456', 1000);
+    expect(result.ok && result.value).toMatchObject({ title: 'Pretty', subtitle: 'Japanese' });
+  });
+});
+
+describe('wnacg source edge cases', () => {
+  it('answers null for an id that cannot be an album without any request', async () => {
+    const http = fakeHttp({});
+    expect(await createWnacgSource(http).fetch('not-an-id', 1000)).toEqual(ok(null));
+    expect(http.calls).toEqual([]);
+  });
+
+  it('passes a failed index or script request through', async () => {
+    const noIndex = fakeHttp({ [`${WN}/photos-gallery-aid-9.html`]: wnScript });
+    expect((await createWnacgSource(noIndex).fetch('9', 1000)).ok).toBe(false);
+    const noScript = fakeHttp({ [`${WN}/photos-index-aid-9.html`]: wnIndex });
+    expect((await createWnacgSource(noScript).fetch('9', 1000)).ok).toBe(false);
+  });
+
+  it('answers null when either page is gone', async () => {
+    const goneIndex = fakeHttp({
+      [`${WN}/photos-index-aid-9.html`]: null,
+      [`${WN}/photos-gallery-aid-9.html`]: wnScript,
+    });
+    expect(await createWnacgSource(goneIndex).fetch('9', 1000)).toEqual(ok(null));
+    const goneScript = fakeHttp({
+      [`${WN}/photos-index-aid-9.html`]: wnIndex,
+      [`${WN}/photos-gallery-aid-9.html`]: null,
+    });
+    expect(await createWnacgSource(goneScript).fetch('9', 1000)).toEqual(ok(null));
+  });
+
+  it('lists an album without tags as having none', async () => {
+    const http = fakeHttp({
+      [`${WN}/photos-index-aid-9.html`]: '<h2>Plain title</h2>',
+      [`${WN}/photos-gallery-aid-9.html`]: wnScript,
+    });
+    const result = await createWnacgSource(http).fetch('9', 1000);
+    expect(result.ok && result.value).toMatchObject({ title: 'Plain title', tags: [] });
+  });
+
+  it('answers null for an album with pages but no readable title', async () => {
+    const http = fakeHttp({
+      [`${WN}/photos-index-aid-9.html`]: '<h2> <b></b> </h2>',
+      [`${WN}/photos-gallery-aid-9.html`]: wnScript,
+    });
+    expect(await createWnacgSource(http).fetch('9', 1000)).toEqual(ok(null));
+  });
+});
+
 describe('createGalleryPreviewProvider', () => {
   const routes = { [`${NH_API}/galleries/123456`]: nhGallery, [`${NH_API}/cdn`]: nhCdn };
 

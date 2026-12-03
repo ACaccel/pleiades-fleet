@@ -957,3 +957,267 @@ describe('immediate panel saves', () => {
     expect(session.base.autoReply.dice).toBe(false);
   });
 });
+
+describe('GuildSettingsService guard paths', () => {
+  it('shares one initialization between concurrent callers and waits for it', async () => {
+    const repo = new MemoryRepo();
+    const service = new GuildSettingsService({ botId, repo: () => repo, capabilities: caps });
+    const first = service.initialize([guildId]);
+    expect(service.initialize([otherGuild])).toBe(first);
+    const ensured = service.ensureGuild(otherGuild);
+    const refreshed = service.refreshGuild(guildId);
+    await first;
+    expect((await ensured).guildId).toBe(otherGuild);
+    expect((await refreshed).guildId).toBe(guildId);
+    expect(repo.documents.has(`${botId}:${otherGuild}`)).toBe(true);
+  });
+
+  it('refuses to refresh a guild before initialization', async () => {
+    const repo = new MemoryRepo();
+    const service = new GuildSettingsService({ botId, repo: () => repo, capabilities: caps });
+    await expect(service.refreshGuild(guildId)).rejects.toMatchObject({
+      code: 'unavailable',
+      message: 'Settings are not initialized',
+    });
+    expect(repo.documents.size).toBe(0);
+  });
+
+  it('fails loading a guild whose defaults cannot be seeded', async () => {
+    const repo = new MemoryRepo();
+    vi.spyOn(repo, 'seed').mockResolvedValueOnce(err(databaseError()) as never);
+    const service = new GuildSettingsService({ botId, repo: () => repo, capabilities: caps });
+    await expect(service.initialize([guildId])).rejects.toMatchObject({ code: 'unavailable' });
+    expect(service.get(guildId)).toBeUndefined();
+    expect(service.committed(guildId)).toBeUndefined();
+  });
+
+  it('serves no committed snapshot while a write is unconfirmed', async () => {
+    const { service, repo } = await setup();
+    const session = await service.open(actor);
+    session.draft.autoReply.dice = false;
+    vi.spyOn(repo, 'compareAndSwap').mockImplementationOnce(async () => {
+      repo.readsFail = true;
+      return err(databaseError());
+    });
+    await expect(service.save(session.id, actor)).rejects.toMatchObject({ code: 'pending' });
+    expect(service.committed(guildId)).toBeUndefined();
+    expect(service.get(guildId)).toBeUndefined();
+    repo.readsFail = false;
+    expect((await service.refreshGuild(guildId)).revision).toBe(1);
+    expect(service.committed(guildId)?.revision).toBe(1);
+  });
+
+  it('rejects an actor of another bot on every entry point', async () => {
+    const { service } = await setup();
+    const foreign = { ...actor, botId: '100000000000000002' };
+    await expect(service.open(foreign)).rejects.toMatchObject({ code: 'forbidden' });
+    expect(() => service.openCached(foreign)).toThrow(
+      expect.objectContaining({ code: 'forbidden' }),
+    );
+    expect(() => service.beginModal('any', foreign)).toThrow(
+      expect.objectContaining({ code: 'forbidden' }),
+    );
+  });
+
+  it('answers peeks from memory only while the guild is loaded and the actor keeps access', async () => {
+    const { service, repo } = await setup();
+    const manager = await service.open(actor);
+    manager.draft.access = { mode: 'roles', roleIds: [roleId], categories: ['auto_reply'] };
+    await service.save(manager.id, actor);
+    const editor: GuildSettingsActor = {
+      ...actor,
+      userId: '500000000000000002',
+      manager: false,
+      roleIds: [roleId],
+    };
+    const session = await service.open(editor);
+    expect(service.peekSession(session.id, editor)).toBe(session);
+    expect(() => service.peekSession(session.id, { ...editor, roleIds: [] })).toThrow(
+      expect.objectContaining({ code: 'forbidden' }),
+    );
+    repo.readsFail = true;
+    await expect(service.refreshGuild(guildId)).rejects.toMatchObject({ code: 'unavailable' });
+    expect(() => service.peekSession(session.id, editor)).toThrow(
+      expect.objectContaining({ code: 'unavailable' }),
+    );
+    expect(() => service.beginModal(session.id, editor)).toThrow(
+      expect.objectContaining({ code: 'unavailable' }),
+    );
+  });
+
+  it('refuses a session that is mid-save before and after the guild reloads', async () => {
+    const { service, repo } = await setup();
+    const session = await service.open(actor);
+    session.saving = true;
+    await expect(service.getSession(session.id, actor)).rejects.toMatchObject({
+      code: 'pending',
+    });
+    session.saving = false;
+    vi.spyOn(repo, 'find').mockImplementationOnce(async (...args) => {
+      session.saving = true;
+      return MemoryRepo.prototype.find.apply(repo, args);
+    });
+    await expect(service.getSession(session.id, actor)).rejects.toMatchObject({
+      code: 'pending',
+    });
+  });
+
+  it('allows a modal to open only on an idle session', async () => {
+    const { service } = await setup();
+    const session = await service.open(actor);
+    session.saving = true;
+    expect(() => service.beginModal(session.id, actor)).toThrow(
+      expect.objectContaining({ code: 'pending' }),
+    );
+    session.saving = false;
+    session.pending = true;
+    expect(() => service.beginModal(session.id, actor)).toThrow(
+      expect.objectContaining({ code: 'pending' }),
+    );
+    session.pending = false;
+    const member = { ...actor, userId: '500000000000000009' };
+    const other = await service.open(member);
+    expect(() => service.beginModal(other.id, { ...member, manager: false })).toThrow(
+      expect.objectContaining({ code: 'forbidden' }),
+    );
+  });
+
+  it('binds a panel message once and refuses a different one', async () => {
+    const { service } = await setup();
+    const bound = { ...actor, messageId: '600000000000000001' };
+    const session = service.openCached(bound);
+    await service.bindMessage(session.id, bound, bound.messageId);
+    await expect(
+      service.bindMessage(session.id, bound, '600000000000000002'),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    expect(session.messageId).toBe(bound.messageId);
+    const unbound = service.openCached({ ...actor, userId: '500000000000000003' });
+    await service.bindMessage(
+      unbound.id,
+      { ...actor, userId: '500000000000000003' },
+      bound.messageId,
+    );
+    expect(unbound.messageId).toBe(bound.messageId);
+  });
+
+  it('returns the current snapshot without writing when a save changes nothing', async () => {
+    const { service, repo } = await setup();
+    const session = await service.open(actor);
+    const write = vi.spyOn(repo, 'compareAndSwap');
+    const saved = await service.save(session.id, actor);
+    expect(saved.revision).toBe(0);
+    expect(saved).toBe(service.committed(guildId));
+    expect(write).not.toHaveBeenCalled();
+    expect(session.saving).toBe(false);
+  });
+
+  it('reports a conflict and unlocks the session when the write finds another revision', async () => {
+    const { service, repo } = await setup();
+    const session = await service.open(actor);
+    session.draft.autoReply.dice = false;
+    vi.spyOn(repo, 'compareAndSwap').mockResolvedValueOnce(ok(undefined));
+    await expect(service.save(session.id, actor)).rejects.toMatchObject({ code: 'conflict' });
+    expect(session.pending).toBe(false);
+    expect(session.saving).toBe(false);
+    expect(session.operationId).toBeUndefined();
+    expect((await service.save(session.id, actor)).revision).toBe(1);
+  });
+
+  it('retries the same operation after a thrown write and keeps the outcome', async () => {
+    const { service, repo } = await setup();
+    const session = await service.open(actor);
+    session.draft.autoReply.dice = false;
+    const write = vi.spyOn(repo, 'compareAndSwap').mockRejectedValueOnce(new Error('socket reset'));
+    const saved = await service.save(session.id, actor);
+    expect(saved.revision).toBe(1);
+    expect(saved.settings.autoReply.dice).toBe(false);
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(write.mock.calls[0]?.[4].operationId).toBe(write.mock.calls[1]?.[4].operationId);
+  });
+
+  it('recovers another panel pending write before saving its own change', async () => {
+    const { service, repo } = await setup();
+    const first = await service.open(actor);
+    const member = { ...actor, userId: '500000000000000002' };
+    const second = await service.open(member);
+    first.draft.autoReply.dice = false;
+    vi.spyOn(repo, 'compareAndSwap').mockImplementationOnce(async () => {
+      repo.readsFail = true;
+      return err(databaseError());
+    });
+    await expect(service.save(first.id, actor)).rejects.toMatchObject({ code: 'pending' });
+    repo.readsFail = false;
+    second.draft.autoReply.random = false;
+    await expect(service.save(second.id, member)).rejects.toMatchObject({ code: 'conflict' });
+    expect(service.committed(guildId)?.settings.autoReply.dice).toBe(false);
+    expect(service.committed(guildId)?.settings.autoReply.random).toBe(true);
+  });
+
+  it('drops an unconfirmed write that another writer overtook and keeps their settings', async () => {
+    const { service, repo } = await setup();
+    const session = await service.open(actor);
+    session.draft.autoReply.dice = false;
+    vi.spyOn(repo, 'compareAndSwap').mockImplementationOnce(async () => {
+      repo.readsFail = true;
+      return err(databaseError());
+    });
+    await expect(service.save(session.id, actor)).rejects.toMatchObject({ code: 'pending' });
+    repo.readsFail = false;
+    const key = `${botId}:${guildId}`;
+    const stored = repo.documents.get(key)!;
+    const theirs = cloneSettings(stored.settings);
+    theirs.autoReply.random = false;
+    repo.documents.set(key, {
+      ...stored,
+      revision: 1,
+      settings: theirs,
+      lastOperationId: 'other-process',
+    });
+    const current = await service.refreshGuild(guildId);
+    expect(current.revision).toBe(1);
+    expect(current.settings.autoReply.random).toBe(false);
+    expect(current.settings.autoReply.dice).toBe(true);
+    expect(session.pending).toBe(false);
+    expect(service.get(guildId)?.revision).toBe(1);
+  });
+
+  it('keeps the cancellation fence across recovery attempts that cannot confirm it', async () => {
+    const { service, repo, session, setAuthority } = await setupPendingAuthority();
+    setAuthority('revoked');
+    const write = vi.spyOn(repo, 'compareAndSwap');
+    write.mockClear();
+    write.mockImplementationOnce(async () => {
+      repo.readsFail = true;
+      return err(databaseError());
+    });
+    await expect(service.refreshGuild(guildId)).rejects.toMatchObject({ code: 'pending' });
+    const fence = session.cancellationOperationId;
+    expect(fence).toBeDefined();
+    repo.readsFail = false;
+    const recovered = await service.refreshGuild(guildId);
+    expect(recovered.lastOperationId).toBe(fence);
+    expect(recovered.settings.autoReply.dice).toBe(true);
+    expect(write.mock.calls.map((call) => call[4].operationId)).toEqual([fence, fence]);
+    expect(session.pending).toBe(false);
+  });
+
+  it('keeps the effective rotation switch off when the deployment cannot rotate profiles', async () => {
+    const repo = new MemoryRepo();
+    const { service: seeding } = await setup(repo);
+    const stored = seeding.committed(guildId)!;
+    const settings = cloneSettings(stored.settings);
+    settings.profileRotation.profiles = [
+      { name: 'Spring Server', iconFile: `${'ab'.repeat(32)}.png` },
+    ];
+    settings.profileRotation.enabled = true;
+    repo.documents.set(`${botId}:${guildId}`, { ...stored, revision: 1, settings });
+    const without = await setup(repo, [guildId], undefined, { ...caps });
+    expect(without.service.committed(guildId)?.settings.profileRotation.enabled).toBe(true);
+    expect(without.service.get(guildId)?.settings.profileRotation.enabled).toBe(false);
+    const withRotation = await setup(repo, [guildId], undefined, {
+      ...caps,
+      profileRotation: true,
+    });
+    expect(withRotation.service.get(guildId)?.settings.profileRotation.enabled).toBe(true);
+  });
+});

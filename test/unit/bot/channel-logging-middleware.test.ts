@@ -250,4 +250,50 @@ describe('channel-logging middleware', () => {
     expect(sendChannelLog).toHaveBeenCalledTimes(1);
     expect(logText().split('\n')[0]).toBe('**/ping**');
   });
+
+  it('keeps the debug feed quiet when the server switched channel logging off, but still audits', async () => {
+    const isEnabled = vi.fn(() => false);
+    const { bot } = buildFakeBot({
+      translator,
+      getGuildInfo: () => ({ channels: { debug: { id: 'debug-channel' } } }),
+      guildSettings: { isEnabled },
+    });
+    await createChannelLoggingMiddleware(bot, { policy: createPermissionRankPolicy({}) }).run(
+      interactionCtx('public'),
+      async () => undefined,
+    );
+    expect(isEnabled).toHaveBeenCalledWith('g1', 'channel_logging', 'public', expect.anything());
+    expect(sendChannelLog).not.toHaveBeenCalled();
+    expect(logGuildEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs to the debug feed when the server leaves channel logging on', async () => {
+    const { bot } = buildFakeBot({
+      translator,
+      getGuildInfo: () => ({ channels: { debug: { id: 'debug-channel' } } }),
+      guildSettings: { isEnabled: () => true },
+    });
+    await createChannelLoggingMiddleware(bot, { policy: createPermissionRankPolicy({}) }).run(
+      interactionCtx('public'),
+      async () => undefined,
+    );
+    expect(sendChannelLog).toHaveBeenCalledTimes(1);
+  });
+
+  it('names a channel missing from the cache as unknown in the audit log', async () => {
+    const ctx = interactionCtx('public');
+    Object.assign((ctx.interaction as { guild: object }).guild, {
+      channels: { cache: { get: () => undefined } },
+    });
+    await createChannelLoggingMiddleware(fakeBot().bot, {
+      policy: createPermissionRankPolicy({}),
+    }).run(ctx, async () => undefined);
+    expect(logGuildEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      'g1',
+      'interaction_create',
+      expect.objectContaining({ channel: '<unknown>' }),
+      'Guild',
+    );
+  });
 });

@@ -1,10 +1,13 @@
 import { mkdtemp, mkdir, writeFile, link, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Connection } from 'mongoose';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ArchiveCapacityError } from '../../../../src/core/archive/errors';
 import {
   ArchiveStorageSampler,
   measureStorageRoots,
+  resolveArchiveStorageRoots,
 } from '../../../../src/infra/archive/storage-usage';
 import { ArchiveStorageMonitor } from '../../../../src/plugins/message-backup/runtime/storage-monitor';
 
@@ -359,5 +362,77 @@ describe('archive storage inventory', () => {
         await rm(root, { recursive: true, force: true });
       }
     });
+  });
+
+  it('refuses to measure without any root', async () => {
+    await expect(measureStorageRoots([])).rejects.toThrow(
+      new TypeError('Archive storage roots must not be empty'),
+    );
+  });
+
+  it.each([0, -1, 1.5, Number.NaN])('refuses a sample age of %s', (stableMaxAgeMs) => {
+    expect(
+      () =>
+        new ArchiveStorageSampler({
+          resolveRoots: async () => ({ stable: [], live: [] }),
+          stableMaxAgeMs,
+        }),
+    ).toThrow('Invalid archive storage sample age');
+  });
+
+  it('reports no stable roots as free space limited only by the live ones', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'archive-budget-'));
+    try {
+      await writeFile(join(root, 'blob'), Buffer.alloc(8192));
+      const sampler = new ArchiveStorageSampler({
+        resolveRoots: async () => ({ stable: [], live: [root] }),
+      });
+      const sample = await sampler.sample();
+      expect(sample.usedBytes).toBe((await measureStorageRoots([root])).usedBytes);
+      expect(sample.roots).toEqual([root]);
+      expect(Number.isFinite(sample.availableBytes)).toBe(true);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  describe('resolveArchiveStorageRoots', () => {
+    const connectionWith = (dbPath: unknown, open = true): Connection =>
+      ({
+        db: open
+          ? { admin: () => ({ command: async () => ({ parsed: { storage: { dbPath } } }) }) }
+          : undefined,
+      }) as unknown as Connection;
+
+    it('uses the configured data directory without asking the server', async () => {
+      const roots = await resolveArchiveStorageRoots(
+        connectionWith('/ignored', false),
+        ['/extra'],
+        '/data',
+      );
+      expect(roots.live).toEqual(['/data']);
+      expect(roots.stable).toContain('/extra');
+    });
+
+    it('reads the data directory the server reports', async () => {
+      const roots = await resolveArchiveStorageRoots(connectionWith('/var/lib/mongo'), []);
+      expect(roots.live).toEqual(['/var/lib/mongo']);
+      expect(roots.stable).toHaveLength(2);
+    });
+
+    it('fails closed when the database is not open', async () => {
+      await expect(resolveArchiveStorageRoots(connectionWith('/x', false), [])).rejects.toThrow(
+        'requires an open database',
+      );
+    });
+
+    it.each([undefined, '', 42])(
+      'fails closed when the server reports %j as its data directory',
+      async (dbPath) => {
+        await expect(resolveArchiveStorageRoots(connectionWith(dbPath), [])).rejects.toBeInstanceOf(
+          ArchiveCapacityError,
+        );
+      },
+    );
   });
 });

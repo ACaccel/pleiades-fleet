@@ -306,6 +306,31 @@ describe('/traffic subcommands', () => {
   );
 
   it.each([
+    ['overview', {}, 'activity'],
+    ['channel', {}, 'activity'],
+    ['me', {}, 'activity'],
+    ['user', {}, 'activity'],
+    ['apps', {}, 'appUsage'],
+  ] as const)(
+    'answers %s privately when the statistics query fails for another reason',
+    async (subcommand, values, method) => {
+      const stats = fakeStatsRepo();
+      const failure = err(
+        new DatabaseError({
+          code: 'DATABASE_UNKNOWN',
+          messageKey: 'errors:db.unknown',
+          context: { operation: 'test' },
+        }),
+      );
+      Object.assign(stats, { [method]: async () => failure });
+      const { replies } = await run({ subcommand, ...values }, stats);
+      const last = replies.at(-1);
+      expect(last?.content).toBe('replies:traffic.failed');
+      expect(last?.files).toBeUndefined();
+    },
+  );
+
+  it.each([
     ['overview', 'replies:traffic.no_data'],
     ['channel', 'replies:traffic.no_data'],
     ['me', 'replies:traffic.person_no_data'],

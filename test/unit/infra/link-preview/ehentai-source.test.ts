@@ -230,6 +230,76 @@ describe('ehentai source: metadata', () => {
   });
 });
 
+describe('ehentai source: further edge cases', () => {
+  const PAGE_ID = 's8db045702f-618395-2';
+
+  it('falls back to the japanese title and leaves out a missing upload time and empty tag names', async () => {
+    const http = fakeHttp(
+      { [GRID_URL]: GRID },
+      {
+        gdata: metadata({
+          title: '   ',
+          title_jpn: 'Only Japanese',
+          posted: undefined,
+          tags: ['female:', 'female:glasses'],
+        }),
+      },
+    );
+    const gallery = await fetched(createEhentaiSource(http), ID);
+    expect(gallery.title).toBe('Only Japanese');
+    expect(gallery.subtitle).toBeUndefined();
+    expect(gallery).not.toHaveProperty('uploadedAt');
+    expect(gallery.tags).toEqual([{ type: 'female', names: ['glasses'] }]);
+  });
+
+  it('answers null for a gallery without any usable title', async () => {
+    const http = fakeHttp(
+      { [GRID_URL]: GRID },
+      { gdata: metadata({ title: undefined, title_jpn: undefined }) },
+    );
+    expect(await createEhentaiSource(http).fetch(ID, 1000)).toEqual(ok(null));
+  });
+
+  it('answers null when the API has no entry for the gallery', async () => {
+    const http = fakeHttp({ [GRID_URL]: GRID }, { gdata: { gmetadata: [] } });
+    expect(await createEhentaiSource(http).fetch(ID, 1000)).toEqual(ok(null));
+  });
+
+  it('answers null when the API has nothing for the gallery', async () => {
+    const noApi = fakeHttp({ [GRID_URL]: GRID }, { gdata: null });
+    expect(await createEhentaiSource(noApi).fetch(ID, 1000)).toEqual(ok(null));
+  });
+
+  it('passes a failed grid page read through', async () => {
+    const http = fakeHttp({}, { gdata: metadata() });
+    expect((await createEhentaiSource(http).fetch(ID, 1000)).ok).toBe(false);
+  });
+
+  it('passes a failed token lookup through for a single-page link', async () => {
+    const http = fakeHttp({}, {});
+    expect((await createEhentaiSource(http).fetch(PAGE_ID, 1000)).ok).toBe(false);
+  });
+
+  it('answers null when the token lookup has no answer', async () => {
+    const http = fakeHttp({}, { gtoken: null });
+    expect(await createEhentaiSource(http).fetch(PAGE_ID, 1000)).toEqual(ok(null));
+  });
+
+  it('fails on an unexpected token lookup body', async () => {
+    const http = fakeHttp({}, { gtoken: { tokenlist: 'x' } });
+    expect((await createEhentaiSource(http).fetch(PAGE_ID, 1000)).ok).toBe(false);
+  });
+
+  it.each([
+    ['a token of the wrong length', { tokenlist: [{ token: 'abc' }] }],
+    ['a missing token', { tokenlist: [{}] }],
+    ['an empty list', { tokenlist: [] }],
+  ])('answers null for %s', async (_name, gtoken) => {
+    const http = fakeHttp({}, { gtoken });
+    expect(await createEhentaiSource(http).fetch(PAGE_ID, 1000)).toEqual(ok(null));
+  });
+});
+
 describe('ehentai source: lazy pages', () => {
   it('resolves one page with one view read, from the grid it already holds', async () => {
     const http = fakeHttp({ [GRID_URL]: GRID, [PAGE_2_URL]: PAGE_2 }, { gdata: metadata() });

@@ -12,6 +12,7 @@
  * observability stages behind dispatch keep firing.
  */
 /* eslint-disable import-x/first */
+import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The handler barrels pull in the generated registry, and with it every
@@ -23,20 +24,44 @@ import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
 const dispatchers = vi.hoisted(() => ({
   executeCommand: vi.fn(async () => undefined),
   executeAutocomplete: vi.fn(async () => undefined),
+  executeButton: vi.fn(async () => undefined),
+  executeModal: vi.fn(async () => undefined),
+  executeSSM: vi.fn(async () => undefined),
 }));
 
-vi.mock('@cmd', () => ({ ...barrelStubs.cmd, ...dispatchers }));
-vi.mock('@button', () => barrelStubs.button);
-vi.mock('@modal', () => barrelStubs.modal);
-vi.mock('@select-menu', () => barrelStubs.selectMenu);
+vi.mock('@cmd', () => ({
+  ...barrelStubs.cmd,
+  executeCommand: dispatchers.executeCommand,
+  executeAutocomplete: dispatchers.executeAutocomplete,
+}));
+vi.mock('@button', () => ({ ...barrelStubs.button, executeButton: dispatchers.executeButton }));
+vi.mock('@modal', () => ({ ...barrelStubs.modal, executeModal: dispatchers.executeModal }));
+vi.mock('@select-menu', () => ({ ...barrelStubs.selectMenu, executeSSM: dispatchers.executeSSM }));
 
 import { createDispatchMiddleware } from '../../../src/bot/middlewares';
 import type { InteractionContext } from '../../../src/core/plugin';
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
 import {
   buildAutocompleteInteraction,
+  buildButtonInteraction,
   buildChatInputInteraction,
+  buildModalSubmitInteraction,
+  buildStringSelectInteraction,
 } from '../../fixtures/discord/interaction-builder';
+
+/** An interaction that is only a select menu of the given kind, as the router sees it. */
+const selectMenuOf = (kind: 'channel' | 'role'): Record<string, unknown> => ({
+  isAutocomplete: (): boolean => false,
+  isChatInputCommand: (): boolean => false,
+  isContextMenuCommand: (): boolean => false,
+  isModalSubmit: (): boolean => false,
+  isButton: (): boolean => false,
+  isStringSelectMenu: (): boolean => false,
+  isChannelSelectMenu: (): boolean => kind === 'channel',
+  isRoleSelectMenu: (): boolean => kind === 'role',
+  isRepliable: (): boolean => true,
+  reply: vi.fn(),
+});
 
 const { bot } = buildFakeBot();
 
@@ -213,5 +238,147 @@ describe('dispatch middleware', () => {
     expect(reply).toHaveBeenCalledTimes(1);
     expect(dispatchers.executeAutocomplete).not.toHaveBeenCalled();
     expect(dispatchers.executeCommand).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a button', () => buildButtonInteraction({ customId: 'x|1' }), 'executeButton'],
+    ['a modal submission', () => buildModalSubmitInteraction({ customId: 'x|1' }), 'executeModal'],
+    [
+      'a string select menu',
+      () => buildStringSelectInteraction({ customId: 'x|1', values: ['a'] }),
+      'executeSSM',
+    ],
+    ['a channel select menu', () => selectMenuOf('channel'), 'executeSSM'],
+    ['a role select menu', () => selectMenuOf('role'), 'executeSSM'],
+  ] as const)(
+    'routes %s to its own dispatcher and runs the rest of the chain',
+    async (_name, build, target) => {
+      const interaction = build();
+
+      const { nextCalls } = await run(interaction);
+
+      expect(dispatchers[target]).toHaveBeenCalledExactlyOnceWith(interaction, bot);
+      for (const [name, spy] of Object.entries(dispatchers))
+        if (name !== target) expect(spy).not.toHaveBeenCalled();
+      expect(nextCalls).toBe(1);
+    },
+  );
+
+  describe('with a disabled feature', () => {
+    const disabledBot = (settings: unknown) =>
+      buildFakeBot({
+        commandHandlers: new Map(),
+        guildSettings: { isEnabled: () => false, get: () => settings },
+      }).bot;
+    const runWith = async (configured: ReturnType<typeof disabledBot>, interaction: unknown) => {
+      const next = vi.fn();
+      await createDispatchMiddleware(configured).run(
+        { interaction } as unknown as InteractionContext,
+        next,
+      );
+      return next;
+    };
+    const create = () =>
+      buildChatInputInteraction({
+        commandName: 'giveaway',
+        subcommand: 'create',
+        guildId: 'guild-1',
+      });
+
+    it('answers a typing member with no suggestions instead of a reply', async () => {
+      const interaction = buildAutocompleteInteraction({
+        commandName: 'giveaway',
+        subcommand: 'create',
+        guildId: 'guild-1',
+      });
+      const respond = vi.spyOn(interaction, 'respond');
+      const next = await runWith(disabledBot({}), interaction);
+      expect(respond).toHaveBeenCalledExactlyOnceWith([]);
+      expect(dispatchers.executeAutocomplete).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it('says settings are unavailable when the server has none', async () => {
+      const interaction = create();
+      const reply = vi.spyOn(interaction, 'reply');
+      await runWith(disabledBot(undefined), interaction);
+      expect(reply).toHaveBeenCalledExactlyOnceWith({
+        content: 'replies:settings.unavailable',
+        flags: MessageFlags.Ephemeral,
+      });
+    });
+
+    it('stays silent for an interaction that cannot be replied to', async () => {
+      const interaction = create();
+      Object.assign(interaction, { isRepliable: () => false });
+      const reply = vi.spyOn(interaction, 'reply');
+      const next = await runWith(disabledBot({}), interaction);
+      expect(reply).not.toHaveBeenCalled();
+      expect(dispatchers.executeCommand).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it('resolves a context menu command through its registered handler', async () => {
+      const interaction = {
+        ...buildChatInputInteraction({ guildId: 'guild-1' }),
+        isChatInputCommand: () => false,
+        isContextMenuCommand: () => true,
+        isAutocomplete: () => false,
+        commandName: 'Get avatar',
+      };
+      const lookup = vi.fn(() => ({ config: { name: 'vote' } }));
+      const configured = buildFakeBot({
+        commandHandlers: { get: lookup },
+        guildSettings: { isEnabled: () => true, get: () => ({}) },
+      }).bot;
+      await runWith(configured, interaction);
+      expect(lookup).toHaveBeenCalledWith('Get avatar');
+      expect(dispatchers.executeCommand).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('does not reply to a blocked entertainment command that cannot be replied to', async () => {
+    const configured = buildFakeBot({
+      commandHandlers: new Map(),
+      guildSettings: {
+        isEnabled: () => true,
+        get: () => ({
+          settings: { entertainment: { gay: { enabled: false, cooldownSeconds: 0 } } },
+        }),
+      },
+    }).bot;
+    const interaction = buildChatInputInteraction({
+      commandName: 'fun',
+      subcommand: 'gay',
+      guildId: 'guild-1',
+    });
+    Object.assign(interaction, { isRepliable: () => false });
+    const reply = vi.spyOn(interaction, 'reply');
+    const next = vi.fn();
+    await createDispatchMiddleware(configured).run(
+      { interaction } as unknown as InteractionContext,
+      next,
+    );
+    expect(reply).not.toHaveBeenCalled();
+    expect(dispatchers.executeCommand).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledOnce();
+  });
+
+  it('skips the unsupported-type reply when the interaction cannot be replied to', async () => {
+    const reply = vi.fn();
+    const { nextCalls } = await run({
+      isAutocomplete: () => false,
+      isChatInputCommand: () => false,
+      isContextMenuCommand: () => false,
+      isModalSubmit: () => false,
+      isButton: () => false,
+      isStringSelectMenu: () => false,
+      isChannelSelectMenu: () => false,
+      isRoleSelectMenu: () => false,
+      isRepliable: () => false,
+      reply,
+    });
+    expect(reply).not.toHaveBeenCalled();
+    expect(nextCalls).toBe(1);
   });
 });

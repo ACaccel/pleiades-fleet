@@ -391,4 +391,112 @@ describe('Bahamut cursor-aware reads', () => {
     expect(platform.compareIds('bad', '100:1')).toBe(0);
     expect(platform.baselineIdAt(100_000)).toBe('100:0');
   });
+
+  describe('further cursor and target edge cases', () => {
+    const FLOOR_URL = 'https://forum.gamer.com.tw/Co.php?bsn=36476&sn=15574';
+
+    it('skips unrelated meta tags and tags without content when resolving a floor link', async () => {
+      get.mockResolvedValue(
+        res(
+          '<meta property="og:title" content="x"><meta property="al:ios:url">' +
+            '<meta property="al:ios:url" content="bahamut://forumCo?bsn=36476&amp;snA=3047">',
+        ),
+      );
+      expect(await platform.normalizeAccount(FLOOR_URL)).toEqual({ ok: true, value: '36476/3047' });
+    });
+
+    it.each([
+      ['a page without any metadata', '<html></html>'],
+      [
+        'a non-bahamut scheme',
+        '<meta property="al:ios:url" content="https://forum.gamer.com.tw/C.php?bsn=36476&amp;snA=3047">',
+      ],
+      [
+        'an invalid thread number',
+        '<meta property="al:ios:url" content="bahamut://forumCo?bsn=36476&amp;snA=0">',
+      ],
+      [
+        'a missing thread number',
+        '<meta property="al:ios:url" content="bahamut://forumCo?bsn=36476">',
+      ],
+    ])('refuses a floor link whose page carries %s', async (_name, body) => {
+      get.mockResolvedValue(res(body));
+      const result = await platform.normalizeAccount(FLOOR_URL);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('FEED_INVALID_RESPONSE');
+    });
+
+    it('translates a failed floor link lookup', async () => {
+      get.mockRejectedValue(new HttpError('HTTP 429', { code: 'ERR_HTTP_STATUS', status: 429 }));
+      const result = await platform.normalizeAccount(FLOOR_URL);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('FEED_RATE_LIMITED');
+    });
+
+    it('passes an unusable account through without any request', async () => {
+      const result = await platform.fetchTimeline('https://evil.invalid/C.php?bsn=1&snA=2');
+      expect(result.ok).toBe(false);
+      expect(get).not.toHaveBeenCalled();
+    });
+
+    it.each(['garbage', '100', '100:abc', ':5'])(
+      'refuses the malformed cursor %j',
+      async (afterId) => {
+        const result = await platform.fetchTimeline('36476/3047', { afterId });
+        expect(result.ok).toBe(false);
+        if (!result.ok) expect(result.error.code).toBe('FEED_INVALID_RESPONSE');
+        expect(get).not.toHaveBeenCalled();
+      },
+    );
+
+    it('reuses the first page when pagination walks back to it', async () => {
+      get
+        .mockResolvedValueOnce(res(floor('1', 'opening') + pager(2)))
+        .mockResolvedValueOnce(res(floor('70', 'newest', 131) + pager(2)));
+      const result = await platform.fetchTimeline('36476/3047', { afterId: cursor('0') });
+      expect(result.ok && result.value.map((post) => post.id)).toEqual([cursor('1'), cursor('70')]);
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('limits a replay batch to the oldest entries and treats a non-finite limit as the default', async () => {
+      const page = floor('2', 'second', 3) + floor('1', 'first', 2) + pager(1);
+      get.mockResolvedValue(res(page));
+      const one = await platform.fetchTimeline('36476/3047', { afterId: cursor('0'), limit: 1 });
+      expect(one.ok && one.value.map((post) => post.id)).toEqual([cursor('1')]);
+      const unbounded = await platform.fetchTimeline('36476/3047', {
+        afterId: cursor('0'),
+        limit: Number.NaN,
+      });
+      expect(unbounded.ok && unbounded.value.map((post) => post.id)).toEqual([
+        cursor('1'),
+        cursor('2'),
+      ]);
+    });
+
+    it('asks for the subboard listing and reports a board page it cannot trust', async () => {
+      get.mockResolvedValue(res('<html>challenge</html>'));
+      const result = await platform.fetchTimeline('board:12345:3');
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('FEED_INVALID_RESPONSE');
+      expect(get).toHaveBeenCalledWith(
+        'https://forum.gamer.com.tw/B.php',
+        expect.objectContaining({ query: { bsn: '12345', page: 1, subbsn: '3' } }),
+      );
+    });
+
+    it('refuses a board topic whose opening floor is missing without a deletion marker', async () => {
+      get
+        .mockResolvedValueOnce(res(board(topic('42'))))
+        .mockResolvedValueOnce(res(floor('501', 'Only a reply', 2)));
+      const result = await platform.fetchTimeline('board:12345');
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('FEED_INVALID_RESPONSE');
+    });
+
+    it('leaves ids it cannot order unchanged', () => {
+      expect(platform.compareIds('100:1', 'bad')).toBe(0);
+      expect(platform.compareIds('100:1', '100:1')).toBe(0);
+      expect(platform.compareIds('100:1', '100:2')).toBe(-1);
+    });
+  });
 });

@@ -10,9 +10,11 @@ import { describe, expect, it } from 'vitest';
 import ListReply from '../../../../src/handlers/commands/reply/actions/list';
 import reply_panel from '../../../../src/handlers/buttons/reply_panel';
 import {
+  decodeFilter,
   decodePanelId,
   encodeFilter,
   encodePanelId,
+  isKeywordFilter,
 } from '../../../../src/handlers/commands/reply/shared/panel-state';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 import {
@@ -168,6 +170,29 @@ describe('/reply list', () => {
     ]);
   });
 
+  it.each<[string, { guildId?: string | null }, Failure | undefined]>([
+    ['outside a server', { guildId: null }, undefined],
+    ['in a server without a reply store', { guildId: 'other' }, undefined],
+    ['when the keywords cannot be read', {}, 'find'],
+  ])('suggests nothing %s', async (_name, input, fail) => {
+    const { bot } = setup([keywordEntry('hello', 'x')], fail);
+    expect(
+      await new ListReply().autocomplete(
+        buildAutocompleteInteraction({ guildId: 'g-1', ...input }),
+        bot,
+      ),
+    ).toEqual([]);
+  });
+
+  it('leaves out keywords longer than a choice may be', async () => {
+    const { bot } = setup([keywordEntry('x'.repeat(101), 'long'), keywordEntry('short', 'ok')]);
+    const suggestions = await new ListReply().autocomplete(
+      buildAutocompleteInteraction({ guildId: 'g-1' }),
+      bot,
+    );
+    expect(suggestions).toEqual([{ name: 'short', value: 'short' }]);
+  });
+
   it('reports a store failure with a trace id', async () => {
     const { bot } = setup([own], 'find');
     const sink = newInteractionSink();
@@ -277,5 +302,47 @@ describe('reply_panel buttons', () => {
     expect(JSON.stringify(body.components.map((c) => c.toJSON()))).toContain(
       `"type":${String(ComponentType.Section)}`,
     );
+  });
+});
+
+describe('panel custom IDs', () => {
+  it('encodes a keyword filter without text as the bare keyword filter', () => {
+    expect(encodeFilter({ type: 'keyword' })).toBe('keyword');
+    expect(encodeFilter({ type: 'random' })).toBe('random');
+    expect(encodeFilter({})).toBe('all');
+  });
+
+  it('resolves a keyword filter back through the keywords that exist', () => {
+    const encoded = encodeFilter({ type: 'keyword', input: 'hello' });
+    expect(decodeFilter(encoded, ['bye', 'hello'])).toEqual({ type: 'keyword', input: 'hello' });
+    expect(decodeFilter(encoded, ['bye'])).toBe('gone');
+    expect(decodeFilter('all', [])).toEqual({});
+    expect(decodeFilter('random', [])).toEqual({ type: 'random' });
+    expect(decodeFilter('keyword', [])).toEqual({ type: 'keyword' });
+    expect(isKeywordFilter(encoded)).toBe(true);
+    expect(isKeywordFilter('keyword')).toBe(false);
+  });
+
+  const target = '0123456789abcdef01234567';
+  it.each([
+    ['a foreign prefix', 'other|all|0|p|-'],
+    ['too few parts', 'reply_panel|all|0'],
+    ['an unknown filter', `reply_panel|bogus|0|p|-`],
+    ['a page that is not a number', 'reply_panel|all|x|p|-'],
+    ['a target that is not an id', 'reply_panel|all|0|d|zz'],
+    ['an unknown operation', `reply_panel|all|0|z|${target}`],
+    ['a deletion without a target', 'reply_panel|all|0|d|-'],
+  ])('refuses %s', (_name, customId) => {
+    expect(decodePanelId(customId)).toBeUndefined();
+  });
+
+  it('accepts a page press without a target and a delete press with one', () => {
+    expect(decodePanelId('reply_panel|all|-2|p|-')).toEqual({
+      filter: 'all',
+      page: -2,
+      op: 'p',
+      target: '-',
+    });
+    expect(decodePanelId(`reply_panel|random|3|d|${target}`)).toMatchObject({ op: 'd', target });
   });
 });
