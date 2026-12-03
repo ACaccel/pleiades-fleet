@@ -117,7 +117,7 @@ describe('setTicketClosed', () => {
 });
 
 describe('hub checks', () => {
-  it('reads ticket numbers back from DM headings', () => {
+  it('reads ticket numbers back from markers', () => {
     expect(ticketNumberIn('#12 Admin Someone')).toBe(12);
     expect(ticketNumberIn(undefined)).toBeUndefined();
   });
@@ -127,20 +127,12 @@ describe('hub checks', () => {
       key.endsWith('ticket_marker') ? `Report #${String(p?.['number'])}` : key,
     );
 
-    expect(ticketNumberOfDm({ components: [card], embeds: [] })).toBe(12);
+    expect(ticketNumberOfDm({ components: [card] })).toBe(12);
   });
 
-  it('still reads the ticket of a DM sent as an embed before the card format', () => {
-    expect(
-      ticketNumberOfDm({ components: [], embeds: [{ title: '#5 received', author: null }] }),
-    ).toBe(5);
-    expect(
-      ticketNumberOfDm({
-        components: [],
-        embeds: [{ title: null, author: { name: '#6 Admin A' } }],
-      }),
-    ).toBe(6);
-    expect(ticketNumberOfDm({ components: [], embeds: [] })).toBeUndefined();
+  it('routes a DM without a ticket marker to no ticket', () => {
+    expect(ticketNumberOfDm({ components: [] })).toBeUndefined();
+    expect(ticketNumberOfDm({})).toBeUndefined();
   });
 
   it('passes a hub where the bot has every permission', async () => {

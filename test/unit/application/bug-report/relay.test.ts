@@ -169,9 +169,29 @@ describe('reporter DMs', () => {
     expect(repo.listOpenByReporter).toHaveBeenCalled();
   });
 
-  it('follows a reply to a legacy embed bot DM, and refuses a closed ticket', async () => {
+  it('refuses a reply to a closed ticket', async () => {
     const repo = buildRepo();
     repo.findByNumber.mockResolvedValueOnce(ok(ticket({ status: 'closed' }) as never));
+    const message = dm({ reference: { messageId: 'bot-dm' } });
+    message.channel.messages.fetch.mockResolvedValueOnce({
+      author: { id: 'bot' },
+      components: [
+        dmNotice({ number: 7, color: 0, title: 'Closed' }, (key, params) =>
+          key.endsWith('ticket_marker') ? `#${String(params?.['number'])}` : key,
+        ),
+      ],
+    });
+
+    await relayReporterDm(buildDeps(repo).deps, message as never);
+
+    expect(repo.findByNumber).toHaveBeenCalledWith('bot', 7);
+    expect(message.reply).toHaveBeenCalledWith(
+      expect.objectContaining({ content: 'replies:bug_report.dm_ticket_closed' }),
+    );
+  });
+
+  it('treats a quoted bot DM without a ticket marker like an unquoted DM', async () => {
+    const repo = buildRepo();
     const message = dm({ reference: { messageId: 'bot-dm' } });
     message.channel.messages.fetch.mockResolvedValueOnce({
       author: { id: 'bot' },
@@ -181,10 +201,8 @@ describe('reporter DMs', () => {
 
     await relayReporterDm(buildDeps(repo).deps, message as never);
 
-    expect(repo.findByNumber).toHaveBeenCalledWith('bot', 7);
-    expect(message.reply).toHaveBeenCalledWith(
-      expect.objectContaining({ content: 'replies:bug_report.dm_ticket_closed' }),
-    );
+    expect(repo.findByNumber).not.toHaveBeenCalled();
+    expect(repo.listOpenByReporter).toHaveBeenCalled();
   });
 
   it('points a member without tickets at /bug_report', async () => {

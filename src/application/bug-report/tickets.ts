@@ -87,32 +87,23 @@ const tagIds = (forum: ForumChannel, deps: BugReportDeps, keys: readonly BugTagK
     return tag === undefined ? [] : [tag.id];
   });
 
-/** The ticket number in a `#<number>` heading or marker. */
-export const ticketNumberIn = (heading: string | undefined): number | undefined => {
-  const match = heading === undefined ? null : /#(\d+)/.exec(heading);
+/** The ticket number in a `#<number>` marker. */
+export const ticketNumberIn = (marker: string | undefined): number | undefined => {
+  const match = marker === undefined ? null : /#(\d+)/.exec(marker);
   return match?.[1] === undefined ? undefined : Number(match[1]);
 };
 
-/** A bot DM, as fetched: a V2 message has components, an older one embeds. */
+/** A bot DM, as fetched. */
 export interface TicketDm {
   readonly components?: readonly { toJSON(): unknown }[];
-  readonly embeds?: readonly {
-    readonly title?: string | null;
-    readonly author?: { readonly name: string } | null;
-  }[];
 }
 
 /**
- * The ticket a bot DM belongs to: its ticket marker, or for a DM sent
- * before the card format, the `#<number>` its embed's title or author line
- * starts with. Either way a reporter's reply routes without extra text.
+ * The ticket a bot DM belongs to, by its ticket marker, so a reporter's reply
+ * routes without extra text. A DM without a marker belongs to no ticket.
  */
-export const ticketNumberOfDm = (dm: TicketDm): number | undefined => {
-  const marker = ticketMarkerText(dm.components);
-  if (marker !== undefined) return ticketNumberIn(marker);
-  const embed = dm.embeds?.[0];
-  return ticketNumberIn(embed?.title ?? embed?.author?.name ?? undefined);
-};
+export const ticketNumberOfDm = (dm: TicketDm): number | undefined =>
+  ticketNumberIn(ticketMarkerText(dm.components));
 
 /** DM the reporter; `false` when their DMs are closed. */
 export const dmReporter = async (
