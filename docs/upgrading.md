@@ -69,7 +69,7 @@ taken before the upgrade.
 - **Thread vote bans** now expire; bans from earlier vote passes stay until
   `/thread allow`.
 - **Thread claims** go to each server's managers or listed reviewers instead of the
-  bot admins; requests pending at the upgrade stay with the bot admins.
+  bot admins, including requests sent to bot admins by earlier releases.
 - **Giveaways** use an entry button; 🎉 reactions no longer count as entries.
 - **`/change_avatar`** is limited to bot admins and Manage Server, once per ten minutes.
 - **Owner-only files.** Data and log files are created `0700`/`0600`. Once after

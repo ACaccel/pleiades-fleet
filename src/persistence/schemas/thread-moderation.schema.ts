@@ -51,8 +51,9 @@ const managementLogSchema = new Schema(
  *
  * `claims` embeds delegated-management requests and `management_log` the audit
  * trail. A claim notice's `admin_id` holds the recipient of its review card.
- * New claims store `review_scope: 'server'`; a claim without it predates server
- * reviewers and stays admin-reviewed. Documents are kept when a thread is deleted.
+ * Claims store `review_scope: 'server'`, which releases before server reviewers
+ * need to route a claim; every claim is now server-reviewed. Documents are kept
+ * when a thread is deleted.
  */
 export const threadModerationSchema = new Schema({
   bot_id: { type: String, required: true },

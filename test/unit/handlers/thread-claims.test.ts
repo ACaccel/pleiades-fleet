@@ -923,23 +923,21 @@ describe('thread_claim review authority', () => {
     expect(f.repo.decideClaim).not.toHaveBeenCalled();
   });
 
-  it('keeps a claim created before server reviewers decidable by the bot admin who received it', async () => {
-    const f = build();
-    withReviewers(f, { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [] });
-    delete f.claim.review_scope;
-    reviewAs(f, ADMIN);
-    await f.review();
-    approvedBy(f, ADMIN);
-  });
+  it('reviews a claim stored without a review scope like any other claim', async () => {
+    const admin = build();
+    withReviewers(admin, { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [] });
+    delete admin.claim.review_scope;
+    reviewAs(admin, ADMIN);
+    await admin.review();
+    expectReply(admin.buttonSink, 'claim_reviewer_only');
+    expect(admin.repo.decideClaim).not.toHaveBeenCalled();
 
-  it('does not let a reviewer decide a claim created before server reviewers', async () => {
-    const f = build();
-    withReviewers(f, { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [] });
-    delete f.claim.review_scope;
-    reviewAs(f, REVIEWER);
-    await f.review();
-    expectReply(f.buttonSink, 'claim_reviewer_only');
-    expect(f.repo.decideClaim).not.toHaveBeenCalled();
+    const reviewer = build();
+    withReviewers(reviewer, { claimReviewerUserIds: [REVIEWER], claimReviewerRoleIds: [] });
+    delete reviewer.claim.review_scope;
+    reviewAs(reviewer, REVIEWER);
+    await reviewer.review();
+    approvedBy(reviewer, REVIEWER);
   });
 
   it("does not let a reviewer act on another recipient's card", async () => {
