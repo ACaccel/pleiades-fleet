@@ -68,7 +68,6 @@ const makeBot = (
       guildInfo.set(id, info);
     },
     getGuildInfo: (id: string) => guildInfo.get(id),
-    getAllGuildInfo: () => guildInfo,
     getRepos: (id: string) => guildInfo.get(id)?.repos,
   });
   return { bot, commandsSet };

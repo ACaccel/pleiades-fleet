@@ -129,7 +129,6 @@ describe('BaseBot.run() — contract baseline', () => {
     expect(bot.logger).toBeDefined();
     expect(bot.translator).toBeDefined();
     expect(bot.container).toBeDefined();
-    expect(bot.getPluginHost()).toBeDefined();
     expect(fake.logins).toEqual(['fake-token']);
     expect(bot.getGuildInfo('g-1')).toBeDefined();
     await bot.shutdown();

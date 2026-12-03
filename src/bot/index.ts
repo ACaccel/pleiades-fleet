@@ -263,8 +263,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     }
   }
 
-  /** Readonly view over every registered guild. */
-  public getAllGuildInfo(): ReadonlyMap<string, Readonly<GuildInfo>> {
+  /** Readonly view over every registered guild, for the event bridge. */
+  private allGuildInfo(): ReadonlyMap<string, Readonly<GuildInfo>> {
     if (!this.guildSettings) return this.#guildInfo;
     return new Map([...this.#guildInfo.keys()].map((id) => [id, this.getGuildInfo(id)!]));
   }
@@ -387,15 +387,14 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   /**
    * Bot-scoped {@link PermissionRankPolicy}. Built once from static
    * config in the constructor and registered eagerly under
-   * `TOKENS.PermissionRankPolicy`; resolved here on demand. Handlers
+   * `TOKENS.PermissionRankPolicy`, so it always resolves. Handlers
    * (notably `/traffic`) read the operator-defined channel / user
    * privacy ranking through this getter rather than touching the
    * container or `TOKENS` directly — the same boundary `getRepos`
-   * enforces for repositories. `undefined` only in the pre-`run()`
-   * window before the container is wired.
+   * enforces for repositories.
    */
-  public get permissionRankPolicy(): PermissionRankPolicy | undefined {
-    return this.container.tryResolve<PermissionRankPolicy>(TOKENS.PermissionRankPolicy);
+  public get permissionRankPolicy(): PermissionRankPolicy {
+    return this.container.resolve<PermissionRankPolicy>(TOKENS.PermissionRankPolicy);
   }
 
   /**
@@ -704,17 +703,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     return this;
   }
 
-  /** Expose the host for tests / inspection. Undefined before {@link run}. */
-  public getPluginHost(): PluginHost | undefined {
-    return this.pluginHost;
-  }
-
   public getMongoURI(): string | undefined {
     return this.mongoURI;
-  }
-
-  public getToken(): string {
-    return this.token;
   }
 
   /**
@@ -748,7 +738,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
         container: this.container,
         host,
         router: this.interactionRouter,
-        guildInfo: () => this.getAllGuildInfo(),
+        guildInfo: () => this.allGuildInfo(),
         suppression: this.eventBridgeSuppression(),
         // Only `/ban_user` adds punishments, so other bots skip the gate.
         ...((this.config.commands ?? []).includes('ban_user')
