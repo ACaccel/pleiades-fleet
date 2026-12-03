@@ -16,7 +16,6 @@ import {
   loadManagerAssignments,
   managerListPageCount,
 } from '../../thread-manager-list-view';
-import { bindTranslator } from '../../../core/i18n';
 
 export default class thread_manager extends Command {
   constructor() {
@@ -59,16 +58,13 @@ export default class thread_manager extends Command {
         const page = interaction.options.getInteger('page') ?? 1;
         if (!Number.isSafeInteger(page) || page < 1 || page > pages) {
           await interaction.editReply({
-            content:
-              bot.translator?.t('replies:thread_moderation.list_invalid_page', { pages }) ?? '',
+            content: bot.t('replies:thread_moderation.list_invalid_page', { pages }),
             allowedMentions: { parse: [] },
           });
           return;
         }
         // `page` only picks the first page; the panel's buttons page in place.
-        await interaction.editReply(
-          buildManagerListReply(bindTranslator(bot.translator), list, page),
-        );
+        await interaction.editReply(buildManagerListReply(bot.t, list, page));
         return;
       }
       if (action !== 'add' && action !== 'remove') throw new ThreadManagementError('claim_stale');
@@ -95,11 +91,10 @@ export default class thread_manager extends Command {
         ),
       );
       await interaction.editReply({
-        content:
-          bot.translator?.t(
-            `replies:thread_moderation.manager_${action === 'add' ? 'added' : 'removed'}`,
-            { user: `<@${user.id}>` },
-          ) ?? '',
+        content: bot.t(
+          `replies:thread_moderation.manager_${action === 'add' ? 'added' : 'removed'}`,
+          { user: `<@${user.id}>` },
+        ),
         allowedMentions: { parse: [] },
       });
     } catch (error) {

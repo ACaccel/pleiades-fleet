@@ -7,7 +7,7 @@ import type { ActionRowBuilder, ContainerBuilder, StringSelectMenuBuilder } from
 import type { Command, CommandCategory } from '../command';
 import { buildCategoryMenu, type HELP_OVERVIEW_VALUE } from './category-menu';
 import { commandsByCategory, helpPaths, type HelpPath } from './help-model';
-import type { translate } from './help-presentation';
+import type { BoundTranslate } from '../../../core/i18n';
 
 export interface HelpViewer {
   /** Bot admins also see admin-only paths. */
@@ -34,7 +34,7 @@ export const visibleCommands = (
 export const withMenu = (
   container: ContainerBuilder,
   visible: ReadonlyMap<CommandCategory, readonly Command[]>,
-  t: ReturnType<typeof translate>,
+  t: BoundTranslate,
   current: CommandCategory | typeof HELP_OVERVIEW_VALUE,
 ): ContainerBuilder =>
   visible.size === 0

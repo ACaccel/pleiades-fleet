@@ -53,7 +53,7 @@ export default class menu_delete_msg extends Command {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const reply = async (key: string): Promise<void> => {
       await interaction.editReply({
-        content: bot.translator?.t(`replies:menu_delete_msg.${key}`) ?? '',
+        content: bot.t(`replies:menu_delete_msg.${key}`),
       });
     };
     try {

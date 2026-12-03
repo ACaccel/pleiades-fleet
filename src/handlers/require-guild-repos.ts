@@ -131,6 +131,6 @@ export const requireGuildRepos = async (
 ): Promise<Repos | null> => {
   const lookup = lookupGuildRepos(bot, interaction.guild?.id);
   if (lookup.kind === 'ready') return lookup.repos;
-  await replyOrEdit(bot, interaction, bot.translator?.t(lookup.key, lookup.params) ?? '');
+  await replyOrEdit(bot, interaction, bot.t(lookup.key, lookup.params));
   return null;
 };

@@ -10,13 +10,13 @@ export type PanelTranslate = (key: string, params?: Record<string, string | numb
 
 /** Panel strings follow the editor's Discord locale, never the guild's public language. */
 export const panelTranslate =
-  (translator: Translator | undefined, locale: string): PanelTranslate =>
+  (translator: Translator, locale: string): PanelTranslate =>
   (key, params) =>
-    translator?.t(
+    translator.t(
       `replies:settings.${key}`,
       params,
       locale === 'en-US' || locale === 'en-GB' || locale === 'en' ? 'en' : 'zh-TW',
-    ) ?? key;
+    );
 
 /** Whether `actor` may change `path`, judged against the committed access rules. */
 export const canEditPanelPath = (

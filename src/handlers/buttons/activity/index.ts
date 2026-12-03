@@ -2,7 +2,6 @@ import { MessageFlags, type ButtonInteraction, type GuildMember } from 'discord.
 import type { BaseBot } from '@bot';
 import { ButtonHandler } from '@button';
 
-import { bindTranslator } from '../../../core/i18n';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { sendFailureText, v2Edit } from '../../../infra/discord/v2';
 
@@ -33,7 +32,7 @@ const turnListPage = async (interaction: ButtonInteraction, bot: BaseBot): Promi
   try {
     const guild = interaction.guild;
     const repos = guild ? bot.getRepos(guild.id) : undefined;
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     if (!guild || !repos) {
       await sendFailureText(interaction, t('replies:activity.not_found'));
       return;
@@ -61,7 +60,7 @@ export default class activity extends ButtonHandler {
     }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(`replies:activity.${key}`, params) ?? '';
+      bot.t(`replies:activity.${key}`, params);
     const answer = (key: string, params?: Record<string, string | number>) =>
       interaction.editReply({ content: t(key, params) });
     const guild = interaction.guild;

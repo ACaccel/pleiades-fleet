@@ -48,7 +48,7 @@ const build = (opts: BuildOptions = {}) => {
     isAdmin: () => false,
     getRepos: () => ({ threadModeration: { listBlocked, isManager } }),
   });
-  bot.translator = echoTranslatorWithParams();
+  Object.assign(bot, { translator: echoTranslatorWithParams() });
   const sink = newInteractionSink();
   const interaction = buildButtonInteraction({
     customId: opts.customId ?? `thread_list|${OWNER}|${THREAD}|2`,

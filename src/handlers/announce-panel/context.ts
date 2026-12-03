@@ -10,7 +10,7 @@ import {
 import type { BaseBot } from '@bot';
 import { canPublishAnnouncements } from '../../application/announcement/access';
 import type { AnnouncementDeps } from '../../application/announcement/deps';
-import { bindTranslator, type BoundTranslate } from '../../core/i18n';
+import { type BoundTranslate } from '../../core/i18n';
 import { logError, logSystem, ops } from '../../core/logger';
 import { isExpiredInteractionError } from '../../infra/discord/expired-interaction';
 import { AnnounceNotice, type AnnounceActor } from './session';
@@ -66,7 +66,7 @@ export const announceContext = async (
     member,
     actor: { applicationId: interaction.applicationId, guildId: guild.id, userId: member.id },
     deps: depsFromBot(bot),
-    t: bindTranslator(bot.translator),
+    t: bot.t,
     timeZone: bot.timeZone,
   };
 };
@@ -82,7 +82,7 @@ export const reportAnnounceError = async (
   bot: BaseBot,
   error: unknown,
 ): Promise<void> => {
-  const t = bindTranslator(bot.translator);
+  const t = bot.t;
   let content: string;
   if (error instanceof AnnounceNotice) content = t(error.key, error.params);
   else {

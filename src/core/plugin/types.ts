@@ -26,9 +26,6 @@ import type { ServiceToken } from '../ioc';
 /** Globally unique plugin identifier. Snake-case or kebab-case by convention. */
 export type PluginId = string;
 
-/** Semver string. Major bumps for breaking contract changes. */
-export type PluginVersion = string;
-
 /** Typed token-based resolve. Tighter than handing out the full container. */
 export type TypedResolver = <T>(token: ServiceToken<T>) => T;
 
@@ -109,7 +106,6 @@ export type PluginEventSubscriptions = {
 
 export interface Plugin {
   readonly id: PluginId;
-  readonly version: PluginVersion;
 
   /**
    * One-shot setup. Runs before Discord login. Throw to mark this

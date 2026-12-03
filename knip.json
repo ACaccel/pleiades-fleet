@@ -40,8 +40,7 @@
     "src/core/errors/index.ts",
     "src/core/ioc/index.ts",
     "src/core/result/index.ts",
-    "src/infra/llm/index.ts",
-    "src/handlers/*/index.ts"
+    "src/infra/llm/index.ts"
   ],
   "rules": {
     "files": "error",

@@ -34,7 +34,7 @@ export default class delete_reply extends Command {
   ): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(`replies:delete_reply.${key}`, params) ?? '';
+      bot.t(`replies:delete_reply.${key}`, params);
     try {
       const key = getRequiredString(interaction, 'keyword');
       const repos = await requireGuildRepos(bot, interaction);

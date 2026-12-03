@@ -5,7 +5,7 @@ import {
 } from 'discord.js';
 
 import type { BaseBot } from '@bot';
-import { bindTranslator, type BoundTranslate } from '../../../core/i18n';
+import { type BoundTranslate } from '../../../core/i18n';
 import { deleteGiveaway } from '../../../application/giveaway/giveaway';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import {
@@ -40,7 +40,7 @@ export const handleGiveawayDeletePrompt = async (
   bot: BaseBot,
 ): Promise<void> => {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const t = bindTranslator(bot.translator);
+  const t = bot.t;
   const deps = buildGiveawayDepsFromBot(bot);
   try {
     const guild = interaction.guild;
@@ -92,7 +92,7 @@ export const handleGiveawayDeleteSelection = async (
   bot: BaseBot,
 ): Promise<void> => {
   await interaction.deferUpdate();
-  const t = bindTranslator(bot.translator);
+  const t = bot.t;
   const deps = buildGiveawayDepsFromBot(bot);
   const show = async (tone: NoticeTone, text: string): Promise<void> => {
     await interaction.editReply(v2Edit(await listingWithNotice(interaction, bot, t, tone, text)));

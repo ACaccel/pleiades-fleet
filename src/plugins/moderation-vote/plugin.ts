@@ -14,7 +14,6 @@ import { rebootModerationVotes } from '../../application/moderation-vote/service
 import { toError } from '../../core/errors';
 
 const PLUGIN_ID = 'moderation-vote';
-const PLUGIN_VERSION = '1.0.0';
 
 interface ModerationVotePluginOptions {
   readonly botId: string;
@@ -52,7 +51,6 @@ export const createModerationVotePlugin = (options: ModerationVotePluginOptions)
   };
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
     onReady: (ctx) => rebuild(ctx),
     onGuildDatabaseReady: (ctx, guildId) => rebuild(ctx, guildId),
     // Pending card redraws are in memory only; the next ballot or the judgement redraws.

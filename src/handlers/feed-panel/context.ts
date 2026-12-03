@@ -6,7 +6,7 @@ import {
   type StringSelectMenuInteraction,
 } from 'discord.js';
 import type { BaseBot } from '@bot';
-import { bindTranslator, type TranslationParams } from '../../core/i18n';
+import { type TranslationParams } from '../../core/i18n';
 import { logSystem, ops } from '../../core/logger';
 import { replyForError } from '../../infra/discord/reply-for-error';
 import { sendFailureText, type FailureTarget } from '../../infra/discord/v2';
@@ -56,7 +56,7 @@ export const writableFeedChannel = (
     throw new FeedPanelNotice('replies:feed.permissions_unknown', { channel: mention });
   const missing = missingFeedPermissions((bit) => permissions.has(bit), channel.isThread());
   if (missing.length > 0) {
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     logSystem(bot.logger, ops.feed.missingBotPermissions(channel.id, missing.join(', ')));
     throw new FeedPanelNotice('replies:feed.missing_bot_permissions', {
       channel: mention,
@@ -77,7 +77,7 @@ export const reportFeedPanelError = async (
     await replyForError(interaction, bot, error, 'replies:feed.failed', interaction.guildId);
     return;
   }
-  const t = bindTranslator(bot.translator);
+  const t = bot.t;
   const content =
     error instanceof FeedPanelNotice
       ? t(error.key, error.params)

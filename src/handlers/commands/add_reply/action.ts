@@ -34,7 +34,7 @@ export default class add_reply extends Command {
     const refuse = async (key: 'member_limit' | 'guild_limit', max: number): Promise<void> => {
       await interaction.deleteReply();
       await interaction.followUp({
-        content: bot.translator?.t(`replies:add_reply.${key}`, { max }) ?? '',
+        content: bot.t(`replies:add_reply.${key}`, { max }),
         flags: MessageFlags.Ephemeral,
       });
     };
@@ -70,12 +70,12 @@ export default class add_reply extends Command {
         const createResult = await repos.reply.create(input, reply, interaction.user.id);
         if (!createResult.ok) throw createResult.error;
         await interaction.editReply({
-          content: bot.translator?.t('replies:add_reply.added', { input, reply }) ?? '',
+          content: bot.t('replies:add_reply.added', { input, reply }),
           allowedMentions: { parse: [] },
         });
       } else {
         await interaction.editReply({
-          content: bot.translator?.t('replies:add_reply.already_exists', { input, reply }) ?? '',
+          content: bot.t('replies:add_reply.already_exists', { input, reply }),
           allowedMentions: { parse: [] },
         });
       }

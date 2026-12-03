@@ -12,7 +12,7 @@ const TYPES = ['bug', 'suggestion', 'other'] as const;
 
 /** The report form: type, title (100) and content (1000). */
 export const buildBugReportModal = (translator: BaseBot['translator']): ModalBuilder => {
-  const t = (key: string): string => translator?.t(`replies:bug_report.${key}`) ?? '';
+  const t = (key: string): string => translator.t(`replies:bug_report.${key}`);
   const type = new StringSelectMenuBuilder()
     .setCustomId('type')
     .setRequired(true)

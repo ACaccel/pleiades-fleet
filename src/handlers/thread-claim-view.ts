@@ -30,7 +30,7 @@ export const buildThreadClaimCard = (
   claim: ThreadClaim,
   enabled: boolean,
 ): ContainerBuilder => {
-  const t = (key: string) => bot.translator?.t(`replies:thread_moderation.${key}`) ?? '';
+  const t = (key: string) => bot.t(`replies:thread_moderation.${key}`);
   const expired = claim.expires_at <= Date.now();
   const pending = claim.status === 'pending' && !expired;
   const status = expired && claim.status === 'pending' ? 'expired' : claim.status;
@@ -66,7 +66,7 @@ export const buildThreadClaimCard = (
     )
     .addTextDisplayComponents(
       textBlock(
-        `-# ${bot.translator?.t('replies:thread_moderation.claim_requested', { time: discordTime(claim.requested_at, 'f') }) ?? ''}`,
+        `-# ${bot.t('replies:thread_moderation.claim_requested', { time: discordTime(claim.requested_at, 'f') })}`,
       ),
     );
 };
@@ -80,10 +80,9 @@ export const notifyClaimApplicant = async (
   approved: boolean,
   thread: ThreadChannel | undefined,
 ): Promise<void> => {
-  const notice =
-    bot.translator?.t(
-      `replies:thread_moderation.claim_applicant_${approved ? 'approved' : 'rejected'}`,
-    ) ?? '';
+  const notice = bot.t(
+    `replies:thread_moderation.claim_applicant_${approved ? 'approved' : 'rejected'}`,
+  );
   try {
     const applicant = await bot.client.users.fetch(applicantId);
     await applicant.send({

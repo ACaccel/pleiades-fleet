@@ -12,7 +12,7 @@ import type { BaseBot } from '@bot';
 import { valueAt } from '../../../application/db-inspect/display';
 import type { DbInspectService } from '../../../application/db-inspect/service';
 import { DomainError } from '../../../core/errors';
-import { bindTranslator, type BoundTranslate } from '../../../core/i18n';
+import { type BoundTranslate } from '../../../core/i18n';
 import { INSPECT_CATALOG } from '../../../persistence/inspect/catalog';
 import { getOptionalString } from '../../../infra/discord/options';
 import type { CommandSuggestions } from '../command';
@@ -119,7 +119,7 @@ export const suggestDbOptions = async (
   const service = dbInspectServiceFor(bot, interaction.user.id);
   if (service === undefined) return [];
   try {
-    return await suggest(service, interaction, bindTranslator(bot.translator));
+    return await suggest(service, interaction, bot.t);
   } catch (error) {
     // Expected rejections (an unknown guild typed so far, a slow query) are
     // not failures; logging them would write a line per keystroke.

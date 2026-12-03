@@ -22,11 +22,7 @@ const buildHost = (): {
   };
 };
 
-const plugin = (p: Partial<Plugin> & { id: string }): Plugin =>
-  ({
-    version: '1.0.0',
-    ...p,
-  }) as Plugin;
+const plugin = (p: Partial<Plugin> & { id: string }): Plugin => p;
 
 describe('PluginHost.register', () => {
   it('rejects duplicate plugin ids', () => {

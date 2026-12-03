@@ -122,7 +122,7 @@ describe('Nijika presence', () => {
 
   it('sets a Playing online presence from the translated key on ClientReady', () => {
     const { bot, setPresence, fireReady } = buildWithReadyHook();
-    bot.translator = translatorFor('presence-status');
+    Object.defineProperty(bot, 'translator', { value: translatorFor('presence-status') });
 
     fireReady();
 
@@ -134,7 +134,7 @@ describe('Nijika presence', () => {
 
   it('skips presence when the translated text is empty', () => {
     const { bot, setPresence, fireReady } = buildWithReadyHook();
-    bot.translator = translatorFor('');
+    Object.defineProperty(bot, 'translator', { value: translatorFor('') });
 
     fireReady();
 

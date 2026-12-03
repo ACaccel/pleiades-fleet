@@ -36,7 +36,7 @@ export default class list_reply extends Command {
   ): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(`replies:list_reply.${key}`, params) ?? '';
+      bot.t(`replies:list_reply.${key}`, params);
     try {
       const keyword = getOptionalString(interaction, 'keyword');
       const repos = await requireGuildRepos(bot, interaction);
@@ -64,8 +64,7 @@ export default class list_reply extends Command {
             ];
       await sendPagedEphemeralReply(interaction, paginateLines(lines), {
         logger: bot.logger,
-        partialNotice: (failed) =>
-          bot.translator?.t('replies:common.pages_failed', { count: failed }) ?? '',
+        partialNotice: (failed) => bot.t('replies:common.pages_failed', { count: failed }),
       });
     } catch (error) {
       await replyForError(

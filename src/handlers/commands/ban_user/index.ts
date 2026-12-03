@@ -47,7 +47,7 @@ export default class ban_user extends Command {
         )
       ) {
         await interaction.editReply({
-          content: bot.translator?.t('replies:ban_user.vote_cancelled') ?? '',
+          content: bot.t('replies:ban_user.vote_cancelled'),
         });
         return;
       }
@@ -58,7 +58,7 @@ export default class ban_user extends Command {
       const member = guild?.members.cache.get(user);
       if (!guild || !member) {
         await interaction.editReply({
-          content: bot.translator?.t('errors:command.user_not_found') ?? '',
+          content: bot.t('errors:command.user_not_found'),
         });
         return;
       }
@@ -73,7 +73,7 @@ export default class ban_user extends Command {
             : undefined;
       if (refusal) {
         await interaction.editReply({
-          content: bot.translator?.t(`replies:ban_user.${refusal}`) ?? '',
+          content: bot.t(`replies:ban_user.${refusal}`),
         });
         return;
       }

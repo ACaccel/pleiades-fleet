@@ -15,11 +15,7 @@ import {
 } from './archive-inbox.parse';
 import { assertArchiveWriter } from './archive-mutation';
 
-export {
-  ArchiveInboxInvalidError,
-  ArchiveInboxOversizedError,
-  isArchiveInboxUnclaimable,
-} from './archive-inbox.parse';
+export { isArchiveInboxUnclaimable } from './archive-inbox.parse';
 
 /** The durable Gateway inbox: admission, claims, outcomes and dead letters. */
 export interface ArchiveInboxRepo {

@@ -35,7 +35,6 @@ export const createMessageBackupPlugin = (raw: MessageBackupPluginConfig): Plugi
   let stopped = false;
   return {
     id: 'message-backup',
-    version: '2.0.0',
     async init(ctx) {
       const client = ctx.resolve(TOKENS.DiscordClient);
       gateway = clientGatewayReadiness(client);

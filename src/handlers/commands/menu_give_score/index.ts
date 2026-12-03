@@ -41,8 +41,7 @@ export default class menu_give_score extends Command {
     interaction: MessageContextMenuCommandInteraction,
     bot: BaseBot,
   ): Promise<void> {
-    const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(key, params) ?? '';
+    const t = bot.t;
     const message = interaction.targetMessage;
     // Seeded by message id, so each message keeps its own score all day.
     const { score, commentKey } = scoreFor(`message:${message.id}`, bot.timeZone);

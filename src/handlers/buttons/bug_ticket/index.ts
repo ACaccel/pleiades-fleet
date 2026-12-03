@@ -9,7 +9,7 @@ import { buildBugReportDepsFromBot } from '../../commands/bug_report/deps-from-b
 export default class bug_ticket extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const t = (key: string): string => bot.translator?.t(`replies:bug_report.${key}`) ?? '';
+    const t = (key: string): string => bot.t(`replies:bug_report.${key}`);
     if (!bot.isAdmin(interaction.user.id)) {
       await interaction.editReply({ content: t('admin_only') });
       return;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_LOCALE,
   I18NextTranslator,
@@ -23,7 +23,7 @@ const resources = {
       llm: { rate_limited: 'Try again in {{retryAfter}} seconds.' },
       command: { not_found: 'Command /{{name}} not found' },
     },
-    replies: {},
+    replies: { unit_one: '', unit_other: '', flavor: '' },
   },
 } as const;
 
@@ -45,11 +45,25 @@ describe('I18NextTranslator', () => {
     expect(t.t('errors:unexpected', undefined, 'en')).toBe('發生未預期錯誤。');
   });
 
-  it('falls back to the key (i18next default) when the key is missing in every locale', async () => {
-    const t = await I18NextTranslator.create(resources);
-    // i18next strips the namespace prefix on miss; we accept that contract
-    // because the catalog-completeness CI gate prevents shipping misses.
-    expect(t.t('errors:nope.absent')).toBe('nope.absent');
+  it('returns the whole key and reports it once when no locale defines it', async () => {
+    const onMissingKey = vi.fn();
+    const t = await I18NextTranslator.create(resources, DEFAULT_LOCALE, onMissingKey);
+    expect(t.t('errors:nope.absent')).toBe('errors:nope.absent');
+    expect(t.t('errors:nope.absent', { count: 2 }, 'en')).toBe('errors:nope.absent');
+    expect(t.t('replies:other.absent', undefined, 'en')).toBe('replies:other.absent');
+    expect(onMissingKey.mock.calls).toEqual([
+      ['errors:nope.absent', DEFAULT_LOCALE],
+      ['replies:other.absent', 'en'],
+    ]);
+  });
+
+  it('returns intentionally empty entries, plural ones included, without reporting them', async () => {
+    const onMissingKey = vi.fn();
+    const t = await I18NextTranslator.create(resources, DEFAULT_LOCALE, onMissingKey);
+    expect(t.t('replies:flavor', undefined, 'en')).toBe('');
+    expect(t.t('replies:unit', { count: 3 }, 'en')).toBe('');
+    expect(t.t('errors:llm.rate_limited', { retryAfter: 1 }, 'en')).toBe('Try again in 1 seconds.');
+    expect(onMissingKey).not.toHaveBeenCalled();
   });
 
   describe('tStrict', () => {

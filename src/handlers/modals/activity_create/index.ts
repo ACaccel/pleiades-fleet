@@ -16,14 +16,14 @@ export default class activity_create_modal extends ModalHandler {
   public override async execute(interaction: ModalSubmitInteraction, bot: BaseBot): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(`replies:activity.${key}`, params) ?? '';
+      bot.t(`replies:activity.${key}`, params);
     const field = (id: string): string => interaction.fields.getTextInputValue(id).trim();
     try {
       const guild = interaction.guild;
       const channel = interaction.channel;
       if (!guild || !channel?.isSendable()) {
         await interaction.editReply({
-          content: bot.translator?.t('errors:command.channel_not_found') ?? '',
+          content: bot.t('errors:command.channel_not_found'),
         });
         return;
       }
@@ -63,7 +63,7 @@ export default class activity_create_modal extends ModalHandler {
           outcome.status === 'created'
             ? t('created')
             : outcome.status === 'no_db'
-              ? (bot.translator?.t('errors:db.not_found') ?? '')
+              ? bot.t('errors:db.not_found')
               : t('announce_failed'),
       });
     } catch (error) {

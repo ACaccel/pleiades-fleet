@@ -24,7 +24,6 @@ import { parseSocialFeedConfig } from './config';
 import { runFeedPass, type FeedPassDeps } from './internal';
 
 const PLUGIN_ID = 'social-feed';
-const PLUGIN_VERSION = '1.0.0';
 
 /** Optional collaborators wired by the composition root / tests. */
 interface CreateSocialFeedDeps {
@@ -53,7 +52,6 @@ export const createSocialFeedPlugin = (
 
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
 
     async onReady(ctx): Promise<void> {
       if (!config.enabled) {

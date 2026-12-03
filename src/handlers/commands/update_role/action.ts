@@ -39,11 +39,11 @@ export default class update_role extends Command {
     bot: BaseBot,
   ): Promise<void> {
     const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(`replies:update_role.${key}`, params) ?? '';
+      bot.t(`replies:update_role.${key}`, params);
     const guild = interaction.guild;
     if (!guild) {
       await interaction.reply({
-        content: bot.translator?.t('errors:command.guild_not_found') ?? '',
+        content: bot.t('errors:command.guild_not_found'),
         flags: MessageFlags.Ephemeral,
       });
       return;

@@ -35,14 +35,14 @@ export default class role_message extends Command {
       const guild = interaction.guild;
       if (!guild) {
         await interaction.editReply({
-          content: bot.translator?.t('errors:command.guild_not_found') ?? '',
+          content: bot.t('errors:command.guild_not_found'),
         });
         return;
       }
       const member = interaction.member as GuildMember;
       if (!member.permissions.has('ManageRoles')) {
         await interaction.editReply({
-          content: bot.translator?.t('replies:role_message.no_permission') ?? '',
+          content: bot.t('replies:role_message.no_permission'),
         });
         return;
       }
@@ -51,7 +51,7 @@ export default class role_message extends Command {
       const roles = getRequiredString(interaction, 'roles');
       if (!roles || !roles.match(/^<@&\d+>(\s*<@&\d+>)*$/)) {
         await interaction.editReply({
-          content: bot.translator?.t('replies:role_message.format_error') ?? '',
+          content: bot.t('replies:role_message.format_error'),
         });
         return;
       }
@@ -63,8 +63,7 @@ export default class role_message extends Command {
       ];
       if (roleIds.length > MAX_PANEL_ROLES) {
         await interaction.editReply({
-          content:
-            bot.translator?.t('replies:role_message.too_many', { max: MAX_PANEL_ROLES }) ?? '',
+          content: bot.t('replies:role_message.too_many', { max: MAX_PANEL_ROLES }),
         });
         return;
       }
@@ -73,14 +72,13 @@ export default class role_message extends Command {
         const role = guild.roles.cache.get(roleId);
         if (!role) {
           await interaction.editReply({
-            content: bot.translator?.t('replies:role_message.role_not_found', { id: roleId }) ?? '',
+            content: bot.t('replies:role_message.role_not_found', { id: roleId }),
           });
           return;
         }
         if (!isSelfAssignableRole(role, guild.members.me) || !canOfferRole(role, member)) {
           await interaction.editReply({
-            content:
-              bot.translator?.t('replies:role_message.role_not_assignable', { id: roleId }) ?? '',
+            content: bot.t('replies:role_message.role_not_assignable', { id: roleId }),
             allowedMentions: { parse: [] },
           });
           return;
@@ -89,14 +87,14 @@ export default class role_message extends Command {
       }
       if (validRoles.length === 0) {
         await interaction.editReply({
-          content: bot.translator?.t('replies:role_message.no_valid_id') ?? '',
+          content: bot.t('replies:role_message.no_valid_id'),
         });
         return;
       }
 
       const [first = [], ...rest] = buildRolePanels(validRoles, {
-        prompt: bot.translator?.t('replies:role_message.prompt') ?? '',
-        toggle: bot.translator?.t('replies:role_message.toggle') ?? '',
+        prompt: bot.t('replies:role_message.prompt'),
+        toggle: bot.t('replies:role_message.toggle'),
       });
       await interaction.editReply(v2Edit(first));
       for (const panel of rest) await interaction.followUp(v2Message(panel));

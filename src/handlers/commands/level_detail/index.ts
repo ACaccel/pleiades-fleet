@@ -2,7 +2,7 @@ import type { ChatInputCommandInteraction, User } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { Command } from '@cmd';
 
-import { bindTranslator, type BoundTranslate } from '../../../core/i18n';
+import { type BoundTranslate } from '../../../core/i18n';
 import { logError } from '@core/logger';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { getOptionalNumber } from '../../../infra/discord/options';
@@ -33,7 +33,7 @@ export default class level_detail extends Command {
     bot: BaseBot,
   ): Promise<void> {
     await interaction.deferReply();
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     const answer = async (key: string, params?: Record<string, string | number>) =>
       interaction.editReply({
         content: t(`replies:level_detail.${key}`, params),

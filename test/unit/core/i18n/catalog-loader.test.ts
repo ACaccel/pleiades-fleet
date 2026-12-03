@@ -90,4 +90,32 @@ describe('catalog-loader', () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it('refuses to start without a catalog for the fallback locale', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-loader-'));
+    try {
+      writeLocale(tmp, 'zh-TW', { replies: { hi: '嗨' }, errors: {}, commands: {} });
+      await expect(
+        createDefaultTranslator({ localesDir: tmp, fallbackLocale: 'en' }),
+      ).rejects.toThrow(/no "en" catalog/);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('reports a key missing from every catalog to onMissingKey', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-loader-'));
+    try {
+      writeLocale(tmp, 'zh-TW', { replies: { hi: '嗨' }, errors: {}, commands: {} });
+      const missing: string[] = [];
+      const translator = await createDefaultTranslator({
+        localesDir: tmp,
+        onMissingKey: (key) => missing.push(key),
+      });
+      expect(translator.t('replies:gone')).toBe('replies:gone');
+      expect(missing).toEqual(['replies:gone']);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

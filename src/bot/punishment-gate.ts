@@ -10,7 +10,7 @@ import { suppressAutoReplies } from '../infra/discord/suppressed-auto-replies';
 interface Dependencies {
   readonly punishments: MemberPunishments;
   readonly logger: Logger;
-  readonly translator: Translator | undefined;
+  readonly translator: Translator;
   /** Configured bot admins, who are never restricted. */
   readonly isAdmin: (userId: string) => boolean;
 }
@@ -79,10 +79,9 @@ export class PunishmentGate {
       await interaction.respond([]);
     } else if (interaction.isRepliable()) {
       await interaction.reply({
-        content:
-          this.deps.translator?.t('replies:ban_user.restricted', {
-            until: timeWithRelative(until),
-          }) ?? '',
+        content: this.deps.translator.t('replies:ban_user.restricted', {
+          until: timeWithRelative(until),
+        }),
         flags: MessageFlags.Ephemeral,
         allowedMentions: { parse: [] },
       });

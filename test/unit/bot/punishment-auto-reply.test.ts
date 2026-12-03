@@ -11,7 +11,7 @@ import { areAutoRepliesSuppressed } from '../../../src/infra/discord/suppressed-
 import { createAutoReplyPlugin } from '../../../src/plugins/auto-reply';
 import { createLlmAutoReplyPlugin } from '../../../src/plugins/llm-auto-reply';
 import { buildMessage } from '../../fixtures/discord/message-builder';
-import { buildPluginContext } from '../../fixtures/runtime';
+import { buildPluginContext, echoTranslator } from '../../fixtures/runtime';
 
 const targetId = '516912789369913371';
 const build = async () => {
@@ -33,7 +33,7 @@ const build = async () => {
   const gate = new PunishmentGate({
     punishments,
     logger: ctx.logger,
-    translator: undefined,
+    translator: echoTranslator(),
     isAdmin: () => false,
   });
   const start = (durationMs = 1000) =>

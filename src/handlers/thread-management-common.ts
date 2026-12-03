@@ -68,7 +68,7 @@ export const threadManagementFailure = async (
 ): Promise<void> => {
   if (error instanceof ThreadManagementError) {
     await interaction.editReply({
-      content: bot.translator?.t(`replies:thread_moderation.${error.key}`, error.params) ?? '',
+      content: bot.t(`replies:thread_moderation.${error.key}`, error.params),
       allowedMentions: { parse: [] },
     });
     return;

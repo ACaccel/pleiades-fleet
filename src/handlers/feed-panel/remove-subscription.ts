@@ -7,7 +7,6 @@
  * different subscription than the one on the button.
  */
 import type { BaseBot } from '@bot';
-import { bindTranslator } from '../../core/i18n';
 import { logSystem, ops } from '../../core/logger';
 import { gateFeedChannel } from '../feed-channel-gate';
 import { formatRemovedForLog } from '../feed-removed-list';
@@ -37,7 +36,7 @@ export const removeListedSubscription = async (
   if (!deleted.ok) throw deleted.error;
   // Gone either way: someone else may have removed it since the list was drawn.
   draft.targets = draft.targets.filter((candidate) => candidate.id !== targetId);
-  const t = bindTranslator(bot.translator);
+  const t = bot.t;
   const label = `${target.platform} ${formatFeedTarget(target.platform, target.account, t)}`;
   if (deleted.value.length > 0)
     logSystem(

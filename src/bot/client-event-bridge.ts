@@ -137,7 +137,7 @@ export class ClientEventBridge {
    * channel must not delay `pluginHost.readyAll`.
    */
   public async sendRebootMessages(
-    translator: Translator | undefined,
+    translator: Translator,
     checksFor: (guildId: string) => readonly OpsCheck[] = () => [],
   ): Promise<void> {
     const guildInfo = this.config?.guildInfo() ?? new Map<string, GuildInfo>();
@@ -147,10 +147,9 @@ export class ClientEventBridge {
           try {
             const debugChannel = slot.channels?.debug;
             if (debugChannel === undefined || !debugChannel.isSendable()) return;
-            const heading =
-              translator?.t('replies:base_bot.reboot_notice', {
-                botName: slot.bot_name,
-              }) ?? '';
+            const heading = translator.t('replies:base_bot.reboot_notice', {
+              botName: slot.bot_name,
+            });
             if (heading.length === 0) return;
             await debugChannel.send(opsStatusMessage(heading, checksFor(slot.guild.id)));
           } catch (err) {
@@ -294,21 +293,15 @@ export class ClientEventBridge {
     const router = config.router;
     if (router === undefined) {
       if (!interaction.isAutocomplete() && interaction.isRepliable()) {
-        const translator = config.container.tryResolve<Translator>(TOKENS.Translator);
+        const translator = config.container.resolve<Translator>(TOKENS.Translator);
         await interaction.reply({
-          content: translator?.t('errors:command.handler_not_initialised') ?? '',
+          content: translator.t('errors:command.handler_not_initialised'),
           flags: MessageFlags.Ephemeral,
         });
       }
       return;
     }
-    const translator = config.container.tryResolve<Translator>(TOKENS.Translator);
-    if (translator === undefined) {
-      // Defensive: translator is registered before the router is
-      // built — either both are present or both absent. Unreachable
-      // in production, but the branch keeps strict typing honest.
-      return;
-    }
+    const translator = config.container.resolve<Translator>(TOKENS.Translator);
     const rootLogger = config.container.resolve<Logger>(TOKENS.Logger);
     const clock = config.container.resolve<Clock>(TOKENS.Clock);
     // First 8 chars of a v4 UUID — pure random, no

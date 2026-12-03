@@ -7,7 +7,6 @@ import {
   type InteractionEditReplyOptions,
 } from 'discord.js';
 import type { BaseBot } from '@bot';
-import { bindTranslator } from '../core/i18n';
 import type { ThreadBlock } from '../persistence/repositories/thread-moderation.repo';
 
 export const buildThreadListReply = (
@@ -17,7 +16,7 @@ export const buildThreadListReply = (
   blocks: readonly ThreadBlock[],
   requestedPage: number,
 ): InteractionEditReplyOptions => {
-  const t = bindTranslator(bot.translator);
+  const t = bot.t;
   const users = [...blocks].sort((a, b) =>
     a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0,
   );

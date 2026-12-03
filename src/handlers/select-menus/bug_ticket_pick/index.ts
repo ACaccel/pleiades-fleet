@@ -2,7 +2,6 @@ import type { StringSelectMenuInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { SSMHandler } from '@select-menu';
 
-import { bindTranslator } from '../../../core/i18n';
 import { relayDmToTicket } from '../../../application/bug-report/relay';
 import { ticketRepo } from '../../../application/bug-report/tickets';
 import { buildBugReportDepsFromBot } from '../../commands/bug_report/deps-from-bot';
@@ -13,7 +12,7 @@ export default class bug_ticket_pick extends SSMHandler {
     interaction: StringSelectMenuInteraction,
     bot: BaseBot,
   ): Promise<void> {
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     const deps = buildBugReportDepsFromBot(bot);
     const dmId = interaction.customId.split('|')[1] ?? '';
     const number = Number(interaction.values[0]);

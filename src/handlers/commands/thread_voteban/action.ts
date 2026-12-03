@@ -86,7 +86,7 @@ export default class thread_voteban extends Command {
       if (!bound.ok) logError(bot.logger, interaction.guild.id, bound.error);
       scheduleModerationVote(deps, vote);
       await interaction.editReply({
-        content: bot.translator?.t('replies:thread_moderation.voteban_started') ?? '',
+        content: bot.t('replies:thread_moderation.voteban_started'),
       });
     } catch (error) {
       await threadManagementFailure(interaction, bot, error);

@@ -7,7 +7,6 @@ import { MessageFlags, type ButtonInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { ButtonHandler } from '@button';
 
-import { bindTranslator } from '../../../core/i18n';
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { requireGuildRepos } from '../../require-guild-repos';
 import {
@@ -17,7 +16,7 @@ import {
 
 export default class ai_whitelist extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     const action = decodeAiWhitelistCustomId(interaction.customId);
     if (action === undefined) {
       await interaction.reply({

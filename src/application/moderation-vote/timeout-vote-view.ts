@@ -141,7 +141,7 @@ interface TimeoutVoteCardOptions {
  * `allowedMentions: { parse: [] }`; the ping is the line's job.
  */
 export const buildTimeoutVoteCard = (
-  translator: Translator | undefined,
+  translator: Translator,
   vote: ModerationVote,
   result?: TimeoutVoteResult,
   { flavor, persona = '', buttons = true }: TimeoutVoteCardOptions = {},
@@ -195,7 +195,7 @@ export const buildTimeoutVoteCard = (
  * member mentions in it resolve to names without notifying anyone.
  */
 export const buildTimeoutVoteLine = (
-  translator: Translator | undefined,
+  translator: Translator,
   vote: ModerationVote,
 ): { content: string; allowedMentions: MessageMentionOptions } | undefined => {
   const roles = [...new Set(vote.voterRoleIds)];

@@ -7,8 +7,8 @@ Commands, context menus, buttons, modals and select menus. Build messages with
 
 1. Create `commands/<snake_case_name>/index.ts` extending `Command` from `@cmd`; use
    `setConfig` with a category from [`command.ts`](commands/command.ts).
-2. Keep input, authorization, translation and replies in the handler; defer before
-   slow work. Add `en` and `zh-TW` keys (`commands.json`, `replies.json`,
+2. Keep input, authorization, translation (`bot.t`) and replies in the handler; defer
+   before slow work. Add `en` and `zh-TW` keys (`commands.json`, `replies.json`,
    `errors.json`); `replyForError` fallbacks need `{{traceId}}`.
 3. Run `npm run handlers:gen`, commit its output, and follow
    [config-field](../../docs/playbooks/config-field.md) for `config.example.json`.

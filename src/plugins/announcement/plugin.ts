@@ -11,7 +11,6 @@ import { rebootAnnouncements } from '../../application/announcement/service';
 import { toError } from '../../core/errors';
 
 const PLUGIN_ID = 'announcement';
-const PLUGIN_VERSION = '1.0.0';
 
 interface AnnouncementPluginOptions {
   readonly botId: string;
@@ -42,7 +41,6 @@ export const createAnnouncementPlugin = (options: AnnouncementPluginOptions): Pl
   };
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
     onReady: (ctx) => rebuild(ctx),
     onGuildDatabaseReady: (ctx, guildId) => rebuild(ctx, guildId),
   };

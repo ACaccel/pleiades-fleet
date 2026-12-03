@@ -17,7 +17,7 @@ export const buildGiveawayModal = (
   useConfiguredChannel = false,
 ): ModalBuilder => {
   const t = (key: string, params?: Record<string, string | number>): string =>
-    translator?.t(key, params) ?? '';
+    translator.t(key, params);
 
   // Lengths keep the card's title and notes well inside its
   // 4000-character text budget.

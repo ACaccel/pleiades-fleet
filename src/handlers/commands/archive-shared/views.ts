@@ -1,5 +1,4 @@
 import type { BaseBot } from '@bot';
-import { bindTranslator } from '../../../core/i18n';
 import type { ArchiveText } from '../../../application/archive/panel-format';
 import { archiveJobProgress } from '../../../core/archive/progress';
 import {
@@ -20,7 +19,7 @@ import { renderArchiveStatus } from '../../../application/archive/panel-status';
 import type { ArchiveAccess } from './access';
 
 /** Renders with the bot's translator, or keys when it is not ready. */
-export const archiveText = (bot: BaseBot): ArchiveText => ({ t: bindTranslator(bot.translator) });
+export const archiveText = (bot: BaseBot): ArchiveText => ({ t: bot.t });
 
 /** A full backup's panel; **Resume** appears only on the newest backup. */
 export const archiveJobView = async (

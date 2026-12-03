@@ -10,7 +10,7 @@ import { buildRollCallDepsFromBot } from '../../commands/roll_call/deps-from-bot
 export default class roll_call extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const t = (key: string): string => bot.translator?.t(`replies:roll_call.${key}`) ?? '';
+    const t = (key: string): string => bot.t(`replies:roll_call.${key}`);
     const guildId = interaction.guildId;
     if (guildId === null) return;
     const deps = buildRollCallDepsFromBot(bot);

@@ -73,7 +73,7 @@ import type { GuildSettingsSession, SettingsFormValues } from './session';
 
 export interface SettingsPanelHost {
   readonly guildSettings: GuildSettingsService | undefined;
-  readonly translator: Translator | undefined;
+  readonly translator: Translator;
   readonly logger: Logger | undefined;
 }
 export type SettingsSelectInteraction =
@@ -120,11 +120,7 @@ const committedFor = (service: GuildSettingsService, guildId: string): GuildSett
   return snapshot;
 };
 const errorText = (host: SettingsPanelHost, locale: string, code: string): string =>
-  host.translator?.t(
-    `errors:settings.${code}`,
-    undefined,
-    locale.startsWith('en') ? 'en' : 'zh-TW',
-  ) ?? code;
+  host.translator.t(`errors:settings.${code}`, undefined, locale.startsWith('en') ? 'en' : 'zh-TW');
 const reportError = async (
   interaction: GuildInteraction,
   host: SettingsPanelHost,

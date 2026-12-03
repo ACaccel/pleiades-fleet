@@ -237,10 +237,7 @@ describe('catalog runtime behaviour', () => {
         `commands:feed.subcommands.subscribe.options.platform.choices.${id}`,
         `commands:feed.subcommands.unsubscribe.options.platform.choices.${id}`,
       ]),
-      ...FEED_MEDIA_FILTERS.flatMap((value) => [
-        `commands:feed.subcommands.subscribe.options.media.choices.${value}`,
-        `replies:feed.filter_media.${value}`,
-      ]),
+      ...FEED_MEDIA_FILTERS.flatMap((value) => [`replies:feed.filter_media.${value}`]),
       ...FEED_PERMISSION_LABEL_SUFFIXES.map((suffix) => `replies:feed.permission.${suffix}`),
     ];
     for (const locale of ['zh-TW', 'en'] as const) {

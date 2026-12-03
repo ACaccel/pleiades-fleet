@@ -1,6 +1,5 @@
 import type { ChatInputCommandInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
-import { bindTranslator } from '../../core/i18n';
 import type { FeedSubscriptionFilterInput } from '../../persistence/repositories';
 import type { FeedSubscriptionDoc } from '../../persistence/schemas/feed-subscription.schema';
 import { requireGuildRepos } from '../require-guild-repos';
@@ -48,9 +47,7 @@ export const openFeedSubscriptionPanel = async (
     filter,
   });
   try {
-    const message = await interaction.editReply(
-      renderFeedPanel(session, bindTranslator(bot.translator)),
-    );
+    const message = await interaction.editReply(renderFeedPanel(session, bot.t));
     session.messageId = message.id;
   } catch (error) {
     sessions.close(session.id);
@@ -71,9 +68,7 @@ export const openFeedList = async (
     targets: docs.map(toFeedPanelTarget),
   });
   try {
-    const message = await interaction.editReply(
-      renderFeedPanel(session, bindTranslator(bot.translator)),
-    );
+    const message = await interaction.editReply(renderFeedPanel(session, bot.t));
     session.messageId = message.id;
   } catch (error) {
     sessions.close(session.id);

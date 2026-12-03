@@ -50,8 +50,7 @@ export default class help extends Command {
         await interaction.editReply(
           command === undefined
             ? {
-                content:
-                  bot.translator?.t('replies:help.unknown_command', { name: requested }) ?? '',
+                content: bot.t('replies:help.unknown_command', { name: requested }),
               }
             : v2Edit(buildCommandPage(command, bot.translator, viewer, undefined)),
         );

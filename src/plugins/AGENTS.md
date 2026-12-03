@@ -8,7 +8,7 @@ Bot-scoped listeners, subscriptions and scheduled jobs. Interactions belong in
 1. Create `src/plugins/<name>/plugin.ts` with a private zod schema, its inferred
    config type and a factory returning [`Plugin`](../core/plugin/types.ts). Parse the
    config in the factory so invalid values fail at composition.
-2. Give it a unique `id` and `version`; implement the hooks and subscriptions it
+2. Give it a unique `id`; implement the hooks and subscriptions it
    needs. Export the factory and config type from the plugin and from
    [`src/plugins/index.ts`](index.ts).
 3. Register it with `this.use(createXxxPlugin(config))` in each composition root that

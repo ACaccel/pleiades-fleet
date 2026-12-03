@@ -32,8 +32,7 @@ export default class ai_settings extends Command {
     const provider = interaction.options.getString('provider', true) as LLMProviderName;
     const repos = await requireGuildRepos(bot, interaction);
     if (repos === null) return;
-    const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(key, params) ?? '';
+    const t = bot.t;
 
     // `findByUserId` returns Result<UserApiSettingDoc | undefined,
     // DatabaseError>. On `err`, log and reply with the generic

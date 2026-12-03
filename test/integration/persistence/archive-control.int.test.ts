@@ -8,10 +8,8 @@ import type {
 } from '../../../src/core/archive/types';
 import type { ArchiveControlError } from '../../../src/core/errors';
 import { unwrap, type Result } from '../../../src/core/result';
-import {
-  ARCHIVE_CONFIRMATION_TTL_MS,
-  type ArchiveControl,
-} from '../../../src/application/archive/control';
+import type { ArchiveControl } from '../../../src/application/archive/control';
+import { ARCHIVE_CONFIRMATION_TTL_MS } from '../../../src/application/archive/control-confirmation';
 import { archiveControlFor } from '../../helpers/archive-control';
 import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import { MongoArchiveStorageUsageRepo } from '../../../src/persistence/repositories/archive-storage-usage.repo';

@@ -18,7 +18,6 @@ import {
 import { toError } from '../../core/errors';
 
 const PLUGIN_ID = 'activity';
-const PLUGIN_VERSION = '1.0.0';
 
 const rebuildJobs = async (ctx: PluginRuntimeContext, guildId?: string): Promise<void> => {
   try {
@@ -43,7 +42,6 @@ const rebuildJobs = async (ctx: PluginRuntimeContext, guildId?: string): Promise
 
 export const createActivityPlugin = (): Plugin => ({
   id: PLUGIN_ID,
-  version: PLUGIN_VERSION,
   onReady: (ctx) => rebuildJobs(ctx),
   onGuildDatabaseReady: (ctx, guildId) => rebuildJobs(ctx, guildId),
   // Pending card redraws are in memory only; the next press or close redraws.

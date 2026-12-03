@@ -25,7 +25,7 @@ export interface ActivityDeps {
   readonly registry: GuildLookup<'activity'>;
   readonly jobMap: Map<string, Job>;
   readonly logger: Logger;
-  readonly translator: Translator | undefined;
+  readonly translator: Translator;
   readonly cardRefresher: CardRefresher;
 }
 

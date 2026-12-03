@@ -1,7 +1,7 @@
 /** One `/help` category: a section per command with a details button, paged in place. */
 import { ContainerBuilder, SectionBuilder } from 'discord.js';
 
-import type { Translator } from '../../../core/i18n';
+import { bindTranslator, type Translator } from '../../../core/i18n';
 import { EMBED_COLORS } from '../../../infra/discord/presentation-colors';
 import {
   actionButton,
@@ -15,7 +15,7 @@ import type { Command, CommandCategory } from '../command';
 import { HELP_OVERVIEW_VALUE } from './category-menu';
 import { encodeHelpTarget } from './help-id';
 import { visibleCommands, withMenu, type HelpViewer } from './help-visibility';
-import { displayName, summary, translate, truncate } from './help-presentation';
+import { displayName, summary, truncate } from './help-presentation';
 
 /** Commands per category page: each is a section of three components, plus the page chrome. */
 export const HELP_PAGE_SIZE = 8;
@@ -26,12 +26,12 @@ export const HELP_PAGE_SIZE = 8;
  */
 export const buildCategoryPage = (
   handlers: ReadonlyMap<string, Command>,
-  translator: Translator | undefined,
+  translator: Translator,
   category: CommandCategory,
   viewer: HelpViewer,
   page = 0,
 ): V2TopLevelComponent[] => {
-  const t = translate(translator);
+  const t = bindTranslator(translator);
   const visible = visibleCommands(handlers, viewer);
   const commands = visible.get(category) ?? [];
   const window = pageWindow(commands, page, HELP_PAGE_SIZE);

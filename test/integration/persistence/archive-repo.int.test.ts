@@ -12,11 +12,13 @@ import {
 } from '../../../src/persistence/repositories/archive.repo';
 import {
   ARCHIVE_INBOX_EMPTY_CLAIM_CACHE_MS,
-  ArchiveInboxInvalidError,
-  ArchiveInboxOversizedError,
   isArchiveInboxUnclaimable,
   MongoArchiveInboxRepo,
 } from '../../../src/persistence/repositories/archive-inbox.repo';
+import {
+  ArchiveInboxInvalidError,
+  ArchiveInboxOversizedError,
+} from '../../../src/persistence/repositories/archive-inbox.parse';
 import { MongoArchiveChannelRepo } from '../../../src/persistence/repositories/archive-channel.repo';
 import { MongoArchiveJobRepo } from '../../../src/persistence/repositories/archive-job.repo';
 import { MongoArchiveOwnerRepo } from '../../../src/persistence/repositories/archive-owner.repo';

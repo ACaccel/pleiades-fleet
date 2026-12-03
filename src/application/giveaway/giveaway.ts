@@ -30,7 +30,7 @@ export interface GiveawayDeps {
   readonly registry: GuildLookup<'giveaway'>;
   readonly jobMap: Map<string, Job>;
   readonly logger: Logger;
-  readonly translator: Translator | undefined;
+  readonly translator: Translator;
   readonly cardRefresher: CardRefresher;
 }
 

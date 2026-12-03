@@ -57,8 +57,7 @@ export default class roll_call extends Command {
     bot: BaseBot,
   ): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const t = (key: string, params?: Record<string, string | number>): string =>
-      bot.translator?.t(key, params) ?? '';
+    const t = bot.t;
     try {
       const guild = interaction.guild;
       const channel = interaction.channel;

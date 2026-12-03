@@ -9,7 +9,6 @@ import { isModelAllowed, parseAiPolicy } from '../../../application/ai/policy';
 
 import { replyForError } from '../../../infra/discord/reply-for-error';
 import { v2Message } from '../../../infra/discord/v2';
-import { bindTranslator } from '../../../core/i18n';
 import { aiSettingsContainer } from '../../commands/ai-shared/settings-view';
 
 const VALID_PROVIDERS: ReadonlySet<LLMProviderName> = new Set([
@@ -29,7 +28,7 @@ export default class ai_settings_modal extends ModalHandler {
       !VALID_PROVIDERS.has(providerRaw as LLMProviderName)
     ) {
       await interaction.reply({
-        content: bot.translator?.t('replies:ai_settings.modal_id_error') ?? '',
+        content: bot.t('replies:ai_settings.modal_id_error'),
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -50,7 +49,7 @@ export default class ai_settings_modal extends ModalHandler {
     const webSearchValue = webSearchValues[0];
     if (!model || !webSearchValue) {
       await interaction.reply({
-        content: bot.translator?.t('replies:ai_settings.missing_model_or_web_search') ?? '',
+        content: bot.t('replies:ai_settings.missing_model_or_web_search'),
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -59,7 +58,7 @@ export default class ai_settings_modal extends ModalHandler {
     // Recheck: the form may predate an allowlist change.
     if (!bot.isAdmin(userId) && !isModelAllowed(parseAiPolicy(bot.config), provider, model)) {
       await interaction.reply({
-        content: bot.translator?.t('replies:ai_settings.model_not_allowed', { model }) ?? '',
+        content: bot.t('replies:ai_settings.model_not_allowed', { model }),
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -68,7 +67,7 @@ export default class ai_settings_modal extends ModalHandler {
     const temperature = Number.parseFloat(tempStr);
     if (Number.isNaN(temperature) || temperature < 0 || temperature > 2) {
       await interaction.reply({
-        content: bot.translator?.t('replies:ai_settings.invalid_temperature') ?? '',
+        content: bot.t('replies:ai_settings.invalid_temperature'),
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -81,7 +80,7 @@ export default class ai_settings_modal extends ModalHandler {
       if (!docResult.ok) throw docResult.error;
       if (!docResult.value) {
         await interaction.reply({
-          content: bot.translator?.t('errors:ai.not_whitelisted') ?? '',
+          content: bot.t('errors:ai.not_whitelisted'),
           flags: MessageFlags.Ephemeral,
         });
         return;
@@ -99,7 +98,7 @@ export default class ai_settings_modal extends ModalHandler {
       return;
     }
 
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     await interaction.reply({
       ...v2Message([
         aiSettingsContainer(

@@ -7,7 +7,6 @@ import type { BaseBot } from '@bot';
 import { ButtonHandler } from '@button';
 
 import { DbInspectError } from '../../../core/errors';
-import { bindTranslator } from '../../../core/i18n';
 import { dbInspectServiceFor } from '../../commands/db-shared/access';
 import { decodeDbViewCustomId } from '../../commands/db-shared/custom-id';
 import { dbFailure } from '../../commands/db-shared/failure';
@@ -16,7 +15,7 @@ import { guildLabel } from '../../commands/db-shared/values';
 
 export default class db_view extends ButtonHandler {
   public override async execute(interaction: ButtonInteraction, bot: BaseBot): Promise<void> {
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     try {
       const service = dbInspectServiceFor(bot, interaction.user.id);
       const target = decodeDbViewCustomId(interaction.customId);

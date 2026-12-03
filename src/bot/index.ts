@@ -35,9 +35,8 @@ import { createBootstrapLogger, type Env } from '../core/config';
 import { ConfigurationError, toError } from '../core/errors';
 import type { GuildRegistry } from './guild-registry';
 import type { Config } from './config-schema';
-import type { Translator } from '../core/i18n';
+import type { BoundTranslate, Translator } from '../core/i18n';
 import {
-  bindTranslator,
   createDefaultTranslator,
   isLocale,
   DEFAULT_LOCALE,
@@ -327,8 +326,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   public ssmHandlers: Map<string, SSMHandler<SelectMenuInteraction>> = new Map();
   private defaultHelpMessage = '';
   public get helpMessage(): string {
-    return this.guildLocaleContext.active && this.helpMessageKey && this.translator
-      ? this.translator.t(this.helpMessageKey)
+    return this.guildLocaleContext.active && this.helpMessageKey && this.#translator
+      ? this.#translator.t(this.helpMessageKey)
       : this.defaultHelpMessage;
   }
   public set helpMessage(value: string) {
@@ -426,8 +425,26 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     return this.container.tryResolve<GalleryReaderService>(TOKENS.GalleryReader);
   }
 
-  /** Bot-scoped {@link Translator}. Undefined only in the pre-`run()` window. */
-  public translator: Translator | undefined;
+  /** Set once by {@link run}; read through {@link translator}. */
+  #translator: Translator | undefined;
+
+  /**
+   * Bot-scoped {@link Translator}, bound by {@link run} before any handler or
+   * plugin runs.
+   *
+   * @throws {Error} when read before `run()` loaded the catalogs.
+   */
+  public get translator(): Translator {
+    if (this.#translator === undefined)
+      throw new Error('BaseBot.translator was read before run() loaded the catalogs');
+    return this.#translator;
+  }
+
+  /**
+   * Translate `key` in the active guild's language. A key no catalog defines
+   * returns itself and logs one warning.
+   */
+  public readonly t: BoundTranslate = (key, params) => this.translator.t(key, params);
 
   /** Bot-scoped structured logger. Undefined only in the pre-`run()` window. */
   public logger: Logger | undefined;
@@ -455,8 +472,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   /** How shared command text refers to this bot, such as "虹夏大天使". */
   private defaultPersonaName = '';
   public get personaName(): string {
-    return this.guildLocaleContext.active && this.translator
-      ? this.translator.t(`${this.personaSection ?? 'replies:persona'}.persona_name`)
+    return this.guildLocaleContext.active && this.#translator
+      ? this.#translator.t(`${this.personaSection ?? 'replies:persona'}.persona_name`)
       : this.defaultPersonaName;
   }
   public set personaName(value: string) {
@@ -465,8 +482,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   /** The bot's closing line on a `/ban_user` vote call; may be empty. */
   private defaultVoteFlavor = '';
   public get voteFlavor(): string {
-    return this.guildLocaleContext.active && this.translator
-      ? this.translator.t(`${this.personaSection ?? 'replies:persona'}.vote_flavor`)
+    return this.guildLocaleContext.active && this.#translator
+      ? this.#translator.t(`${this.personaSection ?? 'replies:persona'}.vote_flavor`)
       : this.defaultVoteFlavor;
   }
   public set voteFlavor(value: string) {
@@ -760,7 +777,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
               }),
             }
           : {}),
-        ...(this.threadModerationEnabled && this.translator
+        ...(this.threadModerationEnabled
           ? {
               moderation: new ThreadModeration({
                 botId: this.clientId,
@@ -932,10 +949,12 @@ export abstract class BaseBot<TConfig extends Config = Config> {
       await createDefaultTranslator({
         localesDir: this.localesDir,
         fallbackLocale: configuredLocale,
+        onMissingKey: (key, locale) =>
+          rootLogger.warn({ key, locale }, 'Missing translation key; showing the key instead'),
       }),
     );
     this.container.registerSingleton(TOKENS.Translator, () => translator);
-    this.translator = translator;
+    this.#translator = translator;
     if (this.helpMessageKey !== undefined) {
       this.helpMessage = translator.t(this.helpMessageKey);
     }
@@ -998,7 +1017,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
    */
   private rebootChecksFor(guildId: string): OpsCheck[] {
     const disabled = this.mongoURI ? this.guildDbConnector.isDisabled(guildId) : undefined;
-    return rebootChecks(bindTranslator(this.translator), {
+    return rebootChecks(this.t, {
       ...(this.mongoURI
         ? {
             database:

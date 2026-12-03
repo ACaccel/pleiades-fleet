@@ -31,7 +31,6 @@ import { runLlmAutoReply } from './internal/orchestrator';
 import { mentionsBot } from './internal/trigger';
 
 const PLUGIN_ID = 'llm-auto-reply';
-const PLUGIN_VERSION = '1.0.0';
 
 /** Collaborators wired by the composition root. */
 interface CreateLlmAutoReplyDeps {
@@ -75,7 +74,6 @@ export const createLlmAutoReplyPlugin = (
 
   return {
     id: PLUGIN_ID,
-    version: PLUGIN_VERSION,
 
     events: {
       messageCreate: async (ctx, message): Promise<void> => {

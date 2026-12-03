@@ -12,7 +12,7 @@
  * of the handler's real dependency surface.
  */
 import type { BaseBot } from '../../../src/bot';
-import type { Translator } from '../../../src/core/i18n';
+import type { TranslationParams, Translator } from '../../../src/core/i18n';
 import { echoTranslator, spyLogger, type SpyLogger } from '../runtime';
 
 /**
@@ -33,19 +33,20 @@ export const echoTranslatorWithParams = (separator = ':'): Translator => ({
  * to satisfy whatever narrow slice of `BaseBot` a handler reads, and
  * pinning it to `Partial<BaseBot>` would demand real `discord.js`
  * values the stubs neither have nor need. Pass `translator` to override
- * the default; the logger is always the returned spy.
+ * the default; `t` translates through whichever translator the bot holds,
+ * and the logger is always the returned spy.
  */
 export const buildFakeBot = (
   fields: Readonly<Record<string, unknown>> = {},
 ): { readonly bot: BaseBot; readonly logger: SpyLogger } => {
   const logger = spyLogger();
-  return {
+  const bot: Record<string, unknown> & { translator: Translator } = {
+    translator: echoTranslator(),
+    ...fields,
     logger,
-    bot: {
-      translator: echoTranslator(),
-      ...fields,
-      logger,
-      requireLogger: () => logger,
-    } as unknown as BaseBot,
+    requireLogger: () => logger,
   };
+  // Reads the translator at call time, so a test may swap it after building.
+  bot['t'] ??= (key: string, params?: TranslationParams) => bot.translator.t(key, params);
+  return { logger, bot: bot as unknown as BaseBot };
 };

@@ -49,7 +49,7 @@ export default class activity_cancel extends Command {
     bot: BaseBot,
   ): Promise<void> {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const t = (key: string): string => bot.translator?.t(`replies:activity.${key}`) ?? '';
+    const t = (key: string): string => bot.t(`replies:activity.${key}`);
     try {
       const repos = await requireGuildRepos(bot, interaction);
       const guild = interaction.guild;

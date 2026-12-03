@@ -21,12 +21,7 @@ import { executeAutocomplete } from './autocomplete';
 import { COMMAND_REGISTRY } from './registry.generated';
 
 export { Command, localizeCommandConfig, buildCommandJsonBody, executeAutocomplete };
-export type {
-  CommandConfig,
-  CommandSuggestions,
-  LocalizedCommandConfig,
-  LocalizedCommandOption,
-} from './command';
+export type { CommandSuggestions } from './command';
 
 export const getCommandJsonBody = (
   commandHandlers: Map<string, Command>,
@@ -122,4 +117,3 @@ export const getSlashCommandClass = (name: string): (new () => Command) | undefi
   commandHandlerFactory.getConstructor(name);
 export const createCommand = (name: string): Command | undefined =>
   commandHandlerFactory.create(name);
-export const createAllSlashCommands = (): Map<string, Command> => commandHandlerFactory.createAll();

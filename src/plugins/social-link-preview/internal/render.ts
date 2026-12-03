@@ -4,8 +4,6 @@ import type { Translator } from '../../../core/i18n';
 import type { RenderablePreviewResult } from '../../../infra/link-preview';
 import { renderPreviewTo, type PreviewRenderOptions } from '../../../infra/discord/social-preview';
 
-export { buildCardEmbed } from '../../../infra/discord/social-preview';
-
 /** Keep images, GIF animations and source links while withholding downloadable video variants. */
 const withoutDownloads = (result: RenderablePreviewResult): RenderablePreviewResult => {
   if (result.kind === 'card') {

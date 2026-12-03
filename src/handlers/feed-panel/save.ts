@@ -1,5 +1,4 @@
 import type { BaseBot } from '@bot';
-import { bindTranslator } from '../../core/i18n';
 import { logError, logSystem, ops } from '../../core/logger';
 import type { FeedSubscriptionDoc } from '../../persistence/schemas/feed-subscription.schema';
 import { requireGuildRepos } from '../require-guild-repos';
@@ -38,9 +37,7 @@ export const saveFeedPanel = async (
   session.saving = true;
   try {
     // Replaces the editor so no control stays live while the batch runs.
-    await interaction.editReply(
-      renderFeedPanelNotice(bindTranslator(bot.translator)('replies:feed.panel.saving')),
-    );
+    await interaction.editReply(renderFeedPanelNotice(bot.t('replies:feed.panel.saving')));
     const outcomes = await subscribeAccounts({
       platform,
       repo: repos.feedSubscription,
@@ -61,7 +58,7 @@ export const saveFeedPanel = async (
       ),
     );
     feedPanelSessions(bot).close(session.id);
-    const t = bindTranslator(bot.translator);
+    const t = bot.t;
     await sendFeedOutcomePages(
       interaction,
       formatOutcomePages(
