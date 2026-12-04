@@ -5,7 +5,8 @@
 以 TypeScript、discord.js 和 MongoDB 打造的多人格 Discord bot 框架。
 每個 bot 以獨立的 process 執行，並由共用的 plugin 系統組合出各自的功能，所有回覆都支援英文與繁體中文。
 
-這是自行架設的專案：沒有可供邀請的公開 bot，你需要自己執行這些 bot，並為每個 bot 建立各自的 Discord application。
+- **直接使用：** tomori（在 Discord 上顯示為「初華黑大將軍」）是公開的 bot，[邀請到你的伺服器](https://discord.com/oauth2/authorize?client_id=892391543061770291)後執行 `/help` 查看功能。
+- **自行架設：** 自己執行任一個 bot，每個 bot 各自建立一個 Discord application。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-24.22.1-brightgreen)](https://nodejs.org/)

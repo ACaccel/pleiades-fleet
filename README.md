@@ -6,8 +6,9 @@ A multi-personality Discord bot framework built with TypeScript, discord.js and 
 Each bot runs as its own process and composes its features from a shared plugin
 system, with English and Traditional Chinese replies throughout.
 
-This is a self-hosted project: there is no public bot to invite. You run the bots yourself,
-each as its own Discord application.
+- **Use it:** tomori (shown in Discord as 初華黑大將軍) is public; [add it to your server](https://discord.com/oauth2/authorize?client_id=892391543061770291)
+  and run `/help` to see its features.
+- **Self-host:** run any of the bots yourself, each as its own Discord application.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-24.22.1-brightgreen)](https://nodejs.org/)
