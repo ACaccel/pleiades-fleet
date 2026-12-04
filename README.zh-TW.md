@@ -63,24 +63,37 @@ npm run nijika
 
 ## 文件
 
-| 需求                      | 文件                                                                  |
-| ------------------------- | --------------------------------------------------------------------- |
-| 設定 bot                  | [設定](docs/zh-TW/configuration.md)                                   |
-| 以 `/settings` 管理伺服器 | [伺服器設定](docs/zh-TW/guides/settings.md)                           |
-| 管理討論串                | [討論串管理](docs/zh-TW/guides/thread-moderation.md)                  |
-| 發布公告                  | [公告](docs/zh-TW/guides/announcements.md)                            |
-| 操作封存與 `/traffic`     | [訊息封存](docs/zh-TW/guides/message-archive.md)                      |
-| 了解 `/fun gay` 運勢      | [每日趣味運勢](docs/zh-TW/guides/fun-readings.md)                     |
-| 在本機安裝與執行          | [本機設定](docs/zh-TW/ops/local-setup.md)                             |
-| 建置與部署                | [部署](docs/zh-TW/ops/deploy.md)                                      |
-| 維運、復原或重建部署環境  | [維運手冊](docs/zh-TW/ops/runbook.md)                                 |
-| 升級既有安裝              | [升級說明](CHANGELOG.md)（英文）                                      |
-| 發布版本                  | [發布](docs/zh-TW/ops/releasing.md)                                   |
-| 遷移到另一台主機          | [遷移手冊](docs/zh-TW/tools/migration/README.md)                      |
-| 量測封存效能              | [封存效能測試](docs/zh-TW/tools/archive-benchmark/README.md)          |
-| 從 Windows 發送地震警報   | [Windows 呼叫端](docs/zh-TW/tools/earthquake-alert/windows/README.md) |
-| 了解設計                  | [架構](docs/architecture.md)（英文）                                  |
-| 檢視各版本異動            | [Changelog](CHANGELOG.md)（英文）                                     |
+### 在伺服器中使用 bot
+
+| 需求                               | 文件                                                 |
+| ---------------------------------- | ---------------------------------------------------- |
+| 以 `/settings` 管理伺服器          | [伺服器設定](docs/zh-TW/guides/settings.md)          |
+| 管理討論串                         | [討論串管理](docs/zh-TW/guides/thread-moderation.md) |
+| 發布公告                           | [公告](docs/zh-TW/guides/announcements.md)           |
+| 使用封存、`/archive` 與 `/traffic` | [訊息封存](docs/zh-TW/guides/message-archive.md)     |
+| 了解 `/fun gay` 運勢               | [每日趣味運勢](docs/zh-TW/guides/fun-readings.md)    |
+
+### 自行架設與維運
+
+| 需求                     | 文件                                                                  |
+| ------------------------ | --------------------------------------------------------------------- |
+| 在本機安裝與執行         | [本機設定](docs/zh-TW/ops/local-setup.md)                             |
+| 設定 bot                 | [設定](docs/zh-TW/configuration.md)                                   |
+| 建置與部署               | [部署](docs/zh-TW/ops/deploy.md)                                      |
+| 維運、復原或重建部署環境 | [維運手冊](docs/zh-TW/ops/runbook.md)                                 |
+| 升級既有安裝             | [升級說明](CHANGELOG.md)（英文）                                      |
+| 遷移到另一台主機         | [遷移手冊](docs/zh-TW/tools/migration/README.md)                      |
+| 從 Windows 發送地震警報  | [Windows 呼叫端](docs/zh-TW/tools/earthquake-alert/windows/README.md) |
+
+### 參與開發
+
+| 需求               | 文件                                                         |
+| ------------------ | ------------------------------------------------------------ |
+| 設定環境與提交變更 | [貢獻指南](docs/zh-TW/CONTRIBUTING.md)                       |
+| 了解設計           | [架構](docs/architecture.md)（英文）                         |
+| 發布版本           | [發布](docs/zh-TW/ops/releasing.md)                          |
+| 量測封存效能       | [封存效能測試](docs/zh-TW/tools/archive-benchmark/README.md) |
+| 檢視各版本異動     | [Changelog](CHANGELOG.md)（英文）                            |
 
 ## 貢獻與安全
 

@@ -74,24 +74,37 @@ Global registration prunes guild-scoped commands; see
 
 ## Documentation
 
+### Use the bots in a server
+
+| Need                                       | Document                                              |
+| ------------------------------------------ | ----------------------------------------------------- |
+| Manage a server with `/settings`           | [Server settings](docs/guides/settings.md)            |
+| Moderate threads                           | [Thread moderation](docs/guides/thread-moderation.md) |
+| Publish announcements                      | [Announcements](docs/guides/announcements.md)         |
+| Use the archive, `/archive` and `/traffic` | [Message archive](docs/guides/message-archive.md)     |
+| Understand `/fun gay` readings             | [Daily fun readings](docs/guides/fun-readings.md)     |
+
+### Self-host and operate
+
 | Need                                       | Document                                                   |
 | ------------------------------------------ | ---------------------------------------------------------- |
-| Configure a bot                            | [Configuration](docs/configuration.md)                     |
-| Manage a server with `/settings`           | [Server settings](docs/guides/settings.md)                 |
-| Moderate threads                           | [Thread moderation](docs/guides/thread-moderation.md)      |
-| Publish announcements                      | [Announcements](docs/guides/announcements.md)              |
-| Operate the archive and `/traffic`         | [Message archive](docs/guides/message-archive.md)          |
-| Understand `/fun gay` readings             | [Daily fun readings](docs/guides/fun-readings.md)          |
 | Install and run locally                    | [Local setup](docs/ops/local-setup.md)                     |
+| Configure a bot                            | [Configuration](docs/configuration.md)                     |
 | Build and deploy                           | [Deployment](docs/ops/deploy.md)                           |
 | Operate, recover or rebuild the deployment | [Runbook](docs/ops/runbook.md)                             |
 | Upgrade an existing installation           | [Upgrade notes](CHANGELOG.md)                              |
-| Release a version                          | [Releasing](docs/ops/releasing.md)                         |
 | Move to another host                       | [Migration runbook](tools/migration/README.md)             |
-| Measure archive performance                | [Archive benchmarks](tools/archive-benchmark/README.md)    |
 | Send earthquake alerts from Windows        | [Windows caller](tools/earthquake-alert/windows/README.md) |
-| Understand the design                      | [Architecture](docs/architecture.md)                       |
-| Review releases                            | [Changelog](CHANGELOG.md)                                  |
+
+### Contribute
+
+| Need                        | Document                                                |
+| --------------------------- | ------------------------------------------------------- |
+| Set up and submit changes   | [Contributing](CONTRIBUTING.md)                         |
+| Understand the design       | [Architecture](docs/architecture.md)                    |
+| Release a version           | [Releasing](docs/ops/releasing.md)                      |
+| Measure archive performance | [Archive benchmarks](tools/archive-benchmark/README.md) |
+| Review releases             | [Changelog](CHANGELOG.md)                               |
 
 ## Contributing and security
 
