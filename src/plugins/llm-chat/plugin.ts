@@ -8,7 +8,8 @@
  *   - placeholder reply edited with the LLM response, chunked
  *     paragraph-aware under the 2000-char limit, with a usage footer;
  *   - all bot output sanitised with `allowedMentions: { parse: [] }`
- *     so prompt-induced @everyone/@role/@user pings cannot fire.
+ *     so prompt-induced @everyone/@role/@user pings cannot fire;
+ *   - each delivered answer counts as an `llm_chat:reply` use by the member.
  *
  * Bot identity is injected via `clientId`: it strips the plugin's own
  * mention from input, drives the new-vs-continue branching, and tags
@@ -34,6 +35,7 @@ import {
 } from '../../infra/llm';
 import { JobManager } from '../../core/scheduling';
 import { effectiveModel, type AiPolicy } from '../../application/ai/policy';
+import type { UsageRecorder } from '../../application/usage';
 import { gateChatRequest, releaseChatRequest, SessionManager } from './internal';
 import { logError, type Logger } from '../../core/logger';
 
@@ -56,6 +58,7 @@ interface LlmChatPluginConfig {
 interface LlmChatRuntime {
   readonly service: LLMService;
   readonly registry: GuildRegistry;
+  readonly usage: UsageRecorder;
   /** Bot-root logger: chat failures are per-guild operator events. */
   readonly logger: Logger;
 }
@@ -188,6 +191,7 @@ export const createLlmChatPlugin = (config: LlmChatPluginConfig): Plugin => {
       runtime = {
         service: new LLMService(createDefaultRegistry(env)),
         registry: ctx.resolve(TOKENS.GuildRegistry),
+        usage: ctx.resolve(TOKENS.UsageRecorder),
         logger: ctx.resolve(TOKENS.Logger),
       };
       // Build a per-bot ModelCatalog with the typed-Env-derived
@@ -231,8 +235,9 @@ export const createLlmChatPlugin = (config: LlmChatPluginConfig): Plugin => {
 
     events: {
       messageCreate: async (ctx, message) => {
-        const { service: llmService, registry, logger } = requireRuntime();
+        const { service: llmService, registry, usage, logger } = requireRuntime();
         if (message.author.bot || message.guildId === null) return;
+        const guildId = message.guildId;
         const repos = registry.getRepos(message.guildId);
         if (repos === undefined) return;
 
@@ -285,8 +290,9 @@ export const createLlmChatPlugin = (config: LlmChatPluginConfig): Plugin => {
 
         if (exempt) inFlight.set(userId, (inFlight.get(userId) ?? 0) + 1);
         try {
+          let replied = false;
           if (isNew) {
-            await handleNewSession(
+            replied = await handleNewSession(
               message,
               settings,
               sessions,
@@ -296,7 +302,7 @@ export const createLlmChatPlugin = (config: LlmChatPluginConfig): Plugin => {
               ctx.translator,
             );
           } else if (refId !== undefined) {
-            await handleContinueSession(
+            replied = await handleContinueSession(
               message,
               refId,
               settings,
@@ -306,6 +312,7 @@ export const createLlmChatPlugin = (config: LlmChatPluginConfig): Plugin => {
               ctx.translator,
             );
           }
+          if (replied) usage.record(guildId, 'llm_chat:reply', userId);
         } finally {
           releaseChatRequest(inFlight, userId);
         }
@@ -328,9 +335,9 @@ const handleNewSession = async (
   logger: Logger | undefined,
   clientId: string,
   translator: Translator,
-): Promise<void> => {
+): Promise<boolean> => {
   const userText = stripMention(message.content, clientId);
-  if (userText.length === 0) return;
+  if (userText.length === 0) return false;
 
   const userMsg: LLMMessage = { role: 'user', content: userText };
   const placeholder = await sendPlaceholder(message, translator);
@@ -338,7 +345,7 @@ const handleNewSession = async (
   const chatResult = await llmService.chat([userMsg], settings);
   if (!chatResult.ok) {
     await handleChatError(chatResult.error, logger, message.guildId, placeholder, translator);
-    return;
+    return false;
   }
   const result: LLMResult = chatResult.value;
 
@@ -356,6 +363,7 @@ const handleNewSession = async (
     assistantMsg,
     botMsgs.map((m) => m.id),
   );
+  return true;
 };
 
 const handleContinueSession = async (
@@ -366,15 +374,15 @@ const handleContinueSession = async (
   llmService: LLMService,
   logger: Logger | undefined,
   translator: Translator,
-): Promise<void> => {
+): Promise<boolean> => {
   const session = sessions.resolveSessionByBotMessage(refBotMessageId);
-  if (session === null || session === undefined) return;
+  if (session === null || session === undefined) return false;
   // Only the session owner can continue — prevents hijacking by a
   // bystander replying to the bot.
-  if (session.userId !== message.author.id) return;
+  if (session.userId !== message.author.id) return false;
 
   const userText = message.content.trim();
-  if (userText.length === 0) return;
+  if (userText.length === 0) return false;
 
   const userMsg: LLMMessage = { role: 'user', content: userText };
   const history = [...session.history, userMsg];
@@ -383,7 +391,7 @@ const handleContinueSession = async (
   const chatResult = await llmService.chat(history, settings);
   if (!chatResult.ok) {
     await handleChatError(chatResult.error, logger, message.guildId, placeholder, translator);
-    return;
+    return false;
   }
   const result: LLMResult = chatResult.value;
 
@@ -397,4 +405,5 @@ const handleContinueSession = async (
     assistantMsg,
     botMsgs.map((m) => m.id),
   );
+  return true;
 };

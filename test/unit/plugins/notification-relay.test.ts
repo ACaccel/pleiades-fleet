@@ -18,6 +18,7 @@ import type {
 } from '../../../src/persistence/repositories/notification-thread.repo';
 import { parseNotificationRoutes } from '../../../src/plugins/notification-relay/internal/config';
 import {
+  countRelayDeliveries,
   createNotificationRelay,
   type NotificationRelayDeps,
 } from '../../../src/plugins/notification-relay/internal/relay';
@@ -360,6 +361,24 @@ describe('notification relay delivery', () => {
 
     // `k0` was evicted and is read back from the store; `k256` is still cached.
     expect(repo.find).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('countRelayDeliveries', () => {
+  it('counts delivered notifications in the route guild and nothing else', async () => {
+    const deliver = vi
+      .fn()
+      .mockResolvedValueOnce({ kind: 'delivered', messageId: 'm1', created: true })
+      .mockResolvedValueOnce({ kind: 'discord_failed' });
+    const usage = { record: vi.fn(), recordMessage: vi.fn() };
+    const relay = countRelayDeliveries({ deliver }, usage);
+    await expect(relay.deliver('deploy', ROUTE, 'k', NOTIFICATION)).resolves.toMatchObject({
+      kind: 'delivered',
+    });
+    await expect(relay.deliver('deploy', ROUTE, 'k', NOTIFICATION)).resolves.toEqual({
+      kind: 'discord_failed',
+    });
+    expect(usage.record).toHaveBeenCalledExactlyOnceWith(ROUTE.guildId, 'notify:relay');
   });
 });
 

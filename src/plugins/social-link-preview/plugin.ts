@@ -30,6 +30,7 @@ import { logError } from '../../core/logger';
 import type { PermissionRankPolicy, Plugin } from '../../core/plugin';
 import { TOKENS } from '../../bot/tokens';
 import { GalleryReaderService } from '../../application/gallery-reader/service';
+import type { UsageRecorder } from '../../application/usage';
 import { DiscordGalleryStaging } from '../../infra/discord/gallery-staging';
 import {
   createDefaultGallerySources,
@@ -74,6 +75,7 @@ export const createSocialLinkPreviewPlugin = (
   let galleryStaging: DiscordGalleryStaging | undefined;
   let withdrawal: PreviewWithdrawal | undefined;
   let lateEmbeds: LateEmbedGuard | undefined;
+  let usage: UsageRecorder | undefined;
   const registry =
     deps.registry ??
     (config.enabled
@@ -116,6 +118,7 @@ export const createSocialLinkPreviewPlugin = (
 
     async init(ctx): Promise<void> {
       resolvedPolicy = ctx.resolve(TOKENS.PermissionRankPolicy);
+      usage = ctx.resolve(TOKENS.UsageRecorder);
       if (config.enabled) {
         withdrawal = new PreviewWithdrawal({ clock: ctx.clock, logger: ctx.logger });
         lateEmbeds = new LateEmbedGuard({ clock: ctx.clock, logger: ctx.logger });
@@ -166,6 +169,7 @@ export const createSocialLinkPreviewPlugin = (
             ...(galleryReader === undefined ? {} : { galleryReader }),
             ...(withdrawal === undefined ? {} : { withdrawal }),
             ...(lateEmbeds === undefined ? {} : { lateEmbeds }),
+            ...(usage === undefined ? {} : { usage }),
           },
           ctx,
           message,

@@ -68,6 +68,10 @@ export abstract class CommunityBot<TConfig extends CommunityBotConfig> extends B
     return true;
   }
 
+  protected override recordsUsage(): boolean {
+    return true;
+  }
+
   /**
    * Register the shared services and plugins. Plugins resolve their
    * dependencies through `ctx`, so the composition root does not

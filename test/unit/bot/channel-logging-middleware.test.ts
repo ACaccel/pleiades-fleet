@@ -67,6 +67,7 @@ const NOT_A = {
 
 const interactionCtx = (channelId: string): InteractionContext =>
   ({
+    state: new Map(),
     interaction: {
       ...NOT_A,
       isChatInputCommand: () => true,
@@ -255,6 +256,28 @@ describe('channel-logging middleware', () => {
     expect(logger.info).not.toHaveBeenCalled();
   });
 
+  it('counts a served guild interaction as a use of its feature by the member', async () => {
+    const usageRecorder = { record: vi.fn(), recordMessage: vi.fn() };
+    const { bot } = buildFakeBot({
+      translator,
+      usageRecorder,
+      getGuildInfo: () => ({ channels: { debug: { id: 'debug-channel' } } }),
+    });
+    const middleware = createChannelLoggingMiddleware(bot, {
+      policy: createPermissionRankPolicy({}),
+    });
+    await middleware.run(interactionCtx('public'), async () => undefined);
+    expect(usageRecorder.record).toHaveBeenCalledExactlyOnceWith('g1', 'cmd:/ping', 'u1');
+
+    const refused = interactionCtx('public');
+    refused.state.set('usage.refused', true);
+    await middleware.run(refused, async () => undefined);
+    const dm = interactionCtx('dm');
+    Object.assign(dm.interaction, { guildId: null, guild: null });
+    await middleware.run(dm, async () => undefined);
+    expect(usageRecorder.record).toHaveBeenCalledOnce();
+  });
+
   it('audits a direct-message command on the bot logger without a debug card', async () => {
     const policy = createPermissionRankPolicy({});
     const ctx = interactionCtx('dm');
@@ -287,6 +310,7 @@ describe('channel-logging middleware', () => {
     // command in thread 'th' → channel 'ch-cat' (unlisted) → category 'cat' (rank 1);
     // the cache resolves the intermediate channel so the walk reaches the category.
     const ctx = {
+      state: new Map(),
       interaction: {
         ...NOT_A,
         isChatInputCommand: () => true,

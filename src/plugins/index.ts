@@ -24,3 +24,4 @@ export { createBugReportPlugin } from './bug-report';
 export { createDbInspectPlugin } from './db-inspect';
 export { createNotificationRelayPlugin } from './notification-relay';
 export { createProfileRotationPlugin } from './profile-rotation';
+export { createUsagePlugin } from './usage';

@@ -86,10 +86,15 @@ describe('runSocialLinkPreview', () => {
   it('renders a preview and applies the suppress strategy on a match', async () => {
     const { message, replies, calls } = makeMessage('see https://x.com/a/status/1');
     const registry = registryReturning(stubProvider(ok(rewritten)));
-    await runSocialLinkPreview({ registry, config, translator, logger: silentLogger() }, message);
+    const onPosted = vi.fn();
+    await runSocialLinkPreview(
+      { registry, config, translator, logger: silentLogger(), onPosted },
+      message,
+    );
 
     expect(replies).toHaveLength(1);
     expect(calls.suppress).toBe(1);
+    expect(onPosted).toHaveBeenCalledExactlyOnceWith('preview:twitter');
   });
 
   it('does nothing when no provider matches', async () => {
@@ -106,10 +111,12 @@ describe('runSocialLinkPreview', () => {
     const registry = registryReturning(stubProvider(err(invalidResponseError('twitter'))));
     const logger = spyLogger();
     const { error } = logger;
-    await runSocialLinkPreview({ registry, config, translator, logger }, message);
+    const onPosted = vi.fn();
+    await runSocialLinkPreview({ registry, config, translator, logger, onPosted }, message);
 
     expect(replies).toHaveLength(0);
     expect(error).toHaveBeenCalledTimes(1);
+    expect(onPosted).not.toHaveBeenCalled();
   });
 
   it('skips silently when the provider returns null (matched but not previewable)', async () => {
@@ -290,6 +297,7 @@ describe('runSocialLinkPreview gallery links', () => {
   it('posts a reader message with the page attached in an age-restricted channel', async () => {
     const { message, replies, calls } = galleryMessage(true);
     const reader = fakeReader(loaded);
+    const onPosted = vi.fn();
     const withdrawal = { recordReply: vi.fn() };
     await runSocialLinkPreview(
       {
@@ -299,10 +307,12 @@ describe('runSocialLinkPreview gallery links', () => {
         logger: silentLogger(),
         galleryReader: reader,
         withdrawal,
+        onPosted,
       },
       message,
     );
 
+    expect(onPosted).toHaveBeenCalledWith('gallery:open');
     expect(reader.remember).toHaveBeenCalledWith(gallery);
     expect(withdrawal.recordReply).toHaveBeenCalledWith(message, { id: 'r1' });
     expect(reader.loadPage).toHaveBeenCalledWith('nhentai', '1', 1);
@@ -342,6 +352,7 @@ describe('runSocialLinkPreview gallery links', () => {
 
   it('leaves the original message alone when the page cannot be loaded', async () => {
     const { message, replies, calls } = galleryMessage(true);
+    const onPosted = vi.fn();
     await runSocialLinkPreview(
       {
         registry: registryReturning(galleryProvider()),
@@ -349,10 +360,12 @@ describe('runSocialLinkPreview gallery links', () => {
         translator,
         logger: silentLogger(),
         galleryReader: fakeReader({ status: 'unavailable' }),
+        onPosted,
       },
       message,
     );
 
+    expect(onPosted).not.toHaveBeenCalled();
     expect(replies).toHaveLength(0);
     expect(calls.suppress).toBe(0);
   });

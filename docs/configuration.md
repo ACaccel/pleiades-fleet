@@ -88,23 +88,24 @@ set their destinations, and earthquake delivery, in `/settings`.
 Each block is validated by the schema linked here, which is the reference for its
 fields and defaults; the matching `config.example.json` shows a working value.
 
-| Block                               | Bots           | Schema                                                                                                                 |
-| ----------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `social_link_preview` (+ `gallery`) | nijika, tomori | [`social-link-preview/config.ts`](../src/plugins/social-link-preview/config.ts)                                        |
-| `social_feed`                       | nijika, tomori | [`social-feed/config.ts`](../src/plugins/social-feed/config.ts)                                                        |
-| `guild_events`                      | nijika, tomori | [`guild-events/config.ts`](../src/plugins/guild-events/config.ts)                                                      |
-| `auto_reply`                        | nijika, tomori | [`auto-reply/config.ts`](../src/plugins/auto-reply/config.ts)                                                          |
-| `guild_settings`                    | nijika, tomori | [`guild-settings.ts`](../src/bot/guild-settings.ts)                                                                    |
-| `thread_moderation`                 | nijika, tomori | [`thread-moderation.ts`](../src/bot/thread-moderation.ts); requires `MONGO_URI`                                        |
-| `bug_report`                        | nijika, tomori | [`bug-report/config.ts`](../src/application/bug-report/config.ts)                                                      |
-| `temp_role`                         | nijika, tomori | [`role/shared/config.ts`](../src/handlers/commands/role/shared/config.ts)                                              |
-| `level_roles`                       | nijika         | [`level/shared/config.ts`](../src/handlers/commands/level/shared/config.ts)                                            |
-| `earthquake_alert`                  | nijika, tomori | [`alert-config.ts`](../src/plugins/earthquake/internal/alert-config.ts)                                                |
-| `ai`                                | konata         | [`ai/policy.ts`](../src/application/ai/policy.ts)                                                                      |
-| `notificationRoutes`                | konata         | [`notification-relay/internal/config.ts`](../src/plugins/notification-relay/internal/config.ts)                        |
-| `llm_auto_reply`, `identity_sync`   | gopher         | [`llm-auto-reply`](../src/plugins/llm-auto-reply/config.ts), [`identity-sync`](../src/plugins/identity-sync/config.ts) |
-| `backup_server`, `archive_runtime`  | msg-archive    | [`message-backup/config.ts`](../src/plugins/message-backup/config.ts)                                                  |
-| `archive_policy`                    | msg-archive    | [`archive/policy.ts`](../src/core/archive/policy.ts)                                                                   |
+| Block                               | Bots                   | Schema                                                                                                                 |
+| ----------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `social_link_preview` (+ `gallery`) | nijika, tomori         | [`social-link-preview/config.ts`](../src/plugins/social-link-preview/config.ts)                                        |
+| `social_feed`                       | nijika, tomori         | [`social-feed/config.ts`](../src/plugins/social-feed/config.ts)                                                        |
+| `guild_events`                      | nijika, tomori         | [`guild-events/config.ts`](../src/plugins/guild-events/config.ts)                                                      |
+| `auto_reply`                        | nijika, tomori         | [`auto-reply/config.ts`](../src/plugins/auto-reply/config.ts)                                                          |
+| `guild_settings`                    | nijika, tomori         | [`guild-settings.ts`](../src/bot/guild-settings.ts)                                                                    |
+| `thread_moderation`                 | nijika, tomori         | [`thread-moderation.ts`](../src/bot/thread-moderation.ts); requires `MONGO_URI`                                        |
+| `bug_report`                        | nijika, tomori         | [`bug-report/config.ts`](../src/application/bug-report/config.ts)                                                      |
+| `temp_role`                         | nijika, tomori         | [`role/shared/config.ts`](../src/handlers/commands/role/shared/config.ts)                                              |
+| `level_roles`                       | nijika                 | [`level/shared/config.ts`](../src/handlers/commands/level/shared/config.ts)                                            |
+| `earthquake_alert`                  | nijika, tomori         | [`alert-config.ts`](../src/plugins/earthquake/internal/alert-config.ts)                                                |
+| `usage`                             | konata, nijika, tomori | [`usage/config.ts`](../src/application/usage/config.ts)                                                                |
+| `ai`                                | konata                 | [`ai/policy.ts`](../src/application/ai/policy.ts)                                                                      |
+| `notificationRoutes`                | konata                 | [`notification-relay/internal/config.ts`](../src/plugins/notification-relay/internal/config.ts)                        |
+| `llm_auto_reply`, `identity_sync`   | gopher                 | [`llm-auto-reply`](../src/plugins/llm-auto-reply/config.ts), [`identity-sync`](../src/plugins/identity-sync/config.ts) |
+| `backup_server`, `archive_runtime`  | msg-archive            | [`message-backup/config.ts`](../src/plugins/message-backup/config.ts)                                                  |
+| `archive_policy`                    | msg-archive            | [`archive/policy.ts`](../src/core/archive/policy.ts)                                                                   |
 
 Notes that the schemas cannot express:
 
@@ -115,6 +116,9 @@ Notes that the schemas cannot express:
 - **Gallery readers** (nhentai, wnacg, E-Hentai) act only in age-restricted channels;
   keep `gallery.prefetchPages` modest because E-Hentai bans fast clients.
 - **Archive policy** changes apply to new messages only; they never delete stored ones.
+- **Usage statistics** keep daily feature counts per guild indefinitely, and per member ID
+  the daily messages and bot uses for `memberRetentionDays` (365); never message content.
+  `hubGuildId` names the guild whose database lists each bot's guilds for the operator digest.
 - **Gopher** reads its LLM endpoint once at startup; restart it after a change. Its answers
   reply to the triggering message without a ping; list `menu_delete_msg` in its `commands`
   so that message's author can delete a bad answer.

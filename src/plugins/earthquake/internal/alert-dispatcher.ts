@@ -27,6 +27,7 @@ import type { Translator } from '../../../core/i18n';
 import { logError, type ErrorLogContext, type Logger } from '../../../core/logger';
 import type { Clock } from '../../../core/time';
 import type { GuildSettingsRuntime } from '../../../core/guild-settings';
+import type { UsageRecorder } from '../../../application/usage';
 import { v2Edit, v2Message } from '../../../infra/discord/v2';
 import { resolveEarthquakeDestination } from './destination';
 import {
@@ -101,6 +102,8 @@ export interface AlertDispatcherDeps {
   readonly pingThreshold: Intensity;
   /** Each server's opt-in destination; without it nothing is delivered. */
   readonly settings: GuildSettingsRuntime | undefined;
+  /** Counts each newly posted alert as `earthquake:alert`; updates are not counted. */
+  readonly usage?: UsageRecorder;
 }
 
 export interface AlertDispatcher {
@@ -192,6 +195,7 @@ export const createAlertDispatcher = (deps: AlertDispatcherDeps): AlertDispatche
       const record: GuildAlert = { line, card: undefined, mentionRoleId, channelId: channel.id };
       event.guilds.set(guildId, record);
       delivered += 1;
+      deps.usage?.record(guildId, 'earthquake:alert');
       if (mentionRoleId !== undefined) pinged = true;
       record.card = await sendCard(guildId, channel);
     };

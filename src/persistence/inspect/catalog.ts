@@ -77,11 +77,14 @@ const SUMMARY_FIELDS: Readonly<Record<string, readonly string[]>> = {
   messages: ['author.username', 'content', 'createdTimestamp'],
   moderation_votes: ['kind', 'status', 'ends_at'],
   notificationthreads: ['route', 'thread_key', 'updated_at'],
+  ops_bot_presence: ['name', 'updatedAt'],
   replies: ['type', 'input', 'reply', 'created_by'],
   rollcalls: ['persona', 'closed', 'deadline'],
   temproles: ['role_name', 'expires_at'],
   threadmessagesources: ['thread_id', 'message_id', 'user_id'],
   threadmoderations: ['thread_id', 'bot_id'],
+  usage_daily: ['day', 'feature', 'count'],
+  usage_members_daily: ['day', 'member', 'interactions'],
   userapisettings: ['userId', 'provider', 'model'],
 };
 
@@ -92,6 +95,7 @@ const USER_FIELD_NAMES = new Set([
   'winners',
   'targets',
   'present',
+  'member',
 ]);
 
 /** Guess the Discord entity behind a field from its name. */

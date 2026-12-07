@@ -12,6 +12,8 @@
  *   - `<count>d<sides>` dice expression with 1 ≤ count ≤ 100 and
  *     1 ≤ sides ≤ 2^30.
  *
+ * Each reply sent counts as an `auto_reply:<kind>` use by the author.
+ *
  * The operator config is parsed once and captured in the factory closure
  * (mirrors `createSocialLinkPreviewPlugin`); {@link GuildRegistry} is
  * resolved once in `init`, so a message event costs no container lookup.
@@ -28,6 +30,7 @@ import type { GuildSettingsRuntime } from '../../core/guild-settings';
 import { ancestorChannelIdsOf } from '../../infra/discord';
 import { ReplyCooldown } from './cooldown';
 import { toError } from '../../core/errors';
+import type { UsageFeature, UsageRecorder } from '../../application/usage';
 
 const PLUGIN_ID = 'auto-reply';
 
@@ -109,6 +112,7 @@ export const createAutoReplyPlugin = (
   const config = parseAutoReplyConfig(rawConfig);
   const cooldown = new ReplyCooldown();
   let resolvedRegistry: GuildRegistry | undefined;
+  let usage: UsageRecorder | undefined;
   /** See the `init` contract in `core/plugin/types.ts`: unreachable. */
   const registryOf = (): GuildRegistry => {
     if (resolvedRegistry === undefined) {
@@ -122,6 +126,7 @@ export const createAutoReplyPlugin = (
 
     async init(ctx): Promise<void> {
       resolvedRegistry = ctx.resolve(TOKENS.GuildRegistry);
+      usage = ctx.resolve(TOKENS.UsageRecorder);
     },
 
     async onShutdown(): Promise<void> {
@@ -154,7 +159,10 @@ export const createAutoReplyPlugin = (
         const preferences = snapshot?.settings.autoReply;
         let release: (() => void) | undefined;
         let denied = false;
-        const send = async (deliver: () => Promise<unknown>): Promise<void> => {
+        const send = async (
+          feature: UsageFeature,
+          deliver: () => Promise<unknown>,
+        ): Promise<void> => {
           if (denied) return;
           if (settings !== undefined && release === undefined) {
             release = cooldown.reserve(
@@ -167,6 +175,7 @@ export const createAutoReplyPlugin = (
             }
           }
           await deliver();
+          usage?.record(guildId, feature, message.author.id);
         };
 
         try {
@@ -181,7 +190,7 @@ export const createAutoReplyPlugin = (
                   logger,
                 );
           if (reply !== null) {
-            await send(() =>
+            await send('auto_reply:keyword', () =>
               message.channel.send({ content: reply, allowedMentions: { parse: [] } }),
             );
           }
@@ -192,20 +201,22 @@ export const createAutoReplyPlugin = (
           ) {
             const randomReply = await safeLookup(registry, guildId, { kind: 'random' }, logger);
             if (randomReply !== null) {
-              await send(() =>
+              await send('auto_reply:random', () =>
                 message.channel.send({ content: randomReply, allowedMentions: { parse: [] } }),
               );
             }
           }
 
           if ((preferences?.reactions ?? true) && LONG_HAIR_REGEX.test(message.content)) {
-            await send(() => message.channel.send(t.t('replies:auto_reply.long_hair_line')));
+            await send('auto_reply:long_hair', () =>
+              message.channel.send(t.t('replies:auto_reply.long_hair_line')),
+            );
           }
 
           const diceResult =
             preferences?.dice === false ? null : rollDice(message.content, bindTranslator(t));
           if (diceResult !== null) {
-            await send(() => message.channel.send(diceResult));
+            await send('auto_reply:dice', () => message.channel.send(diceResult));
           }
         } finally {
           release?.();

@@ -1445,6 +1445,9 @@
       "temproles": "Temporary roles",
       "threadmessagesources": "Thread reply sources",
       "threadmoderations": "Thread moderation",
+      "ops_bot_presence": "Bot presence registry for the operator digest",
+      "usage_daily": "Daily feature usage counts",
+      "usage_members_daily": "Daily member activity (expires after the retention period)",
       "userapisettings": "AI user settings",
       "guildsettings": "Per-application server preferences and configuration revisions."
     }

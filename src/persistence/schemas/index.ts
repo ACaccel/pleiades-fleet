@@ -35,6 +35,14 @@ import {
 } from './thread-message-source.schema';
 import { threadModerationSchema, type ThreadModerationDoc } from './thread-moderation.schema';
 import { userApiSettingSchema, type UserApiSettingDoc } from './user-api-setting.schema';
+import {
+  botPresenceSchema,
+  usageDailySchema,
+  usageMemberDailySchema,
+  type BotPresenceDoc,
+  type UsageDailyDoc,
+  type UsageMemberDailyDoc,
+} from './usage.schema';
 export * from './archive.schema';
 export { guildSettingsSchema, type GuildSettingsDoc } from './guild-settings.schema';
 
@@ -66,6 +74,15 @@ export {
 } from './thread-message-source.schema';
 export { threadModerationSchema, type ThreadModerationDoc } from './thread-moderation.schema';
 export { userApiSettingSchema, type UserApiSettingDoc } from './user-api-setting.schema';
+export {
+  botPresenceSchema,
+  usageDailySchema,
+  usageMemberDailySchema,
+  type BotPresenceDoc,
+  type UsageDailyDoc,
+  type UsageKind,
+  type UsageMemberDailyDoc,
+} from './usage.schema';
 
 export const SCHEMAS = {
   GuildSettings: guildSettingsSchema,
@@ -91,6 +108,9 @@ export const SCHEMAS = {
   NotificationThread: notificationThreadSchema,
   ModerationVote: moderationVoteSchema,
   Announcement: announcementSchema,
+  UsageDaily: usageDailySchema,
+  UsageMemberDaily: usageMemberDailySchema,
+  BotPresence: botPresenceSchema,
 } as const;
 
 export type SchemaName = keyof typeof SCHEMAS;
@@ -123,4 +143,7 @@ export interface DocByName {
   NotificationThread: NotificationThreadDoc;
   ModerationVote: ModerationVoteDoc;
   Announcement: AnnouncementDoc;
+  UsageDaily: UsageDailyDoc;
+  UsageMemberDaily: UsageMemberDailyDoc;
+  BotPresence: BotPresenceDoc;
 }

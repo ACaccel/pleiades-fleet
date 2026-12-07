@@ -206,6 +206,7 @@ describe('Nijika composition', () => {
   it('registers its full interactive plugin set', () => {
     expect(new Set(collectRegisteredPluginIds())).toEqual(
       new Set([
+        'usage',
         'auto-reply',
         'guild-events',
         'social-link-preview',

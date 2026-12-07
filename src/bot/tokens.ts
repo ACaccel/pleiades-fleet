@@ -26,6 +26,7 @@ import type { ArchiveControlFactory } from '../application/archive/control';
 import type { DbInspectService } from '../application/db-inspect/service';
 import type { GalleryReaderService } from '../application/gallery-reader/service';
 import type { GuildSettingsService } from '../application/guild-settings/service';
+import type { UsageRecorder } from '../application/usage';
 import type { DefaultModelResolver } from '../infra/llm/default-model-resolver';
 import type { ModelCatalog } from '../infra/llm/models-catalog';
 import type { ConnectionManager } from '../infra/mongo/connection-manager';
@@ -144,6 +145,12 @@ interface Tokens {
    * through `BaseBot.galleryReader`.
    */
   readonly GalleryReader: ServiceToken<GalleryReaderService>;
+  /**
+   * Bot-scoped usage counters. Always bound by `BaseBot`: a bot that does not
+   * record usage gets a recorder that ignores every call, so features record
+   * without checking.
+   */
+  readonly UsageRecorder: ServiceToken<UsageRecorder>;
 }
 
 export const TOKENS: Tokens = {
@@ -167,4 +174,5 @@ export const TOKENS: Tokens = {
   ArchiveControlFactory: token<ArchiveControlFactory>('ArchiveControlFactory'),
   DbInspectService: token<DbInspectService>('DbInspectService'),
   GalleryReader: token<GalleryReaderService>('GalleryReader'),
+  UsageRecorder: token<UsageRecorder>('UsageRecorder'),
 };

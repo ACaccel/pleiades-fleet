@@ -78,6 +78,25 @@ describe('handleSocialPreviewMessage', () => {
     );
   });
 
+  it('counts each posted preview as a use by the author, never by an allow-listed bot', async () => {
+    const run = vi.mocked(runSocialLinkPreview);
+    const usage = { record: vi.fn(), recordMessage: vi.fn() };
+    const post = async (bot: boolean): Promise<void> => {
+      run.mockImplementationOnce(async (options) => options.onPosted?.('preview:twitter'));
+      await handleSocialPreviewMessage(
+        { ...deps, usage, allowedBotIds: new Set(['1']) },
+        buildPluginContext(),
+        message(bot),
+      );
+    };
+    await post(false);
+    await post(true);
+    expect(usage.record.mock.calls).toEqual([
+      ['g1', 'preview:twitter', '1'],
+      ['g1', 'preview:twitter', undefined],
+    ]);
+  });
+
   it('skips a bot that is not allow-listed and a disabled feature', async () => {
     const run = vi.mocked(runSocialLinkPreview);
     run.mockClear();

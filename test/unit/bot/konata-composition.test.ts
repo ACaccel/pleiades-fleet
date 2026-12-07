@@ -60,10 +60,10 @@ const registeredIds = (build: () => Konata): string[] => {
 };
 
 describe('Konata composition', () => {
-  it('registers LLM chat and the notification relay, which stays off without a port', () => {
+  it('registers usage, LLM chat and the notification relay, which stays off without a port', () => {
     vi.mocked(createNotificationRelayPlugin).mockClear();
 
-    expect(registeredIds(() => buildKonata())).toEqual(['llm-chat', 'notification-relay']);
+    expect(registeredIds(() => buildKonata())).toEqual(['usage', 'llm-chat', 'notification-relay']);
     expect(createNotificationRelayPlugin).toHaveBeenCalledWith({
       botId: 'konata-client',
       port: undefined,

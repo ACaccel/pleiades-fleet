@@ -26,6 +26,7 @@ import {
 } from '../../../../src/infra/link-preview';
 import { createPermissionRankPolicy, type PermissionRankPolicy } from '../../../../src/core/plugin';
 import { createContainer } from '../../../../src/core/ioc';
+import { NOOP_USAGE_RECORDER } from '../../../../src/application/usage';
 import { TOKENS } from '../../../../src/bot/tokens';
 import { buildMessage } from '../../../fixtures/discord/message-builder';
 import { buildPluginContext } from '../../../fixtures/runtime';
@@ -76,6 +77,7 @@ const ctx = (
     : never = () => undefined,
 ) => {
   const container = createContainer();
+  container.registerSingleton(TOKENS.UsageRecorder, () => NOOP_USAGE_RECORDER);
   container.registerSingleton(TOKENS.PermissionRankPolicy, () => policy);
   return buildPluginContext({ resolve: container.resolve.bind(container), registerInstance });
 };
@@ -190,6 +192,7 @@ describe('createSocialLinkPreviewPlugin shape', () => {
   it('stages pages through the configured channel and stops its cleanup on shutdown', async () => {
     const registerInstance = vi.fn();
     const container = createContainer();
+    container.registerSingleton(TOKENS.UsageRecorder, () => NOOP_USAGE_RECORDER);
     container.registerSingleton(TOKENS.PermissionRankPolicy, () => emptyPolicy);
     const client = { user: null, channels: { fetch: vi.fn(async () => null) } };
     container.registerSingleton(TOKENS.DiscordClient, () => client as never);

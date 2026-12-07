@@ -10,6 +10,7 @@ import { TOKENS } from '../../../src/bot/tokens';
 import type { GuildSettingsRuntime, GuildSettingsSnapshot } from '../../../src/core/guild-settings';
 import type { HealthProbe } from '../../../src/core/http';
 import { createContainer } from '../../../src/core/ioc';
+import { NOOP_USAGE_RECORDER } from '../../../src/application/usage';
 import { createFakeClock } from '../../../src/core/time';
 import { createEarthquakePlugin } from '../../../src/plugins/earthquake';
 import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
@@ -92,6 +93,7 @@ const start = async (
   const settings: GuildSettingsRuntime = { get: () => snapshot, isEnabled: () => false };
 
   const container = createContainer();
+  container.registerSingleton(TOKENS.UsageRecorder, () => NOOP_USAGE_RECORDER);
   container.registerSingleton(TOKENS.DiscordClient, () => client);
   const logger = silentLogger();
   const lines: unknown[][] = [];

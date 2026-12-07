@@ -111,6 +111,7 @@ export const createEarthquakePlugin = (
         logger: ctx.logger,
         pingThreshold: alertSettings.pingMinLocalIntensity,
         settings: deps.settings,
+        usage: ctx.resolve(TOKENS.UsageRecorder),
       });
       const app = buildAlertApp({
         isAuthorized: createBearerCheck(alertKey),
@@ -146,10 +147,18 @@ export const createEarthquakePlugin = (
         return;
       }
       const client = ctx.resolve(TOKENS.DiscordClient);
+      const usage = ctx.resolve(TOKENS.UsageRecorder);
       const poller = createReportPoller({
         fetchReports: () => fetchReports(cwaApiKey),
         publish: (report) =>
-          broadcastEarthquakeReport(client, report, ctx.translator, ctx.logger, deps.settings),
+          broadcastEarthquakeReport(
+            client,
+            report,
+            ctx.translator,
+            ctx.logger,
+            deps.settings,
+            usage,
+          ),
         logger: ctx.logger,
       });
       reportPolling = startReportPolling(poller, REPORT_POLL_INTERVAL_MS, ctx.logger);

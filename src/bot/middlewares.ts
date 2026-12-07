@@ -6,8 +6,8 @@
  *     discriminant, including the autocomplete branch, which is
  *     answered with suggestions rather than a reply. Calls `next()`
  *     after dispatch so logging middleware runs.
- *   - {@link createChannelLoggingMiddleware} — interaction audit line for
- *     every dispatched interaction, plus the command card in the debug
+ *   - {@link createChannelLoggingMiddleware} — interaction audit line and
+ *     usage count for every dispatched interaction, plus the command card in the debug
  *     channel. Consults the {@link PermissionRankPolicy} so commands run in
  *     channels above the `channel_logging` rank ceiling stay out of the
  *     debug feed (the durable audit line is never suppressed).
@@ -41,6 +41,13 @@ import type {
   InteractionMiddleware,
   PermissionRankPolicy,
 } from '../core/plugin';
+
+/**
+ * `InteractionContext.state` flag set when dispatch refused an interaction
+ * (feature switched off, entertainment cooldown), so it is not counted as
+ * a use of the feature.
+ */
+const USAGE_REFUSED = 'usage.refused';
 
 /** Keep shared translator/time-zone readers scoped across the entire dispatch chain. */
 export const createGuildLocaleMiddleware = (bot: BaseBot): InteractionMiddleware => ({
@@ -92,6 +99,7 @@ export const createDispatchMiddleware = (bot: BaseBot): InteractionMiddleware =>
               flags: MessageFlags.Ephemeral,
             });
           }
+          ctx.state.set(USAGE_REFUSED, true);
           await next();
           return;
         }
@@ -114,6 +122,7 @@ export const createDispatchMiddleware = (bot: BaseBot): InteractionMiddleware =>
                 ),
                 flags: MessageFlags.Ephemeral,
               });
+            ctx.state.set(USAGE_REFUSED, true);
             await next();
             return;
           }
@@ -202,6 +211,9 @@ const INTERACTION_EVENT = 'interaction_create';
  * carries no member-chosen text. It is written for guild and DM
  * interactions alike and is never suppressed.
  *
+ * Guild interactions also count as a use of their feature for the
+ * {@link BaseBot.usageRecorder}, except those dispatch refused.
+ *
  * The debug-channel card stays limited to slash and context-menu commands
  * in guilds. The {@link PermissionRankPolicy} (matching the channel or its
  * parent thread against the `channel_logging` ceiling) and the guild's
@@ -239,6 +251,9 @@ export const createChannelLoggingMiddleware = (
         } else {
           const headline = INTERACTION_EVENT.toUpperCase();
           bot.logger?.info({ eventType: headline, ...details }, headline);
+        }
+        if (interaction.guildId !== null && ctx.state.get(USAGE_REFUSED) !== true) {
+          bot.usageRecorder.record(interaction.guildId, described.feature, interaction.user.id);
         }
       }
       if (

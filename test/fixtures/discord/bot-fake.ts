@@ -14,6 +14,7 @@
 import type { Channel } from 'discord.js';
 
 import type { BaseBot } from '../../../src/bot';
+import { NOOP_USAGE_RECORDER } from '../../../src/application/usage';
 import type { TranslationParams, Translator } from '../../../src/core/i18n';
 import { buildGuildRegistry } from '../guild-registry';
 import { echoTranslator, spyLogger, type SpyLogger } from '../runtime';
@@ -45,6 +46,7 @@ export const buildFakeBot = (
   const logger = spyLogger();
   const bot: Record<string, unknown> & { translator: Translator } = {
     translator: echoTranslator(),
+    usageRecorder: NOOP_USAGE_RECORDER,
     ...fields,
     logger,
     requireLogger: () => logger,

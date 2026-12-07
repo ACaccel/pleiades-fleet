@@ -32,7 +32,7 @@ import { registerModals } from '@modal';
 import type { SSMHandler, SelectMenuInteraction } from '@select-menu';
 import { registerSSMs } from '@select-menu';
 
-import { createBootstrapLogger, type Env } from '../core/config';
+import { createBootstrapLogger, fileLogsEnabled, type Env } from '../core/config';
 import { ConfigurationError, toError } from '../core/errors';
 import type { GuildRegistry } from './guild-registry';
 import type { Config } from './config-schema';
@@ -68,6 +68,13 @@ import type { ArchiveControlFactory } from '../application/archive/control';
 import type { DbInspectService } from '../application/db-inspect/service';
 import type { GalleryReaderService } from '../application/gallery-reader/service';
 import type { GuildSettingsService } from '../application/guild-settings/service';
+import {
+  BufferedUsageRecorder,
+  NOOP_USAGE_RECORDER,
+  parseUsageConfig,
+  type UsageRecorder,
+} from '../application/usage';
+import { createUsagePlugin } from '@plugins';
 
 import { applicationEmojiStore, syncStatusMarks } from '../infra/discord/status-marks';
 import { BotHealth } from './bot-health';
@@ -420,6 +427,14 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     return this.container.tryResolve<GalleryReaderService>(TOKENS.GalleryReader);
   }
 
+  /**
+   * Usage counters for this bot, the same instance plugins resolve as
+   * `TOKENS.UsageRecorder`; ignores every call when the bot does not record.
+   */
+  public get usageRecorder(): UsageRecorder {
+    return this.container.resolve<UsageRecorder>(TOKENS.UsageRecorder);
+  }
+
   /** Set once by {@link run}; read through {@link translator}. */
   #translator: Translator | undefined;
 
@@ -487,6 +502,14 @@ export abstract class BaseBot<TConfig extends Config = Config> {
    * during construction, so an override must return a constant.
    */
   protected supportsDbInspect(): boolean {
+    return false;
+  }
+
+  /**
+   * Whether this personality records usage (`usage` config block). Read
+   * during construction, so an override must return a constant.
+   */
+  protected recordsUsage(): boolean {
     return false;
   }
 
@@ -642,6 +665,49 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     this.guildRegistrar = new GuildRegistrar(this.client, this.clientId, bootstrapLogger);
     this.clientEventBridge = new ClientEventBridge(this.client, bootstrapLogger);
     this.guildDbConnector = new GuildDbConnector(this.container, this.mongoURI, bootstrapLogger);
+    this.composeUsage(bootstrapLogger);
+  }
+
+  /**
+   * Bind {@link TOKENS.UsageRecorder} and, for a personality that records
+   * usage, register the usage plugin. It is the first plugin, so its
+   * shutdown flush runs after every other plugin stopped.
+   */
+  private composeUsage(logger: Logger): void {
+    const usage = this.recordsUsage()
+      ? parseUsageConfig((this.config as { readonly usage?: unknown }).usage)
+      : undefined;
+    const recorder =
+      usage?.enabled === true && this.mongoURI !== undefined
+        ? new BufferedUsageRecorder({
+            botId: this.clientId,
+            timeZone: usage.timeZone,
+            memberRetentionDays: usage.memberRetentionDays,
+            repo: (guildId) => this.#guildInfo.get(guildId)?.repos?.usage,
+            clock: this.container.resolve<Clock>(TOKENS.Clock),
+            logger,
+          })
+        : undefined;
+    this.container.registerSingleton(
+      TOKENS.UsageRecorder,
+      (): UsageRecorder => recorder ?? NOOP_USAGE_RECORDER,
+    );
+    if (usage === undefined) return;
+    const hubGuildId = usage.hubGuildId;
+    this.use(
+      createUsagePlugin({
+        recorder,
+        presence:
+          hubGuildId === undefined || this.mongoURI === undefined
+            ? undefined
+            : {
+                hubGuildId,
+                botId: this.clientId,
+                usageEnabled: recorder !== undefined,
+                logDirAvailable: fileLogsEnabled(),
+              },
+      }),
+    );
   }
 
   // ---- typed accessors handlers read through ----

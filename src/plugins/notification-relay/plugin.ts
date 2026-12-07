@@ -32,7 +32,12 @@ import {
   MongoNotificationThreadRepo,
   type NotificationThreadRepo,
 } from '../../persistence/repositories/notification-thread.repo';
-import { buildNotificationApp, createNotificationRelay, parseNotificationRoutes } from './internal';
+import {
+  buildNotificationApp,
+  countRelayDeliveries,
+  createNotificationRelay,
+  parseNotificationRoutes,
+} from './internal';
 
 const PLUGIN_ID = 'notification-relay';
 
@@ -91,14 +96,17 @@ export const createNotificationRelayPlugin = (
           return async (guildId: string): Promise<NotificationThreadRepo> =>
             new MongoNotificationThreadRepo(await connections.getConnection(asGuildId(guildId)));
         })();
-      const relay = createNotificationRelay({
-        client: ctx.resolve(TOKENS.DiscordClient),
-        botId: config.botId,
-        store,
-        translator: ctx.translator,
-        clock: ctx.clock,
-        logger: ctx.logger,
-      });
+      const relay = countRelayDeliveries(
+        createNotificationRelay({
+          client: ctx.resolve(TOKENS.DiscordClient),
+          botId: config.botId,
+          store,
+          translator: ctx.translator,
+          clock: ctx.clock,
+          logger: ctx.logger,
+        }),
+        ctx.resolve(TOKENS.UsageRecorder),
+      );
       const app = buildNotificationApp({
         routes,
         isAuthorized: createBearerCheck(apiKey),

@@ -26,6 +26,7 @@ import type {
 import type { NotificationRoute } from './config';
 import { renderNotification } from './render';
 import type { Notification } from './request';
+import type { UsageRecorder } from '../../../application/usage';
 
 /** Discord error codes for a channel that does not exist or the bot cannot see. */
 const MISSING_CHANNEL_CODES = new Set([10003, 50001]);
@@ -201,3 +202,15 @@ export const createNotificationRelay = (deps: NotificationRelayDeps): Notificati
     },
   };
 };
+
+/** Count every delivered notification as `notify:relay` in its route's guild. */
+export const countRelayDeliveries = (
+  relay: NotificationRelay,
+  usage: UsageRecorder,
+): NotificationRelay => ({
+  async deliver(routeName, route, threadKey, notification) {
+    const outcome = await relay.deliver(routeName, route, threadKey, notification);
+    if (outcome.kind === 'delivered') usage.record(route.guildId, 'notify:relay');
+    return outcome;
+  },
+});

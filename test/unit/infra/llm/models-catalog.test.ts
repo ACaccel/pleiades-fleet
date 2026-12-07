@@ -17,6 +17,7 @@ import nock from 'nock';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createContainer } from '../../../../src/core/ioc';
+import { NOOP_USAGE_RECORDER } from '../../../../src/application/usage';
 import { TOKENS } from '../../../../src/bot/tokens';
 import { EventDispatcher } from '../../../../src/core/plugin/event-dispatcher';
 import {
@@ -51,6 +52,7 @@ const stubEnv: PartialEnv = {
 describe('ModelCatalog DI wiring', () => {
   it('LlmChatPlugin.init registers a ModelCatalog the container can resolve', async () => {
     const container = createContainer();
+    container.registerSingleton(TOKENS.UsageRecorder, () => NOOP_USAGE_RECORDER);
     // The plugin reads the four provider API keys off the typed Env.
     // Cast a minimal stub through unknown so we do not have to
     // synthesise the full schema.
@@ -96,6 +98,7 @@ describe('ModelCatalog DI wiring', () => {
 
   it('leaves TOKENS.ModelCatalog unbound when LlmChatPlugin is not registered', () => {
     const container = createContainer();
+    container.registerSingleton(TOKENS.UsageRecorder, () => NOOP_USAGE_RECORDER);
     expect(container.tryResolve(TOKENS.ModelCatalog)).toBeUndefined();
   });
 });

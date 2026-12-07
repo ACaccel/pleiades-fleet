@@ -12,7 +12,10 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createBootstrapLogger } from '../../../../src/core/config/bootstrap-logger';
+import {
+  createBootstrapLogger,
+  fileLogsEnabled,
+} from '../../../../src/core/config/bootstrap-logger';
 import { flushFileSinks } from '../../../../src/core/logger';
 
 let rootDir: string;
@@ -137,5 +140,17 @@ describe('createBootstrapLogger', () => {
     const unset = seed('unset', 100);
     createBootstrapLogger({ bot: 'unset' });
     await gone(unset);
+  });
+});
+
+describe('fileLogsEnabled', () => {
+  it('is on for the default or a named log directory', () => {
+    expect(fileLogsEnabled({})).toBe(true);
+    expect(fileLogsEnabled({ LOG_DIR: '/var/log/bots', LOG_LEVEL: 'warn' })).toBe(true);
+  });
+
+  it('is off for a blank directory or the silent level', () => {
+    expect(fileLogsEnabled({ LOG_DIR: '' })).toBe(false);
+    expect(fileLogsEnabled({ LOG_LEVEL: 'silent' })).toBe(false);
   });
 });

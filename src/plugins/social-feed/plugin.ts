@@ -67,6 +67,7 @@ export const createSocialFeedPlugin = (
         clock: ctx.clock,
         config,
         failures: createFeedFailureTracker({ logger: ctx.logger, clock: ctx.clock }),
+        usage: ctx.resolve(TOKENS.UsageRecorder),
       };
 
       const runOnce = async (): Promise<void> => {

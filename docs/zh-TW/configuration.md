@@ -78,29 +78,31 @@
 
 每個區塊都由此處連結的 schema 驗證，欄位與預設值以該 schema 為準；對應的 `config.example.json` 則提供可用的範例值。
 
-| 區塊                                | Bot            | Schema                                                                                                                       |
-| ----------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `social_link_preview` (+ `gallery`) | nijika, tomori | [`social-link-preview/config.ts`](../../src/plugins/social-link-preview/config.ts)                                           |
-| `social_feed`                       | nijika, tomori | [`social-feed/config.ts`](../../src/plugins/social-feed/config.ts)                                                           |
-| `guild_events`                      | nijika, tomori | [`guild-events/config.ts`](../../src/plugins/guild-events/config.ts)                                                         |
-| `auto_reply`                        | nijika, tomori | [`auto-reply/config.ts`](../../src/plugins/auto-reply/config.ts)                                                             |
-| `guild_settings`                    | nijika, tomori | [`guild-settings.ts`](../../src/bot/guild-settings.ts)                                                                       |
-| `thread_moderation`                 | nijika, tomori | [`thread-moderation.ts`](../../src/bot/thread-moderation.ts)；需要 `MONGO_URI`                                               |
-| `bug_report`                        | nijika, tomori | [`bug-report/config.ts`](../../src/application/bug-report/config.ts)                                                         |
-| `temp_role`                         | nijika, tomori | [`role/shared/config.ts`](../../src/handlers/commands/role/shared/config.ts)                                                 |
-| `level_roles`                       | nijika         | [`level/shared/config.ts`](../../src/handlers/commands/level/shared/config.ts)                                               |
-| `earthquake_alert`                  | nijika, tomori | [`alert-config.ts`](../../src/plugins/earthquake/internal/alert-config.ts)                                                   |
-| `ai`                                | konata         | [`ai/policy.ts`](../../src/application/ai/policy.ts)                                                                         |
-| `notificationRoutes`                | konata         | [`notification-relay/internal/config.ts`](../../src/plugins/notification-relay/internal/config.ts)                           |
-| `llm_auto_reply`, `identity_sync`   | gopher         | [`llm-auto-reply`](../../src/plugins/llm-auto-reply/config.ts), [`identity-sync`](../../src/plugins/identity-sync/config.ts) |
-| `backup_server`, `archive_runtime`  | msg-archive    | [`message-backup/config.ts`](../../src/plugins/message-backup/config.ts)                                                     |
-| `archive_policy`                    | msg-archive    | [`archive/policy.ts`](../../src/core/archive/policy.ts)                                                                      |
+| 區塊                                | Bot                    | Schema                                                                                                                       |
+| ----------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `social_link_preview` (+ `gallery`) | nijika, tomori         | [`social-link-preview/config.ts`](../../src/plugins/social-link-preview/config.ts)                                           |
+| `social_feed`                       | nijika, tomori         | [`social-feed/config.ts`](../../src/plugins/social-feed/config.ts)                                                           |
+| `guild_events`                      | nijika, tomori         | [`guild-events/config.ts`](../../src/plugins/guild-events/config.ts)                                                         |
+| `auto_reply`                        | nijika, tomori         | [`auto-reply/config.ts`](../../src/plugins/auto-reply/config.ts)                                                             |
+| `guild_settings`                    | nijika, tomori         | [`guild-settings.ts`](../../src/bot/guild-settings.ts)                                                                       |
+| `thread_moderation`                 | nijika, tomori         | [`thread-moderation.ts`](../../src/bot/thread-moderation.ts)；需要 `MONGO_URI`                                               |
+| `bug_report`                        | nijika, tomori         | [`bug-report/config.ts`](../../src/application/bug-report/config.ts)                                                         |
+| `temp_role`                         | nijika, tomori         | [`role/shared/config.ts`](../../src/handlers/commands/role/shared/config.ts)                                                 |
+| `level_roles`                       | nijika                 | [`level/shared/config.ts`](../../src/handlers/commands/level/shared/config.ts)                                               |
+| `earthquake_alert`                  | nijika, tomori         | [`alert-config.ts`](../../src/plugins/earthquake/internal/alert-config.ts)                                                   |
+| `usage`                             | konata, nijika, tomori | [`usage/config.ts`](../../src/application/usage/config.ts)                                                                   |
+| `ai`                                | konata                 | [`ai/policy.ts`](../../src/application/ai/policy.ts)                                                                         |
+| `notificationRoutes`                | konata                 | [`notification-relay/internal/config.ts`](../../src/plugins/notification-relay/internal/config.ts)                           |
+| `llm_auto_reply`, `identity_sync`   | gopher                 | [`llm-auto-reply`](../../src/plugins/llm-auto-reply/config.ts), [`identity-sync`](../../src/plugins/identity-sync/config.ts) |
+| `backup_server`, `archive_runtime`  | msg-archive            | [`message-backup/config.ts`](../../src/plugins/message-backup/config.ts)                                                     |
+| `archive_policy`                    | msg-archive            | [`archive/policy.ts`](../../src/core/archive/policy.ts)                                                                      |
 
 schema 無法表達的注意事項：
 
 - **等級身分組依賴 MEE6。** `/level detail` 與 `/level sync` 透過非官方的 `mee6-levels-api` 套件讀取 MEE6 的公開排行榜。該端點沒有公開文件，輪詢過於頻繁的用戶端會被 MEE6 暫時封鎖，端點也可能在未事先通知的情況下變更或消失；屆時這兩個指令都會停止運作。
 - **圖庫閱讀器**（nhentai、wnacg、E-Hentai）只會在年齡限制頻道運作；`gallery.prefetchPages` 請保持適中，因為 E-Hentai 會封鎖速度過快的用戶端。
 - **封存政策**的變更只套用於新訊息，不會刪除已儲存的訊息。
+- **使用量統計**在每個 guild 的資料庫長期保留每天各功能的次數，並依成員 ID 記錄每天的發言數與使用 bot 次數，保留 `memberRetentionDays`（365）天後自動刪除；不存訊息內容。`hubGuildId` 指定的 guild 資料庫會記錄每個 bot 所在的 guild，供營運摘要使用。
 - **Gopher** 只在啟動時讀取一次 LLM 端點；變更後請重新啟動。它的回答會以「回覆」觸發訊息的方式送出且不會提及對方；在 `commands` 列出 `menu_delete_msg`，觸發訊息的作者就能刪掉不恰當的回答。
 
 ## 頻道隱私

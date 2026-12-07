@@ -34,8 +34,8 @@ a dry-run-first one-off script under `tools/`, never a startup migration.
   (`withFreshConnection`: one database per file, emptied after each test;
   `withIsolatedConnection` to list collections, change indexes or close the
   connection), including concurrent-update races for conditional writes.
-- Repositories that bypass `buildRepos`: `BugTicket` (hub guild, via
-  `hubTicketStore`), the read-only `/db` client, and the archive factories.
+- Repositories that bypass `buildRepos`: `BugTicket` and `BotPresence` (hub guilds),
+  the read-only `/db` client, and the archive factories.
 
 ## Indexes and concurrency
 

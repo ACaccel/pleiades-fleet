@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TOKENS } from '../../../src/bot/tokens';
 import type { Translator } from '../../../src/core/i18n';
 import { createContainer } from '../../../src/core/ioc';
+import { NOOP_USAGE_RECORDER } from '../../../src/application/usage';
 import type { Logger } from '../../../src/core/logger';
 import type { PluginRuntimeContext } from '../../../src/core/plugin';
 import { systemClock } from '../../../src/core/time';
@@ -42,6 +43,7 @@ const buildContext = (): { ctx: PluginRuntimeContext; info: ReturnType<typeof vi
     child: () => logger,
   } as unknown as Logger;
   const container = createContainer();
+  container.registerSingleton(TOKENS.UsageRecorder, () => NOOP_USAGE_RECORDER);
   container.registerSingleton(TOKENS.DiscordClient, () =>
     buildFakeClient({ guilds: { cache: new Map() } }),
   );

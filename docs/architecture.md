@@ -112,7 +112,8 @@ Discord gateway event
 - **Middleware** wraps dispatch: per-guild locale and time-zone context, an
   `INTERACTION_CREATE` audit line for every dispatched interaction except autocomplete
   (kind, [feature id](../src/infra/discord/interaction-feature.ts), member and channel
-  IDs), and a card for each command in the guild's debug channel.
+  IDs), a usage count for each served guild interaction, and a card for each command in
+  the guild's debug channel.
 - **Failures.** Handlers return or throw `DomainError`; the router answers with a
   private localized reply and a trace ID, logged with the feature id. Failed
   autocomplete returns no choices.
@@ -143,6 +144,14 @@ Discord gateway event
   is deliberately lost on restart.
 - **Expiry.** Ended records carry a `purge_at` (or similar) field with a TTL index;
   nothing runs a cleanup scheduler.
+- **Usage.** Nijika, Tomori and Konata count interactions, automatic replies, previews,
+  posts and human messages through the bot's
+  [`UsageRecorder`](../src/application/usage/recorder.ts) (`TOKENS.UsageRecorder`, a
+  no-op elsewhere) under [feature ids](../src/application/usage/features.ts). Counters
+  stay in memory and are written once a minute and on shutdown to `usage_daily` (per
+  bot, day and feature, kept) and `usage_members_daily` (per member, TTL); a failed
+  write drops that minute. Each bot also keeps its guild list in `ops_bot_presence` in
+  the `usage.hubGuildId` database. Days follow `usage.timeZone`, not `timeZone`.
 
 ## Guild settings
 

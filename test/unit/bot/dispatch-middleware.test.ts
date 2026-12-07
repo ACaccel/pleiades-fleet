@@ -68,9 +68,12 @@ const { bot } = buildFakeBot();
 const run = async (interaction: unknown): Promise<{ nextCalls: number }> => {
   let nextCalls = 0;
   const middleware = createDispatchMiddleware(bot);
-  await middleware.run({ interaction } as unknown as InteractionContext, async () => {
-    nextCalls += 1;
-  });
+  await middleware.run(
+    { interaction, state: new Map() } as unknown as InteractionContext,
+    async () => {
+      nextCalls += 1;
+    },
+  );
   return { nextCalls };
 };
 
@@ -114,8 +117,9 @@ describe('dispatch middleware', () => {
       guildSettings: { isEnabled: () => false, get: () => ({}) },
     });
     const next = vi.fn();
+    const state = new Map<string, unknown>();
     await createDispatchMiddleware(configured).run(
-      { interaction } as unknown as InteractionContext,
+      { interaction, state } as unknown as InteractionContext,
       next,
     );
     expect(dispatchers.executeCommand).not.toHaveBeenCalled();
@@ -123,6 +127,8 @@ describe('dispatch middleware', () => {
       expect.objectContaining({ content: 'replies:settings.feature_disabled' }),
     );
     expect(next).toHaveBeenCalledOnce();
+    // A refused interaction is not a use of the feature.
+    expect(state.get('usage.refused')).toBe(true);
   });
 
   it('allows cleanup after the feature is disabled', async () => {
@@ -135,11 +141,13 @@ describe('dispatch middleware', () => {
       commandHandlers: new Map(),
       guildSettings: { isEnabled: () => false, get: () => ({}) },
     });
+    const state = new Map<string, unknown>();
     await createDispatchMiddleware(configured).run(
-      { interaction } as unknown as InteractionContext,
+      { interaction, state } as unknown as InteractionContext,
       async () => {},
     );
     expect(dispatchers.executeCommand).toHaveBeenCalledWith(interaction, configured);
+    expect(state.has('usage.refused')).toBe(false);
   });
 
   const entertainmentBot = (enabled: boolean, cooldownSeconds: number) =>
@@ -161,7 +169,10 @@ describe('dispatch middleware', () => {
       userId,
     });
     const reply = vi.spyOn(interaction, 'reply');
-    await middleware.run({ interaction } as unknown as InteractionContext, async () => {});
+    await middleware.run(
+      { interaction, state: new Map() } as unknown as InteractionContext,
+      async () => {},
+    );
     return reply;
   };
 
@@ -273,7 +284,7 @@ describe('dispatch middleware', () => {
     const runWith = async (configured: ReturnType<typeof disabledBot>, interaction: unknown) => {
       const next = vi.fn();
       await createDispatchMiddleware(configured).run(
-        { interaction } as unknown as InteractionContext,
+        { interaction, state: new Map() } as unknown as InteractionContext,
         next,
       );
       return next;
@@ -356,7 +367,7 @@ describe('dispatch middleware', () => {
     const reply = vi.spyOn(interaction, 'reply');
     const next = vi.fn();
     await createDispatchMiddleware(configured).run(
-      { interaction } as unknown as InteractionContext,
+      { interaction, state: new Map() } as unknown as InteractionContext,
       next,
     );
     expect(reply).not.toHaveBeenCalled();

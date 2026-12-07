@@ -10,13 +10,15 @@ import type { Client } from 'discord.js';
 import type { Translator } from '../../../core/i18n';
 import { logError, type Logger } from '../../../core/logger';
 import type { GuildSettingsRuntime } from '../../../core/guild-settings';
+import type { UsageRecorder } from '../../../application/usage';
 import { resolveEarthquakeDestination } from './destination';
 import type { CwaReport } from './cwa-report';
 import { v2Message } from '../../../infra/discord/v2';
 import { buildReportCard } from './report-card';
 
 /**
- * Post a CWA earthquake report to every guild that opted into reports. The card is built once (the language is per bot, not per
+ * Post a CWA earthquake report to every guild that opted into reports, each
+ * post counted as `earthquake:report` in its guild. The card is built once (the language is per bot, not per
  * guild) and mentions are disabled outright, so a report can never ping
  * even if upstream text happened to contain mention syntax.
  */
@@ -26,6 +28,7 @@ export const broadcastEarthquakeReport = async (
   translator: Translator,
   logger: Logger | undefined,
   settings: GuildSettingsRuntime | undefined,
+  usage?: UsageRecorder,
 ): Promise<void> => {
   const payload = v2Message([buildReportCard(report, translator)]);
   const guildIds = [...client.guilds.cache.keys()];
@@ -41,6 +44,7 @@ export const broadcastEarthquakeReport = async (
         if (!destination) return;
         const { channel } = destination;
         await channel.send(payload);
+        usage?.record(guildId, 'earthquake:report');
       } catch (err: unknown) {
         logError(logger, guildId, err, { component: 'earthquake', message: 'report post failed' });
       }

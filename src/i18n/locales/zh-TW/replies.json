@@ -1445,6 +1445,9 @@
       "temproles": "臨時身分組",
       "threadmessagesources": "討論串回覆來源",
       "threadmoderations": "討論串管理",
+      "ops_bot_presence": "營運摘要用的 bot 所在 guild 清單",
+      "usage_daily": "每日功能使用次數",
+      "usage_members_daily": "每日成員活動（保留期限過後自動刪除）",
       "userapisettings": "AI 使用者設定",
       "guildsettings": "各應用程式的伺服器偏好設定與設定版本。"
     }

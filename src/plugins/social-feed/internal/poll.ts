@@ -19,6 +19,7 @@
  */
 import type { Client, SendableChannels } from 'discord.js';
 
+import type { UsageRecorder } from '../../../application/usage';
 import type { GuildRegistry } from '../../../bot/guild-registry';
 import type { Translator } from '../../../core/i18n';
 import { logError, type ErrorLogContext, type Logger } from '../../../core/logger';
@@ -62,6 +63,8 @@ export interface FeedPassDeps {
   readonly config: SocialFeedPluginConfig;
   /** Outlives one pass, so a repeating upstream failure logs once. */
   readonly failures: FeedFailureTracker;
+  /** Counts each delivered post as `feed:post:<platform>` in its guild. */
+  readonly usage?: UsageRecorder;
 }
 
 /** One stored subscription together with where it came from. */
@@ -311,6 +314,7 @@ const forwardPosts = async (
         buildFeedMessage(deps.translator, input.platform, post, url),
         preview === undefined ? undefined : { result: preview, translator: deps.translator },
       );
+      deps.usage?.record(guildId, `feed:post:${input.platform.id}`);
       delivered = post;
     }
   } finally {
@@ -439,6 +443,7 @@ const pollSnapshotSubscription = async (
         buildFeedMessage(deps.translator, input.platform, post, url),
         preview === undefined ? undefined : { result: preview, translator: deps.translator },
       );
+      deps.usage?.record(input.member.guildId, `feed:post:${input.platform.id}`);
       processed.add(post.id);
       progress = { lastSeenId: post.id, lastSeenTimestamp: post.createdTimestamp };
       dirty = true;

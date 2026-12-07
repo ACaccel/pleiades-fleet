@@ -5,6 +5,7 @@ import { DEFAULT_RATE_LIMIT } from '../../../src/application/ai/policy';
 import { TOKENS } from '../../../src/bot/tokens';
 import { DatabaseError, LlmProviderError } from '../../../src/core/errors';
 import { createContainer } from '../../../src/core/ioc';
+import { NOOP_USAGE_RECORDER } from '../../../src/application/usage';
 import { err, ok } from '../../../src/core/result';
 import { JobManager } from '../../../src/core/scheduling';
 import { DefaultModelResolver, LLMService } from '../../../src/infra/llm';
@@ -46,6 +47,8 @@ const setup = async (options: FixtureOptions = {}) => {
   } as unknown as Repos;
   const jobs = new Map();
   const container = createContainer();
+  const usage = { ...NOOP_USAGE_RECORDER, record: vi.fn() };
+  container.registerSingleton(TOKENS.UsageRecorder, () => usage);
   container.registerSingleton(TOKENS.Env, () => ({}) as never);
   container.registerSingleton(TOKENS.Logger, () => logger);
   container.registerSingleton(TOKENS.JobMap, () => jobs);
@@ -100,6 +103,7 @@ const setup = async (options: FixtureOptions = {}) => {
     findByUserId,
     chat,
     build,
+    usage,
     dispatch: (message: Message) => handler(context, message as never),
   };
 };
@@ -229,6 +233,19 @@ describe('llm-chat message gating', () => {
 });
 
 describe('llm-chat delivery', () => {
+  it('counts each delivered answer, new or continued, as a use by the member', async () => {
+    const { build, dispatch, usage } = await setup();
+    await dispatch(build().message);
+    await dispatch(
+      build({ mentions: { has: () => false }, content: 'more', reference: { messageId: 'ph-1' } })
+        .message,
+    );
+    expect(usage.record.mock.calls).toEqual([
+      ['guild-1', 'llm_chat:reply', 'member-1'],
+      ['guild-1', 'llm_chat:reply', 'member-1'],
+    ]);
+  });
+
   it('appends the usage footer with the unknown-cost label for unpriced models', async () => {
     const { build, dispatch, chat } = await setup();
     chat.mockResolvedValue(
@@ -313,10 +330,11 @@ describe('llm-chat provider failures', () => {
   });
 
   it('shows the translated error in the placeholder and logs it for the guild', async () => {
-    const { build, dispatch, chat, logger } = await setup();
+    const { build, dispatch, chat, logger, usage } = await setup();
     chat.mockResolvedValue(err(failure));
     const request = build();
     await dispatch(request.message);
+    expect(usage.record).not.toHaveBeenCalled();
     expect(request.placeholder.edit).toHaveBeenCalledExactlyOnceWith({
       content: 'errors:llm.rate_limited',
       allowedMentions: NO_MENTIONS,

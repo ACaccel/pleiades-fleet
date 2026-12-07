@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TOKENS } from '../../../src/bot/tokens';
 import { createContainer } from '../../../src/core/ioc';
+import { NOOP_USAGE_RECORDER } from '../../../src/application/usage';
 import { ok } from '../../../src/core/result';
 import {
   DEFAULT_RATE_LIMIT,
@@ -39,6 +40,7 @@ const fixture = async (isAdmin = false, policy: AiPolicy = { rateLimit: DEFAULT_
   } as unknown as Repos;
   const logger = silentLogger();
   const container = createContainer();
+  container.registerSingleton(TOKENS.UsageRecorder, () => NOOP_USAGE_RECORDER);
   container.registerSingleton(TOKENS.Env, () => ({}) as never);
   container.registerSingleton(TOKENS.Logger, () => logger);
   container.registerSingleton(TOKENS.GuildRegistry, () => ({

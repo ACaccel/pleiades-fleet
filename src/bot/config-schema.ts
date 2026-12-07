@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import { aiConfigBlockSchema } from '../application/ai/policy';
 import { bugReportBlockSchema } from '../application/bug-report/config';
+import { usageConfigSchema } from '../application/usage/config';
 import { ArchivePolicySchema } from '../core/archive/policy';
 import { SUPPORTED_LOCALES } from '../core/i18n';
 import { permissionRankConfigSchema } from '../core/plugin';
@@ -187,6 +188,12 @@ export const CONFIG_BLOCKS = {
     bots: SETTINGS_BOTS,
     owner: 'src/handlers/commands/level/shared/config.ts',
     description: '`level_<n>` thresholds mapped to the role IDs `/level sync` grants',
+  },
+  usage: {
+    schema: usageConfigSchema,
+    bots: ['konata', 'nijika', 'tomori'],
+    owner: 'src/application/usage/config.ts',
+    description: 'Usage counters, their day time zone and retention, and the presence hub',
   },
   ai: {
     schema: aiConfigBlockSchema,

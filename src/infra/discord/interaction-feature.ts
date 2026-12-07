@@ -19,11 +19,13 @@ type InteractionKind =
   | 'role_select'
   | 'modal';
 
+/** An interaction feature id; see {@link describeInteraction} for the format. */
+export type InteractionFeatureId = `${'cmd' | 'ctx' | 'btn' | 'select' | 'modal'}:${string}`;
+
 /** What an interaction is and which feature it invokes. */
 export interface InteractionFeature {
   readonly kind: InteractionKind;
-  /** See {@link describeInteraction} for the format. */
-  readonly feature: string;
+  readonly feature: InteractionFeatureId;
 }
 
 /**

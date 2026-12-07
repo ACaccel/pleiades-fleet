@@ -46,7 +46,13 @@ const setup = async (settings: GuildSettingsRuntime, raw: unknown = {}) => {
       reply: { findByInput: (input: string) => find(guildId, input) },
     }),
   });
-  const ctx = buildPluginContext({ services: [[TOKENS.GuildRegistry, registry]] });
+  const usage = { record: vi.fn(), recordMessage: vi.fn() };
+  const ctx = buildPluginContext({
+    services: [
+      [TOKENS.GuildRegistry, registry],
+      [TOKENS.UsageRecorder, usage],
+    ],
+  });
   const plugin = createAutoReplyPlugin(raw, settings);
   await plugin.init?.(ctx);
   const deliver = async (
@@ -68,7 +74,7 @@ const setup = async (settings: GuildSettingsRuntime, raw: unknown = {}) => {
     await handler(ctx, message as Parameters<typeof handler>[1]);
     return { send, reply };
   };
-  return { deliver, find, plugin, ctx };
+  return { deliver, find, plugin, ctx, usage };
 };
 
 afterEach(() => vi.useRealTimers());
@@ -85,6 +91,30 @@ describe('guild-scoped automatic replies', () => {
     expect(find).not.toHaveBeenCalled();
     const missing = await setup(runtime([]));
     expect((await missing.deliver('hello')).send).not.toHaveBeenCalled();
+  });
+
+  it('counts each reply sent as a use by the author', async () => {
+    const { deliver, usage } = await setup(runtime([snapshot()]));
+    await deliver('hello');
+    await deliver('1d6');
+    await deliver('長髮男');
+    expect(usage.record.mock.calls).toEqual([
+      [guildA, 'auto_reply:keyword', userId],
+      [guildA, 'auto_reply:dice', userId],
+      [guildA, 'auto_reply:long_hair', userId],
+    ]);
+  });
+
+  it('counts nothing when the feature is off or the cooldown holds the reply', async () => {
+    const off = await setup(runtime([snapshot()], false));
+    await off.deliver('hello');
+    expect(off.usage.record).not.toHaveBeenCalled();
+    const value = snapshot();
+    value.settings.autoReply.cooldownSeconds = 60;
+    const cooled = await setup(runtime([value]));
+    await cooled.deliver('hello');
+    await cooled.deliver('hello');
+    expect(cooled.usage.record).toHaveBeenCalledOnce();
   });
 
   it('ignores bot authors even when every branch is enabled', async () => {

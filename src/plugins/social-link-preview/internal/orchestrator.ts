@@ -67,6 +67,8 @@ interface RunSocialLinkPreviewDeps {
   readonly withdrawal?: Pick<PreviewWithdrawal, 'recordReply'>;
   /** Absent in callers that never re-suppress late auto-embeds. */
   readonly lateEmbeds?: Pick<LateEmbedGuard, 'watch' | 'forget'>;
+  /** Called once per preview posted: `preview:<provider>` or `gallery:open`. */
+  readonly onPosted?: (feature: `preview:${string}` | 'gallery:open') => void;
 }
 
 type ReplyObserver = ((reply: Message) => void) | undefined;
@@ -151,6 +153,7 @@ export const runSocialLinkPreview = async (
           onReply,
         });
       }
+      deps.onPosted?.(preview.kind === 'gallery' ? 'gallery:open' : `preview:${provider.name}`);
       await applyOriginalMessageStrategy(
         message,
         deps.config.originalMessageStrategy,

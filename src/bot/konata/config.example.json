@@ -44,5 +44,10 @@
       "guildId": "YOUR_GUILD_ID",
       "channelId": "YOUR_NOTIFICATION_CHANNEL_ID"
     }
+  },
+  "usage": {
+    "timeZone": "Asia/Taipei",
+    "memberRetentionDays": 365,
+    "hubGuildId": "YOUR_HUB_GUILD_ID"
   }
 }

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TOKENS } from '../../../src/bot/tokens';
 import { createContainer } from '../../../src/core/ioc';
+import { NOOP_USAGE_RECORDER } from '../../../src/application/usage';
 import { ok } from '../../../src/core/result';
 import type {
   NotificationThreadMessage,
@@ -81,6 +82,7 @@ const start = async (
   };
 
   const container = createContainer();
+  container.registerSingleton(TOKENS.UsageRecorder, () => NOOP_USAGE_RECORDER);
   container.registerSingleton(TOKENS.DiscordClient, () => client);
   const logger = silentLogger();
   const lines: unknown[][] = [];

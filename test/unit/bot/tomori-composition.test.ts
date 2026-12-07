@@ -62,6 +62,7 @@ describe('Tomori composition', () => {
     const ids = collectRegisteredPluginIds();
     expect(new Set(ids)).toEqual(
       new Set([
+        'usage',
         'auto-reply',
         'guild-events',
         'social-link-preview',

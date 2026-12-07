@@ -3,6 +3,7 @@ import type { GuildSettings, GuildSettingsRuntime } from '../../../core/guild-se
 import { logError } from '../../../core/logger';
 import type { PermissionRankPolicy, PluginEventContext } from '../../../core/plugin';
 import type { GalleryReaderService } from '../../../application/gallery-reader/service';
+import type { UsageRecorder } from '../../../application/usage';
 import { ancestorChannelIdsOf } from '../../../infra/discord';
 import type { LinkPreviewProviderRegistry } from '../../../infra/link-preview';
 import type { SocialLinkPreviewPluginConfig } from '../config';
@@ -24,6 +25,8 @@ export interface SocialPreviewMessageDeps {
   readonly galleryReader?: GalleryReaderService;
   readonly withdrawal?: PreviewWithdrawal;
   readonly lateEmbeds?: LateEmbedGuard;
+  /** Counts each posted preview as a use by the author. */
+  readonly usage?: UsageRecorder;
 }
 
 /**
@@ -87,6 +90,12 @@ export const previewOptions = (
         videoEnabled: preferences.videoEnabled,
       };
 
+/** Counts a posted preview; an allow-listed bot author is not a member. */
+const postedCounter =
+  (usage: UsageRecorder, guildId: string, message: Message) =>
+  (feature: `preview:${string}` | 'gallery:open'): void =>
+    usage.record(guildId, feature, message.author.bot ? undefined : message.author.id);
+
 /**
  * Previews the social links of a new message. Every error is logged and
  * swallowed so a bad link cannot break the channel.
@@ -108,6 +117,9 @@ export const handleSocialPreviewMessage = async (
         ...(deps.galleryReader === undefined ? {} : { galleryReader: deps.galleryReader }),
         ...(deps.withdrawal === undefined ? {} : { withdrawal: deps.withdrawal }),
         ...(deps.lateEmbeds === undefined ? {} : { lateEmbeds: deps.lateEmbeds }),
+        ...(deps.usage === undefined || message.guildId === null
+          ? {}
+          : { onPosted: postedCounter(deps.usage, message.guildId, message) }),
       },
       message,
     );

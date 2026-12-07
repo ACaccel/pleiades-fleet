@@ -93,6 +93,7 @@ interface Harness {
   readonly guilds: Record<string, FakeGuild>;
   readonly logger: ReturnType<typeof spyLogger>;
   readonly client: { ready: boolean };
+  readonly usage: { readonly record: Mock; readonly recordMessage: Mock };
 }
 
 /** Guild `a` has the channel and role, `b` the channel only, `c` neither. */
@@ -133,6 +134,7 @@ const setup = (pingThreshold: Intensity = '4'): Harness => {
     isReady: () => state.ready,
     guilds: { cache: new Map(['a', 'b', 'c'].map((id) => [id, fakeGuild(id)])) },
   });
+  const usage = { record: vi.fn(), recordMessage: vi.fn() };
   const dispatcher = createAlertDispatcher({
     client,
     settings,
@@ -140,8 +142,9 @@ const setup = (pingThreshold: Intensity = '4'): Harness => {
     clock,
     logger,
     pingThreshold,
+    usage,
   });
-  return { dispatcher, clock, logger, guilds: { a: a.guild, b: b.guild }, client: state };
+  return { dispatcher, clock, logger, guilds: { a: a.guild, b: b.guild }, client: state, usage };
 };
 
 const lastPayload = (mock: Mock): Record<string, unknown> =>
@@ -169,6 +172,13 @@ describe('alert dispatcher', () => {
     const outcome = await h.dispatcher.dispatch(ALERT);
 
     expect(outcome).toEqual({ kind: 'delivered', created: true, pinged: false, guilds: 2 });
+    expect(h.usage.record.mock.calls).toHaveLength(2);
+    expect(h.usage.record.mock.calls).toEqual(
+      expect.arrayContaining([
+        ['a', 'earthquake:alert'],
+        ['b', 'earthquake:alert'],
+      ]),
+    );
     for (const guild of Object.values(h.guilds)) {
       const [line, card] = payloads(guild.send);
       expect(guild.send).toHaveBeenCalledTimes(2);
@@ -212,6 +222,8 @@ describe('alert dispatcher', () => {
     });
 
     expect(outcome).toEqual({ kind: 'delivered', created: false, pinged: false, guilds: 2 });
+    // An update edits the posted alert; only the first post counts.
+    expect(h.usage.record).toHaveBeenCalledTimes(2);
     const a = h.guilds['a']!;
     expect(a.send).toHaveBeenCalledTimes(2);
     const [line] = a.lines();

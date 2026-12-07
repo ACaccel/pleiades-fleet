@@ -372,11 +372,19 @@ describe('broadcastEarthquakeReport', () => {
     const send = vi.fn(async () => undefined);
     const { client, settings } = harness({ a: send, b: send }, ['none']);
     const { logger } = makeLogger();
+    const usage = { record: vi.fn(), recordMessage: vi.fn() };
 
-    await broadcastEarthquakeReport(client, report(7), translator, logger, settings);
+    await broadcastEarthquakeReport(client, report(7), translator, logger, settings, usage);
 
     // One card per guild and no plain-text line: a report never pings.
     expect(send).toHaveBeenCalledTimes(2);
+    expect(usage.record.mock.calls).toHaveLength(2);
+    expect(usage.record.mock.calls).toEqual(
+      expect.arrayContaining([
+        ['a', 'earthquake:report'],
+        ['b', 'earthquake:report'],
+      ]),
+    );
     expect(send).toHaveBeenCalledWith({
       flags: MessageFlags.IsComponentsV2,
       allowedMentions: { parse: [] },
@@ -401,12 +409,14 @@ describe('broadcastEarthquakeReport', () => {
     });
     const { client, settings } = harness({ bad: sendBad, good: sendOk }, []);
     const { logger, error } = makeLogger();
+    const usage = { record: vi.fn(), recordMessage: vi.fn() };
 
     await expect(
-      broadcastEarthquakeReport(client, report(7), translator, logger, settings),
+      broadcastEarthquakeReport(client, report(7), translator, logger, settings, usage),
     ).resolves.toBeUndefined();
     expect(sendOk).toHaveBeenCalledOnce();
     expect(error).toHaveBeenCalledOnce();
+    expect(usage.record).toHaveBeenCalledExactlyOnceWith('good', 'earthquake:report');
   });
 });
 

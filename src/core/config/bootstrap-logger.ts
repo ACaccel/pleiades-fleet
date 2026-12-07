@@ -50,6 +50,15 @@ interface BootstrapLoggerOptions {
 }
 
 /**
+ * Whether a bot's runtime logger writes per-guild JSON Lines files under
+ * `LOG_DIR` (default `logs`): off for a blank `LOG_DIR` or the `silent`
+ * level, where building a sink pino never writes to would waste a file
+ * descriptor.
+ */
+export const fileLogsEnabled = (source: NodeJS.ProcessEnv = processEnvironment()): boolean =>
+  (source.LOG_DIR ?? 'logs').length > 0 && parseLevel(source.LOG_LEVEL) !== 'silent';
+
+/**
  * Build a root {@link Logger} from `LOG_LEVEL`, `NODE_ENV`, `LOG_DIR` and
  * `LOG_RETENTION_DAYS`. Pretty-print is
  * enabled outside production. The file-router sink is enabled whenever
@@ -68,11 +77,9 @@ export const createBootstrapLogger = (
   const fileRootDir = source.LOG_DIR ?? 'logs';
   const retentionDays = parseRetentionDays(source.LOG_RETENTION_DAYS);
   const fileRouterEnabled = options?.fileRouter ?? true;
-  // `silent` short-circuits every sink inside `createLogger`, so
-  // building a file sink that pino will never write to is a wasted fd.
   const botId = base?.['bot'];
   const extraStreams =
-    fileRouterEnabled && fileRootDir.length > 0 && level !== 'silent'
+    fileRouterEnabled && fileLogsEnabled(source) && level !== 'silent'
       ? [
           createFileSink({
             rootDir: fileRootDir,

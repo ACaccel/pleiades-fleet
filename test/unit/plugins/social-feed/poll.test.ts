@@ -617,9 +617,14 @@ describe('runFeedPass — forwarding', () => {
       channel: makeChannel(send),
     });
 
-    await runFeedPass(deps, false);
+    const usage = { record: vi.fn(), recordMessage: vi.fn() };
+    await runFeedPass({ ...deps, usage }, false);
 
     expect(send).toHaveBeenCalledTimes(2);
+    expect(usage.record.mock.calls).toEqual([
+      [GUILD, 'feed:post:fake'],
+      [GUILD, 'feed:post:fake'],
+    ]);
     const sent = send.mock.calls.map((c) => c[0].content);
     expect(sent[0]).toContain('/20');
     expect(sent[1]).toContain('/30');
@@ -801,8 +806,11 @@ describe('runFeedPass — failure isolation', () => {
       channel: makeChannel(send),
     });
 
-    await expect(runFeedPass(deps, false)).resolves.toBeUndefined();
+    const usage = { record: vi.fn(), recordMessage: vi.fn() };
+    await expect(runFeedPass({ ...deps, usage }, false)).resolves.toBeUndefined();
 
+    // Only the delivered post counts.
+    expect(usage.record).toHaveBeenCalledOnce();
     // 10 went out, 20 did not — the cursor must not step over 20, and
     // the failure must be visible rather than a feed that simply stopped.
     expect(cursorOf(sub)?.id).toBe('10');
@@ -1445,8 +1453,10 @@ describe('runFeedPass — persistent snapshot tracking', () => {
     await runFeedPass(deps, false);
     expect(store.seenOf(sub)).toEqual([]);
     fetchTimeline.mockResolvedValue(ok([entry('first', 1)]));
-    await runFeedPass(deps, false);
+    const usage = { record: vi.fn(), recordMessage: vi.fn() };
+    await runFeedPass({ ...deps, usage }, false);
     expect(send).toHaveBeenCalledTimes(1);
+    expect(usage.record).toHaveBeenCalledOnce();
     expect(store.seenOf(sub)).toEqual(['first']);
   });
 

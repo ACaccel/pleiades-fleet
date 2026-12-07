@@ -24,6 +24,7 @@ Every field each bot accepts in its `config.json`, generated from the zod schema
 | `social_feed`             |        |        |             | yes    | yes    |
 | `earthquake_alert`        |        |        |             | yes    | yes    |
 | `level_roles`             |        |        |             | yes    | yes    |
+| `usage`                   |        | yes    |             | yes    | yes    |
 | `ai`                      |        | yes    |             |        |        |
 | `notificationRoutes`      |        | yes    |             |        |        |
 | `llm_auto_reply`          | yes    |        |             |        |        |
@@ -189,6 +190,17 @@ Early-warning ping threshold. Owner: `src/plugins/earthquake/internal/alert-conf
 | Field         | Type                                 | Required | Default | Description |
 | ------------- | ------------------------------------ | -------- | ------- | ----------- |
 | `level_roles` | map of string matching `^\d{17,20}$` |          |         |             |
+
+## `usage`
+
+Usage counters, their day time zone and retention, and the presence hub. Owner: `src/application/usage/config.ts`.
+
+| Field                       | Type                          | Required | Default         | Description                                                                |
+| --------------------------- | ----------------------------- | -------- | --------------- | -------------------------------------------------------------------------- |
+| `usage.enabled`             | boolean                       |          | `true`          | Record usage counters; `true` when omitted                                 |
+| `usage.timeZone`            | string                        |          | `"Asia/Taipei"` | IANA zone that splits usage days, independent of `timeZone`; `Asia/Taipei` |
+| `usage.memberRetentionDays` | integer 1–3650                |          | `365`           | Days member activity rows are kept after their day ends; 365               |
+| `usage.hubGuildId`          | string matching `^\d{17,20}$` |          |                 | Guild whose database holds the bot presence registry; none when omitted    |
 
 ## `ai`
 

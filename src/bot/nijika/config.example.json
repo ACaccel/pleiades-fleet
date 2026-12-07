@@ -161,5 +161,10 @@
   },
   "temp_role": {
     "maxActivePerMember": 3
+  },
+  "usage": {
+    "timeZone": "Asia/Taipei",
+    "memberRetentionDays": 365,
+    "hubGuildId": "YOUR_HUB_GUILD_ID"
   }
 }

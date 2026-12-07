@@ -155,5 +155,10 @@
   },
   "earthquake_alert": {
     "ping_min_local_intensity": "4"
+  },
+  "usage": {
+    "timeZone": "Asia/Taipei",
+    "memberRetentionDays": 365,
+    "hubGuildId": "YOUR_HUB_GUILD_ID"
   }
 }

@@ -19,6 +19,8 @@ import type {
   TypedResolver,
 } from '../../src/core/plugin';
 import { systemClock, type Clock } from '../../src/core/time';
+import { NOOP_USAGE_RECORDER } from '../../src/application/usage';
+import { TOKENS } from '../../src/bot/tokens';
 
 /**
  * Translator that returns the key unchanged. Use it when the assertion
@@ -80,13 +82,15 @@ interface PluginContextOptions {
 /**
  * Build one object that satisfies every plugin lifecycle context
  * (`init`, `start`, runtime and event). Defaults: silent logger, echo
- * translator, system clock, `messageCreate` event, and a
- * `registerInstance` that throws so an unexpected publish is visible.
+ * translator, system clock, `messageCreate` event, a `registerInstance`
+ * that throws so an unexpected publish is visible, and the ignoring usage
+ * recorder `BaseBot` binds for bots that do not record usage.
  */
 export const buildPluginContext = (
   options: PluginContextOptions = {},
 ): PluginInitContext & PluginEventContext => {
-  const bindings = new Map(options.services?.map(([key, value]) => [key.symbol, value]));
+  const bindings = new Map<symbol, unknown>([[TOKENS.UsageRecorder.symbol, NOOP_USAGE_RECORDER]]);
+  for (const [key, value] of options.services ?? []) bindings.set(key.symbol, value);
   const resolveFromBindings: TypedResolver = <T>(key: ServiceToken<T>): T => {
     if (!bindings.has(key.symbol)) {
       throw new Error(`buildPluginContext: unbound token ${key.description}`);

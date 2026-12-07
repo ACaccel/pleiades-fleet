@@ -28,6 +28,7 @@ import { MongoTempRoleRepo, type TempRoleRepo } from './temp-role.repo';
 import { MongoThreadModerationRepo, type ThreadModerationRepo } from './thread-moderation.repo';
 import { CachedThreadModerationRepo } from './thread-moderation-cache';
 import { MongoUserApiSettingRepo, type UserApiSettingRepo } from './user-api-setting.repo';
+import { MongoUsageRepo, type UsageRepo } from './usage.repo';
 export {
   MongoArchiveRepo,
   type ArchiveRepo,
@@ -88,6 +89,14 @@ export {
   type UserApiSettingDefaults,
   type UserApiSettingPatch,
 } from './user-api-setting.repo';
+export {
+  MongoUsageRepo,
+  type MemberUsageDelta,
+  type UsageBackfillResult,
+  type UsageCountDelta,
+  type UsageRepo,
+} from './usage.repo';
+export { MongoBotPresenceRepo, type BotPresence, type BotPresenceRepo } from './bot-presence.repo';
 
 /**
  * Per-guild repository bag. Composition roots build one of these per
@@ -113,6 +122,7 @@ export interface Repos {
   readonly threadModeration: ThreadModerationRepo;
   readonly userApiSetting: UserApiSettingRepo;
   readonly feedSubscription: FeedSubscriptionRepo;
+  readonly usage: UsageRepo;
 }
 
 /**
@@ -137,4 +147,5 @@ export const buildRepos = (conn: GuildConnection): Repos => ({
   threadModeration: new CachedThreadModerationRepo(new MongoThreadModerationRepo(conn)),
   userApiSetting: new MongoUserApiSettingRepo(conn),
   feedSubscription: new MongoFeedSubscriptionRepo(conn),
+  usage: new MongoUsageRepo(conn),
 });

@@ -57,6 +57,10 @@ export class Konata extends BaseBot<KonataConfig> {
     this.registerPresence();
   }
 
+  protected override recordsUsage(): boolean {
+    return true;
+  }
+
   protected override eventBridgeSuppression(): ClientEventBridgeSuppression {
     return { guildCreate: true };
   }
