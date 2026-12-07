@@ -88,6 +88,9 @@ export class ModelCatalog {
    * of seeing a stale guess as the canonical list.
    */
   public list(provider: LLMProviderName): string[] {
+    // An unconfigured provider has nothing to list; fetching would only
+    // fail and log the same missing-key warning on every call.
+    if (!this.isConfigured(provider)) return [];
     const cached = this.cache.get(provider);
     if (cached !== undefined && cached.expiresAt > Date.now()) {
       return cached.list;
@@ -122,6 +125,12 @@ export class ModelCatalog {
       });
     }
     return full;
+  }
+
+  /** Whether the operator set an API key for `provider`. */
+  public isConfigured(provider: LLMProviderName): boolean {
+    const apiKey = this.apiKeys[provider];
+    return apiKey !== undefined && apiKey.length > 0;
   }
 
   private scheduleBackgroundFetch(provider: LLMProviderName): void {

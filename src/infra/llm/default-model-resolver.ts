@@ -11,9 +11,10 @@
  * unpriced in the table. The default only seeds new whitelist entries; it does
  * not change members' saved choices.
  *
- * It is conservative: when a provider's live list cannot be fetched (no API
- * key, network error) or yields no priced model, the existing default is
- * kept; a stale-but-valid default beats an empty one.
+ * It is conservative: when a provider's live list cannot be fetched (network
+ * error) or yields no priced model, the existing default is kept; a
+ * stale-but-valid default beats an empty one. Providers without an API key
+ * are skipped silently, since no deployment uses them.
  */
 import type { Logger } from '../../core/logger';
 import type { ModelCatalog } from './models-catalog';
@@ -50,6 +51,7 @@ export class DefaultModelResolver {
   }
 
   private async refreshProvider(provider: LLMProviderName): Promise<void> {
+    if (!this.catalog.isConfigured(provider)) return;
     let live: string[];
     try {
       live = await this.catalog.listLive(provider);

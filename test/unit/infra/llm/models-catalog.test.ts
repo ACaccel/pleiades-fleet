@@ -156,6 +156,22 @@ describe('ModelCatalog background fetch resilience', () => {
     vi.useRealTimers();
   });
 
+  it('lists nothing for a provider without an API key, without fetching or warning', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const logger = silentLogger();
+    const warn = vi.spyOn(logger, 'warn');
+
+    const catalog = new ModelCatalog({ xai: 'test-key' }, logger);
+    expect(catalog.isConfigured('xai')).toBe(true);
+    expect(catalog.isConfigured('gemini')).toBe(false);
+    expect(catalog.list('gemini')).toEqual([]);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('logs a warning naming the provider when a background fetch fails', async () => {
     vi.stubGlobal(
       'fetch',

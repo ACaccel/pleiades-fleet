@@ -6,11 +6,16 @@ import { DEFAULT_MODELS, type LLMProviderName } from '../../../../src/infra/llm'
 
 /**
  * Build a fake ModelCatalog whose `listLive` is driven by a per-provider
- * map of either a resolved list or a thrown error. Only `listLive` is
- * exercised by the resolver, so the rest of the surface is left unbound.
+ * map of either a resolved list or a thrown error. Every provider counts as
+ * configured unless `unconfigured` names it. Only `isConfigured` and
+ * `listLive` are exercised by the resolver, so the rest is left unbound.
  */
-const fakeCatalog = (responses: Partial<Record<LLMProviderName, string[] | Error>>): ModelCatalog =>
+const fakeCatalog = (
+  responses: Partial<Record<LLMProviderName, string[] | Error>>,
+  unconfigured: readonly LLMProviderName[] = [],
+): ModelCatalog =>
   ({
+    isConfigured: (provider: LLMProviderName): boolean => !unconfigured.includes(provider),
     listLive: vi.fn(async (provider: LLMProviderName): Promise<string[]> => {
       const r = responses[provider];
       if (r instanceof Error) throw r;
@@ -24,6 +29,23 @@ describe('DefaultModelResolver', () => {
     expect(resolver.current('xai')).toBe(DEFAULT_MODELS['xai']);
     expect(resolver.current('openai')).toBe(DEFAULT_MODELS['openai']);
     expect(resolver.current('anthropic')).toBe(DEFAULT_MODELS['anthropic']);
+    expect(resolver.current('gemini')).toBe(DEFAULT_MODELS['gemini']);
+  });
+
+  it('skips providers without an API key, without fetching or warning', async () => {
+    const catalog = fakeCatalog({}, ['openai', 'anthropic', 'gemini']);
+    const warn = vi.fn();
+    const logger = { warn, info: vi.fn() } as unknown as ConstructorParameters<
+      typeof DefaultModelResolver
+    >[1];
+    const resolver = new DefaultModelResolver(catalog, logger);
+
+    await resolver.refresh();
+
+    expect(vi.mocked(catalog.listLive).mock.calls.map(([provider]) => provider)).toEqual(['xai']);
+    expect(
+      warn.mock.calls.every(([fields]) => (fields as { provider: string }).provider === 'xai'),
+    ).toBe(true);
     expect(resolver.current('gemini')).toBe(DEFAULT_MODELS['gemini']);
   });
 
