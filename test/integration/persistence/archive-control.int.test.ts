@@ -170,6 +170,37 @@ describe('archive control service', () => {
       });
     }));
 
+  it('leaves channel containers out of gaps unless a denied forum hides threads', async () =>
+    withFreshConnection(async (connection) => {
+      const control = await open(connection);
+      const channel = (
+        channelId: string,
+        type: number,
+        access: ArchiveChannel['access'],
+      ): ArchiveChannel => ({ channelId, name: `c-${channelId}`, type, observedAt: 1, access });
+      await connection
+        .collection('archive_channels')
+        .insertMany([
+          channel('1', 4, 'unknown'),
+          channel('2', 4, 'readable'),
+          channel('3', 4, 'deleted'),
+          channel('4', 4, 'denied'),
+          channel('5', 14, 'unknown'),
+          channel('6', 15, 'unknown'),
+          channel('7', 16, 'readable'),
+          channel('8', 15, 'denied'),
+          channel('9', 0, 'unknown'),
+          { channelId: '10', name: 'untyped', observedAt: 1, access: 'denied' },
+        ]);
+      const page = await control.gapChannels(1);
+      expect(page.total).toBe(3);
+      expect(page.rows.map((row) => row.channelId)).toEqual(['8', '10', '9']);
+      expect(await control.coverage()).toEqual({
+        readable: 0,
+        gaps: { denied: 2, deleted: 0, unknown: 1 },
+      });
+    }));
+
   it('reports status from durable records without a running worker', async () =>
     withFreshConnection(async (connection) => {
       const control = await open(connection);

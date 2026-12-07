@@ -8,13 +8,11 @@ import {
   isThreadParent,
   type DiscoveryLocation,
 } from '../flow/discovery';
+import { ARCHIVE_CONTAINER_CHANNEL_TYPES } from '../../../core/archive/types';
 import type { Logger } from '../../../core/logger';
 import { collectChannels } from '../internal/collect-channels';
 import type { HistoryHooks } from './history-hooks';
 import type { HistoryScanLedger } from './history-ledger';
-
-/** Channel types that hold no messages themselves: categories, directories, forums, media. */
-const CONTAINER_CHANNEL_TYPES: readonly number[] = [4, 14, 15, 16];
 
 type InventoryHooks = Pick<
   HistoryHooks,
@@ -111,7 +109,10 @@ export const revalidateKnownSource = async (
         `${channelId}: known-thread-parent-missing-from-inventory; archived-thread discovery unresolved`,
       );
     if (!isMessageLocation(channel)) {
-      if (typeof channel.type !== 'number' || !CONTAINER_CHANNEL_TYPES.includes(channel.type))
+      if (
+        typeof channel.type !== 'number' ||
+        !ARCHIVE_CONTAINER_CHANNEL_TYPES.includes(channel.type)
+      )
         ledger.gap(`${channelId}: unsupported-known-channel-type`);
       await hooks.revalidated?.(channelId, 'unknown', channel);
       return undefined;

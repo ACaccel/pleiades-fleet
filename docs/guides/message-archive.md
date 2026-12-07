@@ -71,6 +71,7 @@ cutoff.
 - Transient Discord or database errors retry the channel automatically. Lasting
   failures are logged with a trace ID that also appears in the result.
 - **Gap details** lists channels the bot cannot back up, grouped by reason.
+  Categories never appear; a forum appears only when the bot cannot read it.
 - A full backup does not enable the periodic schedule.
 
 ## Status panel

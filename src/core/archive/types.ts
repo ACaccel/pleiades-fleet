@@ -317,6 +317,13 @@ export const isArchiveTerminalStatus = (
   (ARCHIVE_JOB_TERMINAL as readonly ArchiveJobStatus[]).includes(status);
 /** Scan kinds with separate per-channel checkpoints. */
 export type ArchiveScanKind = 'full-backup' | 'periodic';
+/**
+ * Discord channel types that hold no messages themselves: categories and directories
+ * group channels, forums and media channels parent threads.
+ */
+export const ARCHIVE_CONTAINER_CHANNEL_TYPES: readonly number[] = [4, 14, 15, 16];
+/** Container types that parent no archived source; they are never coverage. */
+export const ARCHIVE_GROUPING_CHANNEL_TYPES: readonly number[] = [4, 14];
 /** Access states of `archive_channels`. */
 export const ARCHIVE_CHANNEL_ACCESS = ['readable', 'denied', 'unknown', 'deleted'] as const;
 /** Recurring workload of one channel, used to estimate periodic passes. */

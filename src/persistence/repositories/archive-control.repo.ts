@@ -1,6 +1,8 @@
 import { mongo, type Connection } from 'mongoose';
 import {
+  ARCHIVE_CONTAINER_CHANNEL_TYPES,
   ARCHIVE_GAP_ACCESS,
+  ARCHIVE_GROUPING_CHANNEL_TYPES,
   ARCHIVE_JOB_ACTIVE,
   ARCHIVE_JOB_RESUMABLE,
   isArchiveGapAccess,
@@ -77,7 +79,10 @@ export interface ArchiveControlRepo {
   consumeConfirmation(token: string): Promise<boolean>;
   isConfirmationConsumed(token: string): Promise<boolean>;
   cancelConfirmation(token: string): Promise<void>;
-  /** Stored sources the bot cannot back up (`denied`, `unknown`, `deleted`). */
+  /**
+   * Stored sources the bot cannot back up (`denied`, `unknown`, `deleted`); categories,
+   * directories and readable forums are not sources.
+   */
   countGapChannels(): Promise<number>;
   listGapChannels(skip: number, limit: number): Promise<ArchiveGapChannel[]>;
   coverage(): Promise<ArchiveCoverage>;
@@ -89,10 +94,20 @@ export interface ArchiveControlRepo {
 
 const isDuplicateKey = (error: unknown): boolean =>
   error instanceof mongo.MongoServerError && error.code === 11000;
-/** Sources the gap views list: every stored channel the bot cannot back up. */
-const gapFilter: mongo.Filter<ArchiveChannel> = {
-  access: { $in: [...ARCHIVE_GAP_ACCESS] },
+/**
+ * Stored channels that count toward coverage. Discovery stores every channel, but a
+ * category or directory holds no messages and is never a source; a forum or media
+ * channel counts only when denied, because its threads are then out of reach.
+ */
+const sourceFilter: mongo.Filter<ArchiveChannel> = {
   channelId: { $not: /^guild:/ },
+  type: { $nin: [...ARCHIVE_GROUPING_CHANNEL_TYPES] },
+  $or: [{ type: { $nin: [...ARCHIVE_CONTAINER_CHANNEL_TYPES] } }, { access: 'denied' }],
+};
+/** Sources the gap views list: every stored source the bot cannot back up. */
+const gapFilter: mongo.Filter<ArchiveChannel> = {
+  ...sourceFilter,
+  access: { $in: [...ARCHIVE_GAP_ACCESS] },
 };
 /** Databases whose control indexes this process already ensured. */
 const indexedDatabases = new WeakSet<object>();
@@ -308,10 +323,7 @@ export class MongoArchiveControlRepo implements ArchiveControlRepo {
   public async coverage(): Promise<ArchiveCoverage> {
     const rows = await this.channels()
       .aggregate<{ _id: ArchiveChannel['access']; count: number }>(
-        [
-          { $match: { channelId: { $not: /^guild:/ } } },
-          { $group: { _id: '$access', count: { $sum: 1 } } },
-        ],
+        [{ $match: sourceFilter }, { $group: { _id: '$access', count: { $sum: 1 } } }],
         { maxTimeMS: 5000 },
       )
       .toArray();
