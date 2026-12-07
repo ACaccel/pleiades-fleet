@@ -73,6 +73,8 @@ export interface HandlerErrorRef {
 
 export interface LogHealth {
   readonly restarts: { readonly deploy: number; readonly unexpected: number };
+  /** When each unexpected restart came online, oldest first. */
+  readonly unexpectedAtMs: readonly number[];
   readonly downtimeMs: number;
   readonly reconnects: number;
   readonly resumed: number;
@@ -154,9 +156,10 @@ export class LogHealthCollector {
   }
 
   public result(): LogHealth {
-    const { deploy, unexpected, downtimeMs } = this.restarts();
+    const { deploy, unexpectedAtMs, downtimeMs } = this.restarts();
     return {
-      restarts: { deploy, unexpected },
+      restarts: { deploy, unexpected: unexpectedAtMs.length },
+      unexpectedAtMs,
       downtimeMs,
       reconnects: this.reconnects,
       resumed: this.resumed,
@@ -211,10 +214,10 @@ export class LogHealthCollector {
     }
   }
 
-  private restarts(): { deploy: number; unexpected: number; downtimeMs: number } {
+  private restarts(): { deploy: number; unexpectedAtMs: number[]; downtimeMs: number } {
     const events = [...this.lifecycle].sort((a, b) => a.at - b.at);
     let deploy = 0;
-    let unexpected = 0;
+    const unexpectedAtMs: number[] = [];
     let downtimeMs = 0;
     let since: LifecycleEvent | undefined;
     for (const event of events) {
@@ -224,14 +227,14 @@ export class LogHealthCollector {
       }
       if (event.at >= this.window.startMs && event.at < this.window.endMs) {
         if (since?.type === 'signal') deploy += 1;
-        else unexpected += 1;
+        else unexpectedAtMs.push(event.at);
         if (since !== undefined) {
           downtimeMs += event.at - Math.max(since.at, this.window.startMs);
         }
       }
       since = undefined;
     }
-    return { deploy, unexpected, downtimeMs };
+    return { deploy, unexpectedAtMs, downtimeMs };
   }
 
   private episodes(): Episode[] {

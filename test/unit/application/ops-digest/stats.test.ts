@@ -1,4 +1,4 @@
-/** Usage aggregation: reach, share, retention, per-user uses, deltas and top features. */
+/** Usage aggregation: reach, share, retention, per-user uses, deltas and feature totals. */
 import { describe, expect, it } from 'vitest';
 
 import { computeUsageStats, usageChange } from '../../../../src/application/ops-digest/stats';
@@ -74,10 +74,17 @@ describe('computeUsageStats', () => {
       inactive: false,
     });
     expect(stats.perUser).toBeCloseTo(40 / 3);
-    expect(stats.topFeatures).toEqual([
-      { feature: 'auto_reply:keyword', count: 20 },
-      { feature: 'cmd:/talk', count: 15 },
-      { feature: 'preview:x', count: 4 },
+    expect(stats).toMatchObject({
+      userIds: ['a', 'c', 'd'],
+      hasMembers: true,
+      previousUsers: 2,
+      returned: 1,
+    });
+    expect(stats.features).toEqual([
+      { feature: 'auto_reply:keyword', count: 20, previous: 0 },
+      { feature: 'cmd:/talk', count: 15, previous: 32 },
+      { feature: 'preview:x', count: 4, previous: 0 },
+      { feature: 'btn:giveaway', count: 1, previous: 0 },
     ]);
     expect(stats.newFeatures.map((entry) => entry.feature)).toEqual([
       'auto_reply:keyword',
@@ -98,6 +105,8 @@ describe('computeUsageStats', () => {
     expect(stats.share).toBeUndefined();
     expect(stats.retention).toBeUndefined();
     expect(stats.perUser).toBeUndefined();
+    expect(stats.hasMembers).toBe(false);
+    expect(stats.userIds).toEqual([]);
     expect(stats.change).toEqual({ kind: 'new' });
   });
 

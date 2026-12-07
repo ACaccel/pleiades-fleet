@@ -23,9 +23,21 @@ interface FeatureCount {
   readonly count: number;
 }
 
+interface FeatureTotal extends FeatureCount {
+  /** Uses in the previous period. */
+  readonly previous: number;
+}
+
 export interface UsageStats {
   readonly active: number;
   readonly users: number;
+  /**
+   * Member ids of the users, so a digest can count distinct people across
+   * guilds; never rendered.
+   */
+  readonly userIds: readonly string[];
+  /** Whether any member row exists for the period (days imported from logs have none). */
+  readonly hasMembers: boolean;
   /** `undefined` without message counts. */
   readonly reach: number | undefined;
   readonly uses: number;
@@ -40,8 +52,12 @@ export interface UsageStats {
   readonly perUser: number | undefined;
   /** Previous-period users who came back; `undefined` without previous users. */
   readonly retention: number | undefined;
-  /** Most used features, largest first. */
-  readonly topFeatures: readonly FeatureCount[];
+  /** Users in the previous period, the retention denominator. */
+  readonly previousUsers: number;
+  /** Previous-period users who came back, the retention numerator. */
+  readonly returned: number;
+  /** Every feature used this period, largest first, with its previous-period uses. */
+  readonly features: readonly FeatureTotal[];
   /** Features used this period and not in the previous one, largest first. */
   readonly newFeatures: readonly FeatureCount[];
   /** Uses on each day of the period, oldest first. */
@@ -107,6 +123,8 @@ export const computeUsageStats = (input: UsageStatsInput): UsageStats => {
   return {
     active,
     users: userIds.size,
+    userIds: [...userIds].sort(),
+    hasMembers: currentMembers.length > 0,
     reach: active > 0 ? Math.min(1, userIds.size / active) : undefined,
     uses,
     previousUses,
@@ -117,7 +135,12 @@ export const computeUsageStats = (input: UsageStatsInput): UsageStats => {
     share: ratio(responses, messages),
     perUser: ratio(uses, userIds.size),
     retention: ratio(returned, previousUsers.length),
-    topFeatures: ranked(totals).slice(0, 3),
+    previousUsers: previousUsers.length,
+    returned,
+    features: ranked(totals).map((entry) => ({
+      ...entry,
+      previous: previousTotals.get(entry.feature) ?? 0,
+    })),
     newFeatures: ranked([...totals].filter(([feature]) => !previousTotals.has(feature))),
     dailyUses: input.days.map((day) => sum(current, (row) => row.day === day && isUse(row))),
     inactive: uses === 0 && messages === 0,

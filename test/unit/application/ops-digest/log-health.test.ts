@@ -49,6 +49,7 @@ describe('LogHealthCollector', () => {
       line(30, at('18:01'), ONLINE),
     ]);
     expect(health.restarts).toEqual({ deploy: 1, unexpected: 2 });
+    expect(health.unexpectedAtMs).toEqual([Date.parse(at('12:00')), Date.parse(at('18:01'))]);
     expect(health.downtimeMs).toBe(20_000 + 60_000);
   });
 

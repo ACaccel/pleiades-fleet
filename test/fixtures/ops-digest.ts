@@ -1,6 +1,7 @@
 /**
  * Digest data for render and attention tests: three bots, one with problems,
- * and guilds covering reach, counts-only, inactive and unreadable cases.
+ * and guilds covering reach, counts-only, a rise, a drop in users, inactive
+ * and unreadable cases. Weekly counts are spread unevenly over the days.
  */
 import type { BotDigest, DigestData, GuildDigest } from '../../src/application/ops-digest/collect';
 import type { LogHealth } from '../../src/application/ops-digest/log-health';
@@ -13,6 +14,7 @@ export const NOW_MS = Date.parse('2026-12-07T01:00:00Z');
 
 export const quietHealth = (overrides: Partial<LogHealth> = {}): LogHealth => ({
   restarts: { deploy: 0, unexpected: 0 },
+  unexpectedAtMs: [],
   downtimeMs: 0,
   reconnects: 0,
   resumed: 0,
@@ -69,19 +71,41 @@ export const calmTomori = bot('tomori', {
 
 export const calmKonata = bot('konata', { status: 'available', health: quietHealth() });
 
-const rows = (day: string, counts: Readonly<Record<string, number>>): UsageDayCount[] =>
-  Object.entries(counts).map(([feature, count]) => ({
-    day,
-    feature,
-    count,
-    kind: feature.startsWith('guild:')
-      ? 'baseline'
-      : feature.startsWith('auto_reply') || feature.startsWith('preview')
-        ? 'response'
-        : feature.startsWith('feed') || feature.startsWith('earthquake')
-          ? 'broadcast'
-          : 'interaction',
-  }));
+const kindOf = (feature: string): UsageDayCount['kind'] =>
+  feature.startsWith('guild:')
+    ? 'baseline'
+    : feature.startsWith('auto_reply') || feature.startsWith('preview')
+      ? 'response'
+      : feature.startsWith('feed') || feature.startsWith('earthquake')
+        ? 'broadcast'
+        : 'interaction';
+
+/** Weekday weights that spread a week's counts unevenly, like real use. */
+const SPREAD = [1, 2, 1, 3, 2, 4, 3];
+
+/** Each count split over `days` (largest remainder), so daily columns differ. */
+const rows = (days: readonly string[], counts: Readonly<Record<string, number>>): UsageDayCount[] =>
+  Object.entries(counts).flatMap(([feature, count]) => {
+    const weights = days.map((_, index) => SPREAD[index % SPREAD.length] ?? 1);
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    const shares = weights.map((weight) => (count * weight) / total);
+    const parts = shares.map(Math.floor);
+    const order = shares
+      .map((share, index) => ({ index, rest: share - Math.floor(share) }))
+      .sort((a, b) => b.rest - a.rest || a.index - b.index);
+    for (
+      let left = count - parts.reduce((sum, part) => sum + part, 0), i = 0;
+      left > 0;
+      left -= 1
+    ) {
+      const target = order[i++]?.index ?? 0;
+      parts[target] = (parts[target] ?? 0) + 1;
+    }
+    return days.flatMap((day, index) => {
+      const part = parts[index] ?? 0;
+      return part > 0 ? [{ day, feature, count: part, kind: kindOf(feature) }] : [];
+    });
+  });
 
 const members = (active: number, users: number, offset = 0): MemberUsageTotal[] =>
   Array.from({ length: Math.max(active, users) }, (_, index) => ({
@@ -89,6 +113,10 @@ const members = (active: number, users: number, offset = 0): MemberUsageTotal[] 
     messages: index < active ? 3 : 0,
     interactions: index < users ? 2 : 0,
   }));
+
+/** A stable snowflake-shaped id per guild name. */
+const guildIdOf = (name: string): string =>
+  `1${String([...name].reduce((hash, char) => (hash * 31 + (char.codePointAt(0) ?? 0)) % 1e15, 7)).padStart(17, '0')}`;
 
 export const guild = (
   botDigest: BotDigest,
@@ -101,12 +129,12 @@ export const guild = (
 ): GuildDigest => ({
   bot: botDigest.bot,
   botName: botDigest.name,
-  guildId: `${name.length}00000000000000000`,
+  guildId: guildIdOf(name),
   guildName: name,
   stats: computeUsageStats({
     days,
-    current: rows(days.at(-1) ?? '', current),
-    previous: rows('2000-01-01', previous),
+    current: rows(days, current),
+    previous: rows(['2000-01-01'], previous),
     currentMembers: members(people.active, people.users),
     previousMembers: members(0, people.previousUsers ?? 0, 2),
   }),
@@ -141,6 +169,22 @@ export const digestFixture = (kind: OpsDigestKind = 'daily'): DigestData => {
         { 'cmd:/talk': 5, 'ctx:Delete message': 1 },
         { 'cmd:/talk': 5 },
         { active: 0, users: 2 },
+        days,
+      ),
+      guild(
+        troubledNijika,
+        'Rising Room',
+        { 'cmd:/talk': 70, 'cmd:/roll': 10 },
+        { 'cmd:/talk': 50, 'cmd:/roll': 10 },
+        { active: 20, users: 8, previousUsers: 6 },
+        days,
+      ),
+      guild(
+        calmTomori,
+        '小圈圈',
+        { 'guild:messages': 60, 'cmd:/fun gay': 9 },
+        { 'cmd:/fun gay': 10 },
+        { active: 10, users: 2, previousUsers: 4 },
         days,
       ),
       guild(calmTomori, 'Quiet Place', { 'feed:post:x': 3 }, {}, { active: 0, users: 0 }, days, {

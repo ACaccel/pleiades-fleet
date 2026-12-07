@@ -1,6 +1,6 @@
 /**
- * Operator digest: a daily card (and a weekly one) summarising every bot's
- * health and per-guild usage, built from the bot presence registry, each
+ * Operator digest: a daily card (and a weekly one with health and usage
+ * table images) summarising every bot's health and usage, built from the bot presence registry, each
  * guild's usage collections and each bot's file logs. The konata plugin
  * schedules and posts it; `npm run ops-digest` builds one on demand.
  */
@@ -12,16 +12,14 @@ import type { Logger } from '../../core/logger';
 import type { OpsDigestKind } from '../../persistence/schemas';
 import { collectDigest, type DigestSources } from './collect';
 import { digestPeriod } from './period';
-import { renderDailyDigest, renderWeeklyDigest, tableRows, type OpsDigestMessage } from './render';
-import { drawGuildTable } from './table-image';
+import { renderDailyDigest, renderWeeklyDigest, type OpsDigestMessage } from './render';
+import { drawHealthTable, drawUsageTable } from './table-image';
+import { healthTable, usageTable } from './tables';
 
 export { parseOpsDigestConfig, WEEKDAYS } from './config';
 export type { DigestSources } from './collect';
 export { minutesOfDay, shiftDay, weekdayOf } from './period';
 export type { OpsDigestMessage } from './render';
-
-/** Rows the table image shows; the text lines list every guild. */
-const TABLE_ROWS = 20;
 
 export interface BuildOpsDigestOptions {
   readonly kind: OpsDigestKind;
@@ -30,7 +28,7 @@ export interface BuildOpsDigestOptions {
   readonly timeZone: string;
   readonly nowMs: number;
   readonly translator: Translator;
-  /** Told when the weekly table image cannot be drawn. */
+  /** Told when a weekly table image cannot be drawn. */
   readonly logger: Logger;
 }
 
@@ -47,29 +45,26 @@ export const buildOpsDigest = async (
   const data = await collectDigest(sources, period, options.nowMs);
   const t = bindTranslator(options.translator);
   if (options.kind === 'daily') return renderDailyDigest(data, t);
-  let image: Buffer | undefined;
-  const rows = tableRows(data, t).slice(0, TABLE_ROWS);
-  if (rows.length > 0) {
+  const draw = (table: string, paint: () => Buffer): Buffer | undefined => {
     try {
-      const label = (key: string): string => t(`replies:ops_digest.table.${key}`);
-      image = drawGuildTable(rows, {
-        guild: label('guild'),
-        bot: label('bot'),
-        reach: label('reach'),
-        retention: label('retention'),
-        uses: label('uses'),
-        trend: label('trend'),
-        caption: label('caption'),
-        none: t('replies:ops_digest.none'),
-      });
+      return paint();
     } catch (err: unknown) {
       options.logger.warn(
-        { component: 'ops-digest', err: toError(err) },
-        'ops-digest: guild table image not drawn; posting the text only',
+        { component: 'ops-digest', table, err: toError(err) },
+        'ops-digest: table image not drawn; posting its alt text instead',
       );
+      return undefined;
     }
-  }
-  return renderWeeklyDigest(data, t, image);
+  };
+  const health = healthTable(data, t);
+  const usage = usageTable(data, t);
+  return renderWeeklyDigest(data, t, {
+    health: draw('health', () => drawHealthTable(health.rows, health.labels)),
+    usage:
+      usage === undefined
+        ? undefined
+        : draw('usage', () => drawUsageTable(usage.rows, usage.labels)),
+  });
 };
 
 /** The card's text displays in order, for a dry run or a test. */

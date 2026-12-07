@@ -1,27 +1,41 @@
 /**
- * The digest cards (Components V2): the answer first, details after.
+ * The digest cards (Components V2), built for a glance: what needs action
+ * first, numbers after, no per-guild prose.
  *
- * - Daily: title and comparison basis, a verdict that lists only problems,
- *   bot health (a status mark per bot and one summary line), then usage per
- *   guild sorted by uses, with inactive guilds folded into one line.
- * - Weekly: the verdict with availability, at most three highlights, and
- *   the guild table as an image with the same numbers as small text.
+ * - Daily: the date with its weekday, a verdict quoting one short line per
+ *   action item, then each bot's status mark and one KPI line.
+ * - Weekly: the verdict with availability and action items (with a hint
+ *   where the next step is obvious), the health and usage tables as two
+ *   images whose alt text carries their numbers, up to three highlights and
+ *   the inactive-guild footer.
  *
- * Every text is translated; guild names are escaped. The card stays within
- * the 4000-character budget by turning what does not fit into "N more"
- * lines, and never pings (`allowedMentions: { parse: [] }` at send time).
+ * Every text is translated; guild names are escaped. The accent follows the
+ * verdict. The card stays within the 4000-character budget by folding what
+ * does not fit into an "N more" line, and never pings
+ * (`allowedMentions: { parse: [] }` at send time).
  */
 import { ContainerBuilder, MediaGalleryBuilder, escapeMarkdown } from 'discord.js';
 
 import type { BoundTranslate } from '../../core/i18n';
 import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
+import { SUPPORTED_FEED_PLATFORMS } from '../../infra/social-feed';
 import { statusMark, type StatusMark } from '../../infra/discord/status-marks';
-import { divider, joinWithinLimit, textBlock, V2_MAX_TEXT_LENGTH } from '../../infra/discord/v2';
+import { divider, joinWithinLimit, textBlock } from '../../infra/discord/v2';
 import { attentionItems, botStatus, type AttentionItem } from './attention';
-import { weeksInactive, type BotDigest, type DigestData, type GuildDigest } from './collect';
-import type { LogHealth, UpstreamSource } from './log-health';
-import type { UsageChange, UsageStats } from './stats';
-import type { GuildTableRow } from './table-image';
+import { weeksInactive, type DigestData, type GuildDigest } from './collect';
+import {
+  availabilityText,
+  changeText,
+  featureLabel,
+  guildLabel,
+  list,
+  translate,
+  type Translate,
+} from './format';
+import type { HandlerErrorRef } from './log-health';
+import { minutesOfDay, weekdayOf } from './period';
+import { usageChange } from './stats';
+import { activeGuilds, botAvailability, healthTable, usageTable, type ActiveGuild } from './tables';
 
 /** A digest ready to send: one container and its attachments. */
 export interface OpsDigestMessage {
@@ -29,97 +43,108 @@ export interface OpsDigestMessage {
   readonly files: readonly { readonly name: string; readonly data: Buffer }[];
 }
 
-export const TABLE_FILE = 'ops-digest-guilds.png';
+/** The weekly card's table images; either is absent when it could not be drawn. */
+export interface WeeklyImages {
+  readonly health?: Buffer | undefined;
+  readonly usage?: Buffer | undefined;
+}
 
-const KEY = 'replies:ops_digest';
-const BAR_CELLS = 10;
-const GUILD_NAME_MAX = 40;
+export const HEALTH_TABLE_FILE = 'ops-digest-health.png';
+export const USAGE_TABLE_FILE = 'ops-digest-usage.png';
+
 const ATTENTION_MAX_LENGTH = 1200;
 const HIGHLIGHTS = 3;
-/** Kept free for markup the budget does not count exactly. */
-const TEXT_RESERVE = 40;
+const RESTART_TIMES = 3;
+const FAILING_ACCOUNTS = 3;
+const HANDLER_FEATURES = 2;
 
-type Translate = (key: string, params?: Readonly<Record<string, string | number>>) => string;
+const KNOWN_PLATFORMS: ReadonlySet<string> = new Set(SUPPORTED_FEED_PLATFORMS);
 
-const translate =
-  (t: BoundTranslate): Translate =>
-  (key, params) =>
-    t(`${KEY}.${key}`, params);
+const dayParts = (day: string): { month: string; date: string } => ({
+  month: day.slice(5, 7),
+  date: day.slice(8, 10),
+});
 
-const percent = (value: number): string => `${Math.round(value * 100)}%`;
-
-const guildLabel = (name: string): string =>
-  escapeMarkdown(name.length > GUILD_NAME_MAX ? `${name.slice(0, GUILD_NAME_MAX - 1)}…` : name);
-
-/** `cmd:/talk` reads `/talk`, `ctx:Name` reads `Name`; other ids as stored. */
-export const featureLabel = (feature: string): string => {
-  const plain = feature.startsWith('cmd:')
-    ? feature.slice(4)
-    : feature.startsWith('ctx:')
-      ? feature.slice(4)
-      : feature;
-  return `\`${plain.replaceAll('`', "'")}\``;
+const shortDay = (tr: Translate, day: string): string => {
+  const { month, date } = dayParts(day);
+  return tr('date.short', { month, day: date });
 };
 
-/** A ten-cell bar of `value` (`0..1`). */
-export const reachBar = (value: number): string => {
-  const filled = Math.max(0, Math.min(BAR_CELLS, Math.round(value * BAR_CELLS)));
-  return `\`${'█'.repeat(filled)}${'░'.repeat(BAR_CELLS - filled)}\``;
+const dayWithWeekday = (tr: Translate, day: string): string => {
+  const { month, date } = dayParts(day);
+  return tr('date.weekday', { month, day: date, weekday: tr(`weekday.${weekdayOf(day)}`) });
 };
 
-const changeText = (tr: Translate, change: UsageChange): string =>
-  change.kind === 'up' || change.kind === 'down'
-    ? tr(`change.${change.kind}`, { percent: change.percent })
-    : tr(`change.${change.kind}`);
-
-const duration = (tr: Translate, ms: number): string => {
-  const minutes = Math.max(1, Math.round(ms / 60_000));
-  if (minutes < 60) return tr('duration.minutes', { count: minutes });
-  const hours = Math.round(ms / 360_000) / 10;
-  if (hours < 48) return tr('duration.hours', { count: hours });
-  return tr('duration.days', { count: Math.round(hours / 24) });
+const clock = (atMs: number, timeZone: string): string => {
+  const minutes = minutesOfDay(atMs, timeZone);
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 };
 
-const list = (tr: Translate, items: readonly string[]): string => items.join(tr('separator'));
-
-const periodLabel = (data: DigestData): string => {
-  const first = data.period.days[0] ?? '';
-  const last = data.period.days.at(-1) ?? '';
-  return first === last ? last : `${first} – ${last}`;
+const handlerErrorsText = (tr: Translate, refs: readonly HandlerErrorRef[]): string => {
+  const latest = new Map<string, string>();
+  for (const ref of refs) latest.set(ref.feature, ref.traceId);
+  const shown = [...latest].slice(0, HANDLER_FEATURES);
+  return tr('attention.handler_errors', {
+    features: list(
+      tr,
+      shown.map(([feature]) => featureLabel(feature)),
+    ),
+    count: refs.length,
+    traces: shown.map(([, traceId]) => `\`${traceId.replaceAll('`', '')}\``).join(' '),
+  });
 };
 
-const header = (tr: Translate, data: DigestData): string =>
-  [
-    tr(`title.${data.period.kind}`, { period: periodLabel(data) }),
-    tr(`subtitle.${data.period.kind}`, { timeZone: data.period.timeZone }),
-  ].join('\n');
+/** `x/account` labels grouped by platform: `X 帳號 \`@a\`、\`@b\``. */
+const feedAccounts = (tr: Translate, labels: readonly string[]): string => {
+  const byPlatform = new Map<string, string[]>();
+  for (const label of labels) {
+    const slash = label.indexOf('/');
+    const platform = slash < 0 ? '?' : label.slice(0, slash);
+    const account = (slash < 0 ? label : label.slice(slash + 1)).replaceAll('`', '');
+    const shown = platform === 'x' ? `@${account}` : account;
+    byPlatform.set(platform, [...(byPlatform.get(platform) ?? []), `\`${shown}\``]);
+  }
+  return list(
+    tr,
+    [...byPlatform].map(([platform, accounts]) =>
+      tr('feed_accounts', {
+        platform: KNOWN_PLATFORMS.has(platform) ? tr(`platform.${platform}`) : platform,
+        accounts:
+          accounts.length > FAILING_ACCOUNTS
+            ? tr('accounts_more', {
+                list: list(tr, accounts.slice(0, FAILING_ACCOUNTS)),
+                count: accounts.length,
+              })
+            : list(tr, accounts),
+      }),
+    ),
+  );
+};
 
-const attentionText = (tr: Translate, item: AttentionItem): string => {
+/** The item's text after the bot name. */
+const attentionText = (tr: Translate, data: DigestData, item: AttentionItem): string => {
+  const kind = data.period.kind;
   switch (item.kind) {
-    case 'unexpected_restart':
-      return tr('attention.unexpected_restart', { bot: item.bot, count: item.count });
+    case 'unexpected_restart': {
+      const times = item.atMs
+        .slice(0, RESTART_TIMES)
+        .map((atMs) => clock(atMs, data.period.timeZone));
+      return kind === 'daily' && times.length > 0
+        ? tr('attention.unexpected_restart_at', { count: item.count, times: list(tr, times) })
+        : tr('attention.unexpected_restart', { count: item.count });
+    }
     case 'disabled_plugin':
       return tr('attention.disabled_plugin', {
-        bot: item.bot,
         plugins: list(
           tr,
           item.plugins.map((plugin) => `\`${plugin}\``),
         ),
       });
     case 'handler_errors':
-      return tr('attention.handler_errors', {
-        bot: item.bot,
-        count: item.refs.length,
-        traces: list(
-          tr,
-          item.refs
-            .slice(0, 3)
-            .map((ref) => `${featureLabel(ref.feature)} \`${ref.traceId.replaceAll('`', '')}\``),
-        ),
-      });
+      return handlerErrorsText(tr, item.refs);
     case 'error_logs':
       return tr('attention.error_logs', {
-        bot: item.bot,
         count: item.count,
         sources: list(
           tr,
@@ -127,23 +152,42 @@ const attentionText = (tr: Translate, item: AttentionItem): string => {
         ),
       });
     case 'failing_all_day':
-      return tr('attention.failing_all_day', {
-        bot: item.bot,
-        source: tr(`source.${item.source}`),
-        accounts: list(
-          tr,
-          item.accounts.slice(0, 5).map((account) => `\`${account}\``),
-        ),
+      return tr(`attention.failing.${kind}`, {
+        what:
+          item.source === 'feed' ? feedAccounts(tr, item.accounts) : tr(`source.${item.source}`),
       });
     case 'stale_presence':
-      return tr('attention.stale_presence', { bot: item.bot, hours: item.hours });
+      return tr('attention.stale_presence', { hours: item.hours });
     case 'usage_unreadable':
-      return tr('attention.usage_unreadable', { bot: item.bot, guild: guildLabel(item.guild) });
+      return tr('attention.usage_unreadable', { guild: guildLabel(item.guild) });
     default: {
       const unreachable: never = item;
       throw new TypeError(`Unknown attention item ${JSON.stringify(unreachable)}`);
     }
   }
+};
+
+/** The next step for an item whose fix is obvious; `undefined` otherwise. */
+const hintKey = (item: AttentionItem): string | undefined => {
+  switch (item.kind) {
+    case 'unexpected_restart':
+      return 'hint.restart';
+    case 'disabled_plugin':
+      return 'hint.plugin';
+    case 'failing_all_day':
+      return item.source === 'feed' ? 'hint.feed' : undefined;
+    default:
+      return undefined;
+  }
+};
+
+const itemLine = (tr: Translate, data: DigestData, item: AttentionItem): string => {
+  const text = attentionText(tr, data, item);
+  const hint = data.period.kind === 'weekly' ? hintKey(item) : undefined;
+  return tr('item', {
+    bot: item.bot,
+    text: hint === undefined ? text : tr('with_hint', { text, hint: tr(hint) }),
+  });
 };
 
 const verdictMark = (data: DigestData, items: readonly AttentionItem[]): StatusMark => {
@@ -163,7 +207,7 @@ const verdict = (
   if (items.length === 0) return `${tr('verdict.ok', { mark })}${suffix}`;
   const head = `${tr('verdict.attention', { mark, count: items.length })}${suffix}`;
   const quoted = joinWithinLimit(
-    items.map((item) => `> ${attentionText(tr, item)}`),
+    items.map((item) => `> ${itemLine(tr, data, item)}`),
     {
       maxLength: ATTENTION_MAX_LENGTH,
       more: (hidden) => `> ${tr('attention.more', { count: hidden })}`,
@@ -172,273 +216,227 @@ const verdict = (
   return `${head}\n${quoted}`;
 };
 
-const availableHealth = (bots: readonly BotDigest[]): LogHealth[] =>
-  bots.flatMap((bot) => (bot.health.status === 'available' ? [bot.health.health] : []));
-
-const healthSummary = (tr: Translate, healths: readonly LogHealth[]): string[] => {
-  if (healths.length === 0) return [];
-  const total = (pick: (health: LogHealth) => number): number =>
-    healths.reduce((sum, health) => sum + pick(health), 0);
-  const deploy = total((health) => health.restarts.deploy);
-  const unexpected = total((health) => health.restarts.unexpected);
-  const errors = total((health) => health.errors);
-  const sources = new Map<string, number>();
-  for (const health of healths) {
-    for (const { source, count } of health.errorSources) {
-      sources.set(source, (sources.get(source) ?? 0) + count);
-    }
-  }
-  const topSources = [...sources]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 3)
-    .map(([source, count]) => `${source} ${count}`);
-  const lines = [
-    tr('health.summary', {
-      restarts: deploy + unexpected,
-      deploy,
-      unexpected,
-      errors:
-        topSources.length > 0
-          ? tr('health.errors_from', { count: errors, sources: list(tr, topSources) })
-          : tr('health.errors', { count: errors }),
-      warnings: total((health) => health.warnings),
-      reconnects: total((health) => health.reconnects),
-      resumed: total((health) => health.resumed),
-    }),
-  ];
-  const upstream = new Map<UpstreamSource, { episodes: number; longestMs: number; open: number }>();
-  for (const health of healths) {
-    for (const entry of health.upstream) {
-      const current = upstream.get(entry.source) ?? { episodes: 0, longestMs: 0, open: 0 };
-      upstream.set(entry.source, {
-        episodes: current.episodes + entry.episodes,
-        longestMs: Math.max(current.longestMs, entry.longestMs),
-        open: current.open + entry.open,
-      });
-    }
-  }
-  if (upstream.size > 0) {
-    const parts = [...upstream]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([source, entry]) =>
-        tr(entry.open > 0 ? 'upstream.open' : 'upstream.recovered', {
-          source: tr(`source.${source}`),
-          count: entry.episodes,
-          longest: duration(tr, entry.longestMs),
-          open: entry.open,
-        }),
-      );
-    lines.push(tr('health.upstream', { list: parts.join(tr('upstream.separator')) }));
-  }
-  if (healths.some((health) => health.truncated)) lines.push(tr('health.truncated'));
-  return lines;
-};
-
-const healthSection = (tr: Translate, data: DigestData): string => {
-  const marks = data.bots
-    .map((bot) => `${statusMark(botStatus(bot, data.generatedAtMs))} **${bot.name}**`)
-    .join(' · ');
-  const unavailable = new Map<string, string[]>();
-  for (const bot of data.bots) {
-    if (bot.health.status === 'available') continue;
-    unavailable.set(bot.health.reason, [...(unavailable.get(bot.health.reason) ?? []), bot.name]);
-  }
-  const notes = [...unavailable].map(([reason, bots]) =>
-    tr('health.unavailable', { bots: list(tr, bots), reason: tr(`reason.${reason}`) }),
-  );
-  return [
-    tr('section.health'),
-    marks,
-    ...healthSummary(tr, availableHealth(data.bots)),
-    ...notes,
-  ].join('\n');
-};
-
-const activeGuilds = (data: DigestData): (GuildDigest & { stats: UsageStats })[] =>
-  data.guilds
-    .filter((guild): guild is GuildDigest & { stats: UsageStats } =>
-      guild.stats !== undefined ? !guild.stats.inactive : false,
-    )
-    .sort(
-      (a, b) =>
-        b.stats.uses - a.stats.uses ||
-        b.stats.messages - a.stats.messages ||
-        a.guildName.localeCompare(b.guildName),
-    );
-
-const inactiveGuilds = (data: DigestData): GuildDigest[] =>
-  data.guilds.filter((guild) => guild.stats?.inactive === true);
-
-const dailyBlock = (tr: Translate, guild: GuildDigest & { stats: UsageStats }): string => {
-  const { stats } = guild;
-  const change = changeText(tr, stats.change);
-  const counts =
-    stats.reach === undefined
-      ? tr('usage.count_line', { uses: stats.uses, change, users: stats.users })
-      : tr('usage.reach_line', {
-          bar: reachBar(stats.reach),
-          reach: percent(stats.reach),
-          users: stats.users,
-          active: stats.active,
-          uses: stats.uses,
-          change,
-        });
-  const share = stats.share === undefined ? '' : tr('usage.share', { share: percent(stats.share) });
-  const lines = [
-    tr('usage.guild', { guild: guildLabel(guild.guildName), bot: guild.botName }),
-    `${counts}${share}`,
-  ];
-  if (stats.topFeatures.length > 0) {
-    lines.push(
-      tr('usage.top', {
-        features: stats.topFeatures
-          .map((entry) => `${featureLabel(entry.feature)} ${entry.count}`)
-          .join(' · '),
-      }),
-    );
-  }
-  return lines.join('\n');
-};
-
-const inactiveByBot = (tr: Translate, guilds: readonly GuildDigest[]): string | undefined => {
-  if (guilds.length === 0) return undefined;
-  const counts = new Map<string, number>();
-  for (const guild of guilds) counts.set(guild.botName, (counts.get(guild.botName) ?? 0) + 1);
-  return tr('usage.inactive', {
-    list: list(
-      tr,
-      [...counts].map(([bot, count]) => tr('usage.inactive_item', { bot, count })),
-    ),
-  });
-};
-
-const textLength = (parts: readonly string[]): number =>
-  parts.reduce((sum, part) => sum + part.length, 0);
-
-const container = (accent: number): ContainerBuilder =>
-  new ContainerBuilder().setAccentColor(accent);
-
-const dailyAccent = (data: DigestData, items: readonly AttentionItem[]): number => {
+const accent = (data: DigestData, items: readonly AttentionItem[]): number => {
   const mark = verdictMark(data, items);
   if (mark === 'failed') return EMBED_COLORS.error;
   return mark === 'warning' ? EMBED_COLORS.warning : EMBED_COLORS.success;
 };
 
+/** Muted lines for bots without health data and for logs read only in part. */
+const healthNotes = (tr: Translate, data: DigestData): string[] => {
+  const unavailable = new Map<string, string[]>();
+  let truncated = false;
+  for (const bot of data.bots) {
+    if (bot.health.status === 'available') {
+      truncated ||= bot.health.health.truncated;
+      continue;
+    }
+    unavailable.set(bot.health.reason, [...(unavailable.get(bot.health.reason) ?? []), bot.name]);
+  }
+  return [
+    ...[...unavailable].map(([reason, bots]) =>
+      tr('health.unavailable', { bots: list(tr, bots), reason: tr(`reason.${reason}`) }),
+    ),
+    ...(truncated ? [tr('health.truncated')] : []),
+  ];
+};
+
+/** The daily KPIs across every guild and bot. */
+export interface DailyKpis {
+  readonly uses: number;
+  readonly previousUses: number;
+  /** Distinct members who used any bot; `undefined` without member data. */
+  readonly users: number | undefined;
+  readonly activeGuilds: number;
+  readonly guilds: number;
+  /** Error-level lines; `undefined` when no bot's logs were readable. */
+  readonly errors: number | undefined;
+}
+
+export const dailyKpis = (data: DigestData): DailyKpis => {
+  const read = data.guilds.flatMap((guild) => (guild.stats === undefined ? [] : [guild.stats]));
+  const users = new Set(read.flatMap((stats) => stats.userIds));
+  const healths = data.bots.flatMap((bot) =>
+    bot.health.status === 'available' ? [bot.health.health] : [],
+  );
+  return {
+    uses: read.reduce((sum, stats) => sum + stats.uses, 0),
+    previousUses: read.reduce((sum, stats) => sum + stats.previousUses, 0),
+    users: read.some((stats) => stats.hasMembers) ? users.size : undefined,
+    activeGuilds: new Set(activeGuilds(data).map((guild) => guild.guildId)).size,
+    guilds: new Set(data.guilds.map((guild) => guild.guildId)).size,
+    errors:
+      healths.length === 0 ? undefined : healths.reduce((sum, health) => sum + health.errors, 0),
+  };
+};
+
+const kpiLine = (tr: Translate, data: DigestData): string => {
+  const kpis = dailyKpis(data);
+  const none = tr('none');
+  return tr('kpi', {
+    uses: kpis.uses,
+    change: changeText(tr, usageChange(kpis.uses, kpis.previousUses)),
+    users: kpis.users ?? none,
+    active: kpis.activeGuilds,
+    total: kpis.guilds,
+    errors: kpis.errors ?? none,
+  });
+};
+
+const markLine = (tr: Translate, data: DigestData): string =>
+  data.bots
+    .map((bot) =>
+      tr('mark_item', { mark: statusMark(botStatus(bot, data.generatedAtMs)), bot: bot.name }),
+    )
+    .join(tr('mark_separator'));
+
 /** The daily card. */
 export const renderDailyDigest = (data: DigestData, t: BoundTranslate): OpsDigestMessage => {
   const tr = translate(t);
   const items = attentionItems(data);
-  const top = header(tr, data);
-  const head = verdict(tr, data, items, '');
-  const health = healthSection(tr, data);
-  const footer = inactiveByBot(tr, inactiveGuilds(data));
-  const fixed = [top, head, health, tr('section.usage'), footer ?? ''];
-  const budget = V2_MAX_TEXT_LENGTH - textLength(fixed) - TEXT_RESERVE;
-  const blocks = activeGuilds(data).map((guild) => dailyBlock(tr, guild));
-  const usage = [
-    tr('section.usage'),
-    blocks.length === 0
-      ? tr('usage.none')
-      : joinWithinLimit(blocks, {
-          maxLength: Math.max(0, budget),
-          more: (hidden) => tr('usage.more', { count: hidden }),
-        }),
-    ...(footer === undefined ? [] : [footer]),
-  ].join('\n');
-  const card = container(dailyAccent(data, items))
-    .addTextDisplayComponents(textBlock(top), textBlock(head))
+  const title = tr('title.daily', { date: dayWithWeekday(tr, data.period.days.at(-1) ?? '') });
+  const status = [markLine(tr, data), kpiLine(tr, data), ...healthNotes(tr, data)].join('\n');
+  const card = new ContainerBuilder()
+    .setAccentColor(accent(data, items))
+    .addTextDisplayComponents(textBlock(title), textBlock(verdict(tr, data, items, '')))
     .addSeparatorComponents(divider())
-    .addTextDisplayComponents(textBlock(health))
-    .addSeparatorComponents(divider())
-    .addTextDisplayComponents(textBlock(usage));
+    .addTextDisplayComponents(textBlock(status));
   return { components: [card], files: [] };
 };
 
 /** Mean share of the period each bot with readable logs was up. */
 export const availability = (data: DigestData): number | undefined => {
-  const healths = availableHealth(data.bots);
-  if (healths.length === 0) return undefined;
-  const length = data.period.endMs - data.period.startMs;
-  const up = healths.map((health) => Math.max(0, 1 - health.downtimeMs / length));
+  const up = data.bots.flatMap((bot) => {
+    const value = botAvailability(bot, data);
+    return value === undefined ? [] : [value];
+  });
+  if (up.length === 0) return undefined;
   return up.reduce((sum, value) => sum + value, 0) / up.length;
 };
 
-const availabilityText = (value: number): string =>
-  value >= 0.99995 ? '100%' : `${(Math.floor(value * 10_000) / 100).toFixed(2)}%`;
+/** Thresholds a change must pass to be a highlight. */
+const RISE_FALL_PERCENT = 20;
+const RISE_FALL_MIN_USES = 10;
+const FEATURE_RISE_MIN_USES = 5;
+const USERS_DROP_MIN = 2;
+const USERS_DROP_RATIO = 0.7;
+const NEW_FEATURE_MIN_USES = 3;
 
-const highlights = (
-  tr: Translate,
-  guilds: readonly (GuildDigest & { stats: UsageStats })[],
-): string[] => {
-  const candidates: { score: number; line: string }[] = [];
-  for (const guild of guilds) {
-    const { stats } = guild;
-    const names = { guild: guildLabel(guild.guildName), bot: guild.botName };
-    const { change } = stats;
-    if (
-      (change.kind === 'up' || change.kind === 'down') &&
-      change.percent >= 20 &&
-      Math.max(stats.uses, stats.previousUses) >= 10
-    ) {
-      candidates.push({
-        score: Math.abs(stats.uses - stats.previousUses),
-        line: tr(`highlight.${change.kind}`, {
-          ...names,
-          uses: stats.uses,
-          percent: change.percent,
-        }),
-      });
+interface Candidate {
+  readonly score: number;
+  readonly line: string;
+}
+
+/** The feature whose uses grew most, when it grew by a highlight's margin. */
+const risingFeature = (
+  guild: ActiveGuild,
+): { feature: string; percent: number; delta: number } | undefined => {
+  let best: { feature: string; percent: number; delta: number } | undefined;
+  for (const entry of guild.stats.features) {
+    if (entry.previous === 0 || entry.count < FEATURE_RISE_MIN_USES) continue;
+    const change = usageChange(entry.count, entry.previous);
+    if (change.kind !== 'up' || change.percent < RISE_FALL_PERCENT) continue;
+    const delta = entry.count - entry.previous;
+    if (best === undefined || delta > best.delta) {
+      best = { feature: entry.feature, percent: change.percent, delta };
     }
-    for (const feature of stats.newFeatures) {
-      if (feature.count < 3) continue;
-      candidates.push({
-        score: feature.count,
-        line: tr('highlight.new_feature', {
-          ...names,
-          feature: featureLabel(feature.feature),
-          count: feature.count,
+  }
+  return best;
+};
+
+const guildCandidates = (tr: Translate, guild: ActiveGuild, name: string): Candidate[] => {
+  const { stats } = guild;
+  const { change } = stats;
+  const significant =
+    (change.kind === 'up' || change.kind === 'down') &&
+    change.percent >= RISE_FALL_PERCENT &&
+    Math.max(stats.uses, stats.previousUses) >= RISE_FALL_MIN_USES;
+  const usersDropped =
+    stats.hasMembers &&
+    stats.previousUsers - stats.users >= USERS_DROP_MIN &&
+    stats.users <= stats.previousUsers * USERS_DROP_RATIO;
+  const usersText = tr('highlight.users', { previous: stats.previousUsers, users: stats.users });
+  const score = Math.abs(stats.uses - stats.previousUses);
+  if (significant && change.kind === 'up') {
+    const feature = risingFeature(guild);
+    // A feature that grew by the guild's own margin adds nothing to the line.
+    const featureText =
+      feature === undefined || feature.percent === change.percent
+        ? ''
+        : tr('highlight.feature_up', {
+            feature: featureLabel(feature.feature),
+            percent: feature.percent,
+          });
+    return [
+      {
+        score,
+        line: tr('highlight.up', { guild: name, percent: change.percent, feature: featureText }),
+      },
+    ];
+  }
+  if (significant && change.kind === 'down') {
+    return [
+      {
+        score,
+        line: tr('highlight.down', {
+          guild: name,
+          percent: change.percent,
+          users: usersDropped ? tr('highlight.users_suffix', { users: usersText }) : '',
         }),
+      },
+    ];
+  }
+  if (usersDropped) {
+    const lost = stats.previousUsers - stats.users;
+    return [
+      {
+        score: lost * Math.max(1, stats.perUser ?? 1),
+        line: tr('highlight.users_down', { guild: name, users: usersText }),
+      },
+    ];
+  }
+  return [];
+};
+
+/** Features used this week in some guild and in none the week before. */
+const newFeatureCandidates = (tr: Translate, guilds: readonly ActiveGuild[]): Candidate[] => {
+  const totals = new Map<string, { count: number; seenBefore: boolean }>();
+  for (const guild of guilds) {
+    for (const entry of guild.stats.features) {
+      const current = totals.get(entry.feature) ?? { count: 0, seenBefore: false };
+      totals.set(entry.feature, {
+        count: current.count + entry.count,
+        seenBefore: current.seenBefore || entry.previous > 0,
       });
     }
   }
+  return [...totals]
+    .filter(([, entry]) => !entry.seenBefore && entry.count >= NEW_FEATURE_MIN_USES)
+    .map(([feature, entry]) => ({
+      score: entry.count,
+      line: tr('highlight.new_feature', { feature: featureLabel(feature), count: entry.count }),
+    }));
+};
+
+const highlights = (tr: Translate, guilds: readonly ActiveGuild[]): string[] => {
+  const names = new Map<string, number>();
+  for (const guild of guilds) names.set(guild.guildName, (names.get(guild.guildName) ?? 0) + 1);
+  const candidates = [
+    ...guilds.flatMap((guild) =>
+      guildCandidates(
+        tr,
+        guild,
+        (names.get(guild.guildName) ?? 0) > 1
+          ? tr('highlight.guild_bot', { guild: guildLabel(guild.guildName), bot: guild.botName })
+          : guildLabel(guild.guildName),
+      ),
+    ),
+    ...newFeatureCandidates(tr, guilds),
+  ];
   return candidates
     .sort((a, b) => b.score - a.score)
     .slice(0, HIGHLIGHTS)
     .map((candidate) => candidate.line);
-};
-
-/** The rows the weekly table image shows, in card order. */
-export const tableRows = (data: DigestData, t: BoundTranslate): GuildTableRow[] => {
-  const tr = translate(t);
-  return activeGuilds(data).map((guild) => ({
-    guild: guild.guildName,
-    bot: guild.botName,
-    reach: guild.stats.reach,
-    retention: guild.stats.retention,
-    uses: guild.stats.uses,
-    change: changeText(tr, guild.stats.change),
-    direction:
-      guild.stats.change.kind === 'up' || guild.stats.change.kind === 'new'
-        ? 'up'
-        : guild.stats.change.kind === 'down'
-          ? 'down'
-          : 'flat',
-    daily: guild.stats.dailyUses,
-  }));
-};
-
-const weeklyLine = (tr: Translate, guild: GuildDigest & { stats: UsageStats }): string => {
-  const none = tr('none');
-  const { stats } = guild;
-  return tr('weekly.guild_line', {
-    guild: guildLabel(guild.guildName),
-    bot: guild.botName,
-    reach: stats.reach === undefined ? none : percent(stats.reach),
-    retention: stats.retention === undefined ? none : percent(stats.retention),
-    uses: stats.uses,
-    change: changeText(tr, stats.change),
-    perUser: stats.perUser === undefined ? none : String(Math.round(stats.perUser * 10) / 10),
-  });
 };
 
 /** Quiet guilds named in the weekly footer before the rest fold into a count. */
@@ -452,7 +450,7 @@ const QUIET_MIN_WEEKS = 2;
  * and guilds that went quiet are named, longest quiet first.
  */
 const weeklyInactive = (tr: Translate, data: DigestData): string | undefined => {
-  const guilds = inactiveGuilds(data);
+  const guilds: GuildDigest[] = data.guilds.filter((guild) => guild.stats?.inactive === true);
   if (guilds.length === 0) return undefined;
   const last = data.period.days.at(-1) ?? '';
   const never = new Map<string, number>();
@@ -507,58 +505,71 @@ const weeklyInactive = (tr: Translate, data: DigestData): string | undefined => 
   return `-# ${parts.join(' · ')}`;
 };
 
+const gallery = (file: string, alt: string): MediaGalleryBuilder =>
+  new MediaGalleryBuilder().addItems((item) =>
+    item.setURL(`attachment://${file}`).setDescription(alt),
+  );
+
 /**
- * The weekly card; `image` is the guild table PNG, omitted when it could
- * not be drawn (the text lines carry the same numbers).
+ * The weekly card. A table whose image could not be drawn falls back to its
+ * alt text as one muted line, so the numbers still reach the operator.
  */
 export const renderWeeklyDigest = (
   data: DigestData,
   t: BoundTranslate,
-  image: Buffer | undefined,
+  images: WeeklyImages,
 ): OpsDigestMessage => {
   const tr = translate(t);
   const items = attentionItems(data);
   const up = availability(data);
   const suffix =
     up === undefined ? '' : tr('verdict.availability', { value: availabilityText(up) });
-  const top = header(tr, data);
-  const head = verdict(tr, data, items, suffix);
-  const guilds = activeGuilds(data);
-  const notable = highlights(tr, guilds);
-  const highlightText = [
-    tr('section.highlights'),
-    ...(notable.length === 0 ? [tr('highlight.none')] : notable),
+  const first = data.period.days[0] ?? '';
+  const last = data.period.days.at(-1) ?? '';
+  const title = [
+    tr('title.weekly', {
+      period: tr('date.range', { first: shortDay(tr, first), last: shortDay(tr, last) }),
+    }),
+    tr('subtitle.weekly'),
   ].join('\n');
-  const footer = weeklyInactive(tr, data);
-  const fixed = [top, head, highlightText, tr('section.guilds'), footer ?? ''];
-  const budget = V2_MAX_TEXT_LENGTH - textLength(fixed) - TEXT_RESERVE;
-  const lines = guilds.map((guild) => weeklyLine(tr, guild));
-  const fallback = [
-    lines.length === 0
-      ? tr('usage.none')
-      : joinWithinLimit(lines, {
-          maxLength: Math.max(0, budget - (footer?.length ?? 0)),
-          more: (hidden) => tr('usage.more', { count: hidden }),
-        }),
-    ...(footer === undefined ? [] : [footer]),
-  ].join('\n');
-  const card = container(EMBED_COLORS.info)
-    .addTextDisplayComponents(textBlock(top), textBlock(head))
-    .addSeparatorComponents(divider())
-    .addTextDisplayComponents(textBlock(highlightText))
-    .addSeparatorComponents(divider())
-    .addTextDisplayComponents(textBlock(tr('section.guilds')));
-  const withImage = image !== undefined && guilds.length > 0;
-  if (withImage) {
-    card.addMediaGalleryComponents(
-      new MediaGalleryBuilder().addItems((item) =>
-        item.setURL(`attachment://${TABLE_FILE}`).setDescription(tr('table.alt')),
-      ),
+  const files: { name: string; data: Buffer }[] = [];
+  const card = new ContainerBuilder()
+    .setAccentColor(accent(data, items))
+    .addTextDisplayComponents(textBlock(title), textBlock(verdict(tr, data, items, suffix)))
+    .addSeparatorComponents(divider());
+
+  const health = healthTable(data, t);
+  const notes = healthNotes(tr, data);
+  card.addTextDisplayComponents(textBlock(tr('section.health')));
+  if (images.health === undefined) {
+    card.addTextDisplayComponents(
+      textBlock([`-# ${escapeMarkdown(health.alt)}`, ...notes].join('\n')),
     );
+  } else {
+    card.addMediaGalleryComponents(gallery(HEALTH_TABLE_FILE, health.alt));
+    files.push({ name: HEALTH_TABLE_FILE, data: images.health });
+    if (notes.length > 0) card.addTextDisplayComponents(textBlock(notes.join('\n')));
   }
-  card.addTextDisplayComponents(textBlock(fallback));
-  return {
-    components: [card],
-    files: withImage ? [{ name: TABLE_FILE, data: image }] : [],
-  };
+
+  const usage = usageTable(data, t);
+  card.addTextDisplayComponents(textBlock(tr('section.usage')));
+  if (usage === undefined) {
+    card.addTextDisplayComponents(textBlock(tr('usage.none')));
+  } else if (images.usage === undefined) {
+    card.addTextDisplayComponents(textBlock(`-# ${escapeMarkdown(usage.alt)}`));
+  } else {
+    card.addMediaGalleryComponents(gallery(USAGE_TABLE_FILE, usage.alt));
+    files.push({ name: USAGE_TABLE_FILE, data: images.usage });
+  }
+
+  const notable = highlights(tr, activeGuilds(data));
+  const footer = weeklyInactive(tr, data);
+  const closing = [
+    ...(notable.length === 0 ? [] : [tr('section.highlights'), ...notable]),
+    ...(footer === undefined ? [] : [footer]),
+  ];
+  if (closing.length > 0) {
+    card.addSeparatorComponents(divider()).addTextDisplayComponents(textBlock(closing.join('\n')));
+  }
+  return { components: [card], files };
 };

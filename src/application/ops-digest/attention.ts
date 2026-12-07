@@ -1,7 +1,7 @@
 /**
  * What a digest calls out: the problems an operator should act on, and each
  * bot's status mark. Only problems are listed; counts that need no action
- * stay in the health line.
+ * stay in the summary line and the weekly health table.
  */
 import type { StatusMark } from '../../infra/discord/status-marks';
 import type { HandlerErrorRef, LogHealth, UpstreamSource } from './log-health';
@@ -11,7 +11,13 @@ import type { BotDigest, DigestData } from './collect';
 const STALE_PRESENCE_MS = 48 * 60 * 60 * 1000;
 
 export type AttentionItem =
-  | { readonly kind: 'unexpected_restart'; readonly bot: string; readonly count: number }
+  | {
+      readonly kind: 'unexpected_restart';
+      readonly bot: string;
+      readonly count: number;
+      /** When each restart came online; may be shorter than `count` in old data. */
+      readonly atMs: readonly number[];
+    }
   | { readonly kind: 'disabled_plugin'; readonly bot: string; readonly plugins: readonly string[] }
   | {
       readonly kind: 'handler_errors';
@@ -66,7 +72,12 @@ const botItems = (bot: BotDigest, nowMs: number): AttentionItem[] => {
   if (bot.health.status !== 'available') return items;
   const { health } = bot.health;
   if (health.restarts.unexpected > 0) {
-    items.push({ kind: 'unexpected_restart', bot: bot.name, count: health.restarts.unexpected });
+    items.push({
+      kind: 'unexpected_restart',
+      bot: bot.name,
+      count: health.restarts.unexpected,
+      atMs: health.unexpectedAtMs,
+    });
   }
   if (health.disabledPlugins.length > 0) {
     items.push({ kind: 'disabled_plugin', bot: bot.name, plugins: health.disabledPlugins });

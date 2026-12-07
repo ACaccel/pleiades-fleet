@@ -43,3 +43,16 @@ export const v2Buttons = (payload: V2Payload | undefined): APIButtonComponentWit
 export const v2Accent = (payload: V2Payload | undefined): number | undefined =>
   flattenV2(payload?.components).find((component) => component.type === ComponentType.Container)
     ?.accent_color as number | undefined;
+
+/** Each media gallery's items (URL and description), in order. */
+export const v2Galleries = (
+  payload: V2Payload | undefined,
+): { url: string; description: string | undefined }[][] =>
+  flattenV2(payload?.components)
+    .filter((component) => component.type === ComponentType.MediaGallery)
+    .map((gallery) =>
+      (gallery.items as { media: { url: string }; description?: string }[]).map((item) => ({
+        url: item.media.url,
+        description: item.description,
+      })),
+    );

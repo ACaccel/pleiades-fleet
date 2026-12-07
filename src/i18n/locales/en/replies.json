@@ -1975,66 +1975,82 @@
   },
   "ops_digest": {
     "title": {
-      "daily": "## Operator digest · {{period}}",
-      "weekly": "## Weekly operator digest · {{period}}"
+      "daily": "## Daily digest · {{date}}",
+      "weekly": "## Weekly digest · {{period}}"
     },
     "subtitle": {
-      "daily": "-# {{timeZone}} · compared with the day before",
-      "weekly": "-# {{timeZone}} · compared with the week before"
+      "weekly": "-# Compared with the week before"
+    },
+    "date": {
+      "short": "{{month}}/{{day}}",
+      "weekday": "{{month}}/{{day}} ({{weekday}})",
+      "range": "{{first}} – {{last}}"
+    },
+    "weekday": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
     },
     "verdict": {
       "ok": "{{mark}} **All clear**",
-      "attention": "{{mark}} **Needs attention: {{count}}**",
+      "attention": "{{mark}} **{{count}} to act on**",
       "availability": " · availability {{value}}"
     },
+    "item": "**{{bot}}** — {{text}}",
+    "with_hint": "{{text}} → {{hint}}",
     "attention": {
-      "unexpected_restart": "**{{bot}}** restarted unexpectedly {{count}} time(s)",
-      "disabled_plugin": "**{{bot}}** disabled {{plugins}}",
-      "handler_errors": "**{{bot}}** failed {{count}} interaction(s): {{traces}}",
-      "error_logs": "**{{bot}}** logged {{count}} error(s): {{sources}}",
-      "failing_all_day": "**{{bot}}** {{source}} failing all day: {{accounts}}",
-      "stale_presence": "**{{bot}}** has not reported for {{hours}} h",
-      "usage_unreadable": "**{{bot}}** usage in {{guild}} could not be read",
+      "unexpected_restart": "{{count}} unexpected restart(s)",
+      "unexpected_restart_at": "{{count}} unexpected restart(s) ({{times}})",
+      "disabled_plugin": "disabled {{plugins}}",
+      "handler_errors": "{{features}} failed {{count}} time(s) · {{traces}}",
+      "error_logs": "{{count}} error(s): {{sources}}",
+      "failing": {
+        "daily": "{{what}} unreadable all day",
+        "weekly": "{{what}} unreadable all week"
+      },
+      "stale_presence": "no report for {{hours}} h",
+      "usage_unreadable": "usage in {{guild}} unreadable",
       "more": "{{count}} more"
     },
-    "section": {
-      "health": "### Health",
-      "usage": "### Usage",
-      "highlights": "### Highlights",
-      "guilds": "### Guilds"
+    "hint": {
+      "restart": "check the journal",
+      "plugin": "check the log",
+      "feed": "check the subscription"
     },
-    "health": {
-      "summary": "-# Restarts {{restarts}} (deploy {{deploy}}, unexpected {{unexpected}}) · {{errors}} · warnings {{warnings}} · Discord reconnects {{reconnects}} (resumed {{resumed}})",
-      "errors": "errors {{count}}",
-      "errors_from": "errors {{count}} ({{sources}})",
-      "upstream": "-# Upstream: {{list}}",
-      "unavailable": "-# No health data for {{bots}}: {{reason}}",
-      "truncated": "-# Some log files were too large; only their start was counted"
-    },
-    "upstream": {
-      "recovered": "{{source}} failed {{count}} time(s), longest {{longest}}, recovered",
-      "open": "{{source}} failed {{count}} time(s), longest {{longest}}, {{open}} still failing",
-      "separator": "; "
+    "feed_accounts": "{{platform}} account {{accounts}}",
+    "accounts_more": "{{list}} and {{count}} in all",
+    "platform": {
+      "x": "X",
+      "bahamut": "Bahamut",
+      "youtube": "YouTube"
     },
     "source": {
       "cwa": "CWA reports",
       "feed": "feeds"
+    },
+    "mark_item": "{{mark}} {{bot}}",
+    "mark_separator": "   ",
+    "kpi": "Interactions **{{uses}}** {{change}} · Users **{{users}}** · Active guilds **{{active}}**/{{total}} · Errors **{{errors}}**",
+    "health": {
+      "unavailable": "-# No health data for {{bots}}: {{reason}}",
+      "truncated": "-# Some log files were too large; only their start was counted"
     },
     "reason": {
       "no_log_dir": "LOG_DIR is not set",
       "logs_off": "the bot writes no file logs",
       "unreadable": "the log directory cannot be read"
     },
+    "section": {
+      "health": "### Health",
+      "usage": "### Usage",
+      "highlights": "### Highlights"
+    },
     "usage": {
-      "guild": "**{{guild}}** · *{{bot}}*",
-      "reach_line": "{{bar}} reach {{reach}} · {{users}}/{{active}} members · uses {{uses}} {{change}}",
-      "count_line": "uses {{uses}} {{change}} · users {{users}}",
-      "share": " · responses/messages {{share}}",
-      "top": "-# Top: {{features}}",
-      "inactive": "-# No activity: {{list}}",
-      "inactive_item": "{{bot}} {{count}} guild(s)",
-      "more": "-# {{count}} more guild(s) not listed",
-      "none": "-# No guilds to list"
+      "none": "-# No usage in this period"
     },
     "change": {
       "up": "▲{{percent}}%",
@@ -2042,19 +2058,17 @@
       "same": "±0",
       "new": "new"
     },
-    "duration": {
-      "minutes": "{{count}} min",
-      "hours": "{{count}} h",
-      "days": "{{count}} d"
-    },
     "highlight": {
-      "up": "▲ **{{guild}}** ({{bot}}) {{uses}} uses, {{percent}}% more than last week",
-      "down": "▼ **{{guild}}** ({{bot}}) {{uses}} uses, {{percent}}% fewer than last week",
-      "new_feature": "+ **{{guild}}** ({{bot}}) started using {{feature}}: {{count}} time(s)",
-      "none": "-# No notable changes this week"
+      "up": "📈 {{guild}} — interactions +{{percent}}%{{feature}}",
+      "feature_up": ", {{feature}} +{{percent}}%",
+      "down": "📉 {{guild}} — interactions -{{percent}}%{{users}}",
+      "users_suffix": ", {{users}}",
+      "users_down": "📉 {{guild}} — {{users}}",
+      "users": "users {{previous}} → {{users}}",
+      "new_feature": "🆕 {{feature}} used for the first time ({{count}}×)",
+      "guild_bot": "{{guild}} ({{bot}})"
     },
     "weekly": {
-      "guild_line": "-# **{{guild}}** · {{bot}} · reach {{reach}} · retention {{retention}} · uses {{uses}} {{change}} · per user {{perUser}}",
       "inactive_never": "No activity: {{list}}",
       "inactive_never_item": "{{bot}} {{count}}",
       "inactive_item": "{{guild}} ({{bot}}) {{weeks}} wk",
@@ -2062,14 +2076,40 @@
       "quiet_more": "{{list}}, {{count}} in all"
     },
     "table": {
-      "guild": "Guild",
-      "bot": "Bot",
-      "reach": "Reach",
-      "retention": "Retention",
-      "uses": "Uses",
-      "trend": "7 days",
-      "caption": "Reach = members who used the bot ÷ members who posted; retention = last week's users who used it again this week; uses include commands, buttons and automatic responses.",
-      "alt": "Reach, retention, uses and 7-day trend per guild"
+      "health": {
+        "bot": "Bot",
+        "availability": "Availability",
+        "restarts": "Restarts (unexpected)",
+        "errors": "Errors",
+        "warnings": "Warnings",
+        "upstream": "Upstream outages"
+      },
+      "usage": {
+        "guild": "Guild",
+        "active": "Active",
+        "users": "Users",
+        "reach": "Reach",
+        "retention": "Retention",
+        "uses": "Interactions",
+        "daily": "Per day (count)"
+      },
+      "restarts": "{{total}} ({{unexpected}})",
+      "upstream_item": "{{source}} {{count}}×",
+      "upstream_source": {
+        "cwa": "CWA",
+        "feed": "feeds"
+      },
+      "peak": "max {{count}}",
+      "other": "{{count}} other guilds",
+      "caption": "Reach = users ÷ active members | Retention = last week's users who came back this week | Per day: every guild shares one vertical axis (count per day)"
+    },
+    "alt": {
+      "health": "Health · {{rows}}",
+      "health_row": "{{bot}}: availability {{availability}}, restarts (unexpected) {{restarts}}, errors {{errors}}, warnings {{warnings}}, upstream outages {{upstream}}",
+      "usage": "Usage · {{rows}}",
+      "usage_row": "{{guild}}: active {{active}}, users {{users}}, reach {{reach}}, retention {{retention}}, interactions {{uses}} {{change}}, per day {{daily}}",
+      "guild_bot": "{{guild}} ({{bot}})",
+      "row_separator": "; "
     },
     "none": "—",
     "separator": ", "

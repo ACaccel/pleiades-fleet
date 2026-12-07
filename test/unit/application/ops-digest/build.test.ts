@@ -1,6 +1,6 @@
 /**
- * `buildOpsDigest`: daily and weekly cards from sources, the table image on
- * the weekly card, and the text-only weekly card when drawing fails.
+ * `buildOpsDigest`: daily and weekly cards from sources, both table images
+ * on the weekly card, and the alt text in place of a table that cannot be drawn.
  */
 /* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
@@ -11,9 +11,9 @@ vi.mock('../../../../src/application/ops-digest/table-image', async (importOrigi
     await importOriginal<typeof import('../../../../src/application/ops-digest/table-image')>();
   return {
     ...actual,
-    drawGuildTable: (...args: Parameters<typeof actual.drawGuildTable>) => {
+    drawUsageTable: (...args: Parameters<typeof actual.drawUsageTable>) => {
       if (drawFails) throw new Error('font missing');
-      return actual.drawGuildTable(...args);
+      return actual.drawUsageTable(...args);
     },
   };
 });
@@ -70,24 +70,27 @@ const build = async (kind: 'daily' | 'weekly') => {
 describe('buildOpsDigest', () => {
   it('builds the daily card', async () => {
     const { message } = await build('daily');
-    expect(digestText(message)).toContain('## 營運摘要 · 2026-12-06');
-    expect(digestText(message)).toContain('🟢 **運作正常**');
+    expect(digestText(message)).toContain('## 日報 · 12/06（日）');
+    expect(digestText(message)).toContain('🟢 **一切正常**');
     expect(message.files).toEqual([]);
   });
 
-  it('attaches the guild table to the weekly card', async () => {
+  it('attaches both tables to the weekly card', async () => {
     drawFails = false;
     const { message } = await build('weekly');
-    expect(message.files).toHaveLength(1);
-    expect(message.files[0]?.data.subarray(1, 4).toString()).toBe('PNG');
-    expect(digestText(message)).toContain('[image]');
+    expect(message.files.map((file) => file.name)).toEqual([
+      'ops-digest-health.png',
+      'ops-digest-usage.png',
+    ]);
+    for (const file of message.files) expect(file.data.subarray(1, 4).toString()).toBe('PNG');
+    expect(digestText(message).match(/\[image\]/g)).toHaveLength(2);
   });
 
-  it('posts the weekly text alone when the table cannot be drawn', async () => {
+  it('posts the alt text of a table that cannot be drawn', async () => {
     drawFails = true;
     const { message, logger } = await build('weekly');
-    expect(message.files).toEqual([]);
+    expect(message.files.map((file) => file.name)).toEqual(['ops-digest-health.png']);
     expect(logger.warn).toHaveBeenCalledOnce();
-    expect(digestText(message)).toContain('-# **Guild One** · tomori');
+    expect(digestText(message)).toContain('-# 使用量 · Guild One（tomori）：活躍成員 1');
   });
 });
