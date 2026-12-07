@@ -15,7 +15,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
-import { buildGuildEventsContext } from '../../fixtures/guild-events-context';
+import { buildGuildEventsContext, GUILD_EVENTS_BOT_ID } from '../../fixtures/guild-events-context';
 import type { buildPluginContext } from '../../fixtures/runtime';
 import type { GuildOnboardingPort, GuildOnboardingResult } from '../../../src/core/plugin';
 
@@ -33,7 +33,7 @@ const initedPlugin = async (
   plugin: ReturnType<typeof createGuildEventsPlugin>;
   ctx: ReturnType<typeof buildPluginContext>;
 }> => {
-  const plugin = createGuildEventsPlugin();
+  const plugin = createGuildEventsPlugin(undefined, { botId: GUILD_EVENTS_BOT_ID });
   const ctx = buildEventContext(port);
   await plugin.init?.(ctx);
   return { plugin, ctx };

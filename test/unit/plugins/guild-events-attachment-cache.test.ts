@@ -39,7 +39,7 @@ import { archiveDeletedAttachments, createAttachmentCache } from '../../../src/i
 import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
 import { createFakeClock, systemClock, type Clock } from '../../../src/core/time';
 import { buildMessage } from '../../fixtures/discord/message-builder';
-import { buildGuildEventsContext } from '../../fixtures/guild-events-context';
+import { buildGuildEventsContext, GUILD_EVENTS_BOT_ID } from '../../fixtures/guild-events-context';
 import type { buildPluginContext } from '../../fixtures/runtime';
 
 /** The host resolves dependencies in `init` before attaching subscriptions. */
@@ -50,7 +50,7 @@ const initedPlugin = async (
   plugin: ReturnType<typeof createGuildEventsPlugin>;
   ctx: ReturnType<typeof buildPluginContext>;
 }> => {
-  const plugin = createGuildEventsPlugin(rawConfig);
+  const plugin = createGuildEventsPlugin(rawConfig, { botId: GUILD_EVENTS_BOT_ID });
   const ctx = buildGuildEventsContext({ clock });
   await plugin.init?.(ctx);
   return { plugin, ctx };
@@ -284,6 +284,16 @@ describe('guild-events attachment cache construction', () => {
       expect.objectContaining({ ttlHours: 24, minFreeDiskMb: 5120 }),
     );
   });
+
+  it("names the cache after the hosting bot's client id", async () => {
+    // Every bot shares one data directory; without its own id the cache
+    // would fall back into a tree another bot also writes and sweeps.
+    await initedPlugin(undefined);
+
+    expect(createAttachmentCache).toHaveBeenCalledWith(
+      expect.objectContaining({ botId: GUILD_EVENTS_BOT_ID }),
+    );
+  });
 });
 
 describe('guild-events attachment cache disabled', () => {
@@ -393,7 +403,7 @@ describe('guild-events TTL sweep lifecycle', () => {
   it('tolerates a shutdown that follows a failed init', async () => {
     // The contract in `core/plugin/types.ts`: onShutdown may run
     // without a successful init, so it must not touch resolved state.
-    const plugin = createGuildEventsPlugin();
+    const plugin = createGuildEventsPlugin(undefined, { botId: GUILD_EVENTS_BOT_ID });
     await expect(plugin.onShutdown?.(buildGuildEventsContext())).resolves.toBeUndefined();
   });
 });

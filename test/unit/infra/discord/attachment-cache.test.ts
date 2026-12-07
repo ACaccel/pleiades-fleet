@@ -53,6 +53,10 @@ const attachment = (id: string, name: string): never =>
 const A1 = '1300000000000000001';
 const A2 = '1300000000000000002';
 
+/** Client ids of two bots sharing one data directory. */
+const BOT = '1400000000000000001';
+const OTHER_BOT = '1400000000000000002';
+
 const HOUR_MS = 60 * 60 * 1000;
 const MB = 1024 * 1024;
 
@@ -82,7 +86,7 @@ describe('createAttachmentCache', () => {
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'attachment-cache-'));
-    cacheRoot = path.join(root, 'attachment_cache');
+    cacheRoot = path.join(root, 'attachment_cache_by_bot', BOT);
     archiveRoot = path.join(root, 'deleted_attachments');
     setFetchStream(async () => ({ body: Readable.from(['bytes']) }));
   });
@@ -98,7 +102,8 @@ describe('createAttachmentCache', () => {
     createAttachmentCache({
       ttlHours: 24,
       minFreeDiskMb: FLOOR_MB,
-      cacheRoot,
+      botId: BOT,
+      dataDir: root,
       archiveRoot,
       logger: spyLogger(),
       statfs: volumeWith(10 * FLOOR_MB * MB),
@@ -506,7 +511,7 @@ describe('createAttachmentCache', () => {
 
       await cache.store('g-1', 'm-1', [attachment(A1, 'a.png')]);
 
-      expect(probed).toEqual([path.resolve(cacheRoot), path.resolve(root)]);
+      expect(probed).toEqual([path.resolve(cacheRoot), path.resolve(path.dirname(cacheRoot))]);
       expect(listOrEmpty(messageDir('g-1', 'm-1'))).toHaveLength(1);
       // Nothing was unverifiable, so nothing is worth a line.
       expect(warnCalls(logger)).toHaveLength(0);
@@ -635,6 +640,176 @@ describe('createAttachmentCache', () => {
 
       expect(await cache.sweepExpired(now)).toBe(1);
       expect(warnCalls(logger).length).toBe(1);
+      vi.restoreAllMocks();
+    });
+  });
+  describe('per-bot namespace', () => {
+    /** Backdate a message directory so the sweep sees it as expired. */
+    const age = (dir: string, ms: number, now: number): void => {
+      const when = new Date(now - ms);
+      fs.utimesSync(dir, when, when);
+    };
+
+    const otherBotDir = (guildId: string, messageId: string): string =>
+      path.join(root, 'attachment_cache_by_bot', OTHER_BOT, guildId, messageId);
+
+    it('rejects a bot id that is not a plain directory name', () => {
+      expect(() => makeCache({ botId: '../escape' })).toThrow(TypeError);
+      expect(() => makeCache({ botId: '' })).toThrow(TypeError);
+    });
+
+    it('keeps two bots caching the same message in separate trees', async () => {
+      const mine = makeCache();
+      const theirs = makeCache({ botId: OTHER_BOT });
+
+      await Promise.all([
+        mine.store('g-1', 'm-1', [attachment(A1, 'shared.pdf')]),
+        theirs.store('g-1', 'm-1', [attachment(A1, 'shared.pdf')]),
+      ]);
+
+      expect(listOrEmpty(messageDir('g-1', 'm-1'))).toEqual([`${A1}-shared.pdf`]);
+      expect(listOrEmpty(otherBotDir('g-1', 'm-1'))).toEqual([`${A1}-shared.pdf`]);
+    });
+
+    it("archives only its own copy and leaves the other bot's entry to it", async () => {
+      const mine = makeCache();
+      const theirs = makeCache({ botId: OTHER_BOT });
+      await mine.store('g-1', 'm-1', [attachment(A1, 'shared.pdf')]);
+      await theirs.store('g-1', 'm-1', [attachment(A1, 'shared.pdf')]);
+
+      const archivedByMe = await mine.archiveCached('g-1', 'm-1');
+
+      expect(archivedByMe).toHaveLength(1);
+      expect(fs.existsSync(messageDir('g-1', 'm-1'))).toBe(false);
+      expect(listOrEmpty(otherBotDir('g-1', 'm-1'))).toEqual([`${A1}-shared.pdf`]);
+
+      // The other bot still gets its own hit; the archive keeps both copies.
+      expect(await theirs.archiveCached('g-1', 'm-1')).toHaveLength(1);
+      expect(archivedFiles('g-1', 'm-1')).toHaveLength(2);
+    });
+
+    it("never sweeps the other bot's entries, whatever their age", async () => {
+      const mine = makeCache({ ttlHours: 1 });
+      const theirs = makeCache({ botId: OTHER_BOT, ttlHours: 1 });
+      const now = Date.now();
+      await theirs.store('g-2', 'old', [attachment(A1, 'a.png')]);
+      age(otherBotDir('g-2', 'old'), 5 * HOUR_MS, now);
+
+      expect(await mine.sweepExpired(now)).toBe(0);
+      expect(fs.existsSync(otherBotDir('g-2', 'old'))).toBe(true);
+    });
+  });
+
+  describe('legacy shared layout', () => {
+    const legacyDir = (guildId: string, messageId: string): string =>
+      path.join(root, 'attachment_cache', guildId, messageId);
+
+    /** An entry written by a release before the per-bot tree. */
+    const writeLegacy = (guildId: string, messageId: string, entry: string): void => {
+      fs.mkdirSync(legacyDir(guildId, messageId), { recursive: true });
+      fs.writeFileSync(path.join(legacyDir(guildId, messageId), entry), 'legacy bytes');
+    };
+
+    const age = (dir: string, ms: number, now: number): void => {
+      const when = new Date(now - ms);
+      fs.utimesSync(dir, when, when);
+    };
+
+    it('archives an entry cached before the upgrade', async () => {
+      writeLegacy('g-1', 'm-1', `${A1}-old.png`);
+
+      const archived = await makeCache().archiveCached('g-1', 'm-1');
+
+      expect(archived.map((file) => file.name)).toEqual(['old.png']);
+      expect((await archived[0]?.read())?.toString()).toBe('legacy bytes');
+      expect(fs.existsSync(legacyDir('g-1', 'm-1'))).toBe(false);
+      expect(fs.existsSync(messageDir('g-1', 'm-1'))).toBe(false);
+    });
+
+    it('lets exactly one of two bots archive a shared legacy entry', async () => {
+      // Both bots in a guild handle the same deletion. The claim must make
+      // one a full hit and the other a clean miss, never two partial sets.
+      writeLegacy('g-1', 'm-1', `${A1}-one.png`);
+      writeLegacy('g-1', 'm-1', `${A2}-two.png`);
+      const logger = spyLogger();
+
+      const results = await Promise.all([
+        makeCache({ logger }).archiveCached('g-1', 'm-1'),
+        makeCache({ botId: OTHER_BOT, logger }).archiveCached('g-1', 'm-1'),
+      ]);
+
+      expect(results.map((files) => files.length).sort()).toEqual([0, 2]);
+      expect(archivedFiles('g-1', 'm-1')).toHaveLength(2);
+      expect(warnCalls(logger)).toHaveLength(0);
+    });
+
+    it("prefers this bot's own entry and leaves the legacy one to the sweep", async () => {
+      const cache = makeCache();
+      await cache.store('g-1', 'm-1', [attachment(A1, 'new.png')]);
+      writeLegacy('g-1', 'm-1', `${A2}-old.png`);
+
+      const archived = await cache.archiveCached('g-1', 'm-1');
+
+      expect(archived.map((file) => file.name)).toEqual(['new.png']);
+      expect(fs.existsSync(legacyDir('g-1', 'm-1'))).toBe(true);
+    });
+
+    it('warns when a legacy entry exists but cannot be claimed', async () => {
+      writeLegacy('g-1', 'm-1', `${A1}-old.png`);
+      const logger = spyLogger();
+      vi.spyOn(fs.promises, 'rename').mockRejectedValueOnce(
+        Object.assign(new Error('cross-device link'), { code: 'EXDEV' }),
+      );
+
+      expect(await makeCache({ logger }).archiveCached('g-1', 'm-1')).toEqual([]);
+      expect(warnCalls(logger)[0]?.[1]).toBe(
+        'attachmentCache: could not claim a legacy cache entry',
+      );
+      expect(fs.existsSync(legacyDir('g-1', 'm-1'))).toBe(true);
+      vi.restoreAllMocks();
+    });
+
+    it('creates nothing in its own tree on a miss in both layouts', async () => {
+      expect(await makeCache().archiveCached('g-1', 'm-1')).toEqual([]);
+      expect(fs.existsSync(cacheRoot)).toBe(false);
+    });
+
+    it('sweeps expired legacy entries, keeps fresh ones, and removes the emptied root', async () => {
+      const cache = makeCache({ ttlHours: 1 });
+      const now = Date.now();
+      writeLegacy('g-1', 'old', `${A1}-a.png`);
+      writeLegacy('g-2', 'fresh', `${A2}-b.png`);
+      age(legacyDir('g-1', 'old'), 5 * HOUR_MS, now);
+
+      expect(await cache.sweepExpired(now)).toBe(1);
+      expect(fs.existsSync(legacyDir('g-1', 'old'))).toBe(false);
+      expect(fs.existsSync(legacyDir('g-2', 'fresh'))).toBe(true);
+
+      age(legacyDir('g-2', 'fresh'), 5 * HOUR_MS, now);
+      expect(await cache.sweepExpired(now)).toBe(1);
+      expect(fs.existsSync(path.join(root, 'attachment_cache'))).toBe(false);
+    });
+
+    it('stays quiet when another bot sweeps the same legacy entry first', async () => {
+      // Every bot sweeps the shared legacy tree; an entry that vanished
+      // between the listing and the stat was removed, not lost.
+      const logger = spyLogger();
+      const cache = makeCache({ ttlHours: 1, logger });
+      const now = Date.now();
+      writeLegacy('g-1', 'gone', `${A1}-a.png`);
+      writeLegacy('g-1', 'old', `${A2}-b.png`);
+      age(legacyDir('g-1', 'gone'), 5 * HOUR_MS, now);
+      age(legacyDir('g-1', 'old'), 5 * HOUR_MS, now);
+      const realStat = fs.promises.stat.bind(fs.promises);
+      vi.spyOn(fs.promises, 'stat').mockImplementation(async (target, opts) => {
+        if (target === legacyDir('g-1', 'gone')) {
+          fs.rmSync(legacyDir('g-1', 'gone'), { recursive: true, force: true });
+        }
+        return realStat(target, opts as never);
+      });
+
+      expect(await cache.sweepExpired(now)).toBe(1);
+      expect(warnCalls(logger)).toHaveLength(0);
       vi.restoreAllMocks();
     });
   });

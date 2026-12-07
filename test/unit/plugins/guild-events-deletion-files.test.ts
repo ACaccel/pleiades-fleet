@@ -51,6 +51,7 @@ import { createContainer } from '../../../src/core/ioc';
 import { TOKENS } from '../../../src/bot/tokens';
 import { buildSendableChannel } from '../../fixtures/discord/channel-builder';
 import { buildMessage } from '../../fixtures/discord/message-builder';
+import { GUILD_EVENTS_BOT_ID } from '../../fixtures/guild-events-context';
 import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
 import { ofType, texts, topLevel } from '../../helpers/v2-message';
 
@@ -240,7 +241,7 @@ describe('guild-events messageDelete card files', () => {
     policy = createPermissionRankPolicy({}),
     channel: Channel = channelFake.channel,
   ): Promise<void> => {
-    const plugin = createGuildEventsPlugin();
+    const plugin = createGuildEventsPlugin(undefined, { botId: GUILD_EVENTS_BOT_ID });
     const container = createContainer();
     container.registerSingleton(TOKENS.Logger, () => silent);
     container.registerSingleton(TOKENS.GuildRegistry, () => registryWith(channel));

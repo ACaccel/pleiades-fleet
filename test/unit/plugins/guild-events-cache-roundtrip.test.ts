@@ -39,7 +39,7 @@ import { archiveDeletedAttachments, createAttachmentCache } from '../../../src/i
 import { fetchStream } from '../../../src/infra/http';
 import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
 import { buildMessage } from '../../fixtures/discord/message-builder';
-import { buildGuildEventsContext } from '../../fixtures/guild-events-context';
+import { buildGuildEventsContext, GUILD_EVENTS_BOT_ID } from '../../fixtures/guild-events-context';
 import type { buildPluginContext } from '../../fixtures/runtime';
 import { silentLogger } from '../../fixtures/runtime';
 
@@ -74,7 +74,7 @@ describe('guild-events attachment cache round trip', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'guild-events-roundtrip-'));
-    cacheRoot = path.join(root, 'attachment_cache');
+    cacheRoot = path.join(root, 'attachment_cache_by_bot', GUILD_EVENTS_BOT_ID);
     archiveRoot = path.join(root, 'deleted_attachments');
     vi.mocked(fetchStream).mockImplementation(async (url) => ({
       status: 200,
@@ -93,10 +93,12 @@ describe('guild-events attachment cache round trip', () => {
     ctx: ReturnType<typeof buildPluginContext>;
   }> => {
     const plugin = createGuildEventsPlugin(undefined, {
+      botId: GUILD_EVENTS_BOT_ID,
       cache: createAttachmentCache({
         ttlHours: 24,
         minFreeDiskMb: 1,
-        cacheRoot,
+        botId: GUILD_EVENTS_BOT_ID,
+        dataDir: root,
         archiveRoot,
         logger: silent,
         // A stub volume, so the round trip asserts the archival flow

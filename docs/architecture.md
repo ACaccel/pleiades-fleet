@@ -185,6 +185,10 @@ release with `npm run build:release` and runs it through
 environment. Running bots hold no repository credentials. See
 [deployment](ops/deploy.md).
 
+Every bot shares one `PLEIADES_DATA_DIR` and `LOG_DIR`, so per-bot state (logs,
+the [attachment cache](../src/infra/discord/attachment-cache.ts), server images) is
+namespaced by Discord client id; only the deleted-attachment archive is shared.
+
 ## Design trade-offs
 
 | Choice                            | Benefit                                        | Cost                                                   |

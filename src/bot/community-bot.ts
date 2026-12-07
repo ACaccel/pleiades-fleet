@@ -92,7 +92,12 @@ export abstract class CommunityBot<TConfig extends CommunityBotConfig> extends B
     // `guild-events` subscribes to `messageUpdate` / `messageDelete` /
     // `guildMemberUpdate` / `guildCreate`; without it the ClientEventBridge
     // never wires those events and no audit log or channel mirror is produced.
-    this.use(createGuildEventsPlugin(this.config.guild_events, { settings: this.guildSettings }));
+    this.use(
+      createGuildEventsPlugin(this.config.guild_events, {
+        botId: this.clientId,
+        settings: this.guildSettings,
+      }),
+    );
     // Detect share links, post a richer preview and suppress the original auto-embed.
     this.use(
       createSocialLinkPreviewPlugin(this.config.social_link_preview, {

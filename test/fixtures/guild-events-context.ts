@@ -23,6 +23,9 @@ interface GuildEventsContextInput {
   readonly onboarding?: GuildOnboardingPort;
 }
 
+/** Client id the plugin's deps carry; names its attachment cache tree. */
+export const GUILD_EVENTS_BOT_ID = '1400000000000000001';
+
 const connectedOnboarding: GuildOnboardingPort = {
   onboardGuild: async () => ({
     guildId: 'g1',

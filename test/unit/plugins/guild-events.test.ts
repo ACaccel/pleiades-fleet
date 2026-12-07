@@ -39,7 +39,7 @@ import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import { buildSendableChannel } from '../../fixtures/discord/channel-builder';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import { buildMessage } from '../../fixtures/discord/message-builder';
-import { buildGuildEventsContext } from '../../fixtures/guild-events-context';
+import { buildGuildEventsContext, GUILD_EVENTS_BOT_ID } from '../../fixtures/guild-events-context';
 import { buildGuildRegistry } from '../../fixtures/guild-registry';
 import { buildPluginContext } from '../../fixtures/runtime';
 import { messageUpdateView, type EventPayload } from '../../../src/plugins/guild-events/views';
@@ -47,7 +47,7 @@ import { ofType, texts, topLevel } from '../../helpers/v2-message';
 
 describe('createGuildEventsPlugin', () => {
   it('declares its event subscriptions (config block optional)', () => {
-    const plugin = createGuildEventsPlugin();
+    const plugin = createGuildEventsPlugin(undefined, { botId: GUILD_EVENTS_BOT_ID });
     expect(plugin.id).toBe('guild-events');
     expect(plugin.init).toBeTypeOf('function');
     expect(plugin.events?.messageCreate).toBeTypeOf('function');
@@ -61,7 +61,8 @@ describe('createGuildEventsPlugin', () => {
   it('refuses to run an event that somehow precedes init', async () => {
     // The host never dispatches to a plugin whose init did not run, so
     // this pins the invariant rather than a reachable code path.
-    const handler = createGuildEventsPlugin().events?.messageDelete;
+    const handler = createGuildEventsPlugin(undefined, { botId: GUILD_EVENTS_BOT_ID }).events
+      ?.messageDelete;
     if (handler === undefined) throw new Error('no messageDelete handler');
     await expect(handler(buildPluginContext(), buildMessage() as never)).rejects.toThrow(
       /dispatched before init/,
@@ -169,7 +170,10 @@ describe('guild-events disclosure gating by permission_rank', () => {
     // These cases are about rank gating, not caching. Disabling the
     // cache keeps them on the download path they were written for and
     // stops them reading the developer's real `data/` tree.
-    const plugin = createGuildEventsPlugin({ attachment_cache: { enabled: false } });
+    const plugin = createGuildEventsPlugin(
+      { attachment_cache: { enabled: false } },
+      { botId: GUILD_EVENTS_BOT_ID },
+    );
     const ctx = buildGuildEventsContext({ registry, policy });
     await plugin.init?.(ctx);
     return { plugin, ctx };
@@ -390,7 +394,7 @@ describe('guild-events disclosure gating by permission_rank', () => {
       const { channel, send } = buildSendableChannel();
       const plugin = createGuildEventsPlugin(
         { attachment_cache: { enabled: false } },
-        { settings: settings as never },
+        { botId: GUILD_EVENTS_BOT_ID, settings: settings as never },
       );
       const ctx = buildGuildEventsContext({ registry: registryWith(channel), policy });
       await plugin.init?.(ctx);

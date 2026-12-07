@@ -7,8 +7,20 @@
  * time, moves the cached copy into the archive tree instead of using the
  * network.
  *
- * The layout `<cacheRoot>/<guildId>/<messageId>/<attachmentId>-<name>` lets
- * a single or bulk deletion find its files with one `readdir`.
+ * The layout `<dataDir>/attachment_cache_by_bot/<botId>/<guildId>/<messageId>/<attachmentId>-<name>`
+ * lets a single or bulk deletion find its files with one `readdir`. Every
+ * bot process shares one data directory, so the tree is namespaced by the
+ * Discord client id (the identity the log tree uses): two bots in the same
+ * guild each keep their own copy, and neither writes, archives nor sweeps
+ * the other's entries.
+ *
+ * Legacy layout: releases before the per-bot tree used the shared
+ * `<dataDir>/attachment_cache/<guildId>/<messageId>/...`. Entries left
+ * there stay readable until the TTL sweep removes them: a deletion that
+ * misses its own tree claims the legacy message directory with an atomic
+ * `rename`, so only one bot ever archives it, and the sweep also expires
+ * the legacy tree, removing its root once empty. The legacy path can go
+ * once no deployed host still has that root.
  *
  * Privacy: a copy of every recent attachment sits on the bot host until the
  * TTL sweep removes it, and files moved into the deleted-attachment archive
@@ -43,8 +55,14 @@ import {
 } from './attachment-io';
 import { toError } from '../../core/errors';
 
-/** Root of the cache tree under the data directory (`data/` is gitignored). */
-const defaultCacheRoot = (): string => path.join(readDataDirectory(), 'attachment_cache');
+/** Per-bot cache trees under the data directory (`data/` is gitignored). */
+const CACHE_DIR = 'attachment_cache_by_bot';
+
+/** The shared tree of releases before the per-bot namespace; read and swept only. */
+const LEGACY_CACHE_DIR = 'attachment_cache';
+
+/** A bot id becomes a directory name, so it must be one plain path segment. */
+const BOT_ID_PATTERN = /^[\w-]+$/;
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 
@@ -67,8 +85,13 @@ interface AttachmentCacheOptions {
   /** Free space the cache volume must keep, in MiB, to accept new entries. */
   readonly minFreeDiskMb: number;
   readonly logger?: Logger;
-  /** Cache tree root. Overridden by tests; production uses the default. */
-  readonly cacheRoot?: string;
+  /**
+   * Discord client id of the bot owning this cache; names its tree. Must
+   * be a plain path segment.
+   */
+  readonly botId: string;
+  /** Data directory holding the cache trees. Overridden by tests; production uses the default. */
+  readonly dataDir?: string;
   /** Archive tree root moved into. Defaults to the archive's own root. */
   readonly archiveRoot?: string;
   /** Free-space probe. Overridden by tests; production uses `statfs`. */
@@ -109,7 +132,10 @@ export interface AttachmentCache {
    * hit. Never rejects.
    */
   archiveCached(guildId: string, messageId: string): Promise<readonly ArchivedFile[]>;
-  /** Delete cache entries older than the TTL. Returns how many were removed. */
+  /**
+   * Delete this bot's cache entries, and legacy shared entries, older than
+   * the TTL. Returns how many were removed.
+   */
   sweepExpired(nowMs: number): Promise<number>;
 }
 
@@ -152,8 +178,21 @@ const readdirIfPresent = async (dir: string): Promise<string[]> => {
 const completeEntries = (entries: readonly string[]): string[] =>
   entries.filter((entry) => !entry.endsWith(PARTIAL_SUFFIX));
 
+/** Whether a failure only says the path is already gone. */
+const isMissing = (e: unknown): boolean =>
+  e instanceof Error && (e as NodeJS.ErrnoException).code === 'ENOENT';
+
+/**
+ * @throws TypeError when `botId` is not a plain path segment, so a bad
+ * composition fails at startup instead of writing outside the cache tree.
+ */
 export const createAttachmentCache = (options: AttachmentCacheOptions): AttachmentCache => {
-  const cacheRoot = options.cacheRoot ?? defaultCacheRoot();
+  if (!BOT_ID_PATTERN.test(options.botId)) {
+    throw new TypeError('attachmentCache: botId must be a plain directory name');
+  }
+  const dataDir = options.dataDir ?? readDataDirectory();
+  const cacheRoot = path.join(dataDir, CACHE_DIR, options.botId);
+  const legacyRoot = path.join(dataDir, LEGACY_CACHE_DIR);
   const archiveRoot = options.archiveRoot;
   const logger = options.logger;
   const ttlMs = options.ttlHours * MS_PER_HOUR;
@@ -342,6 +381,32 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
     }
   };
 
+  /**
+   * Move a message's legacy shared cache entry into this bot's tree. The
+   * `rename` is the claim: when two bots handle the same deletion, exactly
+   * one wins and the other sees `ENOENT`, an ordinary miss, rather than
+   * both moving the same files out from under each other. A message this
+   * bot cached itself keeps its own entry (`ENOTEMPTY`/`EEXIST`). Never
+   * rejects.
+   */
+  const adoptLegacyEntry = async (guildId: string, messageId: string): Promise<void> => {
+    const legacyDir = path.join(legacyRoot, guildId, messageId);
+    const ownDir = messageDir(guildId, messageId);
+    try {
+      // Checked first so a miss, the common case, creates no directory.
+      await fs.promises.lstat(legacyDir);
+      await fs.promises.mkdir(path.dirname(ownDir), { recursive: true, mode: PRIVATE_DIR_MODE });
+      await fs.promises.rename(legacyDir, ownDir);
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT' || code === 'ENOTEMPTY' || code === 'EEXIST') return;
+      logger?.warn(
+        { err: toError(e), guildId, messageId },
+        'attachmentCache: could not claim a legacy cache entry',
+      );
+    }
+  };
+
   const archiveCached = async (
     guildId: string,
     messageId: string,
@@ -350,6 +415,7 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
     // `download` swallows its own failures, so this cannot reject.
     if (inFlight !== undefined) await inFlight;
 
+    await adoptLegacyEntry(guildId, messageId);
     const dir = messageDir(guildId, messageId);
     let entries: string[];
     try {
@@ -386,11 +452,16 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
     return moved;
   };
 
-  const sweepExpired = async (nowMs: number): Promise<number> => {
-    const cutoff = nowMs - ttlMs;
+  /**
+   * Expire one `<root>/<guildId>/<messageId>` tree. An entry that vanished
+   * between the listing and its removal was removed by someone else (an
+   * archival, or another bot sweeping the legacy tree), so it is skipped
+   * silently rather than reported.
+   */
+  const sweepTree = async (root: string, cutoff: number): Promise<number> => {
     let removed = 0;
-    for (const guildId of await readdirIfPresent(cacheRoot)) {
-      const guildDir = path.join(cacheRoot, guildId);
+    for (const guildId of await readdirIfPresent(root)) {
+      const guildDir = path.join(root, guildId);
       for (const messageId of await readdirIfPresent(guildDir)) {
         const dir = path.join(guildDir, messageId);
         try {
@@ -399,6 +470,7 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
           await fs.promises.rm(dir, { recursive: true, force: true });
           removed += 1;
         } catch (e) {
+          if (isMissing(e)) continue;
           logger?.warn(
             { err: toError(e), guildId, messageId },
             'attachmentCache: could not sweep an expired cache entry',
@@ -411,6 +483,16 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
       await fs.promises.rmdir(guildDir).catch(() => undefined);
     }
     return removed;
+  };
+
+  const sweepExpired = async (nowMs: number): Promise<number> => {
+    const cutoff = nowMs - ttlMs;
+    const removed = await sweepTree(cacheRoot, cutoff);
+    const legacyRemoved = await sweepTree(legacyRoot, cutoff);
+    // Once its last entry expired the legacy root goes too, so later
+    // sweeps cost nothing and its absence shows the legacy path is unused.
+    await fs.promises.rmdir(legacyRoot).catch(() => undefined);
+    return removed + legacyRemoved;
   };
 
   return { store, archiveCached, sweepExpired };

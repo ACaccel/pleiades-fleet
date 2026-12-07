@@ -163,7 +163,11 @@ describe('Nijika composition', () => {
     expect(settings?.capabilities.features.giveaways).toBe(true);
     expect(settings?.capabilities.features.talk).toBe(false);
     expect(createAutoReplyPlugin).toHaveBeenLastCalledWith(undefined, settings);
-    expect(createGuildEventsPlugin).toHaveBeenLastCalledWith(undefined, { settings });
+    // The client id names the bot's attachment cache tree in the shared data directory.
+    expect(createGuildEventsPlugin).toHaveBeenLastCalledWith(undefined, {
+      botId: 'bot-client',
+      settings,
+    });
     expect(createSocialLinkPreviewPlugin).toHaveBeenLastCalledWith(undefined, { settings });
   });
 

@@ -47,8 +47,13 @@ const PLUGIN_ID = 'guild-events';
  */
 const CACHE_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
-/** Optional collaborators wired by the composition root / tests. */
+/** Collaborators wired by the composition root / tests. */
 interface CreateGuildEventsDeps {
+  /**
+   * Discord client id of the hosting bot. Names its attachment cache
+   * tree, since every bot process shares one data directory.
+   */
+  readonly botId: string;
   readonly settings?: GuildSettingsRuntime;
   /**
    * Pre-delete attachment cache. Injectable (mirroring
@@ -74,6 +79,7 @@ const buildCache = (
     createAttachmentCache({
       ttlHours: config.attachment_cache.ttlHours,
       minFreeDiskMb: config.attachment_cache.minFreeDiskMb,
+      botId: deps.botId,
       logger,
     })
   );
@@ -86,8 +92,8 @@ const buildCache = (
  * configures the pre-delete attachment cache.
  */
 export const createGuildEventsPlugin = (
-  rawConfig?: unknown,
-  deps: CreateGuildEventsDeps = {},
+  rawConfig: unknown,
+  deps: CreateGuildEventsDeps,
 ): Plugin => {
   const config = parseGuildEventsConfig(rawConfig);
   let resolved: GuildEventsDeps | undefined;
