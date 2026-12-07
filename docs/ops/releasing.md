@@ -19,9 +19,11 @@ Versions follow [Semantic Versioning](https://semver.org/). A release is a tag
 `vX.Y.Z` on a `main` commit plus a GitHub Release; there are no release branches.
 `CHANGELOG.md` is written only when a release is cut; upgrade notes live in each release's section.
 
-Dependabot ignores majors the project holds: `typescript` 7+ (native compiler, no ts-node or
-typescript-eslint support), `@types/node` 25+ (must match Node 24 in `.nvmrc`) and `undici`
-majors (the override must stay on the major discord.js uses).
+Dependabot opens pull requests only for dependencies with a security advisory; routine
+version bumps are done by hand. These majors are coupled to other parts of the stack; before
+taking one, check whether the coupled side can move with it: `typescript` 7+ (native compiler;
+ts-node and typescript-eslint must support it), `@types/node` 25+ (must match the Node major in
+`.nvmrc`) and `undici` majors (the override must stay on the major discord.js uses).
 
 ## Cutting a release
 

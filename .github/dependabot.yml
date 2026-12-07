@@ -1,6 +1,9 @@
-# Weekly dependency updates against `main`. Minor and patch updates of each
-# ecosystem arrive as one grouped pull request; every major update gets its
-# own, since majors need a migration review.
+# Security updates only: `open-pull-requests-limit: 0` turns off routine
+# version updates, while Dependabot still opens pull requests against `main`
+# for dependencies with a published advisory (security updates are enabled in
+# the repository settings). Minor and patch fixes of each ecosystem arrive as
+# one grouped pull request; a fix that needs a major update gets its own, since
+# majors need a migration review.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -9,23 +12,13 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    open-pull-requests-limit: 0
     commit-message:
       prefix: chore
       include: scope
-    ignore:
-      # Native compiler; ts-node and typescript-eslint cannot run on it.
-      - dependency-name: typescript
-        versions: ['>=7']
-      # Must match the Node 24 runtime pinned in .nvmrc.
-      - dependency-name: '@types/node'
-        versions: ['>=25']
-      # The security override pins every copy to one undici; it must stay on
-      # the major discord.js depends on, and npm rejects a direct spec that
-      # differs from the override.
-      - dependency-name: undici
-        update-types: ['version-update:semver-major']
     groups:
-      minor-and-patch:
+      security-minor-and-patch:
+        applies-to: security-updates
         update-types:
           - minor
           - patch
@@ -38,11 +31,13 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    open-pull-requests-limit: 0
     commit-message:
       prefix: chore
       include: scope
     groups:
-      minor-and-patch:
+      security-minor-and-patch:
+        applies-to: security-updates
         update-types:
           - minor
           - patch
