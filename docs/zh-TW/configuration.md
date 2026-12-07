@@ -34,7 +34,7 @@
 | `MONGO_RECOVERY_INTERVAL_MS`                                                          | guild 資料庫復原輪詢間隔，預設 `60000`                                                                     |
 | `MONGO_MAX_POOL_SIZE`, `MONGO_SERVER_SELECTION_TIMEOUT_MS`, `MONGO_SOCKET_TIMEOUT_MS` | 每個 bot 共用的單一 client：連線池上限 `50`；等待伺服器 `30000` ms；socket 逾時 `0`（不限）                |
 | `NODE_ENV`, `LOG_LEVEL`                                                               | `development`（預設）、`test`、`production`；`info`（預設）或其他 pino 等級                                |
-| `LOG_DIR`, `LOG_RETENTION_DAYS`                                                       | 檔案記錄根目錄，預設 `logs`（留空表示只輸出到 stdout）；保留天數，預設 `60`，`0` 表示全留                  |
+| `LOG_DIR`, `LOG_RETENTION_DAYS`                                                       | 檔案記錄根目錄，預設 `logs`（留空表示只輸出到 stdout）；保留天數，預設 `90`，`0` 表示全留                  |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`                | 你使用的 LLM 供應商的 key                                                                                  |
 | `CWA_API_KEY`                                                                         | Nijika/Tomori 的 CWA 地震報告；可至 opendata.cwa.gov.tw 免費申請 key                                       |
 | `EARTHQUAKE_ALERT_PORT`, `EARTHQUAKE_ALERT_KEY`                                       | Nijika/Tomori 預警 API 的連接埠與 bearer key（32 字元以上）                                                |

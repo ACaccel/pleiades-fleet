@@ -16,6 +16,6 @@ export const testEnv = (overrides: Partial<Env> = {}): Env =>
     MONGO_SOCKET_TIMEOUT_MS: 0,
     NODE_ENV: 'test',
     LOG_LEVEL: 'info',
-    LOG_RETENTION_DAYS: 60,
+    LOG_RETENTION_DAYS: 90,
     ...overrides,
   } as Env);

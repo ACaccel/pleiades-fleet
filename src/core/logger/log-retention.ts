@@ -21,7 +21,7 @@
 import { readdir, rmdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
-export const DEFAULT_LOG_RETENTION_DAYS = 60;
+export const DEFAULT_LOG_RETENTION_DAYS = 90;
 /** Upper bound that keeps the cutoff arithmetic far from `Date` limits. */
 const MAX_LOG_RETENTION_DAYS = 3650;
 

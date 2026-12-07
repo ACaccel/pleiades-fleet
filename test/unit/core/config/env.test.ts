@@ -412,8 +412,8 @@ describe('loadEnv', () => {
         source: { ...validBase, ...(value === undefined ? {} : { LOG_RETENTION_DAYS: value }) },
       }).LOG_RETENTION_DAYS;
 
-    it('defaults to 60 days', () => {
-      expect(days(undefined)).toBe(60);
+    it('defaults to 90 days', () => {
+      expect(days(undefined)).toBe(90);
     });
 
     it('accepts a positive count and 0 (disabled)', () => {

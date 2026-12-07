@@ -39,7 +39,7 @@ validate `config.json`: an invalid value or unknown key stops startup. Every
 | `MONGO_RECOVERY_INTERVAL_MS`                                                          | Guild database recovery polling, default `60000`                                                         |
 | `MONGO_MAX_POOL_SIZE`, `MONGO_SERVER_SELECTION_TIMEOUT_MS`, `MONGO_SOCKET_TIMEOUT_MS` | The bot's one shared client: pool size `50`; server wait `30000` ms; socket timeout `0` (none)           |
 | `NODE_ENV`, `LOG_LEVEL`                                                               | `development` (default), `test`, `production`; `info` (default) or another pino level                    |
-| `LOG_DIR`, `LOG_RETENTION_DAYS`                                                       | File log root, default `logs` (blank: stdout only); days kept, default `60`, `0` keeps all               |
+| `LOG_DIR`, `LOG_RETENTION_DAYS`                                                       | File log root, default `logs` (blank: stdout only); days kept, default `90`, `0` keeps all               |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`                | Keys for the LLM providers you use                                                                       |
 | `CWA_API_KEY`                                                                         | Nijika/Tomori CWA earthquake reports; free key from opendata.cwa.gov.tw                                  |
 | `EARTHQUAKE_ALERT_PORT`, `EARTHQUAKE_ALERT_KEY`                                       | Nijika/Tomori early-warning API port and bearer key (32+ characters)                                     |

@@ -127,14 +127,14 @@ describe('createBootstrapLogger', () => {
     createBootstrapLogger({ bot: 'strict' });
     await gone(tenDaysOld);
 
-    // An unparsable value would read as 0 (retention off); the default of 60 days applies.
+    // An unparsable value would read as 0 (retention off); the default of 90 days applies.
     vi.stubEnv('LOG_RETENTION_DAYS', 'five');
-    const invalid = seed('invalid', 70);
+    const invalid = seed('invalid', 100);
     createBootstrapLogger({ bot: 'invalid' });
     await gone(invalid);
 
     vi.stubEnv('LOG_RETENTION_DAYS', undefined);
-    const unset = seed('unset', 70);
+    const unset = seed('unset', 100);
     createBootstrapLogger({ bot: 'unset' });
     await gone(unset);
   });
