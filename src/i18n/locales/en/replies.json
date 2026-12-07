@@ -2055,9 +2055,11 @@
     },
     "weekly": {
       "guild_line": "-# **{{guild}}** · {{bot}} · reach {{reach}} · retention {{retention}} · uses {{uses}} {{change}} · per user {{perUser}}",
-      "inactive": "-# No activity: {{list}}",
+      "inactive_never": "No activity: {{list}}",
+      "inactive_never_item": "{{bot}} {{count}}",
       "inactive_item": "{{guild}} ({{bot}}) {{weeks}} wk",
-      "inactive_never": "{{guild}} ({{bot}}) never"
+      "quiet": "Quiet: {{list}}",
+      "quiet_more": "{{list}}, {{count}} in all"
     },
     "table": {
       "guild": "Guild",

@@ -33,7 +33,7 @@ const bot = (name: string, health: BotDigest['health']): BotDigest => ({
   health,
 });
 
-const troubledNijika = bot('nijika', {
+export const troubledNijika = bot('nijika', {
   status: 'available',
   health: quietHealth({
     restarts: { deploy: 1, unexpected: 0 },

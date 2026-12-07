@@ -441,31 +441,70 @@ const weeklyLine = (tr: Translate, guild: GuildDigest & { stats: UsageStats }): 
   });
 };
 
+/** Quiet guilds named in the weekly footer before the rest fold into a count. */
+const QUIET_NAMED = 3;
+/** Weeks of silence before a guild that was once active is named. */
+const QUIET_MIN_WEEKS = 2;
+
+/**
+ * The weekly footer stays one short line: guilds that never had a usage row
+ * are only counted per bot (they never will unless someone uses the bot),
+ * and guilds that went quiet are named, longest quiet first.
+ */
 const weeklyInactive = (tr: Translate, data: DigestData): string | undefined => {
   const guilds = inactiveGuilds(data);
   if (guilds.length === 0) return undefined;
   const last = data.period.days.at(-1) ?? '';
-  const entries = guilds.map((guild) => {
-    const names = { guild: guildLabel(guild.guildName), bot: guild.botName };
+  const never = new Map<string, number>();
+  const quiet: { weeks: number; text: string }[] = [];
+  for (const guild of guilds) {
     const weeks =
       typeof guild.lastActiveDay === 'string'
-        ? weeksInactive(guild.lastActiveDay, last)
+        ? Math.max(1, weeksInactive(guild.lastActiveDay, last))
         : undefined;
-    return {
-      weeks: weeks ?? Number.POSITIVE_INFINITY,
-      text:
-        weeks === undefined
-          ? tr('weekly.inactive_never', names)
-          : tr('weekly.inactive_item', { ...names, weeks: Math.max(1, weeks) }),
-    };
-  });
-  entries.sort((a, b) => b.weeks - a.weeks);
-  return tr('weekly.inactive', {
-    list: list(
-      tr,
-      entries.map((entry) => entry.text),
-    ),
-  });
+    // A guild idle for a single week is ordinary variation, so only longer
+    // silences are named; shorter ones are counted with never-active guilds.
+    if (weeks === undefined || weeks < QUIET_MIN_WEEKS) {
+      never.set(guild.botName, (never.get(guild.botName) ?? 0) + 1);
+      continue;
+    }
+    quiet.push({
+      weeks,
+      text: tr('weekly.inactive_item', {
+        guild: guildLabel(guild.guildName),
+        bot: guild.botName,
+        weeks,
+      }),
+    });
+  }
+  quiet.sort((a, b) => b.weeks - a.weeks);
+  const named = list(
+    tr,
+    quiet.slice(0, QUIET_NAMED).map((entry) => entry.text),
+  );
+  const parts = [
+    ...(never.size === 0
+      ? []
+      : [
+          tr('weekly.inactive_never', {
+            list: list(
+              tr,
+              [...never].map(([bot, count]) => tr('weekly.inactive_never_item', { bot, count })),
+            ),
+          }),
+        ]),
+    ...(quiet.length === 0
+      ? []
+      : [
+          tr('weekly.quiet', {
+            list:
+              quiet.length > QUIET_NAMED
+                ? tr('weekly.quiet_more', { list: named, count: quiet.length })
+                : named,
+          }),
+        ]),
+  ];
+  return `-# ${parts.join(' · ')}`;
 };
 
 /**

@@ -33,6 +33,7 @@ import {
   digestFixture,
   guild,
   NOW_MS,
+  troubledNijika,
   quietHealth,
 } from '../../../fixtures/ops-digest';
 import { v2Accent } from '../../../fixtures/v2-card';
@@ -85,7 +86,7 @@ const WEEKLY_ZH = [
   '[image]',
   '-# **露露卡的小屋** · tomori · 觸及 31% · 留存 100% · 互動 87 ▲12% · 人均 7.3',
   "-# **AC's Room** · nijika · 觸及 — · 留存 — · 互動 6 ▲20% · 人均 3",
-  '-# 無活動：Empty Hall（konata）尚無紀錄、Quiet Place（tomori）3 週',
+  '-# 無活動：konata 1 · 沉寂：Quiet Place（tomori）3 週',
 ].join('\n');
 
 describe('renderDailyDigest', () => {
@@ -231,6 +232,71 @@ describe('renderWeeklyDigest', () => {
     );
     expect(text).toContain('-# 本週沒有明顯變化');
     expect(text).not.toContain('[image]');
+  });
+
+  describe('inactive footer', () => {
+    const footer = (extra: DigestData['guilds'], t: BoundTranslate): string | undefined => {
+      const base = digestFixture('weekly');
+      const text = digestText(
+        renderWeeklyDigest(
+          { ...base, guilds: [...base.guilds.slice(0, 2), ...extra] },
+          t,
+          undefined,
+        ),
+      );
+      return text.split('\n').filter((line) => /^-# (無活動|沉寂|No activity|Quiet)/.test(line))[0];
+    };
+    const days = digestFixture('weekly').period.days;
+    const idle = (botDigest: typeof calmTomori, name: string, lastActiveDay: string | null) =>
+      guild(botDigest, name, {}, {}, { active: 0, users: 0 }, days, { lastActiveDay });
+    const never = [
+      ...[1, 2, 3, 4, 5, 6, 7].map((n) => idle(calmTomori, `T${n}`, null)),
+      ...[1, 2, 3].map((n) => idle(calmKonata, `K${n}`, null)),
+      idle(troubledNijika, 'N1', null),
+    ];
+
+    it('counts guilds that never had activity per bot only', () => {
+      expect(footer(never, zh)).toBe('-# 無活動：tomori 7、konata 3、nijika 1');
+      expect(footer(never, en)).toBe('-# No activity: tomori 7, konata 3, nijika 1');
+    });
+
+    it('names guilds that went quiet', () => {
+      const quiet = [idle(calmTomori, "AC's Room", '2026-11-10')];
+      expect(footer(quiet, zh)).toBe("-# 沉寂：AC's Room（tomori）3 週");
+      expect(footer(quiet, en)).toBe("-# Quiet: AC's Room (tomori) 3 wk");
+    });
+
+    it('counts a guild idle for a single week instead of naming it', () => {
+      const brief = [idle(calmTomori, 'A', '2026-11-26')];
+      expect(footer(brief, zh)).toBe('-# 無活動：tomori 1');
+      expect(footer(brief, en)).toBe('-# No activity: tomori 1');
+    });
+
+    it('names at most three quiet guilds, longest quiet first, then the total', () => {
+      const quiet = [
+        idle(calmTomori, 'A', '2026-11-10'),
+        idle(calmKonata, 'B', '2026-10-01'),
+        idle(troubledNijika, 'C', '2026-11-03'),
+        idle(calmTomori, 'D', '2026-11-17'),
+        idle(calmTomori, 'E', '2026-11-12'),
+      ];
+      expect(footer(quiet, zh)).toBe(
+        '-# 沉寂：B（konata）9 週、C（nijika）4 週、A（tomori）3 週 等 5 個',
+      );
+      expect(footer(quiet, en)).toBe(
+        '-# Quiet: B (konata) 9 wk, C (nijika) 4 wk, A (tomori) 3 wk, 5 in all',
+      );
+    });
+
+    it('joins both parts on one line', () => {
+      const both = [...never.slice(0, 2), idle(calmKonata, "AC's Room", '2026-11-10')];
+      expect(footer(both, zh)).toBe("-# 無活動：tomori 2 · 沉寂：AC's Room（konata）3 週");
+      expect(footer(both, en)).toBe("-# No activity: tomori 2 · Quiet: AC's Room (konata) 3 wk");
+    });
+
+    it('omits the footer when every guild has activity', () => {
+      expect(footer([], zh)).toBeUndefined();
+    });
   });
 
   it('ranks the largest changes, at most three', () => {

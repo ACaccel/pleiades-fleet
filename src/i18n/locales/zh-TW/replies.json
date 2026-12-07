@@ -2055,9 +2055,11 @@
     },
     "weekly": {
       "guild_line": "-# **{{guild}}** · {{bot}} · 觸及 {{reach}} · 留存 {{retention}} · 互動 {{uses}} {{change}} · 人均 {{perUser}}",
-      "inactive": "-# 無活動：{{list}}",
+      "inactive_never": "無活動：{{list}}",
+      "inactive_never_item": "{{bot}} {{count}}",
       "inactive_item": "{{guild}}（{{bot}}）{{weeks}} 週",
-      "inactive_never": "{{guild}}（{{bot}}）尚無紀錄"
+      "quiet": "沉寂：{{list}}",
+      "quiet_more": "{{list}} 等 {{count}} 個"
     },
     "table": {
       "guild": "Guild",
