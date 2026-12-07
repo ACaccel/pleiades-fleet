@@ -35,7 +35,6 @@ import {
 import { archivePanelId, type ArchivePanelAction, type ArchivePanelOrigin } from './panel-ids';
 import {
   ARCHIVE_COLORS,
-  ARCHIVE_MARKS,
   archiveChannelName,
   archiveCount,
   archiveDuration,
@@ -45,6 +44,7 @@ import {
   type ArchiveMark,
   type ArchiveText,
 } from './panel-format';
+import { statusMark } from '../../infra/discord/status-marks';
 
 /** A public panel message: one Components V2 container. */
 export interface ArchivePanel {
@@ -246,7 +246,7 @@ export const renderArchiveBackupPanel = (
         : undefined;
   const container = archiveContainer(
     STATE_COLORS[state],
-    `${ARCHIVE_MARKS[BACKUP_STATE_MARKS[state]]} ${t.t('replies:archive.backup_title', {
+    `${statusMark(BACKUP_STATE_MARKS[state])} ${t.t('replies:archive.backup_title', {
       state: t.t(`replies:archive.backup_state_${state}`),
     })}`,
   );
@@ -455,7 +455,7 @@ export const renderArchiveScheduleNotice = (
     notice.kind === 'failing'
       ? archiveContainer(
           ARCHIVE_COLORS.failed,
-          `${ARCHIVE_MARKS.failed} ${t.t('replies:archive.notice_failing_title')}`,
+          `${statusMark('failed')} ${t.t('replies:archive.notice_failing_title')}`,
         ).addTextDisplayComponents(
           textBlock(
             t.t('replies:archive.notice_failing_count', { failures: notice.failures }),
@@ -469,7 +469,7 @@ export const renderArchiveScheduleNotice = (
         )
       : archiveContainer(
           ARCHIVE_COLORS.complete,
-          `${ARCHIVE_MARKS.ok} ${t.t('replies:archive.notice_recovered_title')}`,
+          `${statusMark('ok')} ${t.t('replies:archive.notice_recovered_title')}`,
         ).addTextDisplayComponents(textBlock(t.t('replies:archive.notice_recovered_body'))),
   ],
 });
@@ -589,7 +589,7 @@ export const renderArchivePeriodicSummary = (
     components: [
       archiveContainer(
         look.color,
-        `${ARCHIVE_MARKS[look.mark]} ${t.t(SUMMARY_TITLES[summary.status])}`,
+        `${statusMark(look.mark)} ${t.t(SUMMARY_TITLES[summary.status])}`,
       ).addTextDisplayComponents(
         textBlock(boundedLines(periodicSummaryLines(t, summary, nextRunAt))),
       ),
@@ -606,7 +606,7 @@ export const renderArchiveInvalidRequestNotice = (
     notice.kind === 'invalid-requests'
       ? archiveContainer(
           ARCHIVE_COLORS.failed,
-          `${ARCHIVE_MARKS.failed} ${t.t('replies:archive.notice_invalid_title')}`,
+          `${statusMark('failed')} ${t.t('replies:archive.notice_invalid_title')}`,
         ).addTextDisplayComponents(
           textBlock(
             t.t('replies:archive.notice_invalid_count', {
@@ -621,7 +621,7 @@ export const renderArchiveInvalidRequestNotice = (
         )
       : archiveContainer(
           ARCHIVE_COLORS.complete,
-          `${ARCHIVE_MARKS.ok} ${t.t('replies:archive.notice_invalid_recovered_title')}`,
+          `${statusMark('ok')} ${t.t('replies:archive.notice_invalid_recovered_title')}`,
         ).addTextDisplayComponents(
           textBlock(
             t.t('replies:archive.notice_invalid_recovered_body', {

@@ -304,7 +304,7 @@
     "features_title": "✨ Automatic features",
     "features_hint": "These work as you chat; no command needed",
     "features_empty": "No automatic features are on here.",
-    "feature_off": "⚪ off",
+    "feature_off": "off",
     "feature_off_hint": "This server has not turned this on; managers can turn it on with `/settings`. Other members do not see it.",
     "feature_scoped": "This server offers it in some channels only.",
     "list_separator": ", ",

@@ -69,6 +69,7 @@ import type { DbInspectService } from '../application/db-inspect/service';
 import type { GalleryReaderService } from '../application/gallery-reader/service';
 import type { GuildSettingsService } from '../application/guild-settings/service';
 
+import { applicationEmojiStore, syncStatusMarks } from '../infra/discord/status-marks';
 import { BotHealth } from './bot-health';
 import { ClientEventBridge, type ClientEventBridgeSuppression } from './client-event-bridge';
 import { installClientSafetyListeners } from './client-safety-listeners';
@@ -90,6 +91,8 @@ import { MemberPunishments } from '../application/moderation-vote/member-punishm
 
 /** The `/db` command, hosted only by personalities that support it. */
 const DB_INSPECT_COMMAND = 'db';
+/** How long the reboot notice waits for the status emoji sync. */
+const STATUS_MARK_SYNC_WAIT_MS = 10_000;
 
 /**
  * Process-wide pool of {@link MongoConnectionManager}s keyed by archive role
@@ -1021,6 +1024,23 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   }
 
   /**
+   * Uploads this application's status-line emoji before the first status card.
+   * Bounded so a slow Discord API delays the reboot notice by at most
+   * {@link STATUS_MARK_SYNC_WAIT_MS}; a later sync result still applies.
+   */
+  private async syncStatusMarks(): Promise<void> {
+    const logger = this.logger;
+    if (!this.client.isReady() || logger === undefined) return;
+    const sync = syncStatusMarks(applicationEmojiStore(this.client), logger);
+    let timer: NodeJS.Timeout | undefined;
+    const wait = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, STATUS_MARK_SYNC_WAIT_MS);
+    });
+    await Promise.race([sync, wait]);
+    clearTimeout(timer);
+  }
+
+  /**
    * Body of the `clientReady` handler. Runs guild registration, Mongo
    * fan-out, handler-registry build-out, reboot fan-out, the optional
    * caller callback, and finally `host.readyAll()`.
@@ -1041,6 +1061,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
       await registerButtons(this);
       await registerSSMs(this);
       await registerModals(this);
+      await this.syncStatusMarks();
       await this.clientEventBridge.sendRebootMessages(this.translator, (guildId) =>
         this.rebootChecksFor(guildId),
       );

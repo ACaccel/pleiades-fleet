@@ -16,7 +16,6 @@ import {
 import type { ArchiveSchedule } from '../../core/archive/schedule';
 import {
   ARCHIVE_COLORS,
-  ARCHIVE_MARKS,
   archiveBytes,
   archiveBytesOf,
   archiveCount,
@@ -26,6 +25,7 @@ import {
   type ArchiveMark,
   type ArchiveText,
 } from './panel-format';
+import { statusMark } from '../../infra/discord/status-marks';
 
 const fullBackupLine = (t: ArchiveText, status: ArchiveStatus, now: number): string => {
   const job = status.fullBackup;
@@ -138,7 +138,7 @@ const capacityMark = (status: ArchiveStatus): ArchiveMark =>
       ? 'warning'
       : 'ok';
 
-const marked = (mark: ArchiveMark, line: string): string => `${ARCHIVE_MARKS[mark]} ${line}`;
+const marked = (mark: ArchiveMark, line: string): string => `${statusMark(mark)} ${line}`;
 
 /**
  * One container with every archive status, each line with a status mark and each

@@ -1,5 +1,5 @@
 /** Operator status notices: one marked line per check, coloured by the worst one. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   opsRecoveryFailedMessage,
@@ -9,10 +9,27 @@ import {
 } from '../../../../src/application/ops/status-notice';
 import { bindTranslator } from '../../../../src/core/i18n';
 import { EMBED_COLORS } from '../../../../src/infra/discord/presentation-colors';
+import { resetStatusMarks, syncStatusMarks } from '../../../../src/infra/discord/status-marks';
+import { spyLogger } from '../../../fixtures/runtime';
 import { echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 import { expectV2Payload, texts } from '../../../helpers/v2-message';
 
+afterEach(() => resetStatusMarks());
+
 describe('ops status notices', () => {
+  it('marks lines with the synced status emoji', async () => {
+    await syncStatusMarks(
+      {
+        list: async () => [],
+        create: async (name) => ({ id: '7', name }),
+        delete: async () => undefined,
+      },
+      spyLogger(),
+    );
+    const [card] = expectV2Payload(opsStatusMessage('Booted', [{ state: 'warning', text: 'a' }]));
+    expect(texts([card!])).toEqual(['## Booted\n<:status_warning_v1:7> a']);
+  });
+
   it('ranks failed over warning over ok', () => {
     expect(worstOpsState([])).toBe('ok');
     expect(

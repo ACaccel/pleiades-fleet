@@ -13,7 +13,7 @@ import { FEATURE_DESTINATIONS, scopeSummary, settingsForm, type SettingsForm } f
 export const PANEL_TABS = ['chat', 'moderation', 'activities', 'server'] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];
 
-/** Row state shown as 🟢 on, ⚪ off or 🟡 needs attention. */
+/** Row state, shown with the ok, off or warning status mark. */
 export type EntryState = 'on' | 'off' | 'attention';
 
 export interface PanelEntry {

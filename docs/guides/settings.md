@@ -41,9 +41,9 @@ and features this deployment does not offer are hidden.
 | Activities | Activities, giveaways, roll calls, temporary roles, role panels, reports                                     |
 | Server     | Earthquake notifications, profile rotation, editing access, language and time zone, output channels, history |
 
-Each row shows 🟢 on, ⚪ off or 🟡 needs attention with a one-line summary. The
-**needs attention** list above the tabs collects every row that cannot work as
-configured, such as an enabled log without a usable channel or votes whose voter
+Each row shows a green check (on), a gray dash (off) or a yellow ! (needs
+attention) with a one-line summary. The **needs attention** list above the tabs
+collects every row that cannot work as configured, such as an enabled log without a usable channel or votes whose voter
 roles were all deleted, each with a button that opens its fix.
 
 **Settings** on a row opens its form, or a page with one **Edit** button per

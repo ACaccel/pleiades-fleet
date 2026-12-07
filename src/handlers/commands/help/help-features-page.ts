@@ -3,6 +3,7 @@ import { ContainerBuilder } from 'discord.js';
 
 import { bindTranslator, type BoundTranslate, type Translator } from '../../../core/i18n';
 import { EMBED_COLORS } from '../../../infra/discord/presentation-colors';
+import { statusMark } from '../../../infra/discord/status-marks';
 import { divider, textBlock, type V2TopLevelComponent } from '../../../infra/discord/v2';
 import type { Command } from '../command';
 import { HELP_FEATURES_VALUE } from './category-menu';
@@ -30,7 +31,7 @@ export const featureLine = (entry: HelpFeatureEntry, t: BoundTranslate): string 
   [
     `**${t(`replies:help.features.${entry.feature}.name`)}**`,
     t(`replies:help.features.${entry.feature}.summary`),
-    ...(entry.enabled ? [] : [`· ${t('replies:help.feature_off')}`]),
+    ...(entry.enabled ? [] : [`· ${statusMark('off')} ${t('replies:help.feature_off')}`]),
   ].join(' ');
 
 const featureBlock = (entry: HelpFeatureEntry, t: BoundTranslate): string =>

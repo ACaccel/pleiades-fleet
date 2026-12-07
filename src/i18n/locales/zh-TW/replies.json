@@ -304,7 +304,7 @@
     "features_title": "✨ 自動功能",
     "features_hint": "不用輸入指令，在聊天中就會自動運作",
     "features_empty": "這裡目前沒有開啟任何自動功能。",
-    "feature_off": "⚪ 未開啟",
+    "feature_off": "未開啟",
     "feature_off_hint": "此伺服器尚未開啟這項功能，管理員可以用 `/settings` 開啟；一般成員看不到這一項。",
     "feature_scoped": "此伺服器只在部分頻道開放這項功能。",
     "list_separator": "、",

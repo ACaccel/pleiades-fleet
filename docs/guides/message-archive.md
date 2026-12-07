@@ -55,14 +55,14 @@ The progress panel refreshes every ten seconds with the current channel, channel
 done, messages scanned and written, reaction lists completed, recent speed and the
 cutoff.
 
-| Heading              | Mark | Meaning                                             |
-| -------------------- | ---- | --------------------------------------------------- |
-| Waiting to start     | 🔵   | Queued; starts on the worker's next poll            |
-| Running, Stopping    | 🔵   | **Stop** waits for a safe boundary                  |
-| Complete             | 🟢   | Every channel finished                              |
-| Complete (with gaps) | 🟡   | Only known gaps remain, such as missing permissions |
-| Stopped              | ⚪   | Stopped by an operator; **Resume** continues        |
-| Failed               | 🔴   | Shows a reason category; fix it, then **Resume**    |
+| Heading              | Mark        | Meaning                                             |
+| -------------------- | ----------- | --------------------------------------------------- |
+| Waiting to start     | Blue arc    | Queued; starts on the worker's next poll            |
+| Running, Stopping    | Blue arc    | **Stop** waits for a safe boundary                  |
+| Complete             | Green check | Every channel finished                              |
+| Complete (with gaps) | Yellow !    | Only known gaps remain, such as missing permissions |
+| Stopped              | Gray dash   | Stopped by an operator; **Resume** continues        |
+| Failed               | Red cross   | Shows a reason category; fix it, then **Resume**    |
 
 - Large channels are scanned first. Periodic scans pause while a backup runs; live
   capture continues.
@@ -86,8 +86,8 @@ schedule, coverage and gaps, live capture, and capacity, with **Recent records**
   search the log for `Archive inbox event dead-lettered`; the next periodic scan
   rescans those channels.
 - **Capacity** shows this guild's archive size and the host total against
-  `archive_runtime.storage.budget_bytes`, sampled every few seconds; 🟡 appears at
-  90%. Background work pauses before the budget is reached; live capture continues.
+  `archive_runtime.storage.budget_bytes`, sampled every few seconds; a yellow ! appears
+  at 90%. Background work pauses before the budget is reached; live capture continues.
   Space pressure never deletes edit history or reaction lists.
 
 ## Periodic schedule

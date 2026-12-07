@@ -7,6 +7,7 @@ import { ContainerBuilder } from 'discord.js';
 
 import type { BoundTranslate } from '../../core/i18n';
 import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
+import { statusMark } from '../../infra/discord/status-marks';
 import { V2_MAX_TEXT_LENGTH, joinWithinLimit, textBlock, v2Message } from '../../infra/discord/v2';
 
 /** How one check turned out. */
@@ -17,7 +18,6 @@ export interface OpsCheck {
   readonly text: string;
 }
 
-const MARKS: Readonly<Record<OpsCheckState, string>> = { ok: '🟢', warning: '🟡', failed: '🔴' };
 const COLORS: Readonly<Record<OpsCheckState, number>> = {
   ok: EMBED_COLORS.success,
   warning: EMBED_COLORS.warning,
@@ -43,7 +43,7 @@ export const opsStatusMessage = (
       .addTextDisplayComponents(
         textBlock(
           joinWithinLimit(
-            [`## ${heading}`, ...checks.map((check) => `${MARKS[check.state]} ${check.text}`)],
+            [`## ${heading}`, ...checks.map((check) => `${statusMark(check.state)} ${check.text}`)],
             { maxLength: V2_MAX_TEXT_LENGTH, more: (hidden) => `… +${hidden}` },
           ),
         ),

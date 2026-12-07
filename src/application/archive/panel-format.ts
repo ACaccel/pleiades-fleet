@@ -2,6 +2,7 @@ import { escapeMarkdown } from 'discord.js';
 import type { Translator } from '../../core/i18n';
 import type { ArchiveGapReason } from '../../core/archive/progress';
 import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
+import type { StatusMark } from '../../infra/discord/status-marks';
 
 /** The translation function the panels need. */
 export type ArchiveText = Pick<Translator, 't'>;
@@ -74,11 +75,4 @@ export const ARCHIVE_COLORS = {
 } as const;
 
 /** Status marks shared by the archive panels. */
-export const ARCHIVE_MARKS = {
-  running: '🔵',
-  ok: '🟢',
-  warning: '🟡',
-  off: '⚪',
-  failed: '🔴',
-} as const;
-export type ArchiveMark = keyof typeof ARCHIVE_MARKS;
+export type ArchiveMark = StatusMark;

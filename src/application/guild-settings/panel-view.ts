@@ -42,6 +42,7 @@ import {
   type PanelTab,
 } from './panel-registry';
 import type { GuildSettingsSession, SettingsFormValues } from './session';
+import { statusMark, type StatusMark } from '../../infra/discord/status-marks';
 
 export type PanelView =
   | { readonly kind: 'tab'; readonly tab: PanelTab }
@@ -73,7 +74,11 @@ export interface PanelNotice {
   readonly action?: { readonly action: string; readonly detail: string; readonly label: string };
 }
 
-const MARKS: Readonly<Record<EntryState, string>> = { on: '🟢', off: '⚪', attention: '🟡' };
+const MARKS: Readonly<Record<EntryState, StatusMark>> = {
+  on: 'ok',
+  off: 'off',
+  attention: 'warning',
+};
 const HISTORY_PAGE_SIZE = 8;
 const SUMMARY_LIMIT = 300;
 
@@ -171,7 +176,7 @@ const renderTab = (
   for (const entry of PANEL_ENTRIES) {
     if (entry.tab !== active || !entryVisible(entry, ctx)) continue;
     const state = entryState(entry, ctx.committed, ctx);
-    const mark = state ? `${MARKS[state]} ` : '';
+    const mark = state ? `${statusMark(MARKS[state])} ` : '';
     const summary = bounded(entry.summary(ctx.committed, ctx));
     main.addSectionComponents(
       sectionWithButton(

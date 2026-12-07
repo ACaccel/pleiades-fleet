@@ -203,7 +203,9 @@ describe('/help automatic features views', () => {
     expect(body).toContain(
       '**replies:help.features.social_preview.name** replies:help.features.social_preview.summary',
     );
-    expect(body).toContain('replies:help.features.auto_reply.summary · replies:help.feature_off');
+    expect(body).toContain(
+      'replies:help.features.auto_reply.summary · ⚪ replies:help.feature_off',
+    );
     expect(menuValues(components).map((option) => option.value)).toEqual([
       'overview',
       'features',

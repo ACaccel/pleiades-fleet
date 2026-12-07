@@ -48,10 +48,10 @@ Pending redraws are in memory only and dropped on shutdown.
 
 ## Presentation colours
 
-[`presentation-colors.ts`](presentation-colors.ts) owns `EMBED_COLORS` (`info`,
-`success`, `warning`, `neutral`, `error`, `celebration`) and the feature palettes
-mapped onto it. Choose by state before feature identity, and make text and buttons
-carry the state too.
+[`presentation-colors.ts`](presentation-colors.ts) owns `EMBED_COLORS` and the feature
+palettes mapped onto it; [`statusMark`](status-marks.ts) owns status-line marks (each bot's
+uploaded emoji, Unicode until synced). Choose by state before feature identity, and make
+text and buttons carry the state too.
 
 ## Other helpers
 
