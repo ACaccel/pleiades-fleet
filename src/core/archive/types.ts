@@ -322,8 +322,12 @@ export type ArchiveScanKind = 'full-backup' | 'periodic';
  * group channels, forums and media channels parent threads.
  */
 export const ARCHIVE_CONTAINER_CHANNEL_TYPES: readonly number[] = [4, 14, 15, 16];
-/** Container types that parent no archived source; they are never coverage. */
-export const ARCHIVE_GROUPING_CHANNEL_TYPES: readonly number[] = [4, 14];
+/**
+ * Channel types that never hold or parent an archived source, so they are never
+ * coverage: categories, directories and the Server Hub page (type 20, not yet in
+ * Discord's public channel types).
+ */
+export const ARCHIVE_NON_SOURCE_CHANNEL_TYPES: readonly number[] = [4, 14, 20];
 /** Access states of `archive_channels`. */
 export const ARCHIVE_CHANNEL_ACCESS = ['readable', 'denied', 'unknown', 'deleted'] as const;
 /** Recurring workload of one channel, used to estimate periodic passes. */

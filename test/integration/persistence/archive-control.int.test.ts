@@ -170,7 +170,7 @@ describe('archive control service', () => {
       });
     }));
 
-  it('leaves channel containers out of gaps unless a denied forum hides threads', async () =>
+  it('leaves containers and the Server Hub out of gaps unless a denied forum hides threads', async () =>
     withFreshConnection(async (connection) => {
       const control = await open(connection);
       const channel = (
@@ -190,6 +190,7 @@ describe('archive control service', () => {
           channel('7', 16, 'readable'),
           channel('8', 15, 'denied'),
           channel('9', 0, 'unknown'),
+          channel('11', 20, 'unknown'),
           { channelId: '10', name: 'untyped', observedAt: 1, access: 'denied' },
         ]);
       const page = await control.gapChannels(1);

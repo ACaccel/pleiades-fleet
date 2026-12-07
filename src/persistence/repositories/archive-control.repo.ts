@@ -2,9 +2,9 @@ import { mongo, type Connection } from 'mongoose';
 import {
   ARCHIVE_CONTAINER_CHANNEL_TYPES,
   ARCHIVE_GAP_ACCESS,
-  ARCHIVE_GROUPING_CHANNEL_TYPES,
   ARCHIVE_JOB_ACTIVE,
   ARCHIVE_JOB_RESUMABLE,
+  ARCHIVE_NON_SOURCE_CHANNEL_TYPES,
   isArchiveGapAccess,
   type ArchiveChannel,
   type ArchiveCoverage,
@@ -96,12 +96,12 @@ const isDuplicateKey = (error: unknown): boolean =>
   error instanceof mongo.MongoServerError && error.code === 11000;
 /**
  * Stored channels that count toward coverage. Discovery stores every channel, but a
- * category or directory holds no messages and is never a source; a forum or media
- * channel counts only when denied, because its threads are then out of reach.
+ * category, directory or Server Hub holds no messages and is never a source; a forum
+ * or media channel counts only when denied, because its threads are then out of reach.
  */
 const sourceFilter: mongo.Filter<ArchiveChannel> = {
   channelId: { $not: /^guild:/ },
-  type: { $nin: [...ARCHIVE_GROUPING_CHANNEL_TYPES] },
+  type: { $nin: [...ARCHIVE_NON_SOURCE_CHANNEL_TYPES] },
   $or: [{ type: { $nin: [...ARCHIVE_CONTAINER_CHANNEL_TYPES] } }, { access: 'denied' }],
 };
 /** Sources the gap views list: every stored source the bot cannot back up. */
