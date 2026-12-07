@@ -12,6 +12,9 @@ import { dbResult } from '../error-translator';
 export interface BotPresence {
   /** Discord client id. */
   readonly bot: string;
+  /** Personality key (`nijika`, `tomori`, ...); absent in entries from older releases. */
+  readonly key?: string;
+  /** Discord username at the time of the write. */
   readonly name: string;
   readonly guilds: readonly { readonly id: string; readonly name: string }[];
   /** Whether the bot writes file logs under the shared `LOG_DIR`. */
@@ -47,6 +50,7 @@ export class MongoBotPresenceRepo implements BotPresenceRepo {
       const docs = await this.conn.models.BotPresence.find({}).sort({ bot: 1 }).lean().exec();
       return docs.map((doc) => ({
         bot: doc.bot,
+        ...(typeof doc.key === 'string' ? { key: doc.key } : {}),
         name: doc.name,
         guilds: doc.guilds.map(({ id, name }) => ({ id, name })),
         logDirAvailable: doc.logDirAvailable,

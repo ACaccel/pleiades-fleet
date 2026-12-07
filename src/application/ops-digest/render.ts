@@ -117,6 +117,15 @@ const attentionText = (tr: Translate, item: AttentionItem): string => {
             .map((ref) => `${featureLabel(ref.feature)} \`${ref.traceId.replaceAll('`', '')}\``),
         ),
       });
+    case 'error_logs':
+      return tr('attention.error_logs', {
+        bot: item.bot,
+        count: item.count,
+        sources: list(
+          tr,
+          item.sources.map(({ source, count }) => `${source} ${count}`),
+        ),
+      });
     case 'failing_all_day':
       return tr('attention.failing_all_day', {
         bot: item.bot,

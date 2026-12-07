@@ -3,7 +3,7 @@ import { ActivityType, Events } from 'discord.js';
 
 import { BaseBot } from '@bot';
 import type { Env } from '../core/config';
-import type { BotConfig } from './config-schema';
+import type { BotConfig, BotName } from './config-schema';
 import { TOKENS } from './tokens';
 import { createGuildSettings } from './guild-settings';
 import { commandsForBot } from './default-commands';
@@ -59,8 +59,11 @@ export interface CommunityBotOptions {
  * what differs and may register further plugins after `super`.
  */
 export abstract class CommunityBot<TConfig extends CommunityBotConfig> extends BaseBot<TConfig> {
+  private readonly communityName: CommunityBotName;
+
   protected constructor(client: Client, env: Env, config: TConfig, options: CommunityBotOptions) {
     super(client, env, { ...config, commands: commandsForBot(options.name, config.commands) });
+    this.communityName = options.name;
     this.composeCommunityBot(config, options);
   }
 
@@ -70,6 +73,10 @@ export abstract class CommunityBot<TConfig extends CommunityBotConfig> extends B
 
   protected override recordsUsage(): boolean {
     return true;
+  }
+
+  protected override personalityKey(): BotName {
+    return this.communityName;
   }
 
   /**

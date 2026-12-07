@@ -16,12 +16,13 @@ const dbError = (): DatabaseError =>
 
 const READY: PresenceSnapshot = { name: 'Nijika', guilds: [] };
 
-const setup = (snapshot: PresenceSnapshot | null = READY) => {
+const setup = (snapshot: PresenceSnapshot | null = READY, botKey: string | null = 'nijika') => {
   const save = vi.fn<BotPresenceRepo['save']>(async () => ok(undefined));
   const store = vi.fn(async () => ({ save, list: vi.fn() }) as unknown as BotPresenceRepo);
   const logger = spyLogger();
   const publisher = new BotPresencePublisher({
     botId: 'bot-1',
+    botKey: botKey ?? undefined,
     usageEnabled: true,
     logDirAvailable: false,
     store,
@@ -44,6 +45,7 @@ describe('BotPresencePublisher', () => {
     await publisher.publish();
     expect(save).toHaveBeenCalledWith({
       bot: 'bot-1',
+      key: 'nijika',
       name: 'Nijika',
       guilds: [
         { id: '1', name: 'One' },
@@ -53,6 +55,12 @@ describe('BotPresencePublisher', () => {
       usageEnabled: true,
       updatedAt: new Date(1_000),
     });
+  });
+
+  it('omits the key when the composition root has none', async () => {
+    const { publisher, save } = setup(READY, null);
+    await publisher.publish();
+    expect(save.mock.calls[0]?.[0]).not.toHaveProperty('key');
   });
 
   it('writes nothing before the client is ready', async () => {

@@ -3,7 +3,7 @@ import { ActivityType, Events } from 'discord.js';
 
 import { BaseBot } from '@bot';
 import { fileLogsEnabled, readLogDirectory, type Env } from '../../core/config';
-import type { BotConfig } from '../config-schema';
+import type { BotConfig, BotName } from '../config-schema';
 import type { ClientEventBridgeSuppression } from '../client-event-bridge';
 import {
   createLlmChatPlugin,
@@ -77,6 +77,10 @@ export class Konata extends BaseBot<KonataConfig> {
 
   protected override recordsUsage(): boolean {
     return true;
+  }
+
+  protected override personalityKey(): BotName {
+    return 'konata';
   }
 
   protected override eventBridgeSuppression(): ClientEventBridgeSuppression {

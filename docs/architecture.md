@@ -150,8 +150,8 @@ Discord gateway event
   no-op elsewhere) under [feature ids](../src/application/usage/features.ts). Counters
   stay in memory and are written once a minute and on shutdown to `usage_daily` (per
   bot, day and feature, kept) and `usage_members_daily` (per member, TTL); a failed
-  write drops that minute. Each bot also keeps its guild list in `ops_bot_presence` in
-  the `usage.hubGuildId` database. Days follow `usage.timeZone`, not `timeZone`.
+  write drops that minute. Each bot also keeps its personality key and guild list in
+  `ops_bot_presence` in the `usage.hubGuildId` database; the digest names bots by key. Days follow `usage.timeZone`, not `timeZone`.
 - **Operator digest.** Konata's [`ops-digest`](../src/plugins/ops-digest/plugin.ts) plugin
   reads the registry, every listed guild's usage through the shared client
   (`ConnectionManager.readDatabase`, which creates nothing) and each bot's log files,

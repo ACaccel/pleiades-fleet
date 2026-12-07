@@ -42,10 +42,18 @@ describe('usage composition', () => {
       presence: {
         hubGuildId: '123456789012345678',
         botId: 'konata-client',
+        botKey: expect.any(Function),
         usageEnabled: true,
         logDirAvailable: false,
       },
     });
+  });
+
+  it('publishes the personality key each composition root runs as', () => {
+    vi.mocked(createUsagePlugin).mockClear();
+    konata({ usage: { hubGuildId: '123456789012345678' } });
+    const presence = vi.mocked(createUsagePlugin).mock.calls[0]?.[0].presence;
+    expect(presence?.botKey()).toBe('konata');
   });
 
   it('binds the ignoring recorder when usage is off or there is no database', () => {

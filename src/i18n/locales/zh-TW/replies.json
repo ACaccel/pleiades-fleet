@@ -1991,6 +1991,7 @@
       "unexpected_restart": "**{{bot}}** 異常重啟 {{count}} 次",
       "disabled_plugin": "**{{bot}}** 停用了 {{plugins}}",
       "handler_errors": "**{{bot}}** 互動失敗 {{count}} 次：{{traces}}",
+      "error_logs": "**{{bot}}** 錯誤 {{count}} 次（{{sources}}）",
       "failing_all_day": "**{{bot}}** {{source}}整天失敗：{{accounts}}",
       "stale_presence": "**{{bot}}** 已 {{hours}} 小時未回報狀態",
       "usage_unreadable": "**{{bot}}** 在 {{guild}} 的使用量無法讀取",

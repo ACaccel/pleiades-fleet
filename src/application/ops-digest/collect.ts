@@ -1,8 +1,9 @@
 /**
  * Gathers what one digest reports: every bot in the presence registry, its
  * health from its log files, and its usage in each guild it serves. Reads
- * only; a guild whose usage cannot be read is reported, not hidden, while a
- * registry that cannot be read fails the whole digest.
+ * only; bots are named and sorted by personality key. A guild whose usage
+ * cannot be read is reported, not hidden, while a registry that cannot be
+ * read fails the whole digest.
  */
 import { join } from 'node:path';
 
@@ -32,6 +33,7 @@ type BotHealthState =
 
 export interface BotDigest {
   readonly bot: string;
+  /** How the digest names the bot: its personality key, else its Discord username. */
   readonly name: string;
   readonly updatedAt: Date;
   readonly health: BotHealthState;
@@ -39,6 +41,7 @@ export interface BotDigest {
 
 export interface GuildDigest {
   readonly bot: string;
+  /** The owning {@link BotDigest.name}. */
   readonly botName: string;
   readonly guildId: string;
   readonly guildName: string;
@@ -57,6 +60,9 @@ export interface DigestData {
   readonly bots: readonly BotDigest[];
   readonly guilds: readonly GuildDigest[];
 }
+
+/** The key operators know a bot by; entries from older releases fall back to the username. */
+const displayName = (presence: BotPresence): string => presence.key ?? presence.name;
 
 const unwrap = <T>(result: Result<T, DatabaseError>): T => {
   if (!result.ok) throw result.error;
@@ -87,7 +93,7 @@ const readGuild = async (
 ): Promise<GuildDigest> => {
   const base = {
     bot: presence.bot,
-    botName: presence.name,
+    botName: displayName(presence),
     guildId: guild.id,
     guildName: guild.name,
   };
@@ -134,10 +140,13 @@ export const collectDigest = async (
   if (registry.length === 0) throw new Error('the bot presence registry lists no bot');
   const bots: BotDigest[] = [];
   const guilds: GuildDigest[] = [];
-  for (const presence of registry) {
+  const ordered = [...registry].sort(
+    (a, b) => displayName(a).localeCompare(displayName(b)) || a.bot.localeCompare(b.bot),
+  );
+  for (const presence of ordered) {
     bots.push({
       bot: presence.bot,
-      name: presence.name,
+      name: displayName(presence),
       updatedAt: presence.updatedAt,
       health: await readHealthOf(sources, presence, period),
     });

@@ -188,6 +188,18 @@ describe('MongoBotPresenceRepo (integration)', () => {
     });
   });
 
+  it('stores the personality key and reads entries without one', async () => {
+    await withFreshConnection(async (connection) => {
+      const conn = await open(connection);
+      const repo = new MongoBotPresenceRepo(conn);
+      unwrap(await repo.save({ ...presence('a', []), key: 'tomori' }));
+      await conn.models.BotPresence.collection.insertOne({ ...presence('b', []) });
+      const [first, second] = unwrap(await repo.list());
+      expect(first).toMatchObject({ bot: 'a', key: 'tomori' });
+      expect(second).not.toHaveProperty('key');
+    });
+  });
+
   it('returns a DatabaseError when the database is unreachable', async () => {
     const repo = await withClosedConnection(
       async (connection) => new MongoBotPresenceRepo(await open(connection)),

@@ -49,7 +49,7 @@ SMOKE_TIMEOUT_MS=60000 npm run smoke -- --bot tomori
 
 ## 每日摘要
 
-konata 會在 `time` 發出營運摘要（[設定](../configuration.md#功能區塊)中的 `ops_digest`）：每天一張日報，`weeklyOn` 當天另發一張週報。同一期只會發一次，重新啟動也不會重複；konata 在發送時間停機時，會在當天下次啟動時補發，發送失敗則每隔 15 分鐘重試，最多兩次。所有涵蓋的 bot 都要設定 `usage.hubGuildId`，運行區塊需要 `LOG_DIR`，konata 在該頻道需要檢視、發文與附加檔案的權限。
+konata 會在 `time` 發出營運摘要（[設定](../configuration.md#功能區塊)中的 `ops_digest`）：每天一張日報，`weeklyOn` 當天另發一張週報。同一期只會發一次，重新啟動也不會重複；konata 在發送時間停機時，會在當天下次啟動時補發，發送失敗則每隔 15 分鐘重試，最多兩次。所有涵蓋的 bot 都要設定 `usage.hubGuildId`，運行區塊需要 `LOG_DIR`，konata 在該頻道需要檢視、發文與附加檔案的權限。bot 以個性代號（`nijika`、`tomori`、`konata`）顯示並依此排序；舊版寫入的項目在該 bot 重新啟動前會顯示 Discord 使用者名稱。只要有 error 等級的 log，該 bot 的標記就會變成警告，並為每個 bot 列出一行與主要元件；互動失敗仍以附追蹤碼的獨立一行呈現，不會重複計算。
 
 要立即檢查時，依[一次性工具](../tools/migration/one-off/README.md#執行工具)的方式載入 konata 的環境與 `config.json`，並以能讀取 log 目錄的使用者執行：`npm run ops-digest -- [--weekly] [--today <YYYY-MM-DD>]` 會印出 `--today` 前一天（或前一週）的摘要卡，加上 `--post` 會同時發送。手動執行不會留下紀錄，排程的摘要照常發送。
 

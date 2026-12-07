@@ -20,6 +20,8 @@ export interface PresenceSnapshot {
 
 export interface BotPresencePublisherDeps {
   readonly botId: string;
+  /** The personality key this process runs as; `undefined` when the composition root has none. */
+  readonly botKey?: string | undefined;
   readonly usageEnabled: boolean;
   readonly logDirAvailable: boolean;
   /** Opens the registry in the hub guild's database; may reject. */
@@ -69,6 +71,7 @@ export class BotPresencePublisher {
         await this.deps.store()
       ).save({
         bot: this.deps.botId,
+        ...(this.deps.botKey === undefined ? {} : { key: this.deps.botKey }),
         name: snapshot.name,
         guilds: [...snapshot.guilds].sort((a, b) => a.id.localeCompare(b.id)),
         logDirAvailable: this.deps.logDirAvailable,

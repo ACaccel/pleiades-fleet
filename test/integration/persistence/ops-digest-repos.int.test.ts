@@ -102,14 +102,25 @@ describe('MongoUsageReportRepo (integration)', () => {
         { bot: 'b', day: '2026-12-06', member: 'u1', messages: 3, interactions: 0 },
         { bot: 'b', day: '2026-12-06', member: 'u2', messages: 0, interactions: 1 },
       ]);
-      await db.collection('ops_bot_presence').insertOne({
-        bot: 'b',
-        name: 'Bot',
-        guilds: [{ id: '1', name: 'One' }],
-        logDirAvailable: true,
-        usageEnabled: true,
-        updatedAt: at('2026-12-07T00:00:00Z'),
-      });
+      await db.collection('ops_bot_presence').insertMany([
+        {
+          bot: 'a',
+          name: 'Old Release',
+          guilds: [],
+          logDirAvailable: false,
+          usageEnabled: false,
+          updatedAt: at('2026-12-06T00:00:00Z'),
+        },
+        {
+          bot: 'b',
+          key: 'tomori',
+          name: 'Bot',
+          guilds: [{ id: '1', name: 'One' }],
+          logDirAvailable: true,
+          usageEnabled: true,
+          updatedAt: at('2026-12-07T00:00:00Z'),
+        },
+      ]);
       const repo = new MongoUsageReportRepo(db);
       const counts = unwrap(await repo.dailyCounts('b', '2026-12-05', '2026-12-06'));
       expect(counts.map((row) => `${row.day} ${row.feature} ${row.count}`).sort()).toEqual([
@@ -126,7 +137,16 @@ describe('MongoUsageReportRepo (integration)', () => {
       expect(unwrap(await repo.lastActiveDay('b', '2026-12-04'))).toBeUndefined();
       expect(unwrap(await repo.presence())).toEqual([
         {
+          bot: 'a',
+          name: 'Old Release',
+          guilds: [],
+          logDirAvailable: false,
+          usageEnabled: false,
+          updatedAt: at('2026-12-06T00:00:00Z'),
+        },
+        {
           bot: 'b',
+          key: 'tomori',
           name: 'Bot',
           guilds: [{ id: '1', name: 'One' }],
           logDirAvailable: true,

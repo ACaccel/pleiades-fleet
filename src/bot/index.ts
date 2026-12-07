@@ -35,7 +35,7 @@ import { registerSSMs } from '@select-menu';
 import { createBootstrapLogger, fileLogsEnabled, type Env } from '../core/config';
 import { ConfigurationError, toError } from '../core/errors';
 import type { GuildRegistry } from './guild-registry';
-import type { Config } from './config-schema';
+import type { BotName, Config } from './config-schema';
 import type { BoundTranslate, Translator } from '../core/i18n';
 import {
   createDefaultTranslator,
@@ -513,6 +513,16 @@ export abstract class BaseBot<TConfig extends Config = Config> {
     return false;
   }
 
+  /**
+   * The personality key this composition root runs as (`nijika`, `konata`,
+   * ...), published in the presence registry so the operator digest names the
+   * bot as operators do. Read once when the usage plugin initializes, so an
+   * override may depend on state set after `super()`.
+   */
+  protected personalityKey(): BotName | undefined {
+    return undefined;
+  }
+
   /** Archive mutation authority is granted only by the worker composition root. */
   protected archiveOwner(): ArchiveOwner | undefined {
     return undefined;
@@ -703,6 +713,7 @@ export abstract class BaseBot<TConfig extends Config = Config> {
             : {
                 hubGuildId,
                 botId: this.clientId,
+                botKey: () => this.personalityKey(),
                 usageEnabled: recorder !== undefined,
                 logDirAvailable: fileLogsEnabled(),
               },

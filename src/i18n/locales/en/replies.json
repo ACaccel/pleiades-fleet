@@ -1991,6 +1991,7 @@
       "unexpected_restart": "**{{bot}}** restarted unexpectedly {{count}} time(s)",
       "disabled_plugin": "**{{bot}}** disabled {{plugins}}",
       "handler_errors": "**{{bot}}** failed {{count}} interaction(s): {{traces}}",
+      "error_logs": "**{{bot}}** logged {{count}} error(s): {{sources}}",
       "failing_all_day": "**{{bot}}** {{source}} failing all day: {{accounts}}",
       "stale_presence": "**{{bot}}** has not reported for {{hours}} h",
       "usage_unreadable": "**{{bot}}** usage in {{guild}} could not be read",

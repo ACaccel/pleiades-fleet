@@ -64,12 +64,14 @@ export type UsageMemberDailyDoc = InferSchemaType<typeof usageMemberDailySchema>
 /**
  * One bot's presence in the usage hub guild's database (`usage.hubGuildId`):
  * the guilds it serves and whether it writes file logs, so the operator
- * digest knows which guild databases and log trees to read. One document
- * per bot, replaced on every write. Read and write through `BotPresenceRepo`.
+ * digest knows which guild databases and log trees to read, and the
+ * personality key operators know it by. One document per bot, replaced on every write. Read and write through `BotPresenceRepo`.
  */
 export const botPresenceSchema = new Schema(
   {
     bot: { type: String, required: true },
+    // Absent in entries written before the key was published.
+    key: { type: String, required: false },
     name: { type: String, required: true },
     guilds: {
       type: [

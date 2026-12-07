@@ -39,6 +39,7 @@ const presenceSetup = async (getConnection = vi.fn()) => {
     presence: {
       hubGuildId: '123456789012345678',
       botId: 'bot-1',
+      botKey: () => 'nijika',
       usageEnabled: false,
       logDirAvailable: true,
     },
@@ -93,6 +94,7 @@ describe('usage plugin', () => {
       { bot: 'bot-1' },
       expect.objectContaining({
         bot: 'bot-1',
+        key: 'nijika',
         name: 'Nijika',
         guilds: [{ id: 'g1', name: 'Guild One' }],
         logDirAvailable: true,

@@ -55,7 +55,7 @@ To rotate the key, change both sides and restart; to disable, remove the port an
 
 ## Daily digest
 
-Konata posts the operator digest (`ops_digest` in its [configuration](../configuration.md#feature-blocks)) at `time`: a daily card, plus a weekly card on `weeklyOn`. Each period posts once, even across restarts; a run missed while konata was down posts on its next start that day, and a failed run retries twice, 15 minutes apart. It needs `usage.hubGuildId` on every covered bot, `LOG_DIR` for the health block, and view, post and attach rights in the channel.
+Konata posts the operator digest (`ops_digest` in its [configuration](../configuration.md#feature-blocks)) at `time`: a daily card, plus a weekly card on `weeklyOn`. Each period posts once, even across restarts; a run missed while konata was down posts on its next start that day, and a failed run retries twice, 15 minutes apart. It needs `usage.hubGuildId` on every covered bot, `LOG_DIR` for the health block, and view, post and attach rights in the channel. Bots appear by personality key (`nijika`, `tomori`, `konata`), sorted by it; an entry from an older release shows its Discord username until that bot restarts. Any error-level log line makes the bot's mark a warning and adds one line per bot with its top components; interaction failures keep their own line with trace ids and are not counted again.
 
 To check it on demand, load konata's environment and `config.json` as for the [one-off tools](../../tools/migration/one-off/README.md#running-a-tool), as a user that can read the log tree: `npm run ops-digest -- [--weekly] [--today <YYYY-MM-DD>]` prints the card for the day (or week) before `--today`, and `--post` also sends it. A manual run records nothing, so the scheduled post still happens.
 

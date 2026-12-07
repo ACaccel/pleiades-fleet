@@ -152,6 +152,7 @@ export class MongoUsageReportRepo implements UsageReportRepo {
         .toArray();
       return docs.map((doc) => ({
         bot: String(doc['bot']),
+        ...(typeof doc['key'] === 'string' ? { key: doc['key'] } : {}),
         name: String(doc['name']),
         guilds: (Array.isArray(doc['guilds']) ? (doc['guilds'] as unknown[]) : []).map((entry) => {
           const guild = entry as { id?: unknown; name?: unknown };

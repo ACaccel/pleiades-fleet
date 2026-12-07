@@ -26,7 +26,8 @@ const failure = new DatabaseError({
 
 const presence = (overrides: Partial<BotPresence> = {}): BotPresence => ({
   bot: 'tomori-id',
-  name: 'tomori',
+  key: 'tomori',
+  name: '初華黑大將軍',
   guilds: [{ id: '100000000000000001', name: 'Guild One' }],
   logDirAvailable: true,
   usageEnabled: true,
@@ -111,6 +112,24 @@ describe('collectDigest', () => {
       NOW,
     );
     expect(unreachable.guilds[0]?.stats).toBeUndefined();
+  });
+
+  it('names bots by personality key, falls back to the username, and sorts by name', async () => {
+    const data = await collectDigest(
+      sources({
+        presence: async () =>
+          ok([
+            presence({ bot: 'z-id', key: 'tomori', name: '初華黑大將軍' }),
+            presence({ bot: 'y-id', key: undefined, name: 'Legacy Bot' }),
+            presence({ bot: 'x-id', key: 'konata', name: 'こなた' }),
+            presence({ bot: 'w-id', key: 'nijika', name: '伊地知虹夏' }),
+          ]),
+      }),
+      daily,
+      NOW,
+    );
+    expect(data.bots.map((bot) => bot.name)).toEqual(['konata', 'Legacy Bot', 'nijika', 'tomori']);
+    expect(data.guilds.map((guild) => guild.botName)).toEqual(data.bots.map((bot) => bot.name));
   });
 
   it('skips usage of a bot that does not record it', async () => {

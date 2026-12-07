@@ -52,8 +52,9 @@ beforeAll(async () => {
 const DAILY_ZH = [
   '## 營運摘要 · 2026-12-06',
   '-# Asia/Taipei · 與前一日比較',
-  '🟡 **3 項需注意**',
+  '🟡 **4 項需注意**',
   '> **nijika** 互動失敗 1 次：`/talk` `a1b2c3`',
+  '> **nijika** 錯誤 2 次（social-feed 2）',
   '> **nijika** 動態追蹤整天失敗：`x/missing_account`',
   '> **konata** 在 Broken DB 的使用量無法讀取',
   '### 運行',
@@ -73,8 +74,9 @@ const DAILY_ZH = [
 const WEEKLY_ZH = [
   '## 營運週報 · 2026-11-30 – 2026-12-06',
   '-# Asia/Taipei · 與前一週比較',
-  '🟡 **3 項需注意** · 可用率 100%',
+  '🟡 **4 項需注意** · 可用率 100%',
   '> **nijika** 互動失敗 1 次：`/talk` `a1b2c3`',
+  '> **nijika** 錯誤 2 次（social-feed 2）',
   '> **nijika** 動態追蹤整天失敗：`x/missing_account`',
   '> **konata** 在 Broken DB 的使用量無法讀取',
   '### 重點',
@@ -96,7 +98,8 @@ describe('renderDailyDigest', () => {
 
   it('renders the same card in English', () => {
     const text = digestText(renderDailyDigest(digestFixture('daily'), en));
-    expect(text).toContain('**Needs attention: 3**');
+    expect(text).toContain('**Needs attention: 4**');
+    expect(text).toContain('> **nijika** logged 2 error(s): social-feed 2');
     expect(text).toContain('`███░░░░░░░` reach 31% · 12/39 members · uses 87 ▲12%');
     expect(text).not.toMatch(/ops_digest\./);
   });
@@ -122,6 +125,33 @@ describe('renderDailyDigest', () => {
     const message = renderDailyDigest({ ...digestFixture('daily'), bots: [crashed] }, zh);
     expect(digestText(message)).toContain('> **konata** 異常重啟 2 次');
     expect(v2Accent(message)).toBe(EMBED_COLORS.error);
+  });
+
+  it('warns about error-level log lines in both cards', () => {
+    const noisy = {
+      ...calmKonata,
+      health: {
+        status: 'available' as const,
+        health: quietHealth({
+          errors: 857,
+          errorSources: [
+            { source: 'social-feed', count: 856 },
+            { source: 'router', count: 1 },
+          ],
+        }),
+      },
+    };
+    for (const kind of ['daily', 'weekly'] as const) {
+      const data = { ...digestFixture(kind), bots: [noisy], guilds: [] };
+      const message =
+        kind === 'daily' ? renderDailyDigest(data, zh) : renderWeeklyDigest(data, zh, undefined);
+      const text = digestText(message);
+      expect(text).toContain('🟡 **1 項需注意**');
+      expect(text).toContain('> **konata** 錯誤 857 次（social-feed 856、router 1）');
+    }
+    const daily = renderDailyDigest({ ...digestFixture('daily'), bots: [noisy], guilds: [] }, zh);
+    expect(digestText(daily)).toContain('🟡 **konata**');
+    expect(v2Accent(daily)).toBe(EMBED_COLORS.warning);
   });
 
   it('shows unavailable health instead of failing', () => {

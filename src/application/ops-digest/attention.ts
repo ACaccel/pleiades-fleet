@@ -4,7 +4,7 @@
  * stay in the health line.
  */
 import type { StatusMark } from '../../infra/discord/status-marks';
-import type { HandlerErrorRef, UpstreamSource } from './log-health';
+import type { HandlerErrorRef, LogHealth, UpstreamSource } from './log-health';
 import type { BotDigest, DigestData } from './collect';
 
 /** A bot that has not refreshed its registry entry for this long is reported. */
@@ -19,6 +19,12 @@ export type AttentionItem =
       readonly refs: readonly HandlerErrorRef[];
     }
   | {
+      readonly kind: 'error_logs';
+      readonly bot: string;
+      readonly count: number;
+      readonly sources: readonly { readonly source: string; readonly count: number }[];
+    }
+  | {
       readonly kind: 'failing_all_day';
       readonly bot: string;
       readonly source: UpstreamSource;
@@ -26,6 +32,30 @@ export type AttentionItem =
     }
   | { readonly kind: 'stale_presence'; readonly bot: string; readonly hours: number }
   | { readonly kind: 'usage_unreadable'; readonly bot: string; readonly guild: string };
+
+/** Components listed on an error item. */
+const ERROR_SOURCES_SHOWN = 3;
+
+/**
+ * Error-level lines the handler-errors item does not already cover. A handler
+ * error is a `router` line with a trace id and is listed with that id, so each
+ * is taken out of the count and out of the `router` source; other `router`
+ * lines stay. `undefined` when nothing remains.
+ */
+const logErrors = (
+  health: LogHealth,
+): { count: number; sources: { source: string; count: number }[] } | undefined => {
+  const covered = health.handlerErrors.length;
+  const count = health.errors - covered;
+  if (count <= 0) return undefined;
+  const sources = health.errorSources
+    .map((entry) =>
+      entry.source === 'router' ? { ...entry, count: entry.count - covered } : { ...entry },
+    )
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count || a.source.localeCompare(b.source));
+  return { count, sources: sources.slice(0, ERROR_SOURCES_SHOWN) };
+};
 
 const botItems = (bot: BotDigest, nowMs: number): AttentionItem[] => {
   const items: AttentionItem[] = [];
@@ -44,6 +74,8 @@ const botItems = (bot: BotDigest, nowMs: number): AttentionItem[] => {
   if (health.handlerErrors.length > 0) {
     items.push({ kind: 'handler_errors', bot: bot.name, refs: health.handlerErrors });
   }
+  const errors = logErrors(health);
+  if (errors !== undefined) items.push({ kind: 'error_logs', bot: bot.name, ...errors });
   for (const upstream of health.upstream) {
     if (upstream.failingAllDay.length === 0) continue;
     items.push({
@@ -68,7 +100,10 @@ export const attentionItems = (data: DigestData): readonly AttentionItem[] => [
     })),
 ];
 
-/** A failed mark for restarts and disabled plugins, a warning for the rest. */
+/**
+ * A failed mark for restarts and disabled plugins, a warning for the rest,
+ * including error-level log lines.
+ */
 export const botStatus = (bot: BotDigest, nowMs: number): StatusMark => {
   const items = botItems(bot, nowMs);
   if (items.some((item) => item.kind === 'unexpected_restart' || item.kind === 'disabled_plugin')) {

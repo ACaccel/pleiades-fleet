@@ -37,6 +37,11 @@ interface UsagePluginOptions {
     | {
         readonly hubGuildId: string;
         readonly botId: string;
+        /**
+         * The personality key, read when the plugin initializes because a
+         * composition root may learn it only after `BaseBot`'s constructor.
+         */
+        readonly botKey: () => string | undefined;
         readonly usageEnabled: boolean;
         readonly logDirAvailable: boolean;
       }
@@ -82,6 +87,7 @@ export const createUsagePlugin = (options: UsagePluginOptions): Plugin => {
       const connections = ctx.resolve(TOKENS.ConnectionManager);
       publisher = new BotPresencePublisher({
         botId: presence.botId,
+        botKey: presence.botKey(),
         usageEnabled: presence.usageEnabled,
         logDirAvailable: presence.logDirAvailable,
         store: async () =>
