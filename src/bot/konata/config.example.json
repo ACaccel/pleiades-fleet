@@ -49,5 +49,11 @@
     "timeZone": "Asia/Taipei",
     "memberRetentionDays": 365,
     "hubGuildId": "YOUR_HUB_GUILD_ID"
+  },
+  "ops_digest": {
+    "guildId": "YOUR_OPERATOR_GUILD_ID",
+    "channelId": "YOUR_OPERATOR_CHANNEL_ID",
+    "time": "09:00",
+    "weeklyOn": "monday"
   }
 }

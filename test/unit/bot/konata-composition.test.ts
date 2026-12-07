@@ -1,7 +1,8 @@
 /**
  * Composition test for the Konata personality: LLM chat plus the
  * notification relay API, which receives the env port and key and the
- * `notificationRoutes` block, and fails construction on a malformed block.
+ * `notificationRoutes` block, and fails construction on a malformed block;
+ * the operator digest only with an `ops_digest` block and a usage hub.
  */
 /* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
@@ -85,6 +86,25 @@ describe('Konata composition', () => {
       routes: ROUTES,
       health: expect.any(HealthMonitor),
     });
+  });
+
+  it('registers the operator digest with an ops_digest block and the usage hub', () => {
+    const ids = registeredIds(() =>
+      buildKonata({
+        usage: { hubGuildId: '123456789012345678' },
+        ops_digest: { guildId: '123456789012345678', channelId: '223456789012345678' },
+      }),
+    );
+    expect(ids).toContain('ops-digest');
+    expect(registeredIds(() => buildKonata())).not.toContain('ops-digest');
+  });
+
+  it('refuses an enabled operator digest without a usage hub', () => {
+    expect(() =>
+      buildKonata({
+        ops_digest: { guildId: '123456789012345678', channelId: '223456789012345678' },
+      }),
+    ).toThrow();
   });
 
   it('refuses to start with malformed routes', () => {

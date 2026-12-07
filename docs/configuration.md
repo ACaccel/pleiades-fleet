@@ -103,6 +103,7 @@ fields and defaults; the matching `config.example.json` shows a working value.
 | `usage`                             | konata, nijika, tomori | [`usage/config.ts`](../src/application/usage/config.ts)                                                                |
 | `ai`                                | konata                 | [`ai/policy.ts`](../src/application/ai/policy.ts)                                                                      |
 | `notificationRoutes`                | konata                 | [`notification-relay/internal/config.ts`](../src/plugins/notification-relay/internal/config.ts)                        |
+| `ops_digest`                        | konata                 | [`ops-digest/config.ts`](../src/application/ops-digest/config.ts); needs `usage.hubGuildId`                            |
 | `llm_auto_reply`, `identity_sync`   | gopher                 | [`llm-auto-reply`](../src/plugins/llm-auto-reply/config.ts), [`identity-sync`](../src/plugins/identity-sync/config.ts) |
 | `backup_server`, `archive_runtime`  | msg-archive            | [`message-backup/config.ts`](../src/plugins/message-backup/config.ts)                                                  |
 | `archive_policy`                    | msg-archive            | [`archive/policy.ts`](../src/core/archive/policy.ts)                                                                   |
@@ -119,6 +120,8 @@ Notes that the schemas cannot express:
 - **Usage statistics** keep daily feature counts per guild indefinitely, and per member ID
   the daily messages and bot uses for `memberRetentionDays` (365); never message content.
   `hubGuildId` names the guild whose database lists each bot's guilds for the operator digest.
+- **Operator digest** posts only counts, never member IDs; it reads every listed guild's
+  usage and each bot's logs under `LOG_DIR` (see the [runbook](ops/runbook.md#daily-digest)).
 - **Gopher** reads its LLM endpoint once at startup; restart it after a change. Its answers
   reply to the triggering message without a ping; list `menu_delete_msg` in its `commands`
   so that message's author can delete a bad answer.

@@ -33,6 +33,7 @@ const persistentError = (): DatabaseError =>
 interface FakeClient {
   readonly close: ReturnType<typeof vi.fn>;
   readonly useDb: ReturnType<typeof vi.fn>;
+  readonly getClient: () => { db: (name: string) => { readonly databaseName: string } };
   readonly options: ConnectOptions;
 }
 
@@ -50,6 +51,7 @@ const harness = () => {
     const client: FakeClient = {
       options,
       close: vi.fn(async () => {}),
+      getClient: () => ({ db: (name: string) => ({ databaseName: name }) }),
       useDb: vi.fn((name: string) => {
         let db = dbs.get(name);
         if (db === undefined) {
@@ -410,5 +412,26 @@ describe('MongoConnectionManager — shutdown races', () => {
     const closing = mgr.closeAll();
     await vi.advanceTimersByTimeAsync(3_100);
     await expect(closing).resolves.toBeUndefined();
+  });
+});
+
+describe('MongoConnectionManager.readDatabase', () => {
+  it('returns a driver handle without registering models or checking the database', async () => {
+    const { manager, check, registered } = harness();
+    const db = await manager().readDatabase(guildA);
+    expect(db).toEqual({ databaseName: guildA });
+    expect(check).not.toHaveBeenCalled();
+    expect(registered).not.toHaveBeenCalled();
+  });
+
+  it('rejects a name that is not a guild id', async () => {
+    const { manager } = harness();
+    await expect(manager().readDatabase('admin' as GuildId)).rejects.toThrow(TypeError);
+  });
+
+  it('reports a client that cannot connect as a database error', async () => {
+    const { manager, connectFailures } = harness();
+    connectFailures.push(new Error('connect ECONNREFUSED'));
+    await expect(manager().readDatabase(guildA)).rejects.toBeInstanceOf(DatabaseError);
   });
 });

@@ -8,7 +8,7 @@
  * races the index build and unique constraints silently do not enforce. The
  * adapter grants archive ownership because these databases are isolated.
  */
-import type { Connection } from 'mongoose';
+import type { Connection, mongo } from 'mongoose';
 
 import type { GuildId } from '../../src/core/ids';
 import type {
@@ -43,6 +43,11 @@ export class StaticConnectionManager implements ConnectionManager {
 
   public async closeAll(): Promise<void> {
     this.cache.clear();
+  }
+
+  /** The suite's own database, whichever guild is asked for. */
+  public async readDatabase(_guildId: GuildId): Promise<mongo.Db> {
+    return this.underlying.getClient().db(this.underlying.name);
   }
 
   private async open(guildId: GuildId): Promise<GuildConnection> {

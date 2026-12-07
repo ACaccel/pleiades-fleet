@@ -47,6 +47,12 @@ SMOKE_TIMEOUT_MS=60000 npm run smoke -- --bot tomori
 
 輪替金鑰時，兩端都要更換並重新啟動；停用時，移除 port 後重新啟動。
 
+## 每日摘要
+
+konata 會在 `time` 發出營運摘要（[設定](../configuration.md#功能區塊)中的 `ops_digest`）：每天一張日報，`weeklyOn` 當天另發一張週報。同一期只會發一次，重新啟動也不會重複；konata 在發送時間停機時，會在當天下次啟動時補發，發送失敗則每隔 15 分鐘重試，最多兩次。所有涵蓋的 bot 都要設定 `usage.hubGuildId`，運行區塊需要 `LOG_DIR`，konata 在該頻道需要檢視、發文與附加檔案的權限。
+
+要立即檢查時，依[一次性工具](../tools/migration/one-off/README.md#執行工具)的方式載入 konata 的環境與 `config.json`，並以能讀取 log 目錄的使用者執行：`npm run ops-digest -- [--weekly] [--today <YYYY-MM-DD>]` 會印出 `--today` 前一天（或前一週）的摘要卡，加上 `--post` 會同時發送。手動執行不會留下紀錄，排程的摘要照常發送。
+
 ## 地震警報
 
 以 Nijika 為例（Tomori 相同，但使用自己的 port、金鑰與路徑）：

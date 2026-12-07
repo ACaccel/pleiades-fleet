@@ -2,11 +2,16 @@ import type { Client } from 'discord.js';
 import { ActivityType, Events } from 'discord.js';
 
 import { BaseBot } from '@bot';
-import type { Env } from '../../core/config';
+import { fileLogsEnabled, readLogDirectory, type Env } from '../../core/config';
 import type { BotConfig } from '../config-schema';
 import type { ClientEventBridgeSuppression } from '../client-event-bridge';
-import { createLlmChatPlugin, createNotificationRelayPlugin } from '@plugins';
+import {
+  createLlmChatPlugin,
+  createNotificationRelayPlugin,
+  createOpsDigestPlugin,
+} from '@plugins';
 import { parseAiPolicy } from '../../application/ai/policy';
+import { parseUsageConfig } from '../../application/usage';
 
 /** `konata`'s `config.json`, validated against its schema at startup. */
 type KonataConfig = BotConfig<'konata'>;
@@ -22,7 +27,8 @@ interface NotifyApiSettings {
  * management, provider dispatch, chunked reply, pre-warm) lives in
  * {@link createLlmChatPlugin}; this class registers that plugin, the
  * loopback notification relay API ({@link createNotificationRelayPlugin},
- * off without a port) and a Discord presence.
+ * off without a port), the operator digest ({@link createOpsDigestPlugin},
+ * with an `ops_digest` block) and a Discord presence.
  *
  * Listener policy: Konata is a pure LLM-chat bot. It opts out of the
  * guildCreate raw listener through the `eventBridgeSuppression` hook so
@@ -54,6 +60,18 @@ export class Konata extends BaseBot<KonataConfig> {
         health: this.health.monitor,
       }),
     );
+    if (config.ops_digest !== undefined) {
+      const usage = parseUsageConfig(config.usage);
+      this.use(
+        createOpsDigestPlugin({
+          config: config.ops_digest,
+          botId: this.clientId,
+          hubGuildId: usage.hubGuildId,
+          usageTimeZone: usage.timeZone,
+          logRoot: fileLogsEnabled() ? readLogDirectory() : undefined,
+        }),
+      );
+    }
     this.registerPresence();
   }
 

@@ -97,6 +97,17 @@ export {
   type UsageRepo,
 } from './usage.repo';
 export { MongoBotPresenceRepo, type BotPresence, type BotPresenceRepo } from './bot-presence.repo';
+export {
+  MongoOpsDigestRunRepo,
+  type OpsDigestRunKey,
+  type OpsDigestRunRepo,
+} from './ops-digest-run.repo';
+export {
+  MongoUsageReportRepo,
+  type MemberUsageTotal,
+  type UsageDayCount,
+  type UsageReportRepo,
+} from './usage-report.repo';
 
 /**
  * Per-guild repository bag. Composition roots build one of these per

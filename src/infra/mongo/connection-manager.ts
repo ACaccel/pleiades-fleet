@@ -27,7 +27,7 @@
  * (`BaseBot.sharedConnectionManagers`), so bots sharing a URI share one
  * client and one disabled set: same database, same failure.
  */
-import mongoose, { type Connection, type ConnectOptions } from 'mongoose';
+import mongoose, { type Connection, type ConnectOptions, type mongo } from 'mongoose';
 import { ARCHIVE_PROCESS_ID } from '../archive/owner';
 import type { GuildId } from '../../core/ids';
 import type { ArchiveOwner, GuildConnection, GuildModels } from '../../persistence/connection';
@@ -230,6 +230,15 @@ export interface ConnectionManager {
   closeAll(): Promise<void>;
   /** Forget a single guild connection and its disabled marker; no-op otherwise. */
   close(guildId: GuildId): Promise<void>;
+  /**
+   * A driver handle on `guildId`'s database over the shared client, for
+   * reading a guild this bot does not serve. Unlike {@link getConnection}
+   * it registers no models, builds no indexes and runs no check, so it
+   * never creates the database or a collection; it does not consult the
+   * disabled markers. Throws a {@link DatabaseError} when the client cannot
+   * connect, and a `TypeError` for a name that is not a guild id.
+   */
+  readDatabase(guildId: GuildId): Promise<mongo.Db>;
 }
 
 /**
@@ -323,6 +332,21 @@ export class MongoConnectionManager implements ConnectionManager {
   public async close(guildId: GuildId): Promise<void> {
     this.disabled.delete(guildId);
     this.cache.delete(guildId);
+  }
+
+  public async readDatabase(guildId: GuildId): Promise<mongo.Db> {
+    if (!GUILD_DATABASE_NAME.test(guildId)) {
+      throw new TypeError(`guild database name must be all digits, got "${guildId}"`);
+    }
+    try {
+      return (await this.sharedClient()).getClient().db(guildId);
+    } catch (raw: unknown) {
+      const cause = raw instanceof ClientUnavailableError ? raw.cause : raw;
+      throw databaseErrorFrom(cause, {
+        operation: 'MongoConnectionManager.readDatabase',
+        input: { guildId },
+      });
+    }
   }
 
   public async closeAll(): Promise<void> {

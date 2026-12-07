@@ -26,6 +26,7 @@ import { gayReadingSchema, type GayReadingDoc } from './gay-reading.schema';
 import { messageSchema, type MessageDoc } from './message.schema';
 import { moderationVoteSchema, type ModerationVoteDoc } from './moderation-vote.schema';
 import { notificationThreadSchema, type NotificationThreadDoc } from './notification-thread.schema';
+import { opsDigestRunSchema, type OpsDigestRunDoc } from './ops-digest.schema';
 import { replySchema, type ReplyDoc } from './reply.schema';
 import { rollCallSchema, type RollCallDoc } from './roll-call.schema';
 import { tempRoleSchema, type TempRoleDoc } from './temp-role.schema';
@@ -65,6 +66,7 @@ export { gayReadingSchema, type GayReadingDoc } from './gay-reading.schema';
 export { messageSchema, type MessageDoc } from './message.schema';
 export { moderationVoteSchema, type ModerationVoteDoc } from './moderation-vote.schema';
 export { notificationThreadSchema, type NotificationThreadDoc } from './notification-thread.schema';
+export { opsDigestRunSchema, type OpsDigestKind, type OpsDigestRunDoc } from './ops-digest.schema';
 export { replySchema, type ReplyDoc } from './reply.schema';
 export { rollCallSchema, type RollCallDoc } from './roll-call.schema';
 export { tempRoleSchema, type TempRoleDoc } from './temp-role.schema';
@@ -111,6 +113,7 @@ export const SCHEMAS = {
   UsageDaily: usageDailySchema,
   UsageMemberDaily: usageMemberDailySchema,
   BotPresence: botPresenceSchema,
+  OpsDigestRun: opsDigestRunSchema,
 } as const;
 
 export type SchemaName = keyof typeof SCHEMAS;
@@ -146,4 +149,5 @@ export interface DocByName {
   UsageDaily: UsageDailyDoc;
   UsageMemberDaily: UsageMemberDailyDoc;
   BotPresence: BotPresenceDoc;
+  OpsDigestRun: OpsDigestRunDoc;
 }

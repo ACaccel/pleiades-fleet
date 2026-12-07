@@ -1,0 +1,1 @@
+export { createOpsDigestPlugin } from './plugin';

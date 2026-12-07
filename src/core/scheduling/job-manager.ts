@@ -44,10 +44,18 @@ export class JobManager {
    * `key`, replacing any previously stored job. Unlike {@link schedule}
    * (a one-shot at a fixed `Date`), the returned `node-schedule` job
    * re-fires on every cron match until cancelled — used for low-frequency
-   * maintenance loops such as the weekly default-model refresh.
+   * maintenance loops such as the weekly default-model refresh. With
+   * `timeZone` (IANA), the cron fields are read in that zone instead of
+   * the host's.
    */
-  scheduleRecurring(key: string, cron: string, callback: () => void | Promise<unknown>): Job {
-    const job = schedule.scheduleJob(cron, this.guard(key, callback));
+  scheduleRecurring(
+    key: string,
+    cron: string,
+    callback: () => void | Promise<unknown>,
+    timeZone?: string,
+  ): Job {
+    const rule = timeZone === undefined ? cron : { rule: cron, tz: timeZone };
+    const job = schedule.scheduleJob(rule, this.guard(key, callback));
     this.jobs.set(key, job);
     return job;
   }

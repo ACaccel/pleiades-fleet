@@ -78,6 +78,18 @@ describe('JobManager', () => {
     expect(jobs.get('llm-chat:refresh')).toBe(job);
   });
 
+  it('scheduleRecurring reads the cron in the given time zone', () => {
+    const manager = new JobManager(new Map<string, Job>(), silentLogger());
+    scheduleJobMock.mockReturnValueOnce(buildFakeJob());
+
+    manager.scheduleRecurring('digest', '0 9 * * *', () => undefined, 'Asia/Taipei');
+
+    expect(scheduleJobMock).toHaveBeenCalledWith(
+      { rule: '0 9 * * *', tz: 'Asia/Taipei' },
+      expect.any(Function),
+    );
+  });
+
   it('scheduleRecurring replaces an existing job under the same key', () => {
     const first = buildFakeJob();
     const second = buildFakeJob();

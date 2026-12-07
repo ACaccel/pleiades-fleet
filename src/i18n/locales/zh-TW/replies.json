@@ -1446,6 +1446,7 @@
       "threadmessagesources": "討論串回覆來源",
       "threadmoderations": "討論串管理",
       "ops_bot_presence": "營運摘要用的 bot 所在 guild 清單",
+      "ops_digest_runs": "已發送的營運摘要",
       "usage_daily": "每日功能使用次數",
       "usage_members_daily": "每日成員活動（保留期限過後自動刪除）",
       "userapisettings": "AI 使用者設定",
@@ -1971,5 +1972,103 @@
       "files": "檔案",
       "links_may_expire": "沒有備份檔案的項目只附上 Discord 連結，可能已無法開啟。"
     }
+  },
+  "ops_digest": {
+    "title": {
+      "daily": "## 營運摘要 · {{period}}",
+      "weekly": "## 營運週報 · {{period}}"
+    },
+    "subtitle": {
+      "daily": "-# {{timeZone}} · 與前一日比較",
+      "weekly": "-# {{timeZone}} · 與前一週比較"
+    },
+    "verdict": {
+      "ok": "{{mark}} **運作正常**",
+      "attention": "{{mark}} **{{count}} 項需注意**",
+      "availability": " · 可用率 {{value}}"
+    },
+    "attention": {
+      "unexpected_restart": "**{{bot}}** 異常重啟 {{count}} 次",
+      "disabled_plugin": "**{{bot}}** 停用了 {{plugins}}",
+      "handler_errors": "**{{bot}}** 互動失敗 {{count}} 次：{{traces}}",
+      "failing_all_day": "**{{bot}}** {{source}}整天失敗：{{accounts}}",
+      "stale_presence": "**{{bot}}** 已 {{hours}} 小時未回報狀態",
+      "usage_unreadable": "**{{bot}}** 在 {{guild}} 的使用量無法讀取",
+      "more": "還有 {{count}} 項"
+    },
+    "section": {
+      "health": "### 運行",
+      "usage": "### 使用量",
+      "highlights": "### 重點",
+      "guilds": "### 各 guild"
+    },
+    "health": {
+      "summary": "-# 重啟 {{restarts}} 次（部署 {{deploy}}、異常 {{unexpected}}）· {{errors}} · 警告 {{warnings}} · Discord 重連 {{reconnects}} 次（接續 {{resumed}}）",
+      "errors": "錯誤 {{count}}",
+      "errors_from": "錯誤 {{count}}（{{sources}}）",
+      "upstream": "-# 上游：{{list}}",
+      "unavailable": "-# {{bots}} 的運行資料無法取得：{{reason}}",
+      "truncated": "-# 部分 log 檔過大，只統計了前段"
+    },
+    "upstream": {
+      "recovered": "{{source}}失敗 {{count}} 次，最長 {{longest}}，已恢復",
+      "open": "{{source}}失敗 {{count}} 次，最長 {{longest}}，{{open}} 個仍失敗",
+      "separator": "；"
+    },
+    "source": {
+      "cwa": "CWA 地震報告",
+      "feed": "動態追蹤"
+    },
+    "reason": {
+      "no_log_dir": "未設定 LOG_DIR",
+      "logs_off": "該 bot 未寫入檔案 log",
+      "unreadable": "log 目錄無法讀取"
+    },
+    "usage": {
+      "guild": "**{{guild}}** · *{{bot}}*",
+      "reach_line": "{{bar}} 觸及 {{reach}} · {{users}}/{{active}} 人 · 互動 {{uses}} {{change}}",
+      "count_line": "互動 {{uses}} {{change}} · 使用者 {{users}}",
+      "share": " · 回應佔訊息 {{share}}",
+      "top": "-# 熱門：{{features}}",
+      "inactive": "-# 無活動：{{list}}",
+      "inactive_item": "{{bot}} {{count}} 個 guild",
+      "more": "-# 還有 {{count}} 個 guild 未列出",
+      "none": "-# 沒有可列出的 guild"
+    },
+    "change": {
+      "up": "▲{{percent}}%",
+      "down": "▼{{percent}}%",
+      "same": "±0",
+      "new": "新"
+    },
+    "duration": {
+      "minutes": "{{count}} 分鐘",
+      "hours": "{{count}} 小時",
+      "days": "{{count}} 天"
+    },
+    "highlight": {
+      "up": "▲ **{{guild}}**（{{bot}}）互動 {{uses}}，比上週多 {{percent}}%",
+      "down": "▼ **{{guild}}**（{{bot}}）互動 {{uses}}，比上週少 {{percent}}%",
+      "new_feature": "＋ **{{guild}}**（{{bot}}）開始使用 {{feature}}：{{count}} 次",
+      "none": "-# 本週沒有明顯變化"
+    },
+    "weekly": {
+      "guild_line": "-# **{{guild}}** · {{bot}} · 觸及 {{reach}} · 留存 {{retention}} · 互動 {{uses}} {{change}} · 人均 {{perUser}}",
+      "inactive": "-# 無活動：{{list}}",
+      "inactive_item": "{{guild}}（{{bot}}）{{weeks}} 週",
+      "inactive_never": "{{guild}}（{{bot}}）尚無紀錄"
+    },
+    "table": {
+      "guild": "Guild",
+      "bot": "Bot",
+      "reach": "觸及",
+      "retention": "留存",
+      "uses": "互動",
+      "trend": "7 日趨勢",
+      "caption": "觸及＝使用 bot 的成員 ÷ 有發言的成員；留存＝上週的使用者本週再次使用的比例；互動含指令、按鈕與自動回應。",
+      "alt": "各 guild 的觸及率、留存率、互動次數與 7 日趨勢"
+    },
+    "none": "—",
+    "separator": "、"
   }
 }

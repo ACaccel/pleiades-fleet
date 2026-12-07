@@ -27,6 +27,7 @@ Every field each bot accepts in its `config.json`, generated from the zod schema
 | `usage`                   |        | yes    |             | yes    | yes    |
 | `ai`                      |        | yes    |             |        |        |
 | `notificationRoutes`      |        | yes    |             |        |        |
+| `ops_digest`              |        | yes    |             |        |        |
 | `llm_auto_reply`          | yes    |        |             |        |        |
 | `identity_sync`           | yes    |        |             |        |        |
 | `backup_server`           |        |        | required    |        |        |
@@ -226,6 +227,19 @@ Named routes (guild and channel) for the notification relay API. Owner: `src/plu
 | ------------------------------------ | ----------------------------- | -------- | ------- | ----------- |
 | `notificationRoutes.<key>.guildId`   | string matching `^\d{17,20}$` | yes      |         |             |
 | `notificationRoutes.<key>.channelId` | string matching `^\d{17,20}$` | yes      |         |             |
+
+## `ops_digest`
+
+Daily and weekly operator digest: channel, time and weekday. Owner: `src/application/ops-digest/config.ts`.
+
+| Field                  | Type                                                                         | Required | Default    | Description                                                               |
+| ---------------------- | ---------------------------------------------------------------------------- | -------- | ---------- | ------------------------------------------------------------------------- |
+| `ops_digest.enabled`   | boolean                                                                      |          | `true`     | Post the digest; `true` when omitted                                      |
+| `ops_digest.guildId`   | string matching `^\d{17,20}$`                                                | yes      |            | Guild of the operator channel                                             |
+| `ops_digest.channelId` | string matching `^\d{17,20}$`                                                | yes      |            | Channel the digest posts to                                               |
+| `ops_digest.time`      | string matching `^([01]\d\|2[0-3]):[0-5]\d$`                                 |          | `"09:00"`  | Local posting time, `HH:MM`; `09:00`                                      |
+| `ops_digest.timeZone`  | string                                                                       |          |            | IANA zone of `time` and of the digest days; `usage.timeZone` when omitted |
+| `ops_digest.weeklyOn`  | "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday" |          | `"monday"` | Weekday that also posts the weekly digest; `monday`                       |
 
 ## `llm_auto_reply`
 

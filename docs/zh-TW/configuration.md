@@ -93,6 +93,7 @@
 | `usage`                             | konata, nijika, tomori | [`usage/config.ts`](../../src/application/usage/config.ts)                                                                   |
 | `ai`                                | konata                 | [`ai/policy.ts`](../../src/application/ai/policy.ts)                                                                         |
 | `notificationRoutes`                | konata                 | [`notification-relay/internal/config.ts`](../../src/plugins/notification-relay/internal/config.ts)                           |
+| `ops_digest`                        | konata                 | [`ops-digest/config.ts`](../../src/application/ops-digest/config.ts)；需要 `usage.hubGuildId`                                |
 | `llm_auto_reply`, `identity_sync`   | gopher                 | [`llm-auto-reply`](../../src/plugins/llm-auto-reply/config.ts), [`identity-sync`](../../src/plugins/identity-sync/config.ts) |
 | `backup_server`, `archive_runtime`  | msg-archive            | [`message-backup/config.ts`](../../src/plugins/message-backup/config.ts)                                                     |
 | `archive_policy`                    | msg-archive            | [`archive/policy.ts`](../../src/core/archive/policy.ts)                                                                      |
@@ -103,6 +104,7 @@ schema 無法表達的注意事項：
 - **圖庫閱讀器**（nhentai、wnacg、E-Hentai）只會在年齡限制頻道運作；`gallery.prefetchPages` 請保持適中，因為 E-Hentai 會封鎖速度過快的用戶端。
 - **封存政策**的變更只套用於新訊息，不會刪除已儲存的訊息。
 - **使用量統計**在每個 guild 的資料庫長期保留每天各功能的次數，並依成員 ID 記錄每天的發言數與使用 bot 次數，保留 `memberRetentionDays`（365）天後自動刪除；不存訊息內容。`hubGuildId` 指定的 guild 資料庫會記錄每個 bot 所在的 guild，供營運摘要使用。
+- **營運摘要**只列出數字，不列出成員 ID；它會讀取清單中每個 guild 的使用量，以及 `LOG_DIR` 下每個 bot 的 log（見[維運手冊](ops/runbook.md#每日摘要)）。
 - **Gopher** 只在啟動時讀取一次 LLM 端點；變更後請重新啟動。它的回答會以「回覆」觸發訊息的方式送出且不會提及對方；在 `commands` 列出 `menu_delete_msg`，觸發訊息的作者就能刪掉不恰當的回答。
 
 ## 頻道隱私

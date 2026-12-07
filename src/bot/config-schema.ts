@@ -14,6 +14,7 @@
 import { z } from 'zod';
 
 import { aiConfigBlockSchema } from '../application/ai/policy';
+import { opsDigestConfigSchema } from '../application/ops-digest/config';
 import { bugReportBlockSchema } from '../application/bug-report/config';
 import { usageConfigSchema } from '../application/usage/config';
 import { ArchivePolicySchema } from '../core/archive/policy';
@@ -206,6 +207,12 @@ export const CONFIG_BLOCKS = {
     bots: ['konata'],
     owner: 'src/plugins/notification-relay/internal/config.ts',
     description: 'Named routes (guild and channel) for the notification relay API',
+  },
+  ops_digest: {
+    schema: opsDigestConfigSchema,
+    bots: ['konata'],
+    owner: 'src/application/ops-digest/config.ts',
+    description: 'Daily and weekly operator digest: channel, time and weekday',
   },
   llm_auto_reply: {
     schema: llmAutoReplyConfigSchema,

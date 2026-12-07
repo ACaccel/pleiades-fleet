@@ -16,9 +16,7 @@ npm run smoke -- --bot konata
 SMOKE_TIMEOUT_MS=60000 npm run smoke -- --bot tomori
 ```
 
-It validates the environment, pings MongoDB with the configured credentials and
-logs in to Discord. Each step times out after 30 seconds; a failure names the step
-and exits 1. It does not exercise commands, plugins or HTTP routes.
+It validates the environment, pings MongoDB with the configured credentials and logs in to Discord. Each step times out after 30 seconds; a failure names the step and exits 1. It does not exercise commands, plugins or HTTP routes.
 
 ## Database recovery
 
@@ -54,6 +52,12 @@ and exits 1. It does not exercise commands, plugins or HTTP routes.
 4. Restart konata and look for `notification relay API is listening on 127.0.0.1:<port>`.
 
 To rotate the key, change both sides and restart; to disable, remove the port and restart.
+
+## Daily digest
+
+Konata posts the operator digest (`ops_digest` in its [configuration](../configuration.md#feature-blocks)) at `time`: a daily card, plus a weekly card on `weeklyOn`. Each period posts once, even across restarts; a run missed while konata was down posts on its next start that day, and a failed run retries twice, 15 minutes apart. It needs `usage.hubGuildId` on every covered bot, `LOG_DIR` for the health block, and view, post and attach rights in the channel.
+
+To check it on demand, load konata's environment and `config.json` as for the [one-off tools](../../tools/migration/one-off/README.md#running-a-tool), as a user that can read the log tree: `npm run ops-digest -- [--weekly] [--today <YYYY-MM-DD>]` prints the card for the day (or week) before `--today`, and `--post` also sends it. A manual run records nothing, so the scheduled post still happens.
 
 ## Earthquake alerts
 
