@@ -47,6 +47,11 @@ const PLUGIN_ID = 'guild-events';
  */
 const CACHE_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
+const CACHE_SWEEP_FAILED = {
+  component: 'guild-events',
+  message: 'attachment cache sweep failed',
+} as const;
+
 /** Collaborators wired by the composition root / tests. */
 interface CreateGuildEventsDeps {
   /**
@@ -151,7 +156,7 @@ export const createGuildEventsPlugin = (
             try {
               await sweepOnce();
             } catch (err: unknown) {
-              logError(ctx.logger, null, err);
+              logError(ctx.logger, null, err, CACHE_SWEEP_FAILED);
             } finally {
               scheduleNext();
             }
@@ -161,7 +166,7 @@ export const createGuildEventsPlugin = (
       try {
         await sweepOnce();
       } catch (err: unknown) {
-        logError(ctx.logger, null, err);
+        logError(ctx.logger, null, err, CACHE_SWEEP_FAILED);
       }
       scheduleNext();
     },

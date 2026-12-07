@@ -76,6 +76,7 @@ import { installClientSafetyListeners } from './client-safety-listeners';
 import { GuildDbConnector } from './guild-db-connector';
 import { BaseBotGuildOnboardingPort } from './guild-onboarding';
 import { GuildRegistrar } from './guild-registrar';
+import { handlerSummary } from './startup-summary';
 import { resolveLocalesDir } from './locales-dir';
 import { notifyDisabledPlugins } from './plugin-disabled-notice';
 import {
@@ -1061,6 +1062,14 @@ export abstract class BaseBot<TConfig extends Config = Config> {
       await registerButtons(this);
       await registerSSMs(this);
       await registerModals(this);
+      this.logger?.info(
+        handlerSummary({
+          commands: this.commandHandlers.size,
+          buttons: this.buttonHandlers.size,
+          selects: this.ssmHandlers.size,
+          modals: this.modalHandlers.size,
+        }),
+      );
       await this.syncStatusMarks();
       await this.clientEventBridge.sendRebootMessages(this.translator, (guildId) =>
         this.rebootChecksFor(guildId),

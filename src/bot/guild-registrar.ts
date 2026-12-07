@@ -7,9 +7,10 @@
  */
 import type { Channel, Client, Guild } from 'discord.js';
 
-import { logSystem, type Logger } from '../core/logger';
+import type { Logger } from '../core/logger';
 
 import type { Config, GuildInfo } from './index';
+import { guildSummary } from './startup-summary';
 
 export class GuildRegistrar {
   /**
@@ -18,8 +19,8 @@ export class GuildRegistrar {
    * @param clientId - the bot's client snowflake; used to look up the
    *   bot's own member entry so `GuildInfo.bot_name` can carry the
    *   per-guild display name.
-   * @param logger - structured logger; one info line per guild is
-   *   written during {@link registerAll} for ops visibility.
+   * @param logger - structured logger; {@link registerAll} writes one
+   *   info summary line and per-guild detail at debug level.
    */
   public constructor(
     private readonly client: Client,
@@ -51,21 +52,27 @@ export class GuildRegistrar {
    * Per-guild failures are logged but do not abort the fan-out — one
    * malformed config entry must not prevent other guilds from
    * registering.
+   *
+   * Logs one info line, `guilds: N (<id> <name>, ...)`, so a restart
+   * costs one line however many guilds the bot is in; the numbered
+   * per-guild lines are debug detail.
    */
   public registerAll(config: Config): Record<string, GuildInfo> {
-    logSystem(this.logger, 'Registering guilds...');
     const result: Record<string, GuildInfo> = {};
-    let index = 0;
+    const registered: Guild[] = [];
     for (const guild of this.client.guilds.cache.values()) {
       try {
         result[guild.id] = this.register(guild, config);
-        index += 1;
-        logSystem(this.logger, `${index}. ${guild.id} - ${guild.name}`);
+        registered.push(guild);
+        this.logger.debug(
+          { guildId: guild.id },
+          `guild ${registered.length}. ${guild.id} - ${guild.name}`,
+        );
       } catch (err) {
-        logSystem(this.logger, `Cannot register guild ${guild.id}: ${String(err)}`);
+        this.logger.warn({ guildId: guild.id, err }, 'guild registration failed; skipping it');
       }
     }
-    logSystem(this.logger, 'Successfully registered all guilds.');
+    this.logger.info({ guildCount: registered.length }, guildSummary(registered));
     return result;
   }
 

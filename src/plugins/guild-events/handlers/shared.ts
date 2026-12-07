@@ -65,11 +65,10 @@ export const safeSend = async (
   try {
     await channel.send(payload);
   } catch (err: unknown) {
-    logError(
-      logger,
-      guildId,
-      new Error(`guild-events: failed to mirror ${context} card: ${String(err)}`),
-    );
+    logError(logger, guildId, err, {
+      component: 'guild-events',
+      message: `${context} card mirror failed`,
+    });
   }
 };
 
@@ -122,6 +121,9 @@ export const fetchPartialMessage = async (
   try {
     await message.fetch();
   } catch (err: unknown) {
-    logError(logger, guildId, err);
+    logError(logger, guildId, err, {
+      component: 'guild-events',
+      message: 'partial message fetch failed',
+    });
   }
 };

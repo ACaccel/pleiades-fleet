@@ -58,6 +58,41 @@ describe('logError', () => {
   });
 });
 
+describe('logError with a source context', () => {
+  it('headlines the component and what failed, and binds `component`', () => {
+    const fake = makeFake();
+    const err = new Error('boom');
+    logError(fake as unknown as Logger, 'g-1', err, {
+      component: 'social-feed',
+      message: 'cursor write failed',
+    });
+    expect(fake.child).toHaveBeenCalledWith({ guildId: 'g-1' });
+    expect(fake.error).toHaveBeenCalledWith(
+      { component: 'social-feed', err },
+      'social-feed: cursor write failed',
+    );
+  });
+
+  it('adds structured fields and keeps non-Error throws under `raw`', () => {
+    const fake = makeFake();
+    logError(fake as unknown as Logger, null, 'string-error', {
+      component: 'router',
+      message: 'handler failed in btn:giveaway',
+      fields: { feature: 'btn:giveaway', traceId: 'abc123' },
+    });
+    expect(fake.error).toHaveBeenCalledWith(
+      { component: 'router', feature: 'btn:giveaway', traceId: 'abc123', raw: 'string-error' },
+      'router: handler failed in btn:giveaway',
+    );
+  });
+
+  it('still no-ops without a logger', () => {
+    expect(() =>
+      logError(undefined, 'g-1', new Error('x'), { component: 'c', message: 'm' }),
+    ).not.toThrow();
+  });
+});
+
 describe('logSystem', () => {
   it('no-ops when logger is undefined', () => {
     expect(() => logSystem(undefined, 'hi')).not.toThrow();

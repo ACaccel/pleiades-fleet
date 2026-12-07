@@ -136,6 +136,44 @@ describe('replyForError — dual-channel boundary', () => {
     expect(content).toMatch(/^T\(replies:add_reply\.failed\)\|\{"traceId":"[0-9a-z]{6}"\}$/);
   });
 
+  it('names the failing command and the trace id the member sees in both operator lines', async () => {
+    const { bot, logger } = stubBot();
+    const sink = newInteractionSink();
+    sink.acknowledged.deferred = true;
+    const interaction = buildChatInputInteraction({
+      sink,
+      commandName: 'feed',
+      subcommand: 'list',
+    });
+
+    await replyForError(interaction, bot, new Error('boom'), 'replies:feed.failed', 'g-1');
+
+    const [, traceId] = /"traceId":"([0-9a-z]{6})"/.exec(sink.editReplies[0]?.content ?? '') ?? [];
+    expect(traceId).toBeDefined();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ component: 'router', feature: 'cmd:/feed list', traceId }),
+      'router: handler failed in cmd:/feed list',
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      `ops:router.handler_error | handler boundary error in cmd:/feed list (traceId=${traceId}).`,
+    );
+  });
+
+  it('still logs and replies when the interaction cannot be classified', async () => {
+    const { bot, logger } = stubBot();
+    const { interaction, editReplies } = stubInteraction({ deferred: true, replied: false });
+    Object.assign(interaction, {
+      isChatInputCommand: () => {
+        throw new Error('broken fixture');
+      },
+    });
+
+    await replyForError(interaction, bot, new Error('boom'), 'replies:feed.failed', 'g-1');
+
+    expect(logger.error.mock.calls[0]?.[1]).toBe('router: handler failed in unknown');
+    expect(editReplies).toHaveLength(1);
+  });
+
   it('replies (ephemeral) rather than edits when the interaction is not acknowledged', async () => {
     const { bot } = stubBot();
     const { interaction, replies, editReplies } = stubInteraction({

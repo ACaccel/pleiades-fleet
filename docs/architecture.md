@@ -109,10 +109,13 @@ Discord gateway event
   custom-ID segment. `npm run handlers:gen` writes the registries, and CI checks
   they are current. Grouped roots (`/feed`, `/thread`, ...) route by the exact
   group/subcommand pair to `CommandAction`s under `<root>/actions/`, which are never registered.
-- **Middleware** wraps dispatch: per-guild locale and time-zone context, and the
-  command log mirrored to the guild's debug channel after dispatch.
+- **Middleware** wraps dispatch: per-guild locale and time-zone context, an
+  `INTERACTION_CREATE` audit line for every dispatched interaction except autocomplete
+  (kind, [feature id](../src/infra/discord/interaction-feature.ts), member and channel
+  IDs), and a card for each command in the guild's debug channel.
 - **Failures.** Handlers return or throw `DomainError`; the router answers with a
-  private localized reply and a trace ID. Failed autocomplete returns no choices.
+  private localized reply and a trace ID, logged with the feature id. Failed
+  autocomplete returns no choices.
 
 ## Persistence model
 
@@ -169,6 +172,12 @@ data. Invariants: [`src/plugins/message-backup/AGENTS.md`](../src/plugins/messag
 - Pino logs carry bot and guild context; file logs are JSON Lines under `LOG_DIR`,
   one file per guild and local day (routed from pino's write metadata, not by
   re-parsing records), closed at midnight and pruned after `LOG_RETENTION_DAYS`.
+- Error lines name their source: `logError` with a `component` gives the headline
+  `<component>: <what failed>` and a `component` field. A poller logs a repeating
+  upstream failure once as a warning when it starts and once when it recovers, with
+  the failure count and duration; social feeds repeat a missing account at most daily.
+- A restart logs one line each for registered handlers and guilds; per-item detail
+  is `debug`.
 - User-facing text comes from aligned `en` and `zh-TW`
   [catalogs](../src/i18n/locales/); a test rejects CJK literals in source.
   Guild-scoped output renders in the guild's language; private panels follow the

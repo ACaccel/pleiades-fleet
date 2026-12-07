@@ -53,11 +53,23 @@ const fakeBot = (botTranslator: Translator | undefined = translator) =>
     getGuildInfo: () => ({ channels: { debug: { id: 'debug-channel' } } }),
   });
 
+/** Every type guard the audit line consults, all answering `false`. */
+const NOT_A = {
+  isChatInputCommand: () => false,
+  isContextMenuCommand: () => false,
+  isButton: () => false,
+  isModalSubmit: () => false,
+  isStringSelectMenu: () => false,
+  isChannelSelectMenu: () => false,
+  isRoleSelectMenu: () => false,
+  isAutocomplete: () => false,
+};
+
 const interactionCtx = (channelId: string): InteractionContext =>
   ({
     interaction: {
+      ...NOT_A,
       isChatInputCommand: () => true,
-      isContextMenuCommand: () => false,
       channelId,
       guildId: 'g1',
       channel: { parentId: null },
@@ -125,7 +137,7 @@ describe('channel-logging middleware', () => {
       botLogger,
       'g1',
       'interaction_create',
-      { command: '/ping', user: 'User', channel: 'public' },
+      { kind: 'chat_input', feature: 'cmd:/ping', userId: 'u1', channelId: 'public' },
       'Guild',
     );
   });
@@ -182,25 +194,85 @@ describe('channel-logging middleware', () => {
     expect(logGuildEvent).toHaveBeenCalledTimes(1);
   });
 
-  it('does not log non-command interactions', async () => {
-    const policy = createPermissionRankPolicy({});
+  it.each([
+    { guard: 'isButton', kind: 'button', feature: 'btn:giveaway' },
+    { guard: 'isModalSubmit', kind: 'modal', feature: 'modal:giveaway' },
+    { guard: 'isStringSelectMenu', kind: 'string_select', feature: 'select:giveaway' },
+    { guard: 'isChannelSelectMenu', kind: 'channel_select', feature: 'select:giveaway' },
+    { guard: 'isRoleSelectMenu', kind: 'role_select', feature: 'select:giveaway' },
+  ] as const)(
+    'audits a $kind by its custom-ID prefix without a debug card',
+    async ({ guard, kind, feature }) => {
+      const ctx = interactionCtx('public');
+      Object.assign(ctx.interaction, {
+        ...NOT_A,
+        [guard]: () => true,
+        customId: 'giveaway|join|42',
+      });
+      const { bot, logger } = fakeBot();
+      await createChannelLoggingMiddleware(bot, { policy: createPermissionRankPolicy({}) }).run(
+        ctx,
+        async () => undefined,
+      );
+      expect(sendChannelLog).not.toHaveBeenCalled();
+      expect(logGuildEvent).toHaveBeenCalledWith(
+        logger,
+        'g1',
+        'interaction_create',
+        { kind, feature, userId: 'u1', channelId: 'public' },
+        'Guild',
+      );
+    },
+  );
+
+  it('audits a context-menu command by its name', async () => {
     const ctx = interactionCtx('public');
     Object.assign(ctx.interaction, {
       isChatInputCommand: () => false,
-      isContextMenuCommand: () => false,
+      isContextMenuCommand: () => true,
+      commandName: 'Get avatar',
     });
-    await createChannelLoggingMiddleware(fakeBot().bot, { policy }).run(ctx, async () => undefined);
-    expect(sendChannelLog).not.toHaveBeenCalled();
-    expect(logGuildEvent).not.toHaveBeenCalled();
+    await createChannelLoggingMiddleware(fakeBot().bot, {
+      policy: createPermissionRankPolicy({}),
+    }).run(ctx, async () => undefined);
+    expect(logGuildEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      'g1',
+      'interaction_create',
+      expect.objectContaining({ kind: 'context_menu', feature: 'ctx:Get avatar' }),
+      'Guild',
+    );
   });
 
-  it('does not send guild-channel command logs for direct messages', async () => {
+  it('does not log autocomplete', async () => {
+    const policy = createPermissionRankPolicy({});
+    const ctx = interactionCtx('public');
+    Object.assign(ctx.interaction, { ...NOT_A, isAutocomplete: () => true });
+    const { bot, logger } = fakeBot();
+    await createChannelLoggingMiddleware(bot, { policy }).run(ctx, async () => undefined);
+    expect(sendChannelLog).not.toHaveBeenCalled();
+    expect(logGuildEvent).not.toHaveBeenCalled();
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  it('audits a direct-message command on the bot logger without a debug card', async () => {
     const policy = createPermissionRankPolicy({});
     const ctx = interactionCtx('dm');
     Object.assign(ctx.interaction, { guildId: null, guild: null });
-    await createChannelLoggingMiddleware(fakeBot().bot, { policy }).run(ctx, async () => undefined);
+    const { bot, logger } = fakeBot();
+    await createChannelLoggingMiddleware(bot, { policy }).run(ctx, async () => undefined);
     expect(sendChannelLog).not.toHaveBeenCalled();
     expect(logGuildEvent).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith(
+      {
+        eventType: 'INTERACTION_CREATE',
+        kind: 'chat_input',
+        feature: 'cmd:/ping',
+        userId: 'u1',
+        channelId: 'dm',
+      },
+      'INTERACTION_CREATE',
+    );
   });
 
   it('suppresses the debug feed for a channel above the channel_logging ceiling, but still writes the audit log', async () => {
@@ -216,12 +288,13 @@ describe('channel-logging middleware', () => {
     // the cache resolves the intermediate channel so the walk reaches the category.
     const ctx = {
       interaction: {
+        ...NOT_A,
         isChatInputCommand: () => true,
-        isContextMenuCommand: () => false,
         channelId: 'th',
         guildId: 'g1',
         channel: { parentId: 'ch-cat' },
         commandName: 'ping',
+        options: { getSubcommandGroup: () => null, getSubcommand: () => null },
         user: { displayName: 'User' },
         guild: {
           id: 'g1',
@@ -280,20 +353,13 @@ describe('channel-logging middleware', () => {
     expect(sendChannelLog).toHaveBeenCalledTimes(1);
   });
 
-  it('names a channel missing from the cache as unknown in the audit log', async () => {
-    const ctx = interactionCtx('public');
-    Object.assign((ctx.interaction as { guild: object }).guild, {
-      channels: { cache: { get: () => undefined } },
-    });
+  it('records ids only, never display or channel names', async () => {
     await createChannelLoggingMiddleware(fakeBot().bot, {
       policy: createPermissionRankPolicy({}),
-    }).run(ctx, async () => undefined);
-    expect(logGuildEvent).toHaveBeenCalledWith(
-      expect.anything(),
-      'g1',
-      'interaction_create',
-      expect.objectContaining({ channel: '<unknown>' }),
-      'Guild',
-    );
+    }).run(interactionCtx('public'), async () => undefined);
+    const details = vi.mocked(logGuildEvent).mock.calls[0]?.[3];
+    expect(details).not.toHaveProperty('user');
+    expect(details).not.toHaveProperty('channel');
+    expect(JSON.stringify(details)).not.toContain('User');
   });
 });

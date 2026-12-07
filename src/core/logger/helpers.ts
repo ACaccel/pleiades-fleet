@@ -17,9 +17,29 @@
 import type { Logger } from './logger';
 
 /**
+ * Names the source of an error line. The headline becomes
+ * `"<component>: <message>"` and the record carries a `component` field,
+ * so operators and the log digest can count failures per feature.
+ */
+export interface ErrorLogContext {
+  /** Stable owner name, such as a plugin id (`social-feed`) or `router`. */
+  readonly component: string;
+  /** What failed, lower case and without the component, e.g. `timeline fetch failed`. */
+  readonly message: string;
+  /** Extra structured fields (trace id, account, feature); never message content. */
+  readonly fields?: Readonly<Record<string, unknown>>;
+}
+
+/** Headline for callers that have not named their source yet. */
+const DEFAULT_ERROR_HEADLINE = 'errorLogger';
+
+/**
  * Log an unexpected error. `err` may be a DomainError instance, a native
  * Error, or any thrown value — pino's serialiser preserves stack + cause
  * for Error subclasses; non-Error throws are emitted under the `raw` key.
+ *
+ * `context` names the failing component and operation; without it the
+ * line keeps the legacy `errorLogger` headline.
  *
  * `logger === undefined` is a defensive no-op for the pre-`run()` window;
  * any handler-context callsite is guaranteed to receive a defined logger.
@@ -28,16 +48,20 @@ export const logError = (
   logger: Logger | undefined,
   guildId: string | null | undefined,
   err: unknown,
+  context?: ErrorLogContext,
 ): void => {
   if (logger === undefined) return;
   const child =
     guildId === null || guildId === undefined || guildId === ''
       ? logger
       : logger.child({ guildId });
+  const headline =
+    context === undefined ? DEFAULT_ERROR_HEADLINE : `${context.component}: ${context.message}`;
+  const source = context === undefined ? {} : { component: context.component, ...context.fields };
   if (err instanceof Error) {
-    child.error({ err }, 'errorLogger');
+    child.error({ ...source, err }, headline);
   } else {
-    child.error({ raw: err }, 'errorLogger');
+    child.error({ ...source, raw: err }, headline);
   }
 };
 

@@ -72,10 +72,15 @@ const interactionWith = (customId: string): ButtonInteraction =>
   buildButtonInteraction({ customId });
 
 describe('createHandlerRegistrar', () => {
-  it('publishes one instance per registry entry', async () => {
+  it('publishes one instance per registry entry, logging the count at debug level only', async () => {
     const { spec, assigned } = barrelFor({ alpha: Alpha, beta: Beta });
+    const { bot, logger } = buildFakeBot();
 
-    await createHandlerRegistrar(spec)(makeBot());
+    await createHandlerRegistrar(spec)(bot);
+
+    // The bot logs one summary line for every family; per-family counts are detail.
+    expect(logger.info).not.toHaveBeenCalled();
+    expect(logger.debug).toHaveBeenCalledWith('registered 2 fake handlers');
 
     expect([...(assigned.value?.keys() ?? [])]).toEqual(['alpha', 'beta']);
     expect(assigned.value?.get('alpha')).toBeInstanceOf(Alpha);
@@ -87,7 +92,12 @@ describe('createHandlerRegistrar', () => {
 
     // Registration is best-effort by design: one broken handler family
     // must not abort startup for the rest of the bot.
-    await expect(createHandlerRegistrar(spec)(makeBot())).resolves.toBeUndefined();
+    const { bot, logger } = buildFakeBot();
+    await expect(createHandlerRegistrar(spec)(bot)).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ component: 'handlers', err: expect.any(Error) }),
+      'handlers: fake handler registration failed',
+    );
     // Nothing was published, so the family keeps the empty map BaseBot
     // seeded it with and its components are ignored, not answered.
     expect(assigned.value.size).toBe(0);

@@ -22,7 +22,11 @@ import { MessageFlags, type Channel, type Client } from 'discord.js';
 import { Types } from 'mongoose';
 
 import { buildFakeFeedPlatform, buildFeedPost } from '../../../fixtures/social-feed/fake-platform';
-import { runFeedPass, type FeedPassDeps } from '../../../../src/plugins/social-feed/internal';
+import {
+  createFeedFailureTracker,
+  runFeedPass,
+  type FeedPassDeps,
+} from '../../../../src/plugins/social-feed/internal';
 import { parseSocialFeedConfig } from '../../../../src/plugins/social-feed/config';
 import {
   FeedPlatformRegistry,
@@ -280,6 +284,7 @@ const harness = (
   });
 
   const { logger, error, warn, bindings } = makeLogger();
+  const clock = createFakeClock(NOW_MS);
   return {
     deps: {
       platforms,
@@ -287,8 +292,9 @@ const harness = (
       client,
       translator: fakeTranslator,
       logger,
-      clock: createFakeClock(NOW_MS),
+      clock,
       config,
+      failures: createFeedFailureTracker({ logger, clock }),
     },
     fetchTimeline: fake.fetchTimeline,
     errorLog: error,
@@ -894,7 +900,7 @@ describe('runFeedPass — failure isolation', () => {
     const { repos, advanceCursor } = makeRepos([
       subscription({ last_seen_id: '5', last_seen_timestamp: 50 }),
     ]);
-    const { deps, errorLog } = harness({
+    const { deps, errorLog, warnLog } = harness({
       fetchFails: true,
       repos,
       channel: makeChannel(makeSend()),
@@ -902,7 +908,9 @@ describe('runFeedPass — failure isolation', () => {
 
     await expect(runFeedPass(deps, false)).resolves.toBeUndefined();
     expect(advanceCursor).not.toHaveBeenCalled();
-    expect(errorLog).toHaveBeenCalledTimes(1);
+    // A missing account is an upstream condition, not a bot error.
+    expect(warnLog).toHaveBeenCalledTimes(1);
+    expect(errorLog).not.toHaveBeenCalled();
   });
 
   it('keeps polling other accounts after one account’s timeline read fails', async () => {
@@ -915,7 +923,7 @@ describe('runFeedPass — failure isolation', () => {
       last_seen_timestamp: 50,
     });
     const { repos } = makeRepos([broken, healthy]);
-    const { deps, fetchTimeline, errorLog } = harness({
+    const { deps, fetchTimeline, errorLog, warnLog } = harness({
       posts: [post({ id: '10', authorAccount: 'bbb' })],
       repos,
       channels: new Map([
@@ -936,10 +944,14 @@ describe('runFeedPass — failure isolation', () => {
     await runFeedPass(deps, false);
 
     expect(send).toHaveBeenCalledTimes(1);
-    expect(errorLog).toHaveBeenCalledTimes(1);
+    expect(errorLog).not.toHaveBeenCalled();
+    expect(warnLog).toHaveBeenCalledTimes(1);
     // The upstream failure must reach the log as itself, not as some
     // generic wrapper an operator cannot act on.
-    expect(errorLog.mock.calls[0]?.[0]).toMatchObject({ err: { code: 'FEED_NOT_FOUND' } });
+    expect(warnLog.mock.calls[0]?.[0]).toMatchObject({
+      account: 'aaa',
+      err: { code: 'FEED_NOT_FOUND' },
+    });
   });
 
   it('keeps serving the other subscribers when one channel is unresolvable', async () => {
@@ -1121,7 +1133,7 @@ describe('runFeedPass — failure isolation', () => {
     // whose feed went quiet or which subscription to correct.
     const a = makeRepos([subscription({ last_seen_id: '5', last_seen_timestamp: 50 })]);
     const b = makeRepos([subscription({ last_seen_id: '5', last_seen_timestamp: 50 })]);
-    const { deps, logBindings } = harness({
+    const { deps, warnLog } = harness({
       fetchFails: true,
       guilds: new Map([
         ['g-a', a.repos],
@@ -1131,12 +1143,66 @@ describe('runFeedPass — failure isolation', () => {
 
     await runFeedPass(deps, false);
 
-    expect(logBindings).toContainEqual({
-      plugin: 'social-feed',
-      guildIds: ['g-a', 'g-b'],
-      platform: 'fake',
-      account: ACCOUNT,
+    expect(warnLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        component: 'social-feed',
+        guildIds: ['g-a', 'g-b'],
+        platform: 'fake',
+        account: ACCOUNT,
+      }),
+      'social-feed: timeline fetch failing; retrying every poll',
+    );
+  });
+
+  it('warns once while an account keeps failing, then logs one recovery line', async () => {
+    const { repos } = makeRepos([subscription({ last_seen_id: '5', last_seen_timestamp: 50 })]);
+    const notFound = new FeedError({
+      code: 'FEED_NOT_FOUND',
+      messageKey: 'errors:feed.not_found',
+      messageParams: { platform: 'Fake', account: ACCOUNT, status: '404' },
+      context: { operation: 'test' },
     });
+    const { deps, fetchTimeline, errorLog, warnLog } = harness({
+      repos,
+      channel: makeChannel(makeSend()),
+    });
+    const info = vi.spyOn(deps.logger, 'info');
+    fetchTimeline
+      .mockResolvedValueOnce(err(notFound))
+      .mockResolvedValueOnce(err(notFound))
+      .mockResolvedValueOnce(err(notFound));
+
+    for (let pass = 0; pass < 4; pass += 1) await runFeedPass(deps, false);
+
+    expect(errorLog).not.toHaveBeenCalled();
+    expect(warnLog).toHaveBeenCalledTimes(1);
+    expect(warnLog.mock.calls[0]?.[0]).toMatchObject({ failure: 'FEED_NOT_FOUND 404' });
+    expect(info).toHaveBeenCalledWith(
+      expect.objectContaining({ account: ACCOUNT, failures: 3 }),
+      'social-feed: timeline fetch recovered',
+    );
+  });
+
+  it('keeps a non-transient upstream failure at error level', async () => {
+    const { repos } = makeRepos([subscription({ last_seen_id: '5', last_seen_timestamp: 50 })]);
+    const { deps, fetchTimeline, errorLog, warnLog } = harness({ repos });
+    fetchTimeline.mockResolvedValueOnce(
+      err(
+        new FeedError({
+          code: 'FEED_INVALID_ACCOUNT',
+          messageKey: 'errors:feed.invalid_account',
+          context: { operation: 'test' },
+        }),
+      ),
+    );
+
+    await runFeedPass(deps, false);
+
+    expect(warnLog).not.toHaveBeenCalled();
+    expect(errorLog).toHaveBeenCalledWith(
+      expect.objectContaining({ component: 'social-feed', account: ACCOUNT }),
+      'social-feed: timeline fetch failed unexpectedly',
+    );
   });
 
   it('survives a cursor write failure after a successful send', async () => {
@@ -1307,7 +1373,7 @@ describe('runFeedPass — cursor-aware forum sources', () => {
       .fn()
       .mockResolvedValueOnce(ok([post({ id: '10' })]))
       .mockResolvedValueOnce(err(failure));
-    const { deps, errorLog } = harness({
+    const { deps, errorLog, warnLog } = harness({
       repos,
       channel: makeChannel(makeSend()),
       platformOverrides: { ...source, fetchTimeline },
@@ -1315,7 +1381,11 @@ describe('runFeedPass — cursor-aware forum sources', () => {
     await runFeedPass(deps, false);
     expect(cursorOf(old)?.id).toBe('10');
     expect(cursorOf(fresh)).toBeUndefined();
-    expect(errorLog).toHaveBeenCalledTimes(1);
+    expect(errorLog).not.toHaveBeenCalled();
+    expect(warnLog).toHaveBeenCalledWith(
+      expect.objectContaining({ component: 'social-feed', err: failure }),
+      'social-feed: baseline read failed; seeding on a later pass',
+    );
   });
 
   it('retains pending matches when the destination is unavailable', async () => {

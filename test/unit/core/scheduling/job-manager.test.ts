@@ -154,7 +154,7 @@ describe('JobManager', () => {
     await new Promise<void>((r) => setImmediate(r));
 
     expect(error).toHaveBeenCalledTimes(1);
-    expect(error.mock.calls[0]?.[0]).toMatchObject({ job: 'giveaway:1' });
+    expect(error.mock.calls[0]?.[0]).toMatchObject({ component: 'scheduler', job: 'giveaway:1' });
   });
 
   it('routes a synchronous throw to the logger', () => {

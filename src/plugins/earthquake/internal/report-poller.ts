@@ -108,7 +108,12 @@ export const createReportPoller = (deps: ReportPollerDeps): ReportPoller => {
         try {
           await deps.publish(report);
         } catch (err: unknown) {
-          logError(logger, null, err);
+          // `deps.logger`: the scoped child already binds `component`.
+          logError(deps.logger, null, err, {
+            component: COMPONENT,
+            message: 'report publish failed',
+            fields: { report: report.number },
+          });
         }
       }
     },
@@ -141,7 +146,7 @@ export const startReportPolling = (
     try {
       await poller.poll();
     } catch (err: unknown) {
-      logError(logger, null, err);
+      logError(logger, null, err, { component: COMPONENT, message: 'report poll failed' });
     } finally {
       if (!stopped) {
         handle = setTimeout(() => {

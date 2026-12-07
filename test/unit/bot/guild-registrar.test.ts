@@ -13,7 +13,7 @@ import type { Config } from '../../../src/bot/index';
 import { buildTextChannel } from '../../fixtures/discord/channel-builder';
 import { buildInertClient } from '../../fixtures/discord/client-builder';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
-import { silentLogger } from '../../fixtures/runtime';
+import { silentLogger, spyLogger } from '../../fixtures/runtime';
 
 const silent = silentLogger();
 
@@ -122,6 +122,19 @@ describe('GuildRegistrar.registerAll', () => {
     expect(Object.keys(out).sort()).toEqual(['g-1', 'g-2', 'g-3']);
   });
 
+  it('logs one info summary naming every guild, with per-guild lines at debug level', () => {
+    const guilds = [
+      buildGuild({ id: 'g-1', name: 'Alpha', members: [{ id: 'bot-1', displayName: 'Botty' }] }),
+      buildGuild({ id: 'g-2', name: 'Beta', members: [{ id: 'bot-1', displayName: 'Botty' }] }),
+    ];
+    const logger = spyLogger();
+    new GuildRegistrar(buildClient(guilds), 'bot-1', logger).registerAll({});
+
+    expect(logger.info).toHaveBeenCalledTimes(1);
+    expect(logger.info).toHaveBeenCalledWith({ guildCount: 2 }, 'guilds: 2 (g-1 Alpha, g-2 Beta)');
+    expect(logger.debug).toHaveBeenCalledTimes(2);
+  });
+
   it('continues iterating when one guild registration throws', () => {
     const goodA = buildGuildWithBot('g-1');
     const badGuild = {
@@ -139,12 +152,18 @@ describe('GuildRegistrar.registerAll', () => {
     } as unknown as Guild;
     const goodB = buildGuildWithBot('g-3');
     const client = buildClient([goodA, badGuild, goodB]);
-    const registrar = new GuildRegistrar(client, 'bot-1', silent);
+    const logger = spyLogger();
+    const registrar = new GuildRegistrar(client, 'bot-1', logger);
 
     const out = registrar.registerAll({});
 
     expect(out['g-1']).toBeDefined();
     expect(out['g-2']).toBeUndefined();
     expect(out['g-3']).toBeDefined();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ guildId: 'g-2' }),
+      'guild registration failed; skipping it',
+    );
+    expect(logger.info.mock.calls[0]?.[0]).toEqual({ guildCount: 2 });
   });
 });

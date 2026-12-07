@@ -4,8 +4,9 @@
  * Centralising them keeps lines greppable by their `ops:<area>.<event>`
  * prefix, gives each event a stable code, and stops the same idea drifting
  * when logged from several places. New operator-facing lines belong here;
- * throwaway debug lines may stay inline, and errors forwarded via
- * `logger.errorLogger(..., err)` take the `Error` value, not a message.
+ * throwaway debug lines may stay inline, and errors go through
+ * `logError(logger, guildId, err, { component, message })`, which takes
+ * the `Error` value and names its source.
  *
  * Each event is a function returning the rendered line, so callers pass
  * values without touching the template.
@@ -124,10 +125,12 @@ export const ops = {
      * Correlation marker for a handler-boundary error. The `traceId`
      * matches the id interpolated into the user-facing
      * `replies:<feature>.failed` copy so operators can `grep` from a
-     * support ticket back to the structured error line.
+     * support ticket back to the structured error line; `feature` is the
+     * interaction feature id (`cmd:/feed list`, `btn:giveaway`) or
+     * `unknown` when the interaction could not be classified.
      */
-    handlerError: (traceId: string): string =>
-      `ops:router.handler_error | handler boundary error (traceId=${traceId}).`,
+    handlerError: (traceId: string, feature: string): string =>
+      `ops:router.handler_error | handler boundary error in ${feature} (traceId=${traceId}).`,
     /**
      * One page of a paginated ephemeral reply could not be delivered.
      * The index is 0-based and matches the page order the user sees, so

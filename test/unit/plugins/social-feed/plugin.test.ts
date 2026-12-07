@@ -17,6 +17,7 @@ import { buildPluginContext } from '../../../fixtures/runtime';
 // module loads.
 vi.mock('../../../../src/plugins/social-feed/internal', () => ({
   runFeedPass: vi.fn(),
+  createFeedFailureTracker: vi.fn(() => ({})),
 }));
 
 const POLL_INTERVAL_MS = 60_000;

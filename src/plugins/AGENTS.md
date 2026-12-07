@@ -29,7 +29,8 @@ recovers; `onShutdown` in reverse registration order.
 - Anything scheduled from stored records (timers, polls, jobs) is rebuilt in both
   `onReady` and `onGuildDatabaseReady`, and dropped in `onShutdown`; a plugin that only
   does that is a [`createJobRebootPlugin`](job-reboot.ts).
-- Scheduled callbacks re-resolve guild settings, locale and time zone when they run.
+- Scheduled callbacks re-resolve guild settings, locale and time zone when they run;
+  a failure repeating every run is logged when it starts and when it clears.
 
 ## IoC contract
 

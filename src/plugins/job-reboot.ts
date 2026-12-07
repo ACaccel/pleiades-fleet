@@ -50,7 +50,7 @@ export const createJobRebootPlugin = ({
     try {
       await reboot(ctx, guildId);
     } catch (err: unknown) {
-      ctx.logger.error({ err: toError(err) }, `${id}: reboot failed; ${missing}`);
+      ctx.logger.error({ component: id, err: toError(err) }, `${id}: reboot failed; ${missing}`);
     }
   };
   return {

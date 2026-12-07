@@ -7,7 +7,7 @@
  * factory registers every entry from those statically-imported objects.
  */
 import type { BaseBot } from '@bot';
-import { logError, logSystem } from '@core/logger';
+import { logError } from '@core/logger';
 import { customIdPrefix } from '../infra/discord/custom-id';
 
 type HandlerConstructor<T> = new () => T;
@@ -83,18 +83,18 @@ export const createHandlerRegistrar = <T>(
   const factory = new HandlerFactory<T>();
   factory.registerFromRegistry(spec.registry);
   return async (bot: BaseBot): Promise<void> => {
-    logSystem(bot.logger, `Registering ${spec.label} handlers...`);
     try {
       const handlers = factory.createAll();
       spec.assign(bot, handlers);
-      logSystem(bot.logger, `Successfully register ${handlers.size} ${spec.label} handlers.`);
+      // Detail only: the bot logs one summary line for every family.
+      bot.logger?.debug(`registered ${handlers.size} ${spec.label} handlers`);
     } catch (err) {
-      // Both lines on purpose: the `logSystem` line keeps the failure
-      // visible in the startup narrative next to the other families,
-      // while `logError` carries the stack and `cause` an operator needs
-      // (the same shape `registerCommands` uses for a bad command).
-      logSystem(bot.logger, `Failed to register ${spec.label} handlers: ${err}`);
-      logError(bot.logger, null, err);
+      // A broken handler constructor leaves the bot serving every other
+      // family; the line names the family so the gap is findable.
+      logError(bot.logger, null, err, {
+        component: 'handlers',
+        message: `${spec.label} handler registration failed`,
+      });
     }
   };
 };

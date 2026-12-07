@@ -42,7 +42,7 @@ export const broadcastEarthquakeReport = async (
         const { channel } = destination;
         await channel.send(payload);
       } catch (err: unknown) {
-        logError(logger, guildId, err);
+        logError(logger, guildId, err, { component: 'earthquake', message: 'report post failed' });
       }
     }),
   );

@@ -38,6 +38,7 @@ import type { Clock } from '../core/time';
 import type { GuildInfo } from './index';
 import { TOKENS } from './tokens';
 import { opsStatusMessage, type OpsCheck } from '../application/ops/status-notice';
+import { logHandlerError } from '../infra/discord/reply-for-error';
 import type { PunishmentGate } from './punishment-gate';
 import type { ThreadModeration } from './thread-moderation';
 import { guildIdForInteraction } from '../core/plugin/event-guild';
@@ -167,7 +168,10 @@ export class ClientEventBridge {
     if (suppress.interaction !== true) {
       this.on(Events.InteractionCreate, async (interaction: Interaction) => {
         await this.onInteraction(interaction).catch((err) => {
-          logError(this.logger, interaction.guildId ?? null, err);
+          logError(this.logger, interaction.guildId ?? null, err, {
+            component: 'router',
+            message: 'interaction handling failed',
+          });
         });
       });
     }
@@ -322,7 +326,7 @@ export class ClientEventBridge {
       // A dispatch-chain throw must still produce a user-visible
       // reply. Surface the traceId so support tickets correlate
       // to the structured log line.
-      logError(this.logger, interaction.guildId, err);
+      logHandlerError(this.logger, interaction, interaction.guildId, err, traceId);
       if (interaction.isRepliable()) {
         const content =
           translator.t('errors:unexpected', { traceId }) ?? `Internal error (traceId=${traceId}).`;

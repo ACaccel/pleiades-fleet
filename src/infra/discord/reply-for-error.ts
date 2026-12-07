@@ -15,7 +15,11 @@
  * swallowed, as in {@link requireGuildRepos}: a dead interaction cannot be
  * replied to, and re-throwing would only reach the dispatcher's outer catch.
  */
-import type { ContextMenuCommandInteraction, RepliableInteraction } from 'discord.js';
+import type {
+  BaseInteraction,
+  ContextMenuCommandInteraction,
+  RepliableInteraction,
+} from 'discord.js';
 import { MessageFlags } from 'discord.js';
 
 import { DomainError } from '../../core/errors';
@@ -23,6 +27,7 @@ import type { Translator } from '../../core/i18n';
 import { logError, logSystem, ops, type Logger } from '../../core/logger';
 
 import { isExpiredInteractionError } from './expired-interaction';
+import { describeInteraction } from './interaction-feature';
 import { sendFailureText, type FailureTarget } from './v2/failure';
 
 /**
@@ -41,6 +46,9 @@ type HandlerInteraction = RepliableInteraction | ContextMenuCommandInteraction;
  * guilds so operators see one consistent id format.
  */
 const generateTraceId = (): string => Math.random().toString(36).slice(2, 8).padStart(6, '0');
+
+/** Feature label for an interaction the router does not classify. */
+const UNKNOWN_FEATURE = 'unknown';
 
 /** How the user-facing error reply is delivered. */
 export interface ErrorReplyOptions {
@@ -143,6 +151,42 @@ interface ErrorReplyBot {
 }
 
 /**
+ * The interaction's feature id, or {@link UNKNOWN_FEATURE}. This runs on
+ * the failure path after an arbitrary error, so classification must never
+ * throw and cost the member their error reply.
+ */
+const featureOf = (interaction: BaseInteraction): string => {
+  try {
+    return describeInteraction(interaction)?.feature ?? UNKNOWN_FEATURE;
+  } catch {
+    return UNKNOWN_FEATURE;
+  }
+};
+
+/**
+ * Operator log for a handler-boundary error: the error itself, headlined
+ * `router: handler failed in <feature>` with `feature` and `traceId`
+ * fields, and the greppable `ops:router.handler_error` marker. The
+ * feature id ({@link describeInteraction}) names the command or custom-ID
+ * prefix so a trace id leads straight to the failing handler.
+ */
+export const logHandlerError = (
+  logger: Logger | undefined,
+  interaction: BaseInteraction,
+  guildId: string | null,
+  error: unknown,
+  traceId: string,
+): void => {
+  const feature = featureOf(interaction);
+  logError(logger, guildId, error, {
+    component: 'router',
+    message: `handler failed in ${feature}`,
+    fields: { feature, traceId },
+  });
+  logSystem(logger, ops.router.handlerError(traceId, feature));
+};
+
+/**
  * Handle a handler-boundary error: write the operator log and send the
  * user-facing reply, both stamped with the same `traceId`.
  *
@@ -168,8 +212,7 @@ export const replyForError = async (
   // fallback message; for a `DomainError` the id is unused by the user
   // channel but still recorded for completeness.
   if (options.expected?.(error) !== true) {
-    logError(bot.logger, guildId ?? null, error);
-    logSystem(bot.logger, ops.router.handlerError(traceId));
+    logHandlerError(bot.logger, interaction, guildId ?? null, error, traceId);
   }
   // User channel.
   const content = resolveErrorReply(bot.translator, error, fallbackKey, traceId);

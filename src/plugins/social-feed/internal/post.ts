@@ -44,6 +44,9 @@ export const buildFeedMessage = (
   return `${announcement}\n${excerpt}`;
 };
 
+/** The post is still delivered, as a plain link. */
+const PREVIEW_FAILED = { component: 'social-feed', message: 'preview preparation failed' } as const;
+
 /** Preview failure degrades to a link; Discord send failures still propagate. */
 export const prepareFeedPreview = async (
   platform: FeedPlatform,
@@ -54,12 +57,12 @@ export const prepareFeedPreview = async (
   try {
     const result = await platform.buildPreview(post, logger);
     if (!result.ok) {
-      logError(logger, null, result.error);
+      logError(logger, null, result.error, PREVIEW_FAILED);
       return undefined;
     }
     return result.value ?? undefined;
   } catch (error) {
-    logError(logger, null, error);
+    logError(logger, null, error, PREVIEW_FAILED);
     return undefined;
   }
 };

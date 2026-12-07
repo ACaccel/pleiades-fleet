@@ -24,7 +24,7 @@
 import { RESTJSONErrorCodes, type Client, type Message, type SendableChannels } from 'discord.js';
 
 import type { Translator } from '../../../core/i18n';
-import { logError, type Logger } from '../../../core/logger';
+import { logError, type ErrorLogContext, type Logger } from '../../../core/logger';
 import type { Clock } from '../../../core/time';
 import type { GuildSettingsRuntime } from '../../../core/guild-settings';
 import { v2Edit, v2Message } from '../../../infra/discord/v2';
@@ -43,6 +43,9 @@ export const EVENT_WINDOW_MS = 3 * 60_000;
 const SAME_EVENT_DISTANCE_KM = 100;
 
 const EARTH_RADIUS_KM = 6371;
+
+/** `logError` context for one guild's alert delivery step. */
+const ALERT_FAILED = (message: string): ErrorLogContext => ({ component: 'earthquake', message });
 
 const radians = (degrees: number): number => (degrees * Math.PI) / 180;
 
@@ -151,7 +154,7 @@ export const createAlertDispatcher = (deps: AlertDispatcherDeps): AlertDispatche
       try {
         return await channel.send(v2Message([card]));
       } catch (error: unknown) {
-        logError(logger, guildId, error);
+        logError(logger, guildId, error, ALERT_FAILED('alert card send failed'));
         return undefined;
       }
     };
@@ -168,7 +171,7 @@ export const createAlertDispatcher = (deps: AlertDispatcherDeps): AlertDispatche
           return;
         } catch (error: unknown) {
           if (!isUnknownMessage(error)) {
-            logError(logger, guildId, error);
+            logError(logger, guildId, error, ALERT_FAILED('alert card edit failed'));
             return;
           }
         }
@@ -248,7 +251,7 @@ export const createAlertDispatcher = (deps: AlertDispatcherDeps): AlertDispatche
         try {
           await deliverTo(guildId);
         } catch (error: unknown) {
-          logError(logger, guildId, error);
+          logError(logger, guildId, error, ALERT_FAILED('alert delivery failed'));
         }
       }),
     );

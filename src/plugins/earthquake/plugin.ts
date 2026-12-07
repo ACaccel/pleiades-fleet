@@ -127,7 +127,12 @@ export const createEarthquakePlugin = (
           logSystem(ctx.logger, `earthquake alert API is listening on ${LISTEN_HOST}:${bound}`);
           // Startup is settled; later socket errors are runtime events to log.
           listening.removeListener('error', reject);
-          listening.on('error', (err: Error) => logError(ctx.logger, null, err));
+          listening.on('error', (err: Error) =>
+            logError(ctx.logger, null, err, {
+              component: 'earthquake',
+              message: 'alert API listener failed',
+            }),
+          );
           resolve();
         });
         listening.on('error', reject);

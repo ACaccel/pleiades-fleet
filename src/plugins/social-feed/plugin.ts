@@ -21,7 +21,7 @@ import type { Plugin } from '../../core/plugin';
 import { TOKENS } from '../../bot/tokens';
 import type { FeedPlatformRegistry } from '../../infra/social-feed';
 import { parseSocialFeedConfig } from './config';
-import { runFeedPass, type FeedPassDeps } from './internal';
+import { createFeedFailureTracker, runFeedPass, type FeedPassDeps } from './internal';
 
 const PLUGIN_ID = 'social-feed';
 
@@ -66,6 +66,7 @@ export const createSocialFeedPlugin = (
         logger: ctx.logger,
         clock: ctx.clock,
         config,
+        failures: createFeedFailureTracker({ logger: ctx.logger, clock: ctx.clock }),
       };
 
       const runOnce = async (): Promise<void> => {
@@ -85,7 +86,10 @@ export const createSocialFeedPlugin = (
             try {
               await runOnce();
             } catch (err: unknown) {
-              logError(ctx.logger, null, err);
+              logError(ctx.logger, null, err, {
+                component: PLUGIN_ID,
+                message: 'poll pass failed',
+              });
             } finally {
               scheduleNext();
             }
@@ -96,7 +100,7 @@ export const createSocialFeedPlugin = (
       try {
         await runOnce();
       } catch (err: unknown) {
-        logError(ctx.logger, null, err);
+        logError(ctx.logger, null, err, { component: PLUGIN_ID, message: 'poll pass failed' });
       }
       scheduleNext();
     },

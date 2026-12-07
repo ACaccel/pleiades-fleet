@@ -21,7 +21,7 @@ import type { Client, SendableChannels } from 'discord.js';
 
 import type { GuildRegistry } from '../../../bot/guild-registry';
 import type { Translator } from '../../../core/i18n';
-import { logError, type Logger } from '../../../core/logger';
+import { logError, type ErrorLogContext, type Logger } from '../../../core/logger';
 import type { Clock } from '../../../core/time';
 import {
   newestPostForBaseline,
@@ -36,12 +36,19 @@ import { MAX_FEED_SEEN_IDS } from '../../../persistence/schemas/feed-subscriptio
 import type { Repos } from '../../../persistence/repositories';
 import type { FeedSubscriptionDoc } from '../../../persistence/schemas/feed-subscription.schema';
 import type { SocialFeedPluginConfig } from '../config';
+import { transientFeedCode, type FeedFailureTracker } from './failure-tracker';
 import { selectPostsToForward } from './filter';
 import { buildFeedMessage, sendFeedPost } from './post';
 import { prepareFeedPreview } from './post';
 
 /** Log binding identifying this plugin in every warn line it emits. */
 const PLUGIN = 'social-feed';
+
+/** `logError` context naming this plugin and what failed. */
+const failed = (message: string): ErrorLogContext => ({
+  component: PLUGIN,
+  message,
+});
 
 /** Collaborators one pass needs. Assembled once in the plugin's `onReady`. */
 export interface FeedPassDeps {
@@ -53,6 +60,8 @@ export interface FeedPassDeps {
   readonly logger: Logger;
   readonly clock: Clock;
   readonly config: SocialFeedPluginConfig;
+  /** Outlives one pass, so a repeating upstream failure logs once. */
+  readonly failures: FeedFailureTracker;
 }
 
 /** One stored subscription together with where it came from. */
@@ -108,6 +117,8 @@ interface SubscriptionPassInput {
 const groupKey = (platform: FeedPlatform, account: string): string =>
   `${platform.id}:${platform.trackingMode === 'snapshot' ? account : account.toLowerCase()}`;
 
+const groupKeyOf = (group: AccountGroup): string => groupKey(group.platform, group.account);
+
 /** Key for the once-per-pass "platform not configured" warning. */
 const platformWarnKey = (platformId: string, guildId: string): string => `${platformId}@${guildId}`;
 
@@ -141,7 +152,7 @@ const collectGroups = async (deps: FeedPassDeps): Promise<readonly AccountGroup[
 
       const listed = await repos.feedSubscription.list();
       if (!listed.ok) {
-        logError(deps.logger, guildId, listed.error);
+        logError(deps.logger, guildId, listed.error, failed('subscription read failed'));
         continue;
       }
 
@@ -169,7 +180,7 @@ const collectGroups = async (deps: FeedPassDeps): Promise<readonly AccountGroup[
     } catch (err: unknown) {
       // Collection runs before any delivery, so an unguarded throw here
       // would cost every guild its pass, not just this one.
-      logError(deps.logger, guildId, err);
+      logError(deps.logger, guildId, err, failed('subscription collection failed'));
     }
   }
 
@@ -229,7 +240,20 @@ const seedCursor = async (
   if (input.baselinePosts !== undefined) {
     const baseline = await input.baselinePosts();
     if (!baseline.ok) {
-      logError(deps.logger, guildId, baseline.error);
+      // The member stays unseeded and the next pass retries; only an
+      // unexpected failure is an error.
+      const fields = { platform: input.platform.id, account: sub.account };
+      if (transientFeedCode(baseline.error) === undefined) {
+        logError(deps.logger, guildId, baseline.error, {
+          ...failed('baseline read failed'),
+          fields,
+        });
+      } else {
+        deps.logger.warn(
+          { component: PLUGIN, guildId, ...fields, err: baseline.error },
+          'social-feed: baseline read failed; seeding on a later pass',
+        );
+      }
       return;
     }
     posts = baseline.value;
@@ -242,7 +266,7 @@ const seedCursor = async (
     ...(baseline.seenIds === undefined ? [] : [baseline.seenIds]),
   );
   if (!stored.ok) {
-    logError(deps.logger, guildId, stored.error);
+    logError(deps.logger, guildId, stored.error, failed('baseline cursor write failed'));
     return;
   }
   deps.logger.info(
@@ -296,7 +320,7 @@ const forwardPosts = async (
         delivered.id,
         delivered.createdTimestamp,
       );
-      if (!stored.ok) logError(deps.logger, guildId, stored.error);
+      if (!stored.ok) logError(deps.logger, guildId, stored.error, failed('cursor write failed'));
     }
   }
 };
@@ -478,7 +502,9 @@ const pollSubscription = async (
         newest.id,
         newest.createdTimestamp,
       );
-      if (!stored.ok) logError(deps.logger, input.member.guildId, stored.error);
+      if (!stored.ok) {
+        logError(deps.logger, input.member.guildId, stored.error, failed('cursor write failed'));
+      }
     }
   }
 };
@@ -492,6 +518,7 @@ const pollSubscription = async (
  */
 export const runFeedPass = async (deps: FeedPassDeps, fullSweep: boolean): Promise<void> => {
   const groups = await collectGroups(deps);
+  deps.failures.retain(new Set(groups.map(groupKeyOf)));
 
   for (const group of groups) {
     try {
@@ -512,24 +539,21 @@ export const runFeedPass = async (deps: FeedPassDeps, fullSweep: boolean): Promi
                 : {}),
             },
       );
+      // One read serves every guild subscribing to this account, so a
+      // failure belongs to no single guild; the affected ids and the
+      // account are bound instead, or an operator could not tell whose
+      // feed just went quiet or which subscription to correct.
+      const ref = {
+        key: groupKeyOf(group),
+        platform: group.platform.id,
+        account: group.account,
+        guildIds: [...new Set(group.members.map((member) => member.guildId))],
+      };
       if (!fetched.ok) {
-        // One read serves every guild subscribing to this account, so
-        // the failure belongs to no single guild; the affected ids and the
-        // account are bound instead, or an operator could not tell whose
-        // feed just went quiet or which subscription to correct.
-        const guildIds = [...new Set(group.members.map((member) => member.guildId))];
-        logError(
-          deps.logger.child({
-            plugin: PLUGIN,
-            guildIds,
-            platform: group.platform.id,
-            account: group.account,
-          }),
-          null,
-          fetched.error,
-        );
+        deps.failures.failed(ref, fetched.error);
         continue;
       }
+      deps.failures.succeeded(ref);
 
       if (snapshot && fetched.value.length > MAX_FEED_SNAPSHOT_POSTS) {
         throw new Error('Feed snapshot exceeds its bounded source window');
@@ -560,14 +584,20 @@ export const runFeedPass = async (deps: FeedPassDeps, fullSweep: boolean): Promi
         } catch (err: unknown) {
           // One subscription's failure must not abort the remaining
           // subscriptions in this pass, nor reject the scheduling loop.
-          logError(deps.logger, member.guildId, err);
+          logError(deps.logger, member.guildId, err, {
+            ...failed('subscription delivery failed'),
+            fields: { platform: group.platform.id, account: group.account },
+          });
         }
       }
     } catch (err: unknown) {
       // A platform promises to put every failure on the Err rail, but it
       // is an injected seam across an HTTP boundary: one that rejects
       // instead must cost its own group, not every group after it.
-      logError(deps.logger, null, err);
+      logError(deps.logger, null, err, {
+        ...failed('account pass failed'),
+        fields: { platform: group.platform.id, account: group.account },
+      });
     }
   }
 };

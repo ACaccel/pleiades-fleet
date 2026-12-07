@@ -73,7 +73,10 @@ export class JobManager {
   }
 
   private report(key: string, err: unknown): void {
-    this.logger.error({ err: toError(err), job: key }, 'scheduled job failed');
+    this.logger.error(
+      { component: 'scheduler', err: toError(err), job: key },
+      'scheduler: scheduled job failed',
+    );
   }
 
   /**

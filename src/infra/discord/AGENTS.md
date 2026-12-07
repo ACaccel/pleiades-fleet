@@ -57,4 +57,4 @@ text and buttons carry the state too.
 
 [HTTP client](../http/index.ts), [`fetchCdnBytes`](image-download.ts), [option readers](options.ts),
 [modal selects](modal-select.ts) (members and roles are picked, never typed as mentions),
-[`isSelfAssignableRole`](self-assignable-role.ts), rechecked on every role-button click.
+[`isSelfAssignableRole`](self-assignable-role.ts), rechecked on every role-button click, and [`describeInteraction`](interaction-feature.ts), each interaction's stable feature id.

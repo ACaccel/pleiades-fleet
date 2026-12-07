@@ -64,7 +64,10 @@ describe('fetchPartialMessage', () => {
       fetchPartialMessage(message({ partial: true, fetch }), logger, 'g'),
     ).resolves.toBeUndefined();
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(error).toHaveBeenCalledWith({ err: expect.any(Error) }, 'errorLogger');
+    expect(error).toHaveBeenCalledWith(
+      { component: 'guild-events', err: expect.any(Error) },
+      'guild-events: partial message fetch failed',
+    );
   });
 });
 

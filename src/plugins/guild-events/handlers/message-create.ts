@@ -20,6 +20,9 @@ export const cacheMessageAttachments = async (
   try {
     await cache.store(message.guildId, message.id, message.attachments.values());
   } catch (err: unknown) {
-    logError(logger, message.guildId, err);
+    logError(logger, message.guildId, err, {
+      component: 'guild-events',
+      message: 'attachment cache write failed',
+    });
   }
 };

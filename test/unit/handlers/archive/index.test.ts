@@ -174,12 +174,15 @@ describe('/archive', () => {
     const failure = new Error('database offline');
     control.status.mockRejectedValueOnce(failure);
     const { sink, logger } = await run('status');
-    expect(logger.error).toHaveBeenCalledWith({ err: failure }, 'errorLogger');
     const [, traceId] =
       /^replies:archive\.failed:\{"traceId":"([0-9a-z]{6})"\}$/.exec(
         sink.editReplies.at(-1)?.content ?? '',
       ) ?? [];
     expect(traceId).toBeDefined();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ component: 'router', err: failure, traceId }),
+      expect.stringMatching(/^router: handler failed in /),
+    );
     expect(logger.info).toHaveBeenCalledWith(expect.stringContaining(`traceId=${traceId}`));
   });
 

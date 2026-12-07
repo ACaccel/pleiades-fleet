@@ -6,10 +6,11 @@
  *     discriminant, including the autocomplete branch, which is
  *     answered with suggestions rather than a reply. Calls `next()`
  *     after dispatch so logging middleware runs.
- *   - {@link createChannelLoggingMiddleware} — slash-command logging
- *     sink. Consults the {@link PermissionRankPolicy} so commands run in
+ *   - {@link createChannelLoggingMiddleware} — interaction audit line for
+ *     every dispatched interaction, plus the command card in the debug
+ *     channel. Consults the {@link PermissionRankPolicy} so commands run in
  *     channels above the `channel_logging` rank ceiling stay out of the
- *     debug feed (the durable guild audit log is never suppressed).
+ *     debug feed (the durable audit line is never suppressed).
  *     A middleware so a bot that wants a different logging policy
  *     declares one instead of overriding the command dispatcher.
  */
@@ -28,7 +29,12 @@ import { executeModal } from '@modal';
 import { executeSSM } from '@select-menu';
 import { logGuildEvent } from '@core/logger';
 import { withGuildContext } from '@core/i18n';
-import { ancestorChannelIdsOf, sendChannelLog } from '../infra/discord';
+import {
+  ancestorChannelIdsOf,
+  commandPath,
+  describeInteraction,
+  sendChannelLog,
+} from '../infra/discord';
 import { guildIdForInteraction } from '../core/plugin/event-guild';
 import type {
   InteractionContext,
@@ -183,13 +189,23 @@ const commandLogMessage = (
       ),
   ]);
 
+/** Headline (and `eventType`) of the interaction audit line. */
+const INTERACTION_EVENT = 'interaction_create';
+
 /**
- * Emits the per-command channel log message + guild log line. Only fires
- * for slash-command / context-menu interactions — other interaction
- * types are not logged. The {@link PermissionRankPolicy} (matching the
- * channel or its parent thread against the `channel_logging` ceiling)
- * suppresses the debug-channel message but never the guild log — the latter
- * is a permanent audit trail.
+ * Emits the interaction audit line and the debug-channel command card.
+ *
+ * The audit line covers every interaction the router dispatches (commands,
+ * context menus, buttons, selects, modals; not autocomplete) and records
+ * `kind`, `feature` ({@link describeInteraction}), `userId` and `channelId`:
+ * ids rather than display or channel names, so the line stays stable and
+ * carries no member-chosen text. It is written for guild and DM
+ * interactions alike and is never suppressed.
+ *
+ * The debug-channel card stays limited to slash and context-menu commands
+ * in guilds. The {@link PermissionRankPolicy} (matching the channel or its
+ * parent thread against the `channel_logging` ceiling) and the guild's
+ * `channel_logging` switch suppress the card only.
  */
 export const createChannelLoggingMiddleware = (
   bot: BaseBot,
@@ -197,65 +213,64 @@ export const createChannelLoggingMiddleware = (
 ): InteractionMiddleware => ({
   name: 'channel-logging',
   async run(ctx: InteractionContext, next): Promise<void> {
-    // try/finally so the durable guild audit-trail entry STILL
-    // lands even if dispatch threw. Re-throw any caught error so
-    // the outer handler still surfaces it to the user.
+    // try/finally so the durable audit line STILL lands even if dispatch
+    // threw. Re-throw any caught error so the outer handler still
+    // surfaces it to the user.
     try {
       await next();
     } finally {
       const interaction = ctx.interaction;
-      if (interaction.isChatInputCommand() || interaction.isContextMenuCommand()) {
-        if (interaction.guildId !== null) {
-          const suppressed =
-            (bot.guildSettings !== undefined &&
-              !bot.guildSettings.isEnabled(
-                interaction.guildId,
-                'channel_logging',
-                interaction.channelId,
-                ancestorChannelIdsOf(interaction.channel, interaction.guild?.channels.cache),
-              )) ||
-            config.policy.isSuppressed(
+      const described = describeInteraction(interaction);
+      if (described !== undefined) {
+        const details = {
+          kind: described.kind,
+          feature: described.feature,
+          userId: interaction.user.id,
+          channelId: interaction.channelId,
+        };
+        if (interaction.guild) {
+          logGuildEvent(
+            bot.logger,
+            interaction.guild.id,
+            INTERACTION_EVENT,
+            details,
+            interaction.guild.name,
+          );
+        } else {
+          const headline = INTERACTION_EVENT.toUpperCase();
+          bot.logger?.info({ eventType: headline, ...details }, headline);
+        }
+      }
+      if (
+        (interaction.isChatInputCommand() || interaction.isContextMenuCommand()) &&
+        interaction.guildId !== null
+      ) {
+        const suppressed =
+          (bot.guildSettings !== undefined &&
+            !bot.guildSettings.isEnabled(
               interaction.guildId,
               'channel_logging',
               interaction.channelId,
               ancestorChannelIdsOf(interaction.channel, interaction.guild?.channels.cache),
-            );
-          if (!suppressed) {
-            const t = bot.t;
-            const commandName = interaction.isChatInputCommand()
-              ? [
-                  `/${interaction.commandName}`,
-                  interaction.options.getSubcommandGroup(false),
-                  interaction.options.getSubcommand(false),
-                ]
-                  .filter(Boolean)
-                  .join(' ')
-              : interaction.commandName;
-            void sendChannelLog(
-              bot.logger,
-              bot.getGuildInfo(interaction.guildId)?.channels?.debug,
-              commandLogMessage(t, {
-                command: commandName,
-                userId: interaction.user.id,
-                channelId: interaction.channelId,
-                at: interaction.createdTimestamp,
-              }),
-            );
-          }
-        }
-        if (interaction.guild) {
-          const channelName =
-            interaction.guild.channels.cache.get(interaction.channelId)?.name ?? '<unknown>';
-          logGuildEvent(
+            )) ||
+          config.policy.isSuppressed(
+            interaction.guildId,
+            'channel_logging',
+            interaction.channelId,
+            ancestorChannelIdsOf(interaction.channel, interaction.guild?.channels.cache),
+          );
+        if (!suppressed) {
+          void sendChannelLog(
             bot.logger,
-            interaction.guild.id,
-            'interaction_create',
-            {
-              command: `/${interaction.commandName}`,
-              user: interaction.user.displayName,
-              channel: channelName,
-            },
-            interaction.guild.name,
+            bot.getGuildInfo(interaction.guildId)?.channels?.debug,
+            commandLogMessage(bot.t, {
+              command: interaction.isChatInputCommand()
+                ? commandPath(interaction)
+                : interaction.commandName,
+              userId: interaction.user.id,
+              channelId: interaction.channelId,
+              at: interaction.createdTimestamp,
+            }),
           );
         }
       }

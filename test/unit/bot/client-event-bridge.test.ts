@@ -488,7 +488,10 @@ describe('ClientEventBridge failure isolation', () => {
     await fake.fire(Events.InteractionCreate, { guildId: null, isRepliable: () => false });
 
     expect(logger.error).toHaveBeenCalledTimes(2);
-    expect(logger.error).toHaveBeenCalledWith({ err: failure }, 'errorLogger');
+    expect(logger.error).toHaveBeenCalledWith(
+      { component: 'router', err: failure },
+      'router: interaction handling failed',
+    );
   });
 
   it('logs a failing guild onboarding instead of rejecting the event', async () => {

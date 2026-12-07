@@ -46,7 +46,7 @@ describe('createJobRebootPlugin', () => {
     await expect(plugin.onReady?.(ctx)).resolves.toBeUndefined();
 
     expect(logger.error).toHaveBeenCalledWith(
-      { err: expect.objectContaining({ message: 'database offline' }) },
+      { component: 'sample', err: expect.objectContaining({ message: 'database offline' }) },
       'sample: reboot failed; jobs may be missing',
     );
   });

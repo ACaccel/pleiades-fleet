@@ -11,8 +11,9 @@ import type { BaseBot } from '@bot';
 import { canPublishAnnouncements } from '../../application/announcement/access';
 import type { AnnouncementDeps } from '../../application/announcement/deps';
 import { type BoundTranslate } from '../../core/i18n';
-import { logError, logSystem, ops } from '../../core/logger';
 import { isExpiredInteractionError } from '../../infra/discord/expired-interaction';
+import { logHandlerError } from '../../infra/discord/reply-for-error';
+import { logSystem, ops } from '../../core/logger';
 import { AnnounceNotice, type AnnounceActor } from './session';
 
 export type AnnounceComponentInteraction =
@@ -87,8 +88,7 @@ export const reportAnnounceError = async (
   if (error instanceof AnnounceNotice) content = t(error.key, error.params);
   else {
     const id = traceId();
-    logError(bot.logger, interaction.guildId, error);
-    logSystem(bot.logger, ops.router.handlerError(id));
+    logHandlerError(bot.logger, interaction, interaction.guildId, error, id);
     content = t('replies:announce.failed', { traceId: id });
   }
   const payload = { content, allowedMentions: { parse: [] } } as const;
