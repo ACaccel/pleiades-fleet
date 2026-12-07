@@ -1,8 +1,8 @@
 [English](../../../../../tools/migration/one-off/README.md) | 繁體中文
 
-# 一次性設定遷移
+# 一次性遷移
 
-把資料一次搬進伺服器 `/settings` 的小工具，供不再讀取舊位置的 release 使用。每個工具都會先列出計畫，沒有加 `--apply` 就不做任何變更，重複執行也不會再改動。寫入方式與面板儲存相同：檢查 revision，並以 bot 的 ID 記錄稽核項目。執行中的 bot 要重新啟動後才會看到變更。
+一次性搬移資料的小工具。每個工具都會先列出計畫，沒有加 `--apply` 就不做任何變更，重複執行也不會再改動。設定類工具會把資料搬進伺服器的 `/settings`，供不再讀取舊位置的 release 使用；寫入方式與面板儲存相同：檢查 revision，並以 bot 的 ID 記錄稽核項目。執行中的 bot 要重新啟動後才會看到設定變更。
 
 ## 執行工具
 
@@ -33,3 +33,14 @@ node scripts/runtime.mjs exec ts-node tools/migration/one-off/nijika-earthquake.
 node scripts/runtime.mjs exec ts-node tools/migration/one-off/import-personas.ts \
   --bot nijika --guild <guild ID> --identity <data>/identity.json [--avatars <dir>]
 ```
+
+## 匯入使用量歷史
+
+`usage-backfill.ts` 會從 bot 的 log 檔（`<LOG_DIR>/<client ID>/<guild ID>/*.log`）統計每天的互動次數，寫入各 guild 的 `usage_daily` 並標記 `source: backfill`，讓使用量歷史早於開始記錄的日期。較舊的 log 只記 `/<指令>`（沒有子指令）；右鍵選單會記成 `ctx:<名稱>`。日期依 `--time-zone` 切分（預設 `Asia/Taipei`）。不讀取也不寫入任何成員資料。請在部署使用量記錄後，以能讀取 log 目錄的帳號執行：
+
+```bash
+node scripts/runtime.mjs exec ts-node tools/migration/one-off/usage-backfill.ts \
+  --bot nijika [--log-dir <dir>] [--from 2026-10-08] [--to <day>]
+```
+
+dry run 不會連線資料庫，會逐一列出每個 guild 的日期範圍、互動總數與前幾名功能，最後列出總計與略過的行數。加上 `--apply` 時，匯入的次數只會調高已儲存的次數；bot 已即時記錄的日期會整天略過並列在報告中。沒有指定 `--log-dir` 時，`LOG_DIR` 取自已載入的環境。

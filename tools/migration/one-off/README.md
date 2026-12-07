@@ -1,12 +1,12 @@
 English | [繁體中文](../../../docs/zh-TW/tools/migration/one-off/README.md)
 
-# One-off settings migrations
+# One-off migrations
 
-Small tools that move data into a server's `/settings` once, for a release that stops
-reading the old location. Each prints its plan and changes nothing unless given
-`--apply`, and a second run changes nothing. They write like a panel save: a revision
-check and an audit entry under the bot's ID. The running bot does not see the change
-until it restarts.
+Small tools that move data once. Each prints its plan and changes nothing unless given
+`--apply`, and a second run changes nothing. The settings tools move data into a
+server's `/settings` for a release that stops reading the old location, and write like a
+panel save: a revision check and an audit entry under the bot's ID. The running bot does
+not see a settings change until it restarts.
 
 ## Running a tool
 
@@ -54,3 +54,22 @@ images it stores are the bot's, then restart the bot:
 node scripts/runtime.mjs exec ts-node tools/migration/one-off/import-personas.ts \
   --bot nijika --guild <guild ID> --identity <data>/identity.json [--avatars <dir>]
 ```
+
+## Usage backfill
+
+`usage-backfill.ts` imports daily interaction counts from a bot's file logs
+(`<LOG_DIR>/<client ID>/<guild ID>/*.log`) into each guild's `usage_daily`, marked
+`source: backfill`, so usage history starts before recording did. Older log lines name
+only `/<command>` (no subcommand); context menus become `ctx:<name>`. Days follow
+`--time-zone` (default `Asia/Taipei`). No member data is read or written. Run it after
+deploying usage recording, as a user that can read the log tree:
+
+```bash
+node scripts/runtime.mjs exec ts-node tools/migration/one-off/usage-backfill.ts \
+  --bot nijika [--log-dir <dir>] [--from 2026-10-08] [--to <day>]
+```
+
+The dry run opens no database and prints, per guild, the days, interaction total and top
+features, then the totals and skipped lines. With `--apply` a count only raises the
+stored one, and days the bot already recorded live are skipped and listed. `LOG_DIR`
+comes from the loaded environment unless `--log-dir` is given.
