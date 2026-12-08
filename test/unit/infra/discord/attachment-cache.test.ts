@@ -700,110 +700,32 @@ describe('createAttachmentCache', () => {
     });
   });
 
-  describe('legacy shared layout', () => {
-    const legacyDir = (guildId: string, messageId: string): string =>
-      path.join(root, 'attachment_cache', guildId, messageId);
+  describe('without a cached entry', () => {
+    it('creates nothing in its own tree on a miss', async () => {
+      expect(await makeCache().archiveCached('g-1', 'm-1')).toEqual([]);
+      expect(fs.existsSync(cacheRoot)).toBe(false);
+    });
+  });
 
-    /** An entry written by a release before the per-bot tree. */
-    const writeLegacy = (guildId: string, messageId: string, entry: string): void => {
-      fs.mkdirSync(legacyDir(guildId, messageId), { recursive: true });
-      fs.writeFileSync(path.join(legacyDir(guildId, messageId), entry), 'legacy bytes');
-    };
-
+  describe('sweep racing an archival', () => {
     const age = (dir: string, ms: number, now: number): void => {
       const when = new Date(now - ms);
       fs.utimesSync(dir, when, when);
     };
 
-    it('archives an entry cached before the upgrade', async () => {
-      writeLegacy('g-1', 'm-1', `${A1}-old.png`);
-
-      const archived = await makeCache().archiveCached('g-1', 'm-1');
-
-      expect(archived.map((file) => file.name)).toEqual(['old.png']);
-      expect((await archived[0]?.read())?.toString()).toBe('legacy bytes');
-      expect(fs.existsSync(legacyDir('g-1', 'm-1'))).toBe(false);
-      expect(fs.existsSync(messageDir('g-1', 'm-1'))).toBe(false);
-    });
-
-    it('lets exactly one of two bots archive a shared legacy entry', async () => {
-      // Both bots in a guild handle the same deletion. The claim must make
-      // one a full hit and the other a clean miss, never two partial sets.
-      writeLegacy('g-1', 'm-1', `${A1}-one.png`);
-      writeLegacy('g-1', 'm-1', `${A2}-two.png`);
-      const logger = spyLogger();
-
-      const results = await Promise.all([
-        makeCache({ logger }).archiveCached('g-1', 'm-1'),
-        makeCache({ botId: OTHER_BOT, logger }).archiveCached('g-1', 'm-1'),
-      ]);
-
-      expect(results.map((files) => files.length).sort()).toEqual([0, 2]);
-      expect(archivedFiles('g-1', 'm-1')).toHaveLength(2);
-      expect(warnCalls(logger)).toHaveLength(0);
-    });
-
-    it("prefers this bot's own entry and leaves the legacy one to the sweep", async () => {
-      const cache = makeCache();
-      await cache.store('g-1', 'm-1', [attachment(A1, 'new.png')]);
-      writeLegacy('g-1', 'm-1', `${A2}-old.png`);
-
-      const archived = await cache.archiveCached('g-1', 'm-1');
-
-      expect(archived.map((file) => file.name)).toEqual(['new.png']);
-      expect(fs.existsSync(legacyDir('g-1', 'm-1'))).toBe(true);
-    });
-
-    it('warns when a legacy entry exists but cannot be claimed', async () => {
-      writeLegacy('g-1', 'm-1', `${A1}-old.png`);
-      const logger = spyLogger();
-      vi.spyOn(fs.promises, 'rename').mockRejectedValueOnce(
-        Object.assign(new Error('cross-device link'), { code: 'EXDEV' }),
-      );
-
-      expect(await makeCache({ logger }).archiveCached('g-1', 'm-1')).toEqual([]);
-      expect(warnCalls(logger)[0]?.[1]).toBe(
-        'attachmentCache: could not claim a legacy cache entry',
-      );
-      expect(fs.existsSync(legacyDir('g-1', 'm-1'))).toBe(true);
-      vi.restoreAllMocks();
-    });
-
-    it('creates nothing in its own tree on a miss in both layouts', async () => {
-      expect(await makeCache().archiveCached('g-1', 'm-1')).toEqual([]);
-      expect(fs.existsSync(cacheRoot)).toBe(false);
-    });
-
-    it('sweeps expired legacy entries, keeps fresh ones, and removes the emptied root', async () => {
-      const cache = makeCache({ ttlHours: 1 });
-      const now = Date.now();
-      writeLegacy('g-1', 'old', `${A1}-a.png`);
-      writeLegacy('g-2', 'fresh', `${A2}-b.png`);
-      age(legacyDir('g-1', 'old'), 5 * HOUR_MS, now);
-
-      expect(await cache.sweepExpired(now)).toBe(1);
-      expect(fs.existsSync(legacyDir('g-1', 'old'))).toBe(false);
-      expect(fs.existsSync(legacyDir('g-2', 'fresh'))).toBe(true);
-
-      age(legacyDir('g-2', 'fresh'), 5 * HOUR_MS, now);
-      expect(await cache.sweepExpired(now)).toBe(1);
-      expect(fs.existsSync(path.join(root, 'attachment_cache'))).toBe(false);
-    });
-
-    it('stays quiet when another bot sweeps the same legacy entry first', async () => {
-      // Every bot sweeps the shared legacy tree; an entry that vanished
-      // between the listing and the stat was removed, not lost.
+    it('stays quiet when an entry vanishes between the listing and the stat', async () => {
+      // A deletion archiving the entry mid-sweep removes it, not loses it.
       const logger = spyLogger();
       const cache = makeCache({ ttlHours: 1, logger });
       const now = Date.now();
-      writeLegacy('g-1', 'gone', `${A1}-a.png`);
-      writeLegacy('g-1', 'old', `${A2}-b.png`);
-      age(legacyDir('g-1', 'gone'), 5 * HOUR_MS, now);
-      age(legacyDir('g-1', 'old'), 5 * HOUR_MS, now);
+      await cache.store('g-1', 'gone', [attachment(A1, 'a.png')]);
+      await cache.store('g-1', 'old', [attachment(A2, 'b.png')]);
+      age(messageDir('g-1', 'gone'), 5 * HOUR_MS, now);
+      age(messageDir('g-1', 'old'), 5 * HOUR_MS, now);
       const realStat = fs.promises.stat.bind(fs.promises);
       vi.spyOn(fs.promises, 'stat').mockImplementation(async (target, opts) => {
-        if (target === legacyDir('g-1', 'gone')) {
-          fs.rmSync(legacyDir('g-1', 'gone'), { recursive: true, force: true });
+        if (target === messageDir('g-1', 'gone')) {
+          fs.rmSync(messageDir('g-1', 'gone'), { recursive: true, force: true });
         }
         return realStat(target, opts as never);
       });

@@ -14,14 +14,6 @@
  * guild each keep their own copy, and neither writes, archives nor sweeps
  * the other's entries.
  *
- * Legacy layout: releases before the per-bot tree used the shared
- * `<dataDir>/attachment_cache/<guildId>/<messageId>/...`. Entries left
- * there stay readable until the TTL sweep removes them: a deletion that
- * misses its own tree claims the legacy message directory with an atomic
- * `rename`, so only one bot ever archives it, and the sweep also expires
- * the legacy tree, removing its root once empty. The legacy path can go
- * once no deployed host still has that root.
- *
  * Privacy: a copy of every recent attachment sits on the bot host until the
  * TTL sweep removes it, and files moved into the deleted-attachment archive
  * stay there; the sweep never expires that archive. `permission_rank` gates
@@ -57,9 +49,6 @@ import { toError } from '../../core/errors';
 
 /** Per-bot cache trees under the data directory (`data/` is gitignored). */
 const CACHE_DIR = 'attachment_cache_by_bot';
-
-/** The shared tree of releases before the per-bot namespace; read and swept only. */
-const LEGACY_CACHE_DIR = 'attachment_cache';
 
 /** A bot id becomes a directory name, so it must be one plain path segment. */
 const BOT_ID_PATTERN = /^[\w-]+$/;
@@ -133,8 +122,8 @@ export interface AttachmentCache {
    */
   archiveCached(guildId: string, messageId: string): Promise<readonly ArchivedFile[]>;
   /**
-   * Delete this bot's cache entries, and legacy shared entries, older than
-   * the TTL. Returns how many were removed.
+   * Delete this bot's cache entries older than the TTL. Returns how many
+   * were removed.
    */
   sweepExpired(nowMs: number): Promise<number>;
 }
@@ -192,7 +181,6 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
   }
   const dataDir = options.dataDir ?? readDataDirectory();
   const cacheRoot = path.join(dataDir, CACHE_DIR, options.botId);
-  const legacyRoot = path.join(dataDir, LEGACY_CACHE_DIR);
   const archiveRoot = options.archiveRoot;
   const logger = options.logger;
   const ttlMs = options.ttlHours * MS_PER_HOUR;
@@ -381,32 +369,6 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
     }
   };
 
-  /**
-   * Move a message's legacy shared cache entry into this bot's tree. The
-   * `rename` is the claim: when two bots handle the same deletion, exactly
-   * one wins and the other sees `ENOENT`, an ordinary miss, rather than
-   * both moving the same files out from under each other. A message this
-   * bot cached itself keeps its own entry (`ENOTEMPTY`/`EEXIST`). Never
-   * rejects.
-   */
-  const adoptLegacyEntry = async (guildId: string, messageId: string): Promise<void> => {
-    const legacyDir = path.join(legacyRoot, guildId, messageId);
-    const ownDir = messageDir(guildId, messageId);
-    try {
-      // Checked first so a miss, the common case, creates no directory.
-      await fs.promises.lstat(legacyDir);
-      await fs.promises.mkdir(path.dirname(ownDir), { recursive: true, mode: PRIVATE_DIR_MODE });
-      await fs.promises.rename(legacyDir, ownDir);
-    } catch (e) {
-      const code = (e as NodeJS.ErrnoException).code;
-      if (code === 'ENOENT' || code === 'ENOTEMPTY' || code === 'EEXIST') return;
-      logger?.warn(
-        { err: toError(e), guildId, messageId },
-        'attachmentCache: could not claim a legacy cache entry',
-      );
-    }
-  };
-
   const archiveCached = async (
     guildId: string,
     messageId: string,
@@ -415,7 +377,6 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
     // `download` swallows its own failures, so this cannot reject.
     if (inFlight !== undefined) await inFlight;
 
-    await adoptLegacyEntry(guildId, messageId);
     const dir = messageDir(guildId, messageId);
     let entries: string[];
     try {
@@ -453,15 +414,15 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
   };
 
   /**
-   * Expire one `<root>/<guildId>/<messageId>` tree. An entry that vanished
-   * between the listing and its removal was removed by someone else (an
-   * archival, or another bot sweeping the legacy tree), so it is skipped
-   * silently rather than reported.
+   * An entry that vanished between the listing and its removal was taken
+   * by a concurrent archival, so it is skipped silently rather than
+   * reported.
    */
-  const sweepTree = async (root: string, cutoff: number): Promise<number> => {
+  const sweepExpired = async (nowMs: number): Promise<number> => {
+    const cutoff = nowMs - ttlMs;
     let removed = 0;
-    for (const guildId of await readdirIfPresent(root)) {
-      const guildDir = path.join(root, guildId);
+    for (const guildId of await readdirIfPresent(cacheRoot)) {
+      const guildDir = path.join(cacheRoot, guildId);
       for (const messageId of await readdirIfPresent(guildDir)) {
         const dir = path.join(guildDir, messageId);
         try {
@@ -483,16 +444,6 @@ export const createAttachmentCache = (options: AttachmentCacheOptions): Attachme
       await fs.promises.rmdir(guildDir).catch(() => undefined);
     }
     return removed;
-  };
-
-  const sweepExpired = async (nowMs: number): Promise<number> => {
-    const cutoff = nowMs - ttlMs;
-    const removed = await sweepTree(cacheRoot, cutoff);
-    const legacyRemoved = await sweepTree(legacyRoot, cutoff);
-    // Once its last entry expired the legacy root goes too, so later
-    // sweeps cost nothing and its absence shows the legacy path is unused.
-    await fs.promises.rmdir(legacyRoot).catch(() => undefined);
-    return removed + legacyRemoved;
   };
 
   return { store, archiveCached, sweepExpired };
