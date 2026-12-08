@@ -2,7 +2,7 @@
  * Abstract base for every recoverable, business-meaningful error.
  *
  *   - `code`: stable machine-readable identifier; part of the public API,
- *     so changes follow SemVer.
+ *     so renaming one is a breaking change.
  *   - `messageKey`: required i18n key, so the outermost interaction catch
  *     can always render a string without a fallback branch. Use real keys
  *     even for internal-only errors.

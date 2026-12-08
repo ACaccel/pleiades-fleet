@@ -98,7 +98,7 @@ The host grants the build a `fonts` input (`lcm host allow ... --input fonts=<di
 
 - **Updates and rollback.** LCM rebuilds from `main` and keeps earlier releases. A
   rollback restores code and dependencies, not configuration, database writes or
-  Discord messages; check the release's [upgrade notes](../../CHANGELOG.md) before rolling back.
+  Discord messages; check the rolled-back commits for a `BREAKING CHANGE:` footer first.
 - **New commands.** A command reaches Discord only after it is in the instance's
   `config.json`, the instance restarts, and `npm run register <bot>` runs from a
   checkout with the same `commands` and `CLIENT_ID`.

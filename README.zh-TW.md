@@ -81,7 +81,6 @@ npm run nijika
 | 設定 bot                 | [設定](docs/zh-TW/configuration.md)                                   |
 | 建置與部署               | [部署](docs/zh-TW/ops/deploy.md)                                      |
 | 維運、復原或重建部署環境 | [維運手冊](docs/zh-TW/ops/runbook.md)                                 |
-| 升級既有安裝             | [升級說明](CHANGELOG.md)（英文）                                      |
 | 遷移到另一台主機         | [遷移手冊](docs/zh-TW/tools/migration/README.md)                      |
 | 從 Windows 發送地震警報  | [Windows 呼叫端](docs/zh-TW/tools/earthquake-alert/windows/README.md) |
 
@@ -91,9 +90,8 @@ npm run nijika
 | ------------------ | ------------------------------------------------------------ |
 | 設定環境與提交變更 | [貢獻指南](docs/zh-TW/CONTRIBUTING.md)                       |
 | 了解設計           | [架構](docs/architecture.md)（英文）                         |
-| 發布版本           | [發布](docs/zh-TW/ops/releasing.md)                          |
+| Branch 與相依套件  | [Branch](docs/zh-TW/ops/branches.md)                         |
 | 量測封存效能       | [封存效能測試](docs/zh-TW/tools/archive-benchmark/README.md) |
-| 檢視各版本異動     | [Changelog](CHANGELOG.md)（英文）                            |
 
 ## 貢獻與安全
 

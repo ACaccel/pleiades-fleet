@@ -23,7 +23,7 @@ Release:    npm run build:release               (build:check compiles src/ to a 
 1. No CJK literals in `src/handlers/`, `src/plugins/`, `src/application/`, `src/bot/`, `src/infra/`; use translator keys (`// i18n-ignore: <reason>` only for non-user-facing text).
 2. No `process.env.X` outside [`src/core/config/env.ts`](src/core/config/env.ts).
 3. No new handler, plugin, public function or repository method without happy-path and error-path tests.
-4. Update the owner doc named in [`scripts/doc-owners.json`](scripts/doc-owners.json) in the same commit, including both language versions of a human doc; regenerate generated docs, never hand-edit them. `CHANGELOG.md` is written only at release.
+4. Update the owner doc named in [`scripts/doc-owners.json`](scripts/doc-owners.json) in the same commit, including both language versions of a human doc; regenerate generated docs, never hand-edit them.
 
 ESLint enforces the layer boundaries in [architecture](docs/architecture.md#layers-and-boundaries).
 
@@ -49,7 +49,6 @@ ESLint enforces the layer boundaries in [architecture](docs/architecture.md#laye
 | Link previews, gallery readers, social feeds             | [src/infra/link-preview/AGENTS.md](src/infra/link-preview/AGENTS.md)                        |
 | A config field, env var or command list                  | [docs/playbooks/config-field.md](docs/playbooks/config-field.md)                            |
 | Removing a command, field or legacy path                 | [docs/playbooks/retire-legacy.md](docs/playbooks/retire-legacy.md)                          |
-| A release or `CHANGELOG.md`                              | [docs/playbooks/release.md](docs/playbooks/release.md)                                      |
 | Deployed instance config or command registration         | [docs/playbooks/deploy-config.md](docs/playbooks/deploy-config.md)                          |
 | Anything else                                            | [docs/architecture.md](docs/architecture.md) and the owner doc in `scripts/doc-owners.json` |
 
@@ -70,5 +69,5 @@ Nested `AGENTS.md` files load automatically only in some tools; open them explic
   a dedicated `docs(budget): ...` commit that states the reason.
 - A new rule must be enforceable by a check, or replace an existing line.
 - `npm run docs:drift` (weekly in CI) reports owner docs older than their code.
-- Upgrade notes live in each release's `CHANGELOG.md` section; commits that need an
-  operator action carry a `BREAKING CHANGE:` footer.
+- No versions, tags or changelog ([branches](docs/ops/branches.md)); a commit that needs an
+  operator action states it and its rollback impact in a `BREAKING CHANGE:` footer.

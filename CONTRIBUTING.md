@@ -24,7 +24,6 @@ coding agents follow.
   owner documents. Human documents have an English and a Traditional Chinese
   version (the latter under `docs/zh-TW/`, mirroring the English path; the root
   README's twin is `README.zh-TW.md`); update both.
-- Do not edit `CHANGELOG.md`; it is written when a release is cut.
 
 ## Checks
 
@@ -47,7 +46,7 @@ installed. Fix the cause of a failure; never skip hooks, tests or assertions.
 - Commit messages follow Conventional Commits: `<type>(<scope>): <subject>`, with
   `feat`, `fix`, `refactor`, `chore`, `docs` or `test`, and a body that explains why.
 - Routine work goes directly to `main`; use a pull request for large or risky work.
-  See [releasing](docs/ops/releasing.md) for the branch model and releases.
+  See [branches](docs/ops/branches.md) for the branch model; there are no versioned releases.
 - After pushing, confirm the GitHub CI run is green.
 
 ## Reporting security issues

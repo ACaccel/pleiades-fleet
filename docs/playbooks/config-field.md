@@ -21,7 +21,7 @@ Use for any new or changed environment variable, `config.json` field, command ID
    only what the schema cannot express; link the schema for fields and defaults.
 5. **Upgrade notes.** If an existing deployment must act (new required key, renamed or
    removed field, new command to register), add a `BREAKING CHANGE:` footer to the
-   commit; the release's upgrade notes pick it up (see [release](release.md)).
+   commit that states the action; it is the only upgrade note.
 6. **Deployed instances.** If the live deployment needs the change, follow
    [deploy-config](deploy-config.md).
 7. Run `npm run verify`.

@@ -1,11 +1,10 @@
 /**
  * Documentation gate (`npm run docs:check`).
  *
- * Checks every tracked or untracked Markdown file (CHANGELOG.md excluded,
- * release tooling owns it) for: broken relative links and heading anchors,
- * repository path tokens that no longer exist, line budgets, bilingual
- * twins, AGENTS.md / playbook wiring, and the owner map used by the
- * pre-commit warning.
+ * Checks every tracked or untracked Markdown file for: broken relative links
+ * and heading anchors, repository path tokens that no longer exist, line
+ * budgets, bilingual twins, AGENTS.md / playbook wiring, and the owner map
+ * used by the pre-commit warning.
  *
  * CLI: `node scripts/check-docs.mjs [--root <dir>] [--owners-staged]`
  * `--owners-staged` prints non-blocking owner-doc warnings for the staged
@@ -19,7 +18,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const IGNORE_MARKER = '<!-- docs-check: ignore-path -->';
 const BUDGETS_FILE = 'docs/budgets.json';
 const OWNERS_FILE = 'scripts/doc-owners.json';
-const SKIPPED_DOCS = new Set(['CHANGELOG.md']);
 
 /** @typedef {{ file: string, line?: number, message: string }} Problem */
 
@@ -280,7 +278,7 @@ export function checkDocs({ root, files, budgets, owners, isIgnored = () => fals
     problems.push({ file, ...(line ? { line } : {}), message });
 
   const docs = [...new Set(files.map((f) => f.split('\\').join('/')))]
-    .filter((f) => f.endsWith('.md') && !SKIPPED_DOCS.has(f))
+    .filter((f) => f.endsWith('.md'))
     .sort();
 
   for (const file of docs) checkLinksAndPaths(file);

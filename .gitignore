@@ -22,7 +22,7 @@ debug.sh
 /tmp/
 
 # Internal design / proposal working documents are kept local, not
-# version-controlled (the v1.0.0 cleanup removed the tracked ones).
+# version-controlled (an earlier cleanup removed the tracked ones).
 docs/proposal.md
 .plan/
 

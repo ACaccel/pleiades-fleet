@@ -124,10 +124,6 @@ describe('links and anchors', () => {
       'a.md:1 link escapes the repository: ../outside.md',
     ]);
   });
-
-  it('skips CHANGELOG.md entirely', () => {
-    expect(check({ 'CHANGELOG.md': '[x](missing.md) src/gone.ts\n' })).toEqual([]);
-  });
 });
 
 describe('repository path tokens', () => {

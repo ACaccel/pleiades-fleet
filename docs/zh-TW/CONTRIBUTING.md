@@ -16,7 +16,6 @@
 - 每個行為變更或錯誤修正，都要新增或更新測試。
 - 使用者看得到的文字，兩份翻譯目錄（`en` 與 `zh-TW`）都要補上。
 - 在同一個 commit 更新你所改動內容對應的文件；[`scripts/doc-owners.json`](../../scripts/doc-owners.json) 記錄了程式碼路徑與負責文件的對應。人類閱讀的文件有英文與繁體中文兩個版本（繁體中文版放在 `docs/zh-TW/`，路徑對應英文版；根目錄 README 的對應檔是 `README.zh-TW.md`），兩者都要更新。
-- 不要編輯 `CHANGELOG.md`；它在發布版本時才撰寫。
 
 ## 檢查
 
@@ -31,7 +30,7 @@ npm run verify
 ## Commit 與 pull request
 
 - Commit 訊息遵循 Conventional Commits：`<type>(<scope>): <subject>`，type 為 `feat`、`fix`、`refactor`、`chore`、`docs` 或 `test`，內文說明原因。
-- 一般工作直接提交到 `main`；大型或高風險的工作請使用 pull request。branch 模型與發布流程請見[發布](ops/releasing.md)。
+- 一般工作直接提交到 `main`；大型或高風險的工作請使用 pull request。branch 模型請見 [Branch](ops/branches.md)；本專案不發行版本。
 - push 之後，確認 GitHub CI 通過。
 
 ## 回報安全問題

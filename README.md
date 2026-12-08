@@ -92,7 +92,6 @@ Global registration prunes guild-scoped commands; see
 | Configure a bot                            | [Configuration](docs/configuration.md)                     |
 | Build and deploy                           | [Deployment](docs/ops/deploy.md)                           |
 | Operate, recover or rebuild the deployment | [Runbook](docs/ops/runbook.md)                             |
-| Upgrade an existing installation           | [Upgrade notes](CHANGELOG.md)                              |
 | Move to another host                       | [Migration runbook](tools/migration/README.md)             |
 | Send earthquake alerts from Windows        | [Windows caller](tools/earthquake-alert/windows/README.md) |
 
@@ -102,9 +101,8 @@ Global registration prunes guild-scoped commands; see
 | --------------------------- | ------------------------------------------------------- |
 | Set up and submit changes   | [Contributing](CONTRIBUTING.md)                         |
 | Understand the design       | [Architecture](docs/architecture.md)                    |
-| Release a version           | [Releasing](docs/ops/releasing.md)                      |
+| Branches and dependencies   | [Branches](docs/ops/branches.md)                        |
 | Measure archive performance | [Archive benchmarks](tools/archive-benchmark/README.md) |
-| Review releases             | [Changelog](CHANGELOG.md)                               |
 
 ## Contributing and security
 

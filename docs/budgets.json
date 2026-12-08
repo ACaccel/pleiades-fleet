@@ -49,7 +49,7 @@
       "max": 175,
       "bilingual": true
     },
-    "docs/ops/releasing.md": {
+    "docs/ops/branches.md": {
       "max": 50,
       "bilingual": true
     },
@@ -100,9 +100,6 @@
       "max": 40
     },
     "docs/playbooks/retire-legacy.md": {
-      "max": 40
-    },
-    "docs/playbooks/release.md": {
       "max": 40
     },
     "docs/playbooks/deploy-config.md": {

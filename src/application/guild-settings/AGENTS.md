@@ -49,8 +49,8 @@ factory: [`src/bot/guild-settings.ts`](../../bot/guild-settings.ts); guide:
 3. Additions that should reach existing servers once (providers, switches) are added
    only in the upgrade step, so a later manager removal sticks.
 4. Test the upgrade, the refusal of older versions and the upgrade-versus-save race.
-5. Record the new version and its rollback impact in the release's upgrade notes
-   (`CHANGELOG.md`): an earlier release refuses newer records.
+5. State the new version and its rollback impact in the commit's `BREAKING CHANGE:`
+   footer: an earlier build refuses newer records.
 6. Retiring a preference without a version bump: ignore it on read and drop it at the
    next save (as for `random_restaurant`).
 

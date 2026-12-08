@@ -98,7 +98,7 @@ spec:
 ## 操作
 
 - **更新與 rollback。** LCM 從 `main` 重新建置並保留先前的 release。rollback 只還原程式碼與相依套件，
-  不還原設定、資料庫寫入或 Discord 訊息；rollback 前請先查看該版本的[升級說明](../../../CHANGELOG.md)（英文）。
+  不還原設定、資料庫寫入或 Discord 訊息；rollback 前請先查看被還原的 commit 是否有 `BREAKING CHANGE:` footer。
 - **新指令。** 指令必須先列入該執行個體的 `config.json`、重新啟動執行個體，並從擁有相同 `commands`
   與 `CLIENT_ID` 的 checkout 執行 `npm run register <bot>`，才會出現在 Discord。
 - **重新啟動與 log。** 設定變更後執行 `systemctl restart <service>@<instance>`。log 請看 `LOG_DIR`
