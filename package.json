@@ -7,7 +7,7 @@
   },
   "config": {
     "mongodbMemoryServer": {
-      "version": "8.2.6"
+      "version": "7.0.34"
     }
   },
   "scripts": {
