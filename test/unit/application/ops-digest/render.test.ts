@@ -11,7 +11,7 @@ import type { DigestData } from '../../../../src/application/ops-digest/collect'
 import { availabilityText, featureLabel } from '../../../../src/application/ops-digest/format';
 import {
   availability,
-  dailyKpis,
+  botKpis,
   HEALTH_TABLE_FILE,
   renderDailyDigest,
   renderWeeklyDigest,
@@ -59,8 +59,9 @@ const DAILY_ZH = [
   '> **nijika**　錯誤 2 次（social-feed 2）',
   '> **nijika**　X 帳號 `@missing_account` 整天讀不到',
   '> **konata**　Broken DB 的使用量讀不到',
-  '🟡 nijika　🟢 tomori　🟢 konata',
-  '互動 **182** ▲19%　·　使用者 **12**　·　有活動 guild **4**/7　·　錯誤 **3**',
+  '🟡 **nijika**　互動 **86** ▲32% · 使用者 **8** · 有活動 guild **2**/2 · 錯誤 **3**',
+  '🟢 **tomori**　互動 **96** ▲9% · 使用者 **12** · 有活動 guild **2**/3 · 錯誤 **0**',
+  '🟢 **konata**　互動 **0** ±0 · 使用者 **—** · 有活動 guild **0**/2 · 錯誤 **0**',
 ].join('\n');
 
 const DAILY_EN = [
@@ -70,8 +71,9 @@ const DAILY_EN = [
   '> **nijika** — 2 error(s): social-feed 2',
   '> **nijika** — X account `@missing_account` unreadable all day',
   '> **konata** — usage in Broken DB unreadable',
-  '🟡 nijika   🟢 tomori   🟢 konata',
-  'Interactions **182** ▲19% · Users **12** · Active guilds **4**/7 · Errors **3**',
+  '🟡 **nijika** — Interactions **86** ▲32% · Users **8** · Active guilds **2**/2 · Errors **3**',
+  '🟢 **tomori** — Interactions **96** ▲9% · Users **12** · Active guilds **2**/3 · Errors **0**',
+  '🟢 **konata** — Interactions **0** ±0 · Users **—** · Active guilds **0**/2 · Errors **0**',
 ].join('\n');
 
 const WEEKLY_ZH = [
@@ -115,7 +117,7 @@ const WEEKLY_EN = [
 const PNG = { health: Buffer.from('health'), usage: Buffer.from('usage') };
 
 describe('renderDailyDigest', () => {
-  it('renders the action items, marks and KPI line', () => {
+  it('renders the action items and one KPI line per bot', () => {
     const message = renderDailyDigest(digestFixture('daily'), zh);
     expect(digestText(message)).toBe(DAILY_ZH);
     expect(v2Accent(message)).toBe(EMBED_COLORS.warning);
@@ -131,8 +133,7 @@ describe('renderDailyDigest', () => {
       [
         '## 日報 · 12/06（日）',
         '🟢 **一切正常**',
-        '🟢 tomori',
-        '互動 **87** ▲12%　·　使用者 **12**　·　有活動 guild **1**/1　·　錯誤 **0**',
+        '🟢 **tomori**　互動 **87** ▲12% · 使用者 **12** · 有活動 guild **1**/1 · 錯誤 **0**',
       ].join('\n'),
     );
     expect(v2Accent(message)).toBe(EMBED_COLORS.success);
@@ -140,8 +141,7 @@ describe('renderDailyDigest', () => {
       [
         '## Daily digest · 12/06 (Sun)',
         '🟢 **All clear**',
-        '🟢 tomori',
-        'Interactions **87** ▲12% · Users **12** · Active guilds **1**/1 · Errors **0**',
+        '🟢 **tomori** — Interactions **87** ▲12% · Users **12** · Active guilds **1**/1 · Errors **0**',
       ].join('\n'),
     );
   });
@@ -161,34 +161,61 @@ describe('renderDailyDigest', () => {
       [
         '## 日報 · 12/06（日）',
         '🟢 **一切正常**',
-        '🟢 tomori',
-        '互動 **5** ±0　·　使用者 **—**　·　有活動 guild **1**/1　·　錯誤 **0**',
+        '🟢 **tomori**　互動 **5** ±0 · 使用者 **—** · 有活動 guild **1**/1 · 錯誤 **0**',
       ].join('\n'),
     );
     expect(digestText(renderDailyDigest(data, en))).toContain('Users **—**');
   });
 
-  it('counts a member once across guilds and bots, and a shared guild once', () => {
+  it("keeps each bot apart and counts a member once across one bot's guilds", () => {
     const base = digestFixture('daily');
     const days = base.period.days;
-    const tomoriSide = guild(
-      calmTomori,
-      'Shared',
-      { 'cmd:/a': 4 },
-      {},
-      { active: 5, users: 3 },
-      days,
+    const data: DigestData = {
+      ...base,
+      guilds: [
+        guild(calmTomori, 'Shared', { 'cmd:/a': 4 }, {}, { active: 5, users: 3 }, days),
+        guild(
+          calmTomori,
+          'Second',
+          { 'cmd:/a': 1 },
+          { 'cmd:/a': 2 },
+          { active: 2, users: 2 },
+          days,
+        ),
+        guild(troubledNijika, 'Shared', { 'cmd:/b': 2 }, {}, { active: 5, users: 2 }, days),
+        guild(troubledNijika, 'Idle', {}, {}, { active: 0, users: 0 }, days),
+      ],
+    };
+    expect(botKpis(data)).toEqual([
+      {
+        bot: 'nijika',
+        mark: 'warning',
+        usage: { uses: 2, previousUses: 0, users: 2, activeGuilds: 1, guilds: 2 },
+        errors: 3,
+      },
+      {
+        bot: 'tomori',
+        mark: 'ok',
+        usage: { uses: 5, previousUses: 2, users: 3, activeGuilds: 2, guilds: 2 },
+        errors: 0,
+      },
+      { bot: 'konata', mark: 'ok', usage: undefined, errors: 0 },
+    ]);
+  });
+
+  it('says usage is not recorded for a bot without guilds and dashes unreadable logs', () => {
+    const base = digestFixture('daily');
+    const off = {
+      ...calmKonata,
+      health: { status: 'unavailable' as const, reason: 'logs_off' as const },
+    };
+    const data: DigestData = { ...base, bots: [off], guilds: [] };
+    expect(digestText(renderDailyDigest(data, zh))).toContain(
+      '⚪ **konata**　未記錄使用量 · 錯誤 **—**',
     );
-    const nijikaSide = guild(
-      troubledNijika,
-      'Shared',
-      { 'cmd:/b': 2 },
-      {},
-      { active: 5, users: 2 },
-      days,
+    expect(digestText(renderDailyDigest(data, en))).toContain(
+      '⚪ **konata** — usage not recorded · Errors **—**',
     );
-    const kpis = dailyKpis({ ...base, guilds: [tomoriSide, nijikaSide] });
-    expect(kpis).toMatchObject({ uses: 6, users: 3, activeGuilds: 1, guilds: 1, errors: 3 });
   });
 
   it('gives an unexpected restart its local time and the failed accent', () => {
@@ -255,7 +282,7 @@ describe('renderDailyDigest', () => {
       expect(v2Accent(message)).toBe(EMBED_COLORS.warning);
     }
     const daily = renderDailyDigest({ ...digestFixture('daily'), bots: [noisy], guilds: [] }, zh);
-    expect(digestText(daily)).toContain('🟡 konata');
+    expect(digestText(daily)).toContain('🟡 **konata**　未記錄使用量 · 錯誤 **857**');
     expect(v2Accent(daily)).toBe(EMBED_COLORS.warning);
   });
 
@@ -265,8 +292,9 @@ describe('renderDailyDigest', () => {
       { ...calmKonata, health: { status: 'unavailable' as const, reason: 'no_log_dir' as const } },
     ];
     const text = digestText(renderDailyDigest({ ...digestFixture('daily'), bots, guilds: [] }, zh));
-    expect(text).toContain('⚪ tomori　⚪ konata');
-    expect(text).toContain('錯誤 **—**');
+    expect(text).toContain(
+      '⚪ **tomori**　未記錄使用量 · 錯誤 **—**\n⚪ **konata**　未記錄使用量 · 錯誤 **—**',
+    );
     expect(text).toContain('-# tomori、konata 沒有運行資料：未設定 LOG_DIR');
   });
 
@@ -315,7 +343,7 @@ describe('renderWeeklyDigest', () => {
       [`attachment://${USAGE_TABLE_FILE}`],
     ]);
     expect(galleries[0]?.[0]?.description).toMatch(/^運行 · nijika：可用率 100%/);
-    expect(galleries[1]?.[0]?.description).toMatch(/^使用量 · 露露卡的小屋（tomori）：/);
+    expect(galleries[1]?.[0]?.description).toMatch(/^使用量 · nijika 合計：/);
     expect(digestText(message)).not.toContain('可用率 100%、');
   });
 
@@ -323,7 +351,7 @@ describe('renderWeeklyDigest', () => {
     const message = renderWeeklyDigest(digestFixture('weekly'), zh, { health: PNG.health });
     const text = digestText(message);
     expect(text.match(/\[image\]/g)).toHaveLength(1);
-    expect(text).toContain('### 使用量\n-# 使用量 · 露露卡的小屋（tomori）：活躍成員 39');
+    expect(text).toContain('### 使用量\n-# 使用量 · nijika 合計：活躍成員 20');
     expect(message.files.map((file) => file.name)).toEqual([HEALTH_TABLE_FILE]);
   });
 

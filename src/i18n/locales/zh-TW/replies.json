@@ -2032,9 +2032,8 @@
       "cwa": "CWA 地震報告",
       "feed": "動態追蹤"
     },
-    "mark_item": "{{mark}} {{bot}}",
-    "mark_separator": "　",
-    "kpi": "互動 **{{uses}}** {{change}}　·　使用者 **{{users}}**　·　有活動 guild **{{active}}**/{{total}}　·　錯誤 **{{errors}}**",
+    "kpi": "{{mark}} **{{bot}}**　互動 **{{uses}}** {{change}} · 使用者 **{{users}}** · 有活動 guild **{{active}}**/{{total}} · 錯誤 **{{errors}}**",
+    "kpi_no_usage": "{{mark}} **{{bot}}**　未記錄使用量 · 錯誤 **{{errors}}**",
     "health": {
       "unavailable": "-# {{bots}} 沒有運行資料：{{reason}}",
       "truncated": "-# 部分 log 檔過大，只統計了前段"
@@ -2085,7 +2084,7 @@
         "upstream": "上游中斷"
       },
       "usage": {
-        "guild": "Guild",
+        "guild": "Bot／Guild",
         "active": "活躍成員",
         "users": "使用者",
         "reach": "觸及率",
@@ -2101,14 +2100,14 @@
       },
       "peak": "最高 {{count}}",
       "other": "其他 {{count}} 個 guild",
-      "caption": "觸及率＝使用者 ÷ 活躍成員 ｜ 留存＝上週使用者本週回來的比例 ｜ 每日互動：所有 guild 共用同一縱軸（次／日）"
+      "caption": "觸及率＝使用者 ÷ 活躍成員 ｜ 留存＝上週使用者本週回來的比例 ｜ 每日互動：bot 合計列共用一條縱軸，guild 列共用另一條（次／日）"
     },
     "alt": {
       "health": "運行 · {{rows}}",
       "health_row": "{{bot}}：可用率 {{availability}}、重啟（異常）{{restarts}}、錯誤 {{errors}}、警告 {{warnings}}、上游中斷 {{upstream}}",
       "usage": "使用量 · {{rows}}",
-      "usage_row": "{{guild}}：活躍成員 {{active}}、使用者 {{users}}、觸及率 {{reach}}、留存 {{retention}}、互動 {{uses}} {{change}}、每日 {{daily}}",
-      "guild_bot": "{{guild}}（{{bot}}）",
+      "usage_row": "{{name}}：活躍成員 {{active}}、使用者 {{users}}、觸及率 {{reach}}、留存 {{retention}}、互動 {{uses}} {{change}}、每日 {{daily}}",
+      "bot_total": "{{bot}} 合計",
       "row_separator": "；"
     },
     "none": "—",

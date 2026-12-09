@@ -91,6 +91,6 @@ describe('buildOpsDigest', () => {
     const { message, logger } = await build('weekly');
     expect(message.files.map((file) => file.name)).toEqual(['ops-digest-health.png']);
     expect(logger.warn).toHaveBeenCalledOnce();
-    expect(digestText(message)).toContain('-# 使用量 · Guild One（tomori）：活躍成員 1');
+    expect(digestText(message)).toContain('-# 使用量 · tomori 合計：活躍成員 1');
   });
 });

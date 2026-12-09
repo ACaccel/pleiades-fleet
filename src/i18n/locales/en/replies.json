@@ -2032,9 +2032,8 @@
       "cwa": "CWA reports",
       "feed": "feeds"
     },
-    "mark_item": "{{mark}} {{bot}}",
-    "mark_separator": "   ",
-    "kpi": "Interactions **{{uses}}** {{change}} · Users **{{users}}** · Active guilds **{{active}}**/{{total}} · Errors **{{errors}}**",
+    "kpi": "{{mark}} **{{bot}}** — Interactions **{{uses}}** {{change}} · Users **{{users}}** · Active guilds **{{active}}**/{{total}} · Errors **{{errors}}**",
+    "kpi_no_usage": "{{mark}} **{{bot}}** — usage not recorded · Errors **{{errors}}**",
     "health": {
       "unavailable": "-# No health data for {{bots}}: {{reason}}",
       "truncated": "-# Some log files were too large; only their start was counted"
@@ -2085,7 +2084,7 @@
         "upstream": "Upstream outages"
       },
       "usage": {
-        "guild": "Guild",
+        "guild": "Bot / Guild",
         "active": "Active",
         "users": "Users",
         "reach": "Reach",
@@ -2101,14 +2100,14 @@
       },
       "peak": "max {{count}}",
       "other": "{{count}} other guilds",
-      "caption": "Reach = users ÷ active members | Retention = last week's users who came back this week | Per day: every guild shares one vertical axis (count per day)"
+      "caption": "Reach = users ÷ active members | Retention = last week's users who came back this week | Per day: bot totals share one vertical axis, guilds another (count per day)"
     },
     "alt": {
       "health": "Health · {{rows}}",
       "health_row": "{{bot}}: availability {{availability}}, restarts (unexpected) {{restarts}}, errors {{errors}}, warnings {{warnings}}, upstream outages {{upstream}}",
       "usage": "Usage · {{rows}}",
-      "usage_row": "{{guild}}: active {{active}}, users {{users}}, reach {{reach}}, retention {{retention}}, interactions {{uses}} {{change}}, per day {{daily}}",
-      "guild_bot": "{{guild}} ({{bot}})",
+      "usage_row": "{{name}}: active {{active}}, users {{users}}, reach {{reach}}, retention {{retention}}, interactions {{uses}} {{change}}, per day {{daily}}",
+      "bot_total": "{{bot}} total",
       "row_separator": "; "
     },
     "none": "—",

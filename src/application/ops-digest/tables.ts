@@ -4,9 +4,12 @@
  * and searchable without a text copy on the card.
  *
  * - Health: one row per bot in registry order.
- * - Usage: guilds with activity, most interactions first; beyond
- *   {@link USAGE_ROWS_MAX} rows the rest fold into one summed row. Member
- *   measures read `—` when the period has no member data, never 0.
+ * - Usage: one section per bot in registry order, so each bot's traffic
+ *   reads on its own: a total row over every readable guild of the bot
+ *   (users counted once across its guilds), then its guilds with activity,
+ *   most interactions first; beyond {@link GUILD_ROWS_PER_BOT} rows the rest
+ *   fold into one summed row. A bot without a readable guild has no section.
+ *   Member measures read `—` when the period has no member data, never 0.
  */
 import type { BoundTranslate } from '../../core/i18n';
 import type { StatusMark } from '../../infra/discord/status-marks';
@@ -31,14 +34,19 @@ import type {
   UsageTableRow,
 } from './table-image';
 
-/** Rows the usage table shows, the folded row included. */
-export const USAGE_ROWS_MAX = 8;
+/** Guild rows each bot's usage section shows, the folded row included. */
+export const GUILD_ROWS_PER_BOT = 4;
 /** Discord's limit for a media gallery item's description. */
 export const ALT_MAX_LENGTH = 1024;
 /** Availability below this reads as a warning. */
 const AVAILABILITY_WARNING = 0.99;
 
-export type ActiveGuild = GuildDigest & { readonly stats: UsageStats };
+/** A guild whose usage could be read. */
+type ReadGuild = GuildDigest & { readonly stats: UsageStats };
+
+export type ActiveGuild = ReadGuild;
+
+const isRead = (guild: GuildDigest): guild is ReadGuild => guild.stats !== undefined;
 
 /** Guilds with activity, most interactions first. */
 export const activeGuilds = (data: DigestData): ActiveGuild[] =>
@@ -141,10 +149,11 @@ export const healthTable = (data: DigestData, t: BoundTranslate): HealthTable =>
 
 /** One usage row before formatting; member measures are `undefined` when unknown. */
 export interface UsageRowData {
-  readonly guild: string;
-  /** `undefined` on the folded row. */
-  readonly bot: string | undefined;
-  /** Guilds folded into this row; `0` for a single guild. */
+  /** A bot's total, one guild, or several guilds folded into one row. */
+  readonly kind: 'bot' | 'guild' | 'folded';
+  /** The bot's name on a bot row, the guild's on a guild row; empty on a folded row. */
+  readonly name: string;
+  /** Guilds folded into this row; `0` otherwise. */
   readonly folded: number;
   readonly active: number | undefined;
   readonly users: number | undefined;
@@ -156,8 +165,8 @@ export interface UsageRowData {
 }
 
 const guildRow = (guild: ActiveGuild): UsageRowData => ({
-  guild: guild.guildName,
-  bot: guild.botName,
+  kind: 'guild',
+  name: guild.guildName,
   folded: 0,
   active: guild.stats.active > 0 ? guild.stats.active : undefined,
   users: guild.stats.hasMembers ? guild.stats.users : undefined,
@@ -172,16 +181,15 @@ const sumOf = (values: readonly number[]): number | undefined =>
   values.length === 0 ? undefined : values.reduce((sum, value) => sum + value, 0);
 
 /** Several guilds as one row: counts summed, ratios recomputed from the sums. */
-const foldRows = (guilds: readonly ActiveGuild[]): UsageRowData => {
-  const stats = guilds.map((guild) => guild.stats);
+const foldRows = (stats: readonly UsageStats[]): UsageRowData => {
   const reached = stats.filter((entry) => entry.reach !== undefined);
   const reachActive = sumOf(reached.map((entry) => entry.active)) ?? 0;
   const previousUsers = sumOf(stats.map((entry) => entry.previousUsers)) ?? 0;
   const days = Math.max(0, ...stats.map((entry) => entry.dailyUses.length));
   return {
-    guild: '',
-    bot: undefined,
-    folded: guilds.length,
+    kind: 'folded',
+    name: '',
+    folded: stats.length,
     active: sumOf(stats.filter((entry) => entry.active > 0).map((entry) => entry.active)),
     users: sumOf(stats.filter((entry) => entry.hasMembers).map((entry) => entry.users)),
     reach:
@@ -200,12 +208,44 @@ const foldRows = (guilds: readonly ActiveGuild[]): UsageRowData => {
   };
 };
 
-/** The usage rows in table order, folding the tail beyond {@link USAGE_ROWS_MAX}. */
+/**
+ * A bot's total over its readable guilds: counts summed as on a folded row,
+ * but users counted once, so a member of two guilds is one user of the bot.
+ */
+const botRow = (name: string, guilds: readonly ReadGuild[]): UsageRowData => {
+  const stats = guilds.map((guild) => guild.stats);
+  return {
+    ...foldRows(stats),
+    kind: 'bot',
+    name,
+    folded: 0,
+    users: stats.some((entry) => entry.hasMembers)
+      ? new Set(stats.flatMap((entry) => entry.userIds)).size
+      : undefined,
+  };
+};
+
+/**
+ * The usage rows in table order: each bot's total, then its active guilds,
+ * folding the tail beyond {@link GUILD_ROWS_PER_BOT}. Empty when no guild of
+ * any bot had activity.
+ */
 export const usageRowData = (data: DigestData): UsageRowData[] => {
-  const guilds = activeGuilds(data);
-  if (guilds.length <= USAGE_ROWS_MAX) return guilds.map(guildRow);
-  const shown = guilds.slice(0, USAGE_ROWS_MAX - 1);
-  return [...shown.map(guildRow), foldRows(guilds.slice(USAGE_ROWS_MAX - 1))];
+  const active = activeGuilds(data);
+  if (active.length === 0) return [];
+  return data.bots.flatMap((bot) => {
+    const read = data.guilds.filter((guild) => guild.bot === bot.bot).filter(isRead);
+    if (read.length === 0) return [];
+    const mine = active.filter((guild) => guild.bot === bot.bot);
+    const guilds =
+      mine.length <= GUILD_ROWS_PER_BOT
+        ? mine.map(guildRow)
+        : [
+            ...mine.slice(0, GUILD_ROWS_PER_BOT - 1).map(guildRow),
+            foldRows(mine.slice(GUILD_ROWS_PER_BOT - 1).map((guild) => guild.stats)),
+          ];
+    return [botRow(bot.name, read), ...guilds];
+  });
 };
 
 export interface UsageTable {
@@ -231,8 +271,8 @@ export const usageTable = (data: DigestData, t: BoundTranslate): UsageTable | un
   const rows: UsageTableRow[] = source.map((row) => {
     const change = usageChange(row.uses, row.previousUses);
     return {
-      guild: row.folded > 0 ? tr('table.other', { count: row.folded }) : row.guild,
-      bot: row.bot,
+      kind: row.kind,
+      name: row.kind === 'folded' ? tr('table.other', { count: row.folded }) : row.name,
       active: optional(tr, row.active),
       users: optional(tr, row.users),
       reach: row.reach,
@@ -249,10 +289,7 @@ export const usageTable = (data: DigestData, t: BoundTranslate): UsageTable | un
     rows: rows
       .map((row) =>
         tr('alt.usage_row', {
-          guild:
-            row.bot === undefined
-              ? row.guild
-              : tr('alt.guild_bot', { guild: row.guild, bot: row.bot }),
+          name: row.kind === 'bot' ? tr('alt.bot_total', { bot: row.name }) : row.name,
           active: row.active,
           users: row.users,
           reach: row.reachText,

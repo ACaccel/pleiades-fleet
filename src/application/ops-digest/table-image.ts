@@ -4,9 +4,11 @@
  *
  * - Health: one row per bot with a status dot and pre-formatted cells, each
  *   coloured by its tone.
- * - Usage: one row per guild (name over its bot), member counts, a reach
- *   bar, retention, interactions with their coloured change, and seven daily
- *   columns on one vertical axis shared by every row, with the row's peak.
+ * - Usage: one section per bot, a shaded total row over its indented guild
+ *   rows, each with member counts, a reach bar, retention, interactions with
+ *   their coloured change, and seven daily columns with the row's peak. Bot
+ *   totals share one vertical axis and guild rows another, so a bot's total
+ *   never flattens its guilds' columns.
  *
  * Rows arrive translated and formatted (see `tables.ts`); this module only
  * lays them out. Each image's content is also the gallery item's alt text.
@@ -31,9 +33,10 @@ export interface HealthTableRow {
 }
 
 export interface UsageTableRow {
-  readonly guild: string;
-  /** Drawn under the guild name; absent on a folded row. */
-  readonly bot: string | undefined;
+  /** A bot's total row opens its section; guild and folded rows follow it. */
+  readonly kind: 'bot' | 'guild' | 'folded';
+  /** The bot's name on a bot row, else the guild's or the folded label. */
+  readonly name: string;
   readonly active: string;
   readonly users: string;
   /** `0..1` for the bar; `undefined` draws `reachText` alone. */
@@ -60,6 +63,7 @@ export interface UsageTableLabels extends TableLabels {
 
 const THEME = {
   background: '#2b2d31',
+  section: '#313338',
   rule: '#3f4147',
   text: '#dbdee1',
   muted: '#949ba4',
@@ -91,6 +95,8 @@ const HEALTH_COLUMNS = [PAD, 200, 320, 470, 560, 650] as const;
 const USAGE_ROW = 54;
 const USAGE_COLUMNS = [PAD, 280, 370, 450, 600, 680, 830] as const;
 const REACH_BAR = 64;
+/** Guild rows sit under their bot's name. */
+const GUILD_INDENT = 16;
 const DAY_BAR = 14;
 const DAY_GAP = 5;
 /** Tallest daily column, in layout units. */
@@ -133,6 +139,21 @@ export const dailyBarHeights = (
       value <= 0 || max === 0 ? 0 : Math.max(1, Math.round((value / max) * DAILY_BAR_MAX)),
     ),
   );
+};
+
+/**
+ * {@link dailyBarHeights} with bot rows and guild rows on separate axes: a
+ * bot's total is the sum of its guilds, so one shared axis would leave the
+ * guild columns too short to read.
+ */
+export const usageBarHeights = (
+  rows: readonly Pick<UsageTableRow, 'kind' | 'daily'>[],
+): number[][] => {
+  const bots = dailyBarHeights(rows.filter((row) => row.kind === 'bot'));
+  const guilds = dailyBarHeights(rows.filter((row) => row.kind !== 'bot'));
+  let bot = 0;
+  let guild = 0;
+  return rows.map((row) => (row.kind === 'bot' ? bots[bot++] : guilds[guild++]) ?? []);
 };
 
 const startCanvas = (height: number): { ctx: CanvasRenderingContext2D; toPng: () => Buffer } => {
@@ -213,24 +234,22 @@ export const drawUsageTable = (
   const height = body + PAD / 2 + caption.length * CAPTION_LINE + PAD;
   const { ctx, toPng } = startCanvas(height);
   drawHeader(ctx, labels.columns, USAGE_COLUMNS);
-  const bars = dailyBarHeights(rows);
+  const bars = usageBarHeights(rows);
   const [guildX, activeX, usersX, reachX, retentionX, usesX, dailyX] = USAGE_COLUMNS;
   rows.forEach((row, index) => {
     const top = PAD + HEADER + index * USAGE_ROW;
     const middle = top + USAGE_ROW / 2;
+    const isBot = row.kind === 'bot';
+    if (isBot) {
+      ctx.fillStyle = THEME.section;
+      ctx.fillRect(PAD, top, WIDTH - PAD * 2, USAGE_ROW);
+    }
     drawRule(ctx, top);
 
-    const nameWidth = activeX - guildX - 16;
-    ctx.font = canvasFont(16, true);
+    const nameX = isBot ? guildX : guildX + GUILD_INDENT;
+    ctx.font = canvasFont(isBot ? 17 : 15, isBot);
     ctx.fillStyle = THEME.text;
-    if (row.bot === undefined) {
-      ctx.fillText(clip(ctx, row.guild, nameWidth), guildX, middle);
-    } else {
-      ctx.fillText(clip(ctx, row.guild, nameWidth), guildX, middle - 9);
-      ctx.font = canvasFont(12);
-      ctx.fillStyle = THEME.muted;
-      ctx.fillText(clip(ctx, row.bot, nameWidth), guildX, middle + 11);
-    }
+    ctx.fillText(clip(ctx, row.name, activeX - nameX - 16), nameX, middle);
 
     ctx.font = canvasFont(15);
     ctx.fillStyle = THEME.text;

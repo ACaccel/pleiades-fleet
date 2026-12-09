@@ -3,11 +3,11 @@
  * first, numbers after, no per-guild prose.
  *
  * - Daily: the date with its weekday, a verdict quoting one short line per
- *   action item, then each bot's status mark and one KPI line.
+ *   action item, then one line per bot: its status mark and its own KPIs.
  * - Weekly: the verdict with availability and action items (with a hint
- *   where the next step is obvious), the health and usage tables as two
- *   images whose alt text carries their numbers, up to three highlights and
- *   the inactive-guild footer.
+ *   where the next step is obvious), the health table and the usage table
+ *   (one section per bot) as two images whose alt text carries their
+ *   numbers, up to three highlights and the inactive-guild footer.
  *
  * Every text is translated; guild names are escaped. The accent follows the
  * verdict. The card stays within the 4000-character budget by folding what
@@ -241,61 +241,74 @@ const healthNotes = (tr: Translate, data: DigestData): string[] => {
   ];
 };
 
-/** The daily KPIs across every guild and bot. */
-export interface DailyKpis {
-  readonly uses: number;
-  readonly previousUses: number;
-  /** Distinct members who used any bot; `undefined` without member data. */
-  readonly users: number | undefined;
-  readonly activeGuilds: number;
-  readonly guilds: number;
-  /** Error-level lines; `undefined` when no bot's logs were readable. */
+/** One bot's daily KPIs. */
+export interface BotKpis {
+  readonly bot: string;
+  readonly mark: StatusMark;
+  /** `undefined` when the bot lists no guild for usage (usage off). */
+  readonly usage:
+    | {
+        readonly uses: number;
+        readonly previousUses: number;
+        /** Distinct members across the bot's guilds; `undefined` without member data. */
+        readonly users: number | undefined;
+        readonly activeGuilds: number;
+        readonly guilds: number;
+      }
+    | undefined;
+  /** Error-level lines; `undefined` when the bot's logs were not readable. */
   readonly errors: number | undefined;
 }
 
-export const dailyKpis = (data: DigestData): DailyKpis => {
-  const read = data.guilds.flatMap((guild) => (guild.stats === undefined ? [] : [guild.stats]));
-  const users = new Set(read.flatMap((stats) => stats.userIds));
-  const healths = data.bots.flatMap((bot) =>
-    bot.health.status === 'available' ? [bot.health.health] : [],
-  );
-  return {
-    uses: read.reduce((sum, stats) => sum + stats.uses, 0),
-    previousUses: read.reduce((sum, stats) => sum + stats.previousUses, 0),
-    users: read.some((stats) => stats.hasMembers) ? users.size : undefined,
-    activeGuilds: new Set(activeGuilds(data).map((guild) => guild.guildId)).size,
-    guilds: new Set(data.guilds.map((guild) => guild.guildId)).size,
-    errors:
-      healths.length === 0 ? undefined : healths.reduce((sum, health) => sum + health.errors, 0),
-  };
-};
-
-const kpiLine = (tr: Translate, data: DigestData): string => {
-  const kpis = dailyKpis(data);
-  const none = tr('none');
-  return tr('kpi', {
-    uses: kpis.uses,
-    change: changeText(tr, usageChange(kpis.uses, kpis.previousUses)),
-    users: kpis.users ?? none,
-    active: kpis.activeGuilds,
-    total: kpis.guilds,
-    errors: kpis.errors ?? none,
+/** Each bot's KPIs in registry order; a guild whose usage could not be read counts only in `guilds`. */
+export const botKpis = (data: DigestData): BotKpis[] => {
+  const active = activeGuilds(data);
+  return data.bots.map((bot) => {
+    const guilds = data.guilds.filter((guild) => guild.bot === bot.bot);
+    const read = guilds.flatMap((guild) => (guild.stats === undefined ? [] : [guild.stats]));
+    return {
+      bot: bot.name,
+      mark: botStatus(bot, data.generatedAtMs),
+      usage:
+        guilds.length === 0
+          ? undefined
+          : {
+              uses: read.reduce((sum, stats) => sum + stats.uses, 0),
+              previousUses: read.reduce((sum, stats) => sum + stats.previousUses, 0),
+              users: read.some((stats) => stats.hasMembers)
+                ? new Set(read.flatMap((stats) => stats.userIds)).size
+                : undefined,
+              activeGuilds: active.filter((guild) => guild.bot === bot.bot).length,
+              guilds: guilds.length,
+            },
+      errors: bot.health.status === 'available' ? bot.health.health.errors : undefined,
+    };
   });
 };
 
-const markLine = (tr: Translate, data: DigestData): string =>
-  data.bots
-    .map((bot) =>
-      tr('mark_item', { mark: statusMark(botStatus(bot, data.generatedAtMs)), bot: bot.name }),
-    )
-    .join(tr('mark_separator'));
+const kpiLine = (tr: Translate, kpis: BotKpis): string => {
+  const none = tr('none');
+  const head = { mark: statusMark(kpis.mark), bot: kpis.bot, errors: kpis.errors ?? none };
+  const { usage } = kpis;
+  if (usage === undefined) return tr('kpi_no_usage', head);
+  return tr('kpi', {
+    ...head,
+    uses: usage.uses,
+    change: changeText(tr, usageChange(usage.uses, usage.previousUses)),
+    users: usage.users ?? none,
+    active: usage.activeGuilds,
+    total: usage.guilds,
+  });
+};
 
 /** The daily card. */
 export const renderDailyDigest = (data: DigestData, t: BoundTranslate): OpsDigestMessage => {
   const tr = translate(t);
   const items = attentionItems(data);
   const title = tr('title.daily', { date: dayWithWeekday(tr, data.period.days.at(-1) ?? '') });
-  const status = [markLine(tr, data), kpiLine(tr, data), ...healthNotes(tr, data)].join('\n');
+  const status = [...botKpis(data).map((kpis) => kpiLine(tr, kpis)), ...healthNotes(tr, data)].join(
+    '\n',
+  );
   const card = new ContainerBuilder()
     .setAccentColor(accent(data, items))
     .addTextDisplayComponents(textBlock(title), textBlock(verdict(tr, data, items, '')))

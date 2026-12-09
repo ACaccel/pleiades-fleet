@@ -1,4 +1,4 @@
-/** The weekly table images: PNGs sized to their rows at 2x, and the shared daily axis. */
+/** The weekly table images: PNGs sized to their rows at 2x, and the daily axes. */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,12 +6,13 @@ import {
   dailyBarHeights,
   drawHealthTable,
   drawUsageTable,
+  usageBarHeights,
   type UsageTableRow,
 } from '../../../../src/application/ops-digest/table-image';
 
-const usageRow = (guild: string, daily: readonly number[]): UsageTableRow => ({
-  guild,
-  bot: 'tomori',
+const usageRow = (name: string, daily: readonly number[]): UsageTableRow => ({
+  kind: 'guild',
+  name,
   active: '39',
   users: '12',
   reach: 0.31,
@@ -53,12 +54,32 @@ describe('dailyBarHeights', () => {
   });
 });
 
+describe('usageBarHeights', () => {
+  it('scales bot totals and guild rows on separate axes', () => {
+    expect(
+      usageBarHeights([
+        { kind: 'bot', daily: [0, 60] },
+        { kind: 'guild', daily: [0, 15] },
+        { kind: 'folded', daily: [30, 0] },
+        { kind: 'bot', daily: [30, 0] },
+        { kind: 'guild', daily: [10, 0] },
+      ]),
+    ).toEqual([
+      [0, DAILY_BAR_MAX],
+      [0, 15],
+      [DAILY_BAR_MAX, 0],
+      [15, 0],
+      [10, 0],
+    ]);
+  });
+});
+
 describe('drawUsageTable', () => {
-  it('draws one row per guild at twice the layout size', () => {
+  it('draws one row per bot or guild at twice the layout size', () => {
     const one = drawUsageTable([usageRow('露露卡的小屋', [3, 5, 0, 9, 12, 8, 10])], usageLabels);
     const three = drawUsageTable(
       [
-        usageRow('A', [1, 2, 3, 4, 5, 6, 7]),
+        { ...usageRow('tomori', [1, 2, 3, 4, 5, 6, 7]), kind: 'bot' },
         {
           ...usageRow(
             'B with a very long name that does not fit the column',
@@ -68,7 +89,7 @@ describe('drawUsageTable', () => {
           reachText: '—',
           active: '—',
         },
-        { ...usageRow('其他 3 個 guild', [9, 9, 9, 9, 9, 9, 9]), bot: undefined },
+        { ...usageRow('其他 3 個 guild', [9, 9, 9, 9, 9, 9, 9]), kind: 'folded' },
       ],
       usageLabels,
     );

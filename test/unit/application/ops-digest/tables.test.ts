@@ -1,14 +1,15 @@
 /**
- * Weekly table data: health cells per bot, usage rows sorted and folded
- * into one "other" row, dashes for missing member data, and the alt text.
+ * Weekly table data: health cells per bot, usage sections per bot with a
+ * total row, guild rows sorted and folded into one "other" row, dashes for
+ * missing member data, and the alt text.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { DigestData } from '../../../../src/application/ops-digest/collect';
 import {
   ALT_MAX_LENGTH,
+  GUILD_ROWS_PER_BOT,
   healthTable,
-  USAGE_ROWS_MAX,
   usageRowData,
   usageTable,
 } from '../../../../src/application/ops-digest/tables';
@@ -23,6 +24,7 @@ import {
   digestFixture,
   guild,
   quietHealth,
+  troubledNijika,
 } from '../../../fixtures/ops-digest';
 
 let zh: BoundTranslate;
@@ -117,26 +119,36 @@ describe('healthTable', () => {
 });
 
 describe('usageTable', () => {
-  it('sorts by interactions and shows dashes where member data is missing', () => {
+  it('groups guilds under each bot total, sorted by interactions, with dashes for missing members', () => {
     const table = usageTable(weekly(), zh);
     expect(
-      table?.rows.map((row) => [row.guild, row.active, row.users, row.reachText, row.retention]),
+      table?.rows.map((row) => [
+        row.kind,
+        row.name,
+        row.active,
+        row.users,
+        row.reachText,
+        row.retention,
+        row.uses,
+        row.change,
+      ]),
     ).toEqual([
-      ['露露卡的小屋', '39', '12', '31%', '100%'],
-      ['Rising Room', '20', '8', '40%', '100%'],
-      ['小圈圈', '10', '2', '20%', '0%'],
-      ["AC's Room", '—', '2', '—', '—'],
+      ['bot', 'nijika', '20', '8', '40%', '100%', '86', '▲32%'],
+      ['guild', 'Rising Room', '20', '8', '40%', '100%', '80', '▲33%'],
+      ['guild', "AC's Room", '—', '2', '—', '—', '6', '▲20%'],
+      ['bot', 'tomori', '49', '12', '29%', '71%', '96', '▲9%'],
+      ['guild', '露露卡的小屋', '39', '12', '31%', '100%', '87', '▲12%'],
+      ['guild', '小圈圈', '10', '2', '20%', '0%', '9', '▼10%'],
+      ['bot', 'konata', '—', '—', '—', '—', '0', '±0'],
     ]);
-    expect(table?.rows[0]).toMatchObject({
-      bot: 'tomori',
-      uses: '87',
-      change: '▲12%',
+    expect(table?.rows[4]).toMatchObject({
       direction: 'up',
       daily: [6, 11, 6, 16, 11, 22, 15],
       peak: '最高 22',
     });
+    expect(table?.labels.columns[0]).toBe('Bot／Guild');
     expect(table?.labels.caption).toBe(
-      '觸及率＝使用者 ÷ 活躍成員 ｜ 留存＝上週使用者本週回來的比例 ｜ 每日互動：所有 guild 共用同一縱軸（次／日）',
+      '觸及率＝使用者 ÷ 活躍成員 ｜ 留存＝上週使用者本週回來的比例 ｜ 每日互動：bot 合計列共用一條縱軸，guild 列共用另一條（次／日）',
     );
   });
 
@@ -150,7 +162,7 @@ describe('usageTable', () => {
       { active: 0, users: 0 },
       base.period.days,
     );
-    const row = usageTable({ ...base, guilds: [imported] }, zh)?.rows[0];
+    const row = usageTable({ ...base, guilds: [imported] }, zh)?.rows[1];
     expect(row).toMatchObject({
       active: '—',
       users: '—',
@@ -164,17 +176,20 @@ describe('usageTable', () => {
     const base = weekly();
     const table = usageTable({ ...base, guilds: base.guilds.slice(0, 2) }, zh);
     expect(table?.alt).toBe(
-      '使用量 · 露露卡的小屋（tomori）：活躍成員 39、使用者 12、觸及率 31%、留存 100%、互動 87 ▲12%、每日 6/11/6/16/11/22/15；' +
-        "AC's Room（nijika）：活躍成員 —、使用者 2、觸及率 —、留存 —、互動 6 ▲20%、每日 0/1/0/1/1/2/1",
+      '使用量 · nijika 合計：活躍成員 —、使用者 2、觸及率 —、留存 —、互動 6 ▲20%、每日 0/1/0/1/1/2/1；' +
+        "AC's Room：活躍成員 —、使用者 2、觸及率 —、留存 —、互動 6 ▲20%、每日 0/1/0/1/1/2/1；" +
+        'tomori 合計：活躍成員 39、使用者 12、觸及率 31%、留存 100%、互動 87 ▲12%、每日 6/11/6/16/11/22/15；' +
+        '露露卡的小屋：活躍成員 39、使用者 12、觸及率 31%、留存 100%、互動 87 ▲12%、每日 6/11/6/16/11/22/15',
     );
     expect(usageTable({ ...base, guilds: base.guilds.slice(1, 2) }, en)?.alt).toBe(
-      "Usage · AC's Room (nijika): active —, users 2, reach —, retention —, interactions 6 ▲20%, per day 0/1/0/1/1/2/1",
+      'Usage · nijika total: active —, users 2, reach —, retention —, interactions 6 ▲20%, per day 0/1/0/1/1/2/1; ' +
+        "AC's Room: active —, users 2, reach —, retention —, interactions 6 ▲20%, per day 0/1/0/1/1/2/1",
     );
   });
 
   it('caps the alt text at the gallery description limit', () => {
     const table = usageTable(manyGuilds(200), zh);
-    expect(table?.rows).toHaveLength(USAGE_ROWS_MAX);
+    expect(table?.rows).toHaveLength(1 + GUILD_ROWS_PER_BOT);
     expect((table?.alt.length ?? 0) <= ALT_MAX_LENGTH).toBe(true);
   });
 
@@ -184,28 +199,24 @@ describe('usageTable', () => {
 });
 
 describe('usageRowData', () => {
-  it('keeps every guild when they fit', () => {
-    expect(usageRowData(manyGuilds(USAGE_ROWS_MAX)).map((row) => row.guild)).toEqual(
-      Array.from({ length: USAGE_ROWS_MAX }, (_, index) => `G${index + 1}`),
-    );
+  it('keeps every guild of a bot when they fit', () => {
+    expect(usageRowData(manyGuilds(GUILD_ROWS_PER_BOT)).map((row) => row.name)).toEqual([
+      'tomori',
+      ...Array.from({ length: GUILD_ROWS_PER_BOT }, (_, index) => `G${index + 1}`),
+    ]);
   });
 
-  it('folds the guilds beyond the limit into one summed row', () => {
-    const rows = usageRowData(manyGuilds(10));
-    expect(rows).toHaveLength(USAGE_ROWS_MAX);
-    expect(rows.slice(0, 7).map((row) => row.guild)).toEqual([
-      'G1',
-      'G2',
-      'G3',
-      'G4',
-      'G5',
-      'G6',
-      'G7',
+  it("folds a bot's guilds beyond the limit into one summed row", () => {
+    const rows = usageRowData(manyGuilds(6));
+    expect(rows.map((row) => [row.kind, row.name])).toEqual([
+      ['bot', 'tomori'],
+      ['guild', 'G1'],
+      ['guild', 'G2'],
+      ['guild', 'G3'],
+      ['folded', ''],
     ]);
-    const other = rows[7];
-    // G8..G10 have uses 21, 14 and 7, four active members and two users each.
-    expect(other).toMatchObject({
-      bot: undefined,
+    // G4..G6 have uses 21, 14 and 7, four active members and two users each.
+    expect(rows[4]).toMatchObject({
       folded: 3,
       active: 12,
       users: 6,
@@ -213,16 +224,51 @@ describe('usageRowData', () => {
       uses: 42,
       previousUses: 42,
     });
-    expect(other?.retention).toBe(0);
-    expect(other?.daily.reduce((sum, value) => sum + value, 0)).toBe(42);
-    const table = usageTable(manyGuilds(10), zh);
-    expect(table?.rows[7]).toMatchObject({
-      guild: '其他 3 個 guild',
-      bot: undefined,
+    expect(rows[4]?.retention).toBe(0);
+    expect(rows[4]?.daily.reduce((sum, value) => sum + value, 0)).toBe(42);
+    const table = usageTable(manyGuilds(6), zh);
+    expect(table?.rows[4]).toMatchObject({
+      kind: 'folded',
+      name: '其他 3 個 guild',
       active: '12',
       change: '±0',
     });
-    expect(usageTable(manyGuilds(10), en)?.rows[7]?.guild).toBe('3 other guilds');
+    expect(usageTable(manyGuilds(6), en)?.rows[4]?.name).toBe('3 other guilds');
+  });
+
+  it('totals each bot over all its readable guilds and counts a member once', () => {
+    const base = weekly();
+    const days = base.period.days;
+    const rows = usageRowData({
+      ...base,
+      guilds: [
+        guild(
+          troubledNijika,
+          'A',
+          { 'cmd:/a': 10 },
+          { 'cmd:/a': 5 },
+          { active: 4, users: 3 },
+          days,
+        ),
+        guild(troubledNijika, 'B', { 'cmd:/a': 2 }, {}, { active: 6, users: 2 }, days),
+        guild(troubledNijika, 'Idle', {}, { 'cmd:/a': 5 }, { active: 0, users: 0 }, days),
+        {
+          ...guild(troubledNijika, 'Broken', {}, {}, { active: 0, users: 0 }, days),
+          stats: undefined,
+        },
+        { ...guild(calmKonata, 'Broken', {}, {}, { active: 0, users: 0 }, days), stats: undefined },
+      ],
+    });
+    // Fixture members share ids, so B's two users are among A's three.
+    expect(rows.map((row) => row.name)).toEqual(['nijika', 'A', 'B']);
+    expect(rows[0]).toMatchObject({
+      kind: 'bot',
+      active: 10,
+      users: 3,
+      uses: 12,
+      previousUses: 10,
+      reach: 0.5,
+    });
   });
 
   it('leaves folded member measures unknown when no folded guild has them', () => {
@@ -237,13 +283,15 @@ describe('usageRowData', () => {
         base.period.days,
       ),
     );
-    const other = usageRowData({ ...base, guilds }).at(-1);
-    expect(other).toMatchObject({
-      folded: 3,
+    const rows = usageRowData({ ...base, guilds });
+    expect(rows.at(-1)).toMatchObject({
+      kind: 'folded',
+      folded: 7,
       active: undefined,
       users: undefined,
       reach: undefined,
       retention: undefined,
     });
+    expect(rows[0]).toMatchObject({ kind: 'bot', users: undefined, reach: undefined });
   });
 });
