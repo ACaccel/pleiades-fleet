@@ -93,7 +93,7 @@ describe('buildGalleryMessage', () => {
     expect(row[2]?.label).toBe('3 / 3');
   });
 
-  it('keeps a hostile title and tags from becoming links or mentions', () => {
+  it('keeps a hostile title and tags from becoming links or mentions, without backslashed brackets', () => {
     const hostile: Gallery = {
       ...gallery,
       title: '[x](https://evil.example) @everyone *bold*',
@@ -103,8 +103,9 @@ describe('buildGalleryMessage', () => {
     const sent = buildGalleryMessage(hostile, 1, image, t);
 
     const body = texts(topLevel(sent)).join('\n');
-    expect(body).toContain('## [\\[x\\]');
-    expect(body).not.toMatch(/(?<!\\)\]\(https:\/\/evil/);
+    expect(body).toContain('## [\uFF3Bx\uFF3D(https://evil.example)');
+    expect(body).not.toContain('\\[');
+    expect(body).not.toContain('](https://evil');
     expect(body).toContain('\\`code\\`');
     expect(sent.allowedMentions).toEqual({ parse: [] });
   });

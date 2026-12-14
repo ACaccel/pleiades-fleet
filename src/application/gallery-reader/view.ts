@@ -66,8 +66,13 @@ const truncate = (text: string, max: number): string => {
   return characters.length <= max ? text : `${characters.slice(0, max - 3).join('')}...`;
 };
 
-/** Text that may sit inside a markdown link label or a bold name without being parsed. */
-const plain = (text: string): string => escapeMarkdown(text).replace(/[[\]]/g, '\\$&');
+/**
+ * Text that may sit inside a markdown link label or a bold name without being parsed.
+ * Square brackets become their fullwidth forms: Discord's mobile clients print the
+ * backslash of an escaped bracket inside a link label.
+ */
+const plain = (text: string): string =>
+  escapeMarkdown(text).replace(/[[\]]/g, (bracket) => (bracket === '[' ? '\uFF3B' : '\uFF3D'));
 
 const button = (customId: string, emoji: string, disabled: boolean): ButtonBuilder =>
   new ButtonBuilder()
