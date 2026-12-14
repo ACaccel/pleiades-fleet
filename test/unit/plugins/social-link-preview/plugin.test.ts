@@ -17,7 +17,7 @@
  * disabled one carries none of them and must never reach the registry factory.
  */
 import { describe, expect, it, vi, type MockInstance } from 'vitest';
-import { Collection, type Message } from 'discord.js';
+import { Collection, MessageFlagsBitField, type Message } from 'discord.js';
 
 import { createSocialLinkPreviewPlugin } from '../../../../src/plugins/social-link-preview';
 import {
@@ -518,6 +518,7 @@ describe('createSocialLinkPreviewPlugin preview withdrawal', () => {
       guildId: 'g1',
       channelId: 'c1',
       embeds: [{}],
+      flags: new MessageFlagsBitField(0),
       suppressEmbeds,
     });
     await plugin.update(buildMessage({ id: 'm1', guildId: 'g1', embeds: [] }), withEmbed);

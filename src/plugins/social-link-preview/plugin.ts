@@ -176,10 +176,10 @@ export const createSocialLinkPreviewPlugin = (
         );
       },
 
-      messageUpdate: async (ctx, before, after): Promise<void> => {
+      messageUpdate: async (ctx, _before, after): Promise<void> => {
         if (lateEmbeds === undefined || after.guildId === null) return;
         try {
-          await lateEmbeds.handleUpdate(before, after);
+          await lateEmbeds.handleUpdate(after);
         } catch (err: unknown) {
           logError(ctx.logger, after.guildId, err);
         }

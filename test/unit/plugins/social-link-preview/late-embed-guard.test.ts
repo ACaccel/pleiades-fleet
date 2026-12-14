@@ -1,11 +1,17 @@
 /**
- * Unit tests for {@link LateEmbedGuard}: a watched original whose auto-embed
- * arrives after suppression is suppressed again, while unwatched messages,
- * updates that add no embeds, expired watches and repeated attempts are left
- * alone.
+ * Unit tests for {@link LateEmbedGuard}: a watched original left showing an
+ * auto-embed after suppression is suppressed again, while unwatched messages,
+ * updates that leave no embed showing, expired watches and repeated attempts
+ * are left alone.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { DiscordAPIError, RESTJSONErrorCodes, type Message } from 'discord.js';
+import {
+  DiscordAPIError,
+  MessageFlags,
+  MessageFlagsBitField,
+  RESTJSONErrorCodes,
+  type Message,
+} from 'discord.js';
 
 import { LateEmbedGuard } from '../../../../src/plugins/social-link-preview/internal/late-embed-guard';
 import { createFakeClock } from '../../../../src/core/time';
@@ -22,12 +28,17 @@ const unknownMessage = (): DiscordAPIError =>
     {},
   );
 
-const snapshot = (embeds: number, suppressEmbeds = vi.fn(async () => undefined)): Message =>
+const snapshot = (
+  embeds: number,
+  suppressEmbeds = vi.fn(async () => undefined),
+  suppressed = false,
+): Message =>
   buildMessage({
     id: 'm1',
     guildId: 'g1',
     channelId: 'c1',
     embeds: Array.from({ length: embeds }, () => ({})),
+    flags: new MessageFlagsBitField(suppressed ? MessageFlags.SuppressEmbeds : 0),
     suppressEmbeds,
   });
 
@@ -43,30 +54,42 @@ describe('LateEmbedGuard', () => {
     const after = snapshot(1);
     guard.watch('m1');
 
-    await guard.handleUpdate(snapshot(0), after);
+    await guard.handleUpdate(after);
 
     expect(after.suppressEmbeds).toHaveBeenCalledWith(true);
+  });
+
+  it('suppresses again when a late unfurl clears the flag without adding embeds', async () => {
+    // The embed was cached before suppression, so the count does not grow.
+    const { guard, logger } = setup();
+    guard.watch('m1');
+    const after = snapshot(1);
+
+    await guard.handleUpdate(after);
+
+    expect(after.suppressEmbeds).toHaveBeenCalledWith(true);
+    expect(logger.info).toHaveBeenCalledTimes(1);
   });
 
   it('ignores messages it is not watching', async () => {
     const { guard } = setup();
     const after = snapshot(1);
 
-    await guard.handleUpdate(snapshot(0), after);
+    await guard.handleUpdate(after);
 
     expect(after.suppressEmbeds).not.toHaveBeenCalled();
   });
 
-  it('ignores updates that add no embeds, such as the suppression itself', async () => {
+  it('ignores updates that leave no embed showing, such as the suppression itself', async () => {
     const { guard } = setup();
     guard.watch('m1');
-    const unchanged = snapshot(1);
+    const flagged = snapshot(1, undefined, true);
     const removed = snapshot(0);
 
-    await guard.handleUpdate(snapshot(1), unchanged);
-    await guard.handleUpdate(snapshot(1), removed);
+    await guard.handleUpdate(flagged);
+    await guard.handleUpdate(removed);
 
-    expect(unchanged.suppressEmbeds).not.toHaveBeenCalled();
+    expect(flagged.suppressEmbeds).not.toHaveBeenCalled();
     expect(removed.suppressEmbeds).not.toHaveBeenCalled();
   });
 
@@ -76,7 +99,7 @@ describe('LateEmbedGuard', () => {
     clock.advance(60 * 1000);
     const after = snapshot(1);
 
-    await guard.handleUpdate(snapshot(0), after);
+    await guard.handleUpdate(after);
 
     expect(after.suppressEmbeds).not.toHaveBeenCalled();
   });
@@ -87,7 +110,7 @@ describe('LateEmbedGuard', () => {
     guard.forget('m1');
     const after = snapshot(1);
 
-    await guard.handleUpdate(snapshot(0), after);
+    await guard.handleUpdate(after);
 
     expect(after.suppressEmbeds).not.toHaveBeenCalled();
   });
@@ -97,7 +120,7 @@ describe('LateEmbedGuard', () => {
     guard.watch('m1');
     const suppress = vi.fn(async () => undefined);
 
-    for (let i = 0; i < 5; i += 1) await guard.handleUpdate(snapshot(0), snapshot(1, suppress));
+    for (let i = 0; i < 5; i += 1) await guard.handleUpdate(snapshot(1, suppress));
 
     expect(suppress).toHaveBeenCalledTimes(3);
   });
@@ -109,8 +132,8 @@ describe('LateEmbedGuard', () => {
       throw unknownMessage();
     });
 
-    await guard.handleUpdate(snapshot(0), snapshot(1, suppress));
-    await guard.handleUpdate(snapshot(0), snapshot(1, suppress));
+    await guard.handleUpdate(snapshot(1, suppress));
+    await guard.handleUpdate(snapshot(1, suppress));
 
     expect(suppress).toHaveBeenCalledTimes(1);
     expect(logger.error).not.toHaveBeenCalled();
@@ -123,8 +146,8 @@ describe('LateEmbedGuard', () => {
       throw new Error('missing access');
     });
 
-    await guard.handleUpdate(snapshot(0), snapshot(1, suppress));
-    await guard.handleUpdate(snapshot(0), snapshot(1, suppress));
+    await guard.handleUpdate(snapshot(1, suppress));
+    await guard.handleUpdate(snapshot(1, suppress));
 
     expect(suppress).toHaveBeenCalledTimes(1);
     expect(logger.error).toHaveBeenCalledTimes(1);

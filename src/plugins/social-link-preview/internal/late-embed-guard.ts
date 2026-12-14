@@ -6,14 +6,23 @@
  * the unfurl finishes, the SUPPRESS_EMBEDS flag set at that point does not
  * reliably hide the embed Discord attaches later, so the original keeps its
  * own preview next to the bot's. Each suppressed original is therefore
- * watched briefly, and a `messageUpdate` that adds embeds to it is answered
- * with another suppression.
+ * watched briefly, and a `messageUpdate` that leaves it showing embeds is
+ * answered with another suppression.
  *
- * Only an update that adds embeds counts: the update Discord sends for the
- * suppression itself does not, so the guard cannot feed itself. Attempts
- * per message are capped as a further bound.
+ * "Showing embeds" means embeds are present and the SUPPRESS_EMBEDS flag is
+ * clear. The late unfurl can clear the flag without changing the embed
+ * count (the embed was already cached when the original was suppressed), so
+ * comparing counts with the previous snapshot misses it. The update Discord
+ * sends for a suppression carries the flag, so the guard cannot feed
+ * itself; attempts per message are capped as a further bound.
  */
-import { DiscordAPIError, RESTJSONErrorCodes, type Message, type PartialMessage } from 'discord.js';
+import {
+  DiscordAPIError,
+  MessageFlags,
+  RESTJSONErrorCodes,
+  type Message,
+  type PartialMessage,
+} from 'discord.js';
 
 import type { Clock } from '../../../core/time';
 import { logError, type Logger } from '../../../core/logger';
@@ -37,6 +46,9 @@ interface LateEmbedGuardDeps {
 }
 
 type AnyMessage = Message | PartialMessage;
+
+const showsEmbeds = (message: AnyMessage): boolean =>
+  message.embeds.length > 0 && !message.flags.has(MessageFlags.SuppressEmbeds);
 
 const isUnknownMessage = (err: unknown): boolean =>
   err instanceof DiscordAPIError && err.code === RESTJSONErrorCodes.UnknownMessage;
@@ -62,18 +74,20 @@ export class LateEmbedGuard {
     this.watched.delete(messageId);
   }
 
-  /** Suppress again when an update adds embeds to a watched message. */
-  public async handleUpdate(before: AnyMessage, after: AnyMessage): Promise<void> {
+  /** Suppress again when an update leaves a watched message showing embeds. */
+  public async handleUpdate(after: AnyMessage): Promise<void> {
     this.prune();
     const watch = this.watched.get(after.id);
     if (watch === undefined) return;
-    if (after.embeds.length <= before.embeds.length) return;
+    if (!showsEmbeds(after)) return;
 
     watch.attempts += 1;
     if (watch.attempts >= MAX_ATTEMPTS) this.watched.delete(after.id);
     try {
       await after.suppressEmbeds(true);
-      this.deps.logger.debug(
+      // Info, not debug: production logs drop debug, and this is the only
+      // trace that a late embed was caught.
+      this.deps.logger.info(
         { guildId: after.guildId, channelId: after.channelId, messageId: after.id },
         LOG_RESUPPRESSED,
       );
