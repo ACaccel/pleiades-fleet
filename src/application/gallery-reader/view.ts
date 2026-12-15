@@ -110,7 +110,8 @@ const galleryParts = (
           name: galleryPageFileName(gallery, page, media.image),
         })
       : undefined;
-  const title = `## [${plain(truncate(gallery.title, MAX_TITLE))}](${gallery.url})`;
+  // The smallest heading: gallery titles run long and a larger one wraps over many lines on mobile.
+  const title = `### [${plain(truncate(gallery.title, MAX_TITLE))}](${gallery.url})`;
   const container = new ContainerBuilder()
     .setAccentColor(EMBED_COLORS.info)
     .addTextDisplayComponents(

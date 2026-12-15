@@ -157,7 +157,7 @@ describe('gallery_page button handler', () => {
     const { sink } = await press('gallery_page|nhentai|1|2|n', { reader });
 
     expect(sink.updates[0]).toMatchObject({ content: '', embeds: [] });
-    expect(texts(expectV2Edit(sink.updates[0] ?? {})).join('\n')).toContain('## [Title]');
+    expect(texts(expectV2Edit(sink.updates[0] ?? {})).join('\n')).toContain('### [Title]');
   });
 
   it('keeps the page and tells only the presser when it cannot be loaded', async () => {

@@ -67,7 +67,7 @@ describe('buildGalleryMessage', () => {
     const gallerySection = ofType(components, ComponentType.MediaGallery)[0];
     expect(gallerySection?.items?.[0]?.media.url).toBe('attachment://wnacg-100000-1.jpg');
     const body = textOf(1);
-    expect(body).toContain(`## [Title](${gallery.url})`);
+    expect(body).toContain(`### [Title](${gallery.url})`);
     expect(body).toContain('Original');
     expect(body).toContain('**replies:gallery_preview.tag_types.tag**: a, b');
     expect(body).toContain('**replies:gallery_preview.pages**: 3');
@@ -103,7 +103,7 @@ describe('buildGalleryMessage', () => {
     const sent = buildGalleryMessage(hostile, 1, image, t);
 
     const body = texts(topLevel(sent)).join('\n');
-    expect(body).toContain('## [\uFF3Bx\uFF3D(https://evil.example)');
+    expect(body).toContain('### [\uFF3Bx\uFF3D(https://evil.example)');
     expect(body).not.toContain('\\[');
     expect(body).not.toContain('](https://evil');
     expect(body).toContain('\\`code\\`');
