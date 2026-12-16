@@ -9,7 +9,9 @@
  *     paragraph-aware under the 2000-char limit, with a usage footer;
  *   - all bot output sanitised with `allowedMentions: { parse: [] }`
  *     so prompt-induced @everyone/@role/@user pings cannot fire;
- *   - each delivered answer counts as an `llm_chat:reply` use by the member.
+ *   - each delivered answer counts as an `llm_chat:reply` use by the member;
+ *   - every message posted for a request is handed to `replies`, which
+ *     deletes it when the member deletes that request.
  *
  * Bot identity is injected via `clientId`: it strips the plugin's own
  * mention from input, drives the new-vs-continue branching, and tags
@@ -21,6 +23,7 @@ import type { Translator } from '../../core/i18n';
 import { TOKENS } from '../../bot/tokens';
 import type { GuildRegistry } from '../../bot/guild-registry';
 import type { Plugin } from '../../core/plugin';
+import type { ReplyRecorder } from '../../application/reply-withdrawal/reply-withdrawal';
 import {
   DefaultModelResolver,
   LLMService,
@@ -52,6 +55,8 @@ interface LlmChatPluginConfig {
   /** Model allowlist and rate limits; bot admins are exempt from both. */
   readonly policy: AiPolicy;
   readonly isAdmin: (userId: string) => boolean;
+  /** Makes answers follow their deleted question; absent, they are left in place. */
+  readonly replies?: ReplyRecorder;
 }
 
 /** The message path's dependencies, built once by `init`. */
@@ -92,10 +97,14 @@ const appendUsageFooter = (result: LLMResult, model: string, translator: Transla
   return footer.length > 0 ? `${result.content}\n${footer}` : result.content;
 };
 
+/** Receives each message the bot posts in answer to a chat message. */
+type ReplyObserver = (reply: Message) => void;
+
 const deliverChunked = async (
   message: Message,
   placeholder: Message,
   text: string,
+  onReply: ReplyObserver,
 ): Promise<Message[]> => {
   if (text.length <= MAX_DISCORD_MESSAGE_LENGTH) {
     const edited = await placeholder.edit({ content: text, allowedMentions: NO_MENTIONS });
@@ -121,12 +130,12 @@ const deliverChunked = async (
   sent.push(await placeholder.edit({ content: chunks[0]!, allowedMentions: NO_MENTIONS }));
   for (let i = 1; i < chunks.length; i += 1) {
     if (message.channel.isSendable()) {
-      sent.push(
-        (await message.channel.send({
-          content: chunks[i]!,
-          allowedMentions: NO_MENTIONS,
-        })) as Message,
-      );
+      const chunk = (await message.channel.send({
+        content: chunks[i]!,
+        allowedMentions: NO_MENTIONS,
+      })) as Message;
+      onReply(chunk);
+      sent.push(chunk);
     }
   }
   return sent;
@@ -238,6 +247,8 @@ export const createLlmChatPlugin = (config: LlmChatPluginConfig): Plugin => {
         const { service: llmService, registry, usage, logger } = requireRuntime();
         if (message.author.bot || message.guildId === null) return;
         const guildId = message.guildId;
+        // Every message posted for this request follows it when it is deleted.
+        const onReply: ReplyObserver = (reply) => config.replies?.recordReply(message, reply);
         const repos = registry.getRepos(message.guildId);
         if (repos === undefined) return;
 
@@ -281,7 +292,7 @@ export const createLlmChatPlugin = (config: LlmChatPluginConfig): Plugin => {
                 : ctx.translator.t('replies:llm_chat.rate_limited', {
                     at: `<t:${String(Math.ceil(gate.value.retryAt / 1000))}:R>`,
                   });
-            await message.reply({ content, allowedMentions: NO_MENTIONS });
+            onReply(await message.reply({ content, allowedMentions: NO_MENTIONS }));
             return;
           }
         }
@@ -293,6 +304,7 @@ export const createLlmChatPlugin = (config: LlmChatPluginConfig): Plugin => {
           let replied = false;
           if (isNew) {
             replied = await handleNewSession(
+              onReply,
               message,
               settings,
               sessions,
@@ -303,6 +315,7 @@ export const createLlmChatPlugin = (config: LlmChatPluginConfig): Plugin => {
             );
           } else if (refId !== undefined) {
             replied = await handleContinueSession(
+              onReply,
               message,
               refId,
               settings,
@@ -321,13 +334,22 @@ export const createLlmChatPlugin = (config: LlmChatPluginConfig): Plugin => {
   };
 };
 
-const sendPlaceholder = async (message: Message, translator: Translator): Promise<Message> =>
-  (await message.reply({
+/** The placeholder is recorded at once, so it is withdrawable while the answer is pending. */
+const sendPlaceholder = async (
+  message: Message,
+  translator: Translator,
+  onReply: ReplyObserver,
+): Promise<Message> => {
+  const placeholder = (await message.reply({
     content: translator.t('replies:llm_chat.thinking'),
     allowedMentions: NO_MENTIONS,
   })) as Message;
+  onReply(placeholder);
+  return placeholder;
+};
 
 const handleNewSession = async (
+  onReply: ReplyObserver,
   message: Message,
   settings: LLMSettings,
   sessions: SessionManager,
@@ -340,7 +362,7 @@ const handleNewSession = async (
   if (userText.length === 0) return false;
 
   const userMsg: LLMMessage = { role: 'user', content: userText };
-  const placeholder = await sendPlaceholder(message, translator);
+  const placeholder = await sendPlaceholder(message, translator, onReply);
 
   const chatResult = await llmService.chat([userMsg], settings);
   if (!chatResult.ok) {
@@ -354,7 +376,7 @@ const handleNewSession = async (
   sessions.startSession(message.author.id, message.guildId as string, message.channelId);
 
   const finalText = appendUsageFooter(result, settings.model, translator);
-  const botMsgs = await deliverChunked(message, placeholder, finalText);
+  const botMsgs = await deliverChunked(message, placeholder, finalText, onReply);
   const assistantMsg: LLMMessage = { role: 'assistant', content: result.content };
   sessions.appendToHistory(
     message.author.id,
@@ -367,6 +389,7 @@ const handleNewSession = async (
 };
 
 const handleContinueSession = async (
+  onReply: ReplyObserver,
   message: Message,
   refBotMessageId: string,
   settings: LLMSettings,
@@ -386,7 +409,7 @@ const handleContinueSession = async (
 
   const userMsg: LLMMessage = { role: 'user', content: userText };
   const history = [...session.history, userMsg];
-  const placeholder = await sendPlaceholder(message, translator);
+  const placeholder = await sendPlaceholder(message, translator, onReply);
 
   const chatResult = await llmService.chat(history, settings);
   if (!chatResult.ok) {
@@ -396,7 +419,7 @@ const handleContinueSession = async (
   const result: LLMResult = chatResult.value;
 
   const finalText = appendUsageFooter(result, settings.model, translator);
-  const botMsgs = await deliverChunked(message, placeholder, finalText);
+  const botMsgs = await deliverChunked(message, placeholder, finalText, onReply);
   const assistantMsg: LLMMessage = { role: 'assistant', content: result.content };
   sessions.appendToHistory(
     session.userId,

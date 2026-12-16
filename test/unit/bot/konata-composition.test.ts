@@ -64,7 +64,13 @@ describe('Konata composition', () => {
   it('registers usage, LLM chat and the notification relay, which stays off without a port', () => {
     vi.mocked(createNotificationRelayPlugin).mockClear();
 
-    expect(registeredIds(() => buildKonata())).toEqual(['usage', 'llm-chat', 'notification-relay']);
+    // Reply withdrawal is registered ahead of the chat plugin it serves.
+    expect(registeredIds(() => buildKonata())).toEqual([
+      'usage',
+      'reply-withdrawal',
+      'llm-chat',
+      'notification-relay',
+    ]);
     expect(createNotificationRelayPlugin).toHaveBeenCalledWith({
       botId: 'konata-client',
       port: undefined,

@@ -145,7 +145,7 @@ Discord gateway event
   is deliberately lost on restart.
 - **Expiry.** Ended records carry a `purge_at` (or similar) field with a TTL index;
   nothing runs a cleanup scheduler.
-- **Reply withdrawal.** Link previews are linked to the message
+- **Reply withdrawal.** Link previews and LLM chat answers are linked to the message
   they answer (`replylinks`, seven days) and deleted with it, also after a restart;
   deletions come from the raw gateway stream
   ([`ReplyWithdrawal`](../src/application/reply-withdrawal/reply-withdrawal.ts)).

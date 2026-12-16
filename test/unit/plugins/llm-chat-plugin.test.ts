@@ -31,6 +31,7 @@ interface FixtureOptions {
   readonly findResult?: unknown;
   readonly windowCount?: number;
   readonly noRepos?: boolean;
+  readonly noRecorder?: boolean;
 }
 
 const setup = async (options: FixtureOptions = {}) => {
@@ -63,10 +64,12 @@ const setup = async (options: FixtureOptions = {}) => {
     resolve: container.resolve.bind(container),
     registerInstance: (token, instance) => container.registerSingleton(token, () => instance),
   });
+  const recordReply = vi.fn();
   const plugin = createLlmChatPlugin({
     clientId: 'bot-1',
     policy: { rateLimit: DEFAULT_RATE_LIMIT },
     isAdmin: () => false,
+    ...(options.noRecorder ? {} : { replies: { recordReply } }),
   });
   await plugin.init?.(context);
   const handler = plugin.events!.messageCreate!;
@@ -104,6 +107,7 @@ const setup = async (options: FixtureOptions = {}) => {
     chat,
     build,
     usage,
+    recordReply,
     dispatch: (message: Message) => handler(context, message as never),
   };
 };
@@ -318,6 +322,54 @@ describe('llm-chat delivery', () => {
     await dispatch(request.message);
     expect(request.placeholder.edit).toHaveBeenCalledOnce();
     expect(request.send).not.toHaveBeenCalled();
+  });
+});
+
+describe('llm-chat reply withdrawal', () => {
+  it('records the placeholder against the question before the answer arrives', async () => {
+    const { build, dispatch, chat, recordReply } = await setup();
+    const request = build();
+    chat.mockImplementation(async () => {
+      expect(recordReply).toHaveBeenCalledExactlyOnceWith(request.message, request.placeholder);
+      return ok({ content: 'Reply', usage: null });
+    });
+
+    await dispatch(request.message);
+
+    expect(chat).toHaveBeenCalledOnce();
+    expect(recordReply).toHaveBeenCalledTimes(1);
+  });
+
+  it('records every extra message of a long answer', async () => {
+    const { build, dispatch, chat, recordReply } = await setup();
+    chat.mockResolvedValue(ok({ content: 'g'.repeat(4500), usage: null }));
+    const request = build();
+
+    await dispatch(request.message);
+
+    expect(recordReply.mock.calls).toEqual([
+      [request.message, request.placeholder],
+      [request.message, { id: 'extra-1' }],
+      [request.message, { id: 'extra-2' }],
+    ]);
+  });
+
+  it('records the rate limit notice', async () => {
+    const { build, dispatch, recordReply } = await setup({ windowCount: 10_000 });
+    const request = build();
+
+    await dispatch(request.message);
+
+    expect(recordReply).toHaveBeenCalledExactlyOnceWith(request.message, request.placeholder);
+  });
+
+  it('answers without a recorder', async () => {
+    const { build, dispatch } = await setup({ noRecorder: true });
+    const request = build();
+
+    await dispatch(request.message);
+
+    expect(request.placeholder.edit).toHaveBeenCalledOnce();
   });
 });
 

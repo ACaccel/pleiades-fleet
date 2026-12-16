@@ -7,6 +7,7 @@ import type { BotConfig, BotName } from '../config-schema';
 import type { ClientEventBridgeSuppression } from '../client-event-bridge';
 import {
   createLlmChatPlugin,
+  createReplyWithdrawalPlugin,
   createNotificationRelayPlugin,
   createOpsDigestPlugin,
 } from '@plugins';
@@ -43,12 +44,16 @@ export class Konata extends BaseBot<KonataConfig> {
   ) {
     super(client, env, config);
     this.helpFeatures = ['llm_chat'];
+    // Registered before the feature whose replies it withdraws.
+    const replyWithdrawal = createReplyWithdrawalPlugin({ botId: this.clientId });
+    this.use(replyWithdrawal.plugin);
     this.use(
       createLlmChatPlugin({
         clientId: this.clientId,
         // Parsed here so a malformed `ai` block stops startup.
         policy: parseAiPolicy(config),
         isAdmin: (userId) => this.isAdmin(userId),
+        replies: replyWithdrawal.recorder,
       }),
     );
     this.use(
