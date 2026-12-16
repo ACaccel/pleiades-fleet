@@ -58,6 +58,13 @@ export const NotificationSchema = z
       .max(10)
       .optional(),
     /**
+     * The key of an earlier notification on the same route that this one
+     * follows up. A new message is then posted as a reply to it, which links
+     * the two and, unlike an edit, notifies the channel. Ignored when that
+     * message is gone and on later updates of this notification.
+     */
+    replyTo: z.string().regex(THREAD_KEY_PATTERN).optional(),
+    /**
      * When the caller produced this update (ISO 8601 UTC, `Z` suffix); a retried
      * update keeps its original time. The card shows it instead of the delivery
      * time, and an update delivered long after it is marked as late.

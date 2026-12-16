@@ -208,6 +208,52 @@ describe('notification relay delivery', () => {
     expect(rows.get('konata/deploy/k')?.messageId).toBe(`${CHANNEL}-message-1`);
   });
 
+  it('posts a follow-up as a reply to the thread it names', async () => {
+    const channel = buildChannel();
+    const { client } = buildClient({ [CHANNEL]: channel });
+    const { repo } = memoryStore();
+    const { relay } = buildRelay({ client, store: async () => repo });
+
+    await relay.deliver('alerts', ROUTE, 'inc-1', NOTIFICATION);
+    const followUp = await relay.deliver('alerts', ROUTE, 'inc-1.e1', {
+      ...NOTIFICATION,
+      replyTo: 'inc-1',
+    });
+    // A later update of the follow-up edits it; the reply is not repeated.
+    await relay.deliver('alerts', ROUTE, 'inc-1.e1', { ...NOTIFICATION, replyTo: 'inc-1' });
+
+    expect(followUp).toMatchObject({ created: true, messageId: `${CHANNEL}-message-2` });
+    expect(channel.send).toHaveBeenCalledTimes(2);
+    expect(channel.send.mock.calls[0]?.[0]).not.toHaveProperty('reply');
+    expect(channel.send.mock.calls[1]?.[0]).toMatchObject({
+      reply: { messageReference: `${CHANNEL}-message-1`, failIfNotExists: false },
+    });
+    expect(channel.edit).toHaveBeenCalledWith(`${CHANNEL}-message-2`, expect.anything());
+  });
+
+  it('posts a follow-up on its own when its parent is unknown or cannot be replied to', async () => {
+    const channel = buildChannel();
+    const { client } = buildClient({ [CHANNEL]: channel });
+    const { repo } = memoryStore();
+    const { relay, logger } = buildRelay({ client, store: async () => repo });
+
+    const orphan = await relay.deliver('alerts', ROUTE, 'a.e1', { ...NOTIFICATION, replyTo: 'a' });
+    expect(orphan).toMatchObject({ created: true });
+    expect(channel.send.mock.calls[0]?.[0]).not.toHaveProperty('reply');
+
+    // Without the right to read history Discord refuses the reply, not the message.
+    await relay.deliver('alerts', ROUTE, 'b', NOTIFICATION);
+    channel.send.mockRejectedValueOnce(discordError(160002));
+    const refused = await relay.deliver('alerts', ROUTE, 'b.e1', { ...NOTIFICATION, replyTo: 'b' });
+
+    expect(refused).toMatchObject({ kind: 'delivered', created: true });
+    expect(channel.send.mock.calls.at(-1)?.[0]).not.toHaveProperty('reply');
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 160002 }),
+      expect.stringMatching(/reply failed/),
+    );
+  });
+
   it('posts once when updates for one thread race', async () => {
     const channel = buildChannel();
     const { client } = buildClient({ [CHANNEL]: channel });

@@ -2,7 +2,9 @@
  * Posts a notification thread's first update to its route's channel and
  * edits that message for every later update.
  *
- * Each update renders one Components V2 container and never pings. An edit
+ * Each update renders one Components V2 container and never pings. A first
+ * update that names an earlier thread in `replyTo` is posted as a reply to
+ * that thread's message. An edit
  * clears `content` and `embeds`, so a message stored before the V2 format
  * converts on its next update.
  *
@@ -175,9 +177,37 @@ export const createNotificationRelay = (deps: NotificationRelayDeps): Notificati
       }
     }
 
+    // A follow-up replies to the message it names when that message is still
+    // in this channel; a reply to a deleted message is posted on its own.
+    let parent: NotificationThreadMessage | undefined;
+    if (notification.replyTo !== undefined && notification.replyTo !== threadKey) {
+      parent = recent.get(JSON.stringify([routeName, notification.replyTo]));
+      if (parent === undefined) {
+        const found = await store.find({ ...id, threadKey: notification.replyTo });
+        parent = found.ok ? found.value : undefined;
+      }
+      if (parent?.channelId !== channel.id) parent = undefined;
+    }
+
     let sent;
     try {
-      sent = await channel.send(v2Message([card]));
+      try {
+        sent = await channel.send({
+          ...v2Message([card]),
+          ...(parent === undefined
+            ? {}
+            : { reply: { messageReference: parent.messageId, failIfNotExists: false } }),
+        });
+      } catch (error: unknown) {
+        if (parent === undefined) throw error;
+        // Replying needs the right to read the channel's history; the
+        // notification matters more than its link to the earlier one.
+        deps.logger.warn(
+          { ...context, code: errorCode(error) },
+          'notification relay: reply failed; posting without it',
+        );
+        sent = await channel.send(v2Message([card]));
+      }
     } catch (error: unknown) {
       deps.logger.error({ ...context, code: errorCode(error) }, 'notification relay: send failed');
       return { kind: 'discord_failed' };

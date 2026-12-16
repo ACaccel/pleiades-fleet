@@ -160,6 +160,7 @@ describe('NotificationSchema', () => {
       { ...base, fields: Array(4).fill({ label: 'a', value: 'v'.repeat(400) }) },
     ],
     ['an empty source', { ...base, source: '' }],
+    ['a replyTo that is not a key', { ...base, replyTo: 'a b' }],
     ['an empty title', { ...base, title: '' }],
     ['eleven stages', { ...base, stages: Array(11).fill({ label: 'a', state: 'done' }) }],
     ['a non-http URL', { ...base, url: 'javascript:alert(1)' }],
