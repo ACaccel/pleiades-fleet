@@ -1,13 +1,6 @@
-import 'discord.js';
+import '../../../infra/discord/raw-gateway-event';
 import { reactionKey } from '../../../core/archive/normalize';
 import type { ArchiveReactionTarget } from '../../../core/archive/types';
-
-// discord.js emits this documented runtime event but omits it from ClientEvents.
-declare module 'discord.js' {
-  interface ClientEvents {
-    raw: [packet: unknown, shardId: number];
-  }
-}
 
 interface ArchiveGatewayEventBase {
   readonly eventId: string;

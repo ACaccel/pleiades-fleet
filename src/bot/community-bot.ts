@@ -19,6 +19,7 @@ import {
   createProfileRotationPlugin,
   createSocialFeedPlugin,
   createSocialLinkPreviewPlugin,
+  createReplyWithdrawalPlugin,
   createTempRolePlugin,
 } from '@plugins';
 import { createDefaultFeedPlatformRegistry, parseFeedPlatformsConfig } from '../infra/social-feed';
@@ -109,10 +110,14 @@ export abstract class CommunityBot<TConfig extends CommunityBotConfig> extends B
         settings: this.guildSettings,
       }),
     );
+    // Registered before the features whose replies it withdraws.
+    const replyWithdrawal = createReplyWithdrawalPlugin({ botId: this.clientId });
+    this.use(replyWithdrawal.plugin);
     // Detect share links, post a richer preview and suppress the original auto-embed.
     this.use(
       createSocialLinkPreviewPlugin(this.config.social_link_preview, {
         settings: this.guildSettings,
+        replies: replyWithdrawal.recorder,
       }),
     );
     this.use(createGiveawayPlugin());

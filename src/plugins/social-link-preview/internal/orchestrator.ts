@@ -22,6 +22,7 @@
 import type { Message } from 'discord.js';
 
 import type { GalleryReaderService } from '../../../application/gallery-reader/service';
+import type { ReplyRecorder } from '../../../application/reply-withdrawal/reply-withdrawal';
 import { buildGalleryMessage } from '../../../application/gallery-reader/view';
 import { logError, type Logger } from '../../../core/logger';
 import { bindTranslator, type Translator } from '../../../core/i18n';
@@ -36,7 +37,6 @@ import type { SocialLinkPreviewPluginConfig } from '../config';
 import { extractUrls } from './extract-urls';
 import { renderPreview } from './render';
 import { applyOriginalMessageStrategy } from './suppress';
-import type { PreviewWithdrawal } from './preview-withdrawal';
 import type { LateEmbedGuard } from './late-embed-guard';
 
 /** Operator-facing debug line for the withdrawn-message race (no scattered literals). */
@@ -64,7 +64,7 @@ interface RunSocialLinkPreviewDeps {
   /** Absent when gallery previews are off; gallery links are then ignored. */
   readonly galleryReader?: GalleryReader;
   /** Absent in callers that never withdraw previews. */
-  readonly withdrawal?: Pick<PreviewWithdrawal, 'recordReply'>;
+  readonly withdrawal?: ReplyRecorder;
   /** Absent in callers that never re-suppress late auto-embeds. */
   readonly lateEmbeds?: Pick<LateEmbedGuard, 'watch' | 'forget'>;
   /** Called once per preview posted: `preview:<provider>` or `gallery:open`. */

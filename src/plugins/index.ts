@@ -17,6 +17,7 @@ export { createMessageBackupPlugin } from './message-backup';
 export { createLlmChatPlugin } from './llm-chat';
 export { createEarthquakePlugin } from './earthquake';
 export { createLlmAutoReplyPlugin } from './llm-auto-reply';
+export { createReplyWithdrawalPlugin } from './reply-withdrawal';
 export { createSocialLinkPreviewPlugin } from './social-link-preview';
 export { createIdentitySyncPlugin } from './identity-sync';
 export { createSocialFeedPlugin } from './social-feed';

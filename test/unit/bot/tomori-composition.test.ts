@@ -65,6 +65,7 @@ describe('Tomori composition', () => {
         'usage',
         'auto-reply',
         'guild-events',
+        'reply-withdrawal',
         'social-link-preview',
         'giveaway',
         'moderation-vote',

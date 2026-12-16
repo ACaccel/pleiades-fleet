@@ -9,15 +9,15 @@
  * The `social_preview` default ceiling is unbounded, so a channel previews
  * unless an operator sets a finite ceiling.
  *
- * The delete subscriptions are driven through one initialised plugin, since
- * a withdrawal needs the reply recorded by an earlier `messageCreate`.
+ * Preview withdrawal is covered up to the hand-off: each preview must reach
+ * the injected recorder, which owns deleting it with its original.
  *
  * Enabling the feature obliges the operator to supply all six embed-proxy host
  * lists, so every enabled fixture here is built from {@link enabledConfig}; a
  * disabled one carries none of them and must never reach the registry factory.
  */
 import { describe, expect, it, vi, type MockInstance } from 'vitest';
-import { Collection, MessageFlagsBitField, type Message } from 'discord.js';
+import { MessageFlagsBitField, type Message } from 'discord.js';
 
 import { createSocialLinkPreviewPlugin } from '../../../../src/plugins/social-link-preview';
 import {
@@ -402,9 +402,8 @@ describe('createSocialLinkPreviewPlugin preview withdrawal', () => {
       },
     ]);
 
-  /** A previewed message whose channel records the replies deleted from it. */
+  /** A message with a link, whose preview reply is `<id>-preview`. */
   const previewedMessage = (id = 'm1') => {
-    const deleteReply = vi.fn(async (_id: string) => undefined);
     const message = buildMessage({
       id,
       content: 'see https://x.com/a/status/1',
@@ -415,36 +414,25 @@ describe('createSocialLinkPreviewPlugin preview withdrawal', () => {
       channel: {
         isSendable: () => true,
         parentId: null,
-        messages: { delete: deleteReply },
       },
       guild: { channels: { cache: { get: () => undefined } } },
       reply: vi.fn().mockResolvedValue({ id: `${id}-preview` }),
     });
-    return { message, deleteReply };
+    return { message };
   };
 
-  const started = async (rawConfig: unknown) => {
-    const plugin = createSocialLinkPreviewPlugin(rawConfig, { registry: rewritingRegistry() });
+  const started = async (rawConfig: unknown, record = true) => {
+    const recordReply = vi.fn();
+    const plugin = createSocialLinkPreviewPlugin(rawConfig, {
+      registry: rewritingRegistry(),
+      ...(record ? { replies: { recordReply } } : {}),
+    });
     const context = ctx(emptyPolicy);
     await plugin.init?.(context);
     const events = plugin.events ?? {};
     const create = async (message: Message): Promise<void> => {
       const handler = events.messageCreate;
       if (handler !== undefined) await handler(context, message as Parameters<typeof handler>[1]);
-    };
-    const remove = async (message: Message): Promise<void> => {
-      const handler = events.messageDelete;
-      if (handler !== undefined) await handler(context, message as Parameters<typeof handler>[1]);
-    };
-    const purge = async (messages: readonly Message[]): Promise<void> => {
-      const handler = events.messageDeleteBulk;
-      if (handler === undefined) return;
-      const collection = new Collection(messages.map((m) => [m.id, m] as const));
-      await handler(
-        context,
-        collection as unknown as Parameters<typeof handler>[1],
-        {} as Parameters<typeof handler>[2],
-      );
     };
     const update = async (before: Message, after: Message): Promise<void> => {
       const handler = events.messageUpdate;
@@ -455,51 +443,45 @@ describe('createSocialLinkPreviewPlugin preview withdrawal', () => {
         after as Parameters<typeof handler>[2],
       );
     };
-    return { create, remove, purge, update };
+    return { create, update, recordReply };
   };
 
-  it('deletes the preview when its original message is deleted', async () => {
+  it('hands each preview to the recorder with the message it answers', async () => {
     const plugin = await started(enabledConfig({ originalMessageStrategy: 'leave' }));
-    const { message, deleteReply } = previewedMessage();
+    const { message } = previewedMessage();
 
     await plugin.create(message);
-    await plugin.remove(message);
 
-    expect(deleteReply).toHaveBeenCalledWith('m1-preview');
+    expect(plugin.recordReply).toHaveBeenCalledExactlyOnceWith(message, { id: 'm1-preview' });
   });
 
-  it('withdraws the previews of purged originals, skipping purged previews', async () => {
-    const plugin = await started(enabledConfig({ originalMessageStrategy: 'leave' }));
-    const first = previewedMessage('m1');
-    const second = previewedMessage('m2');
-    await plugin.create(first.message);
-    await plugin.create(second.message);
-    const purgedPreview = buildMessage({ id: 'm2-preview', guildId: 'g1' });
-
-    await plugin.purge([first.message, second.message, purgedPreview]);
-
-    expect(first.deleteReply).toHaveBeenCalledWith('m1-preview');
-    expect(second.deleteReply).not.toHaveBeenCalled();
-  });
-
-  it('keeps the preview when the delete strategy removed the original itself', async () => {
+  it('records nothing when the delete strategy removed the original itself', async () => {
     const plugin = await started(enabledConfig({ originalMessageStrategy: 'delete' }));
-    const { message, deleteReply } = previewedMessage();
+    const { message } = previewedMessage();
     Object.assign(message, { inGuild: () => false, delete: vi.fn() });
 
     await plugin.create(message);
-    await plugin.remove(message);
 
-    expect(deleteReply).not.toHaveBeenCalled();
+    expect(message.reply).toHaveBeenCalled();
+    expect(plugin.recordReply).not.toHaveBeenCalled();
   });
 
-  it('withdraws nothing while the feature is disabled', async () => {
+  it('records nothing while the feature is disabled', async () => {
     const plugin = await started({ enabled: false });
-    const { message, deleteReply } = previewedMessage();
+    const { message } = previewedMessage();
 
-    await plugin.remove(message);
+    await plugin.create(message);
 
-    expect(deleteReply).not.toHaveBeenCalled();
+    expect(plugin.recordReply).not.toHaveBeenCalled();
+  });
+
+  it('posts previews without a recorder', async () => {
+    const plugin = await started(enabledConfig({ originalMessageStrategy: 'leave' }), false);
+    const { message } = previewedMessage();
+
+    await plugin.create(message);
+
+    expect(message.reply).toHaveBeenCalled();
   });
 
   it('suppresses the original again when its auto-embed arrives late', async () => {

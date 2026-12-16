@@ -23,6 +23,7 @@ import { MongoGayStatsRepo } from './gay-stats.repo';
 import { MongoModerationVoteRepo, type ModerationVoteRepo } from './moderation-vote.repo';
 import type { GayStatsRepo } from './gay-stats.types';
 import { MongoReplyRepo, type ReplyRepo } from './reply.repo';
+import { MongoReplyLinkRepo, type ReplyLinkRepo } from './reply-link.repo';
 import { MongoRollCallRepo, type RollCallRepo } from './roll-call.repo';
 import { MongoTempRoleRepo, type TempRoleRepo } from './temp-role.repo';
 import { MongoThreadModerationRepo, type ThreadModerationRepo } from './thread-moderation.repo';
@@ -80,6 +81,7 @@ export {
   type ModerationVoteThreshold,
 } from './moderation-vote.repo';
 export { MongoReplyRepo, type ReplyRepo } from './reply.repo';
+export { MongoReplyLinkRepo, type ReplyLink, type ReplyLinkRepo } from './reply-link.repo';
 export { MongoRollCallRepo, type RollCallRepo, type RollCallInput } from './roll-call.repo';
 export { MongoTempRoleRepo, type TempRoleRepo, type TempRoleInput } from './temp-role.repo';
 export { MongoThreadModerationRepo, type ThreadModerationRepo } from './thread-moderation.repo';
@@ -128,6 +130,7 @@ export interface Repos {
   readonly gayStats: GayStatsRepo;
   readonly moderationVote: ModerationVoteRepo;
   readonly reply: ReplyRepo;
+  readonly replyLink: ReplyLinkRepo;
   readonly rollCall: RollCallRepo;
   readonly tempRole: TempRoleRepo;
   readonly threadModeration: ThreadModerationRepo;
@@ -153,6 +156,7 @@ export const buildRepos = (conn: GuildConnection): Repos => ({
   gayStats: new MongoGayStatsRepo(conn),
   moderationVote: new MongoModerationVoteRepo(conn),
   reply: new MongoReplyRepo(conn),
+  replyLink: new MongoReplyLinkRepo(conn),
   rollCall: new MongoRollCallRepo(conn),
   tempRole: new MongoTempRoleRepo(conn),
   threadModeration: new CachedThreadModerationRepo(new MongoThreadModerationRepo(conn)),

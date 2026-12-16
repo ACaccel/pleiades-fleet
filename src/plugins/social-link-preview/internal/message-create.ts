@@ -3,13 +3,13 @@ import type { GuildSettings, GuildSettingsRuntime } from '../../../core/guild-se
 import { logError } from '../../../core/logger';
 import type { PermissionRankPolicy, PluginEventContext } from '../../../core/plugin';
 import type { GalleryReaderService } from '../../../application/gallery-reader/service';
+import type { ReplyRecorder } from '../../../application/reply-withdrawal/reply-withdrawal';
 import type { UsageRecorder } from '../../../application/usage';
 import { ancestorChannelIdsOf } from '../../../infra/discord';
 import type { LinkPreviewProviderRegistry } from '../../../infra/link-preview';
 import type { SocialLinkPreviewPluginConfig } from '../config';
 import type { LateEmbedGuard } from './late-embed-guard';
 import { runSocialLinkPreview } from './orchestrator';
-import type { PreviewWithdrawal } from './preview-withdrawal';
 
 type SocialPreviewPreferences = GuildSettings['socialPreview'];
 
@@ -23,7 +23,7 @@ export interface SocialPreviewMessageDeps {
   /** Resolved lazily: it throws for an event dispatched before `init`. */
   readonly policy: () => PermissionRankPolicy;
   readonly galleryReader?: GalleryReaderService;
-  readonly withdrawal?: PreviewWithdrawal;
+  readonly withdrawal?: ReplyRecorder;
   readonly lateEmbeds?: LateEmbedGuard;
   /** Counts each posted preview as a use by the author. */
   readonly usage?: UsageRecorder;

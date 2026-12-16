@@ -4,10 +4,10 @@
  * mechanics live in `src/infra/link-preview/`; adding a source needs no
  * change here.
  *
- * `messageDelete` / `messageDeleteBulk` withdraw the preview of a deleted
- * original through {@link PreviewWithdrawal}, which `init` builds on the
- * plugin clock. `messageUpdate` lets {@link LateEmbedGuard} suppress an
- * original again when its auto-embed arrives after the first suppression.
+ * Each preview is handed to `deps.replies`, which deletes it when its
+ * original is deleted (see `ReplyWithdrawal`). `messageUpdate` lets
+ * {@link LateEmbedGuard} suppress an original again when its auto-embed
+ * arrives after the first suppression.
  *
  * Per-bot settings are parsed once in the factory. The provider registry is
  * built only when the feature is enabled, because the embed-proxy host lists
@@ -30,6 +30,7 @@ import { logError } from '../../core/logger';
 import type { PermissionRankPolicy, Plugin } from '../../core/plugin';
 import { TOKENS } from '../../bot/tokens';
 import { GalleryReaderService } from '../../application/gallery-reader/service';
+import type { ReplyRecorder } from '../../application/reply-withdrawal/reply-withdrawal';
 import type { UsageRecorder } from '../../application/usage';
 import { DiscordGalleryStaging } from '../../infra/discord/gallery-staging';
 import {
@@ -43,7 +44,6 @@ import {
 } from '../../infra/link-preview';
 import { parseSocialLinkPreviewConfig } from './config';
 import { handleSocialPreviewMessage } from './internal/message-create';
-import { PreviewWithdrawal } from './internal/preview-withdrawal';
 import { LateEmbedGuard } from './internal/late-embed-guard';
 import type { GuildSettingsRuntime } from '../../core/guild-settings';
 
@@ -58,6 +58,8 @@ interface CreateSocialLinkPreviewDeps {
   readonly settings?: GuildSettingsRuntime;
   /** Gallery HTTP access; injectable so tests can serve fixtures. */
   readonly galleryHttp?: GalleryHttp;
+  /** Makes previews follow their deleted original; absent, they are left in place. */
+  readonly replies?: ReplyRecorder;
 }
 
 export const createSocialLinkPreviewPlugin = (
@@ -73,7 +75,7 @@ export const createSocialLinkPreviewPlugin = (
     galleryHttp === undefined ? [] : createDefaultGallerySources(galleryHttp);
   let galleryReader: GalleryReaderService | undefined;
   let galleryStaging: DiscordGalleryStaging | undefined;
-  let withdrawal: PreviewWithdrawal | undefined;
+  const withdrawal = config.enabled ? deps.replies : undefined;
   let lateEmbeds: LateEmbedGuard | undefined;
   let usage: UsageRecorder | undefined;
   const registry =
@@ -120,7 +122,6 @@ export const createSocialLinkPreviewPlugin = (
       resolvedPolicy = ctx.resolve(TOKENS.PermissionRankPolicy);
       usage = ctx.resolve(TOKENS.UsageRecorder);
       if (config.enabled) {
-        withdrawal = new PreviewWithdrawal({ clock: ctx.clock, logger: ctx.logger });
         lateEmbeds = new LateEmbedGuard({ clock: ctx.clock, logger: ctx.logger });
       }
       if (galleryHttp !== undefined) {
@@ -182,29 +183,6 @@ export const createSocialLinkPreviewPlugin = (
           await lateEmbeds.handleUpdate(after);
         } catch (err: unknown) {
           logError(ctx.logger, after.guildId, err);
-        }
-      },
-
-      messageDelete: async (ctx, message): Promise<void> => {
-        if (withdrawal === undefined || message.guildId === null) return;
-        try {
-          await withdrawal.withdraw(message);
-        } catch (err: unknown) {
-          logError(ctx.logger, message.guildId, err);
-        }
-      },
-
-      messageDeleteBulk: async (ctx, messages): Promise<void> => {
-        if (withdrawal === undefined) return;
-        // A purge often takes the previews with it; those need no second request.
-        const purged = (id: string): boolean => messages.has(id);
-        for (const message of messages.values()) {
-          if (message.guildId === null) continue;
-          try {
-            await withdrawal.withdraw(message, purged);
-          } catch (err: unknown) {
-            logError(ctx.logger, message.guildId, err);
-          }
         }
       },
     },

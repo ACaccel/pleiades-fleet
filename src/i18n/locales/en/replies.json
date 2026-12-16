@@ -1441,6 +1441,7 @@
       "moderation_votes": "Moderation votes",
       "notificationthreads": "Relayed notification messages",
       "replies": "Auto-replies",
+      "replylinks": "Bot replies to withdraw with their message",
       "rollcalls": "Roll calls",
       "temproles": "Temporary roles",
       "threadmessagesources": "Thread reply sources",

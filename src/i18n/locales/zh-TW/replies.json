@@ -1441,6 +1441,7 @@
       "moderation_votes": "管理投票",
       "notificationthreads": "轉發通知訊息",
       "replies": "自動回覆",
+      "replylinks": "隨原訊息撤回的機器人回覆",
       "rollcalls": "點名",
       "temproles": "臨時身分組",
       "threadmessagesources": "討論串回覆來源",

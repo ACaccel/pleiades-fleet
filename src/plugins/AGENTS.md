@@ -54,6 +54,12 @@ Gate channel behaviour with `PermissionRankPolicy` and add feature keys to
 Nijika, also check the feature switch and scope from the guild settings snapshot
 (see [`src/application/guild-settings/AGENTS.md`](../application/guild-settings/AGENTS.md)).
 
+## Replies to member messages
+
+Hand every message posted in answer to a member's message to the `ReplyRecorder` of
+[`createReplyWithdrawalPlugin`](reply-withdrawal/plugin.ts), registered before its
+users, so it is deleted with that message. Never use `messageDelete` for this.
+
 ## Area guides
 
 - Message archive: [`message-backup/AGENTS.md`](message-backup/AGENTS.md).

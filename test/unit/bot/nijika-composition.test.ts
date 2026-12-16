@@ -168,7 +168,11 @@ describe('Nijika composition', () => {
       botId: 'bot-client',
       settings,
     });
-    expect(createSocialLinkPreviewPlugin).toHaveBeenLastCalledWith(undefined, { settings });
+    // Previews are handed to the recorder that withdraws them with their original.
+    expect(createSocialLinkPreviewPlugin).toHaveBeenLastCalledWith(undefined, {
+      settings,
+      replies: { recordReply: expect.any(Function) },
+    });
   });
 
   it('does not share runtime settings state with Tomori', () => {
@@ -209,6 +213,7 @@ describe('Nijika composition', () => {
         'usage',
         'auto-reply',
         'guild-events',
+        'reply-withdrawal',
         'social-link-preview',
         'giveaway',
         'moderation-vote',

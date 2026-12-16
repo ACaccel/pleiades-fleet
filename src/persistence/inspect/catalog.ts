@@ -80,6 +80,7 @@ const SUMMARY_FIELDS: Readonly<Record<string, readonly string[]>> = {
   ops_bot_presence: ['key', 'name', 'updatedAt'],
   ops_digest_runs: ['kind', 'period', 'state'],
   replies: ['type', 'input', 'reply', 'created_by'],
+  replylinks: ['channel_id', 'message_id', 'expires_at'],
   rollcalls: ['persona', 'closed', 'deadline'],
   temproles: ['role_name', 'expires_at'],
   threadmessagesources: ['thread_id', 'message_id', 'user_id'],
