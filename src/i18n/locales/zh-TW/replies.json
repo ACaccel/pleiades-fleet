@@ -714,15 +714,7 @@
     "summary": "等級身分組同步完成:{{granted}} 人獲得新身分組、移除 {{removed}} 個舊身分組、{{failed}} 人失敗。"
   },
   "notification_relay": {
-    "status_field": "狀態",
-    "summary_field": "摘要",
-    "delayed_field": "延遲送達",
-    "status": {
-      "running": "進行中",
-      "succeeded": "成功",
-      "failed": "失敗",
-      "cancelled": "已取消"
-    }
+    "delayed_field": "延遲送達"
   },
   "earthquake": {
     "alert": {

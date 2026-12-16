@@ -108,7 +108,7 @@ export const buildNotificationApp = (deps: NotificationAppDeps): Express => {
       .then((outcome) => {
         if (outcome.kind === 'delivered') {
           deps.logger.info(
-            { route: routeName, threadKey, created: outcome.created, status: parsed.data.status },
+            { route: routeName, threadKey, created: outcome.created, tone: parsed.data.tone },
             'notification relay: delivered',
           );
           res.status(200).json({ messageId: outcome.messageId, created: outcome.created });

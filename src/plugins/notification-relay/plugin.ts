@@ -1,7 +1,8 @@
 /**
- * NotificationRelayPlugin — a loopback HTTP API through which local
- * services (such as a deployment controller) post a progress notification
- * to a configured Discord channel and then keep editing that one message.
+ * NotificationRelayPlugin — a loopback HTTP API through which any local
+ * service posts a notification card to a configured Discord channel and
+ * then keeps editing that one message. The API knows nothing about its
+ * callers: a deployment, an alert and a report send the same contract.
  *
  * `PUT /notifications/:route/:key` posts the first update for a route and
  * caller key, and edits the same message afterwards; see `internal/` for

@@ -32,7 +32,7 @@ import type { UsageRecorder } from '../../../application/usage';
 const MISSING_CHANNEL_CODES = new Set([10003, 50001]);
 const UNKNOWN_MESSAGE = 10008;
 
-/** Threads remembered in process; enough for any realistic number of concurrent deployments. */
+/** Threads remembered in process; enough for any realistic number of threads updated at once. */
 const RECENT_THREADS_LIMIT = 256;
 
 export type RelayOutcome =

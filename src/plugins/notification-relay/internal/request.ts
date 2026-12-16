@@ -1,6 +1,11 @@
 /**
- * The request contract of `PUT /notifications/:route/:key`. Every display
- * string comes from the caller verbatim; only labels are translated.
+ * The request contract of `PUT /notifications/:route/:key`.
+ *
+ * The contract describes a card, not what the caller is: a title, text, a
+ * tone, labelled fields and a list of stages. It names no caller and no kind
+ * of event, so a deployment, an alert and a report use the same fields. Every
+ * word on the card comes from the caller verbatim, in the caller's language;
+ * the relay adds only the time and the late-delivery line.
  */
 import { z } from 'zod';
 
@@ -8,27 +13,50 @@ import { z } from 'zod';
 export const THREAD_KEY_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
 
 const STAGE_STATES = ['pending', 'running', 'done', 'failed', 'skipped'] as const;
-const NOTIFICATION_STATUSES = ['running', 'succeeded', 'failed', 'cancelled'] as const;
+const NOTIFICATION_TONES = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
 
 export type StageState = (typeof STAGE_STATES)[number];
-export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
+export type NotificationTone = (typeof NOTIFICATION_TONES)[number];
+
+/** Fields a card may carry, and the text they may hold together. */
+const FIELDS_LIMIT = 8;
+export const FIELDS_TEXT_LIMIT = 1500;
 
 const httpUrl = z
   .url()
   .max(500)
   .refine((value) => /^https?:$/.test(new URL(value).protocol), 'must be an http(s) URL');
 
+const FieldSchema = z
+  .object({ label: z.string().min(1).max(64), value: z.string().min(1).max(500) })
+  .strict();
+
 /** Bounds keep each part within Discord's limits; the renderer fits the description to the message total. */
 export const NotificationSchema = z
   .object({
+    /** The sending service, shown beside the time; a route may serve several callers. */
+    source: z.string().min(1).max(64).optional(),
     title: z.string().min(1).max(256),
     description: z.string().max(3000).optional(),
     url: httpUrl.optional(),
+    /** The accent colour of the card and nothing else; `neutral` when absent. */
+    tone: z.enum(NOTIFICATION_TONES).optional(),
+    /** Labelled lines under the body, in order, such as a status or what to do next. */
+    fields: z
+      .array(FieldSchema)
+      .max(FIELDS_LIMIT)
+      .refine(
+        (fields) =>
+          fields.reduce((total, field) => total + field.label.length + field.value.length, 0) <=
+          FIELDS_TEXT_LIMIT,
+        `labels and values together hold at most ${FIELDS_TEXT_LIMIT} characters`,
+      )
+      .optional(),
+    /** Steps of a process, each drawn with the mark of its state. */
     stages: z
       .array(z.object({ label: z.string().min(1).max(100), state: z.enum(STAGE_STATES) }).strict())
-      .max(10),
-    status: z.enum(NOTIFICATION_STATUSES),
-    summary: z.string().max(500).optional(),
+      .max(10)
+      .optional(),
     /**
      * When the caller produced this update (ISO 8601 UTC, `Z` suffix); a retried
      * update keeps its original time. The card shows it instead of the delivery

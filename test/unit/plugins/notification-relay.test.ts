@@ -34,7 +34,7 @@ const ROUTE = { guildId: GUILD, channelId: CHANNEL };
 const NOTIFICATION: Notification = {
   title: 'Deploy b5ffd42',
   stages: [{ label: 'Build', state: 'running' }],
-  status: 'running',
+  tone: 'info',
 };
 
 const discordError = (code: number): Error => Object.assign(new Error(`discord ${code}`), { code });
@@ -119,7 +119,7 @@ describe('notification relay delivery', () => {
     const first = await relay.deliver('deploy', ROUTE, 'b5ffd42-1', NOTIFICATION);
     const second = await relay.deliver('deploy', ROUTE, 'b5ffd42-1', {
       ...NOTIFICATION,
-      status: 'succeeded',
+      tone: 'success',
     });
 
     expect(first).toEqual({ kind: 'delivered', messageId: `${CHANNEL}-message-1`, created: true });
@@ -179,7 +179,7 @@ describe('notification relay delivery', () => {
       'deploy',
       ROUTE,
       'legacy',
-      { ...NOTIFICATION, status: 'succeeded' },
+      { ...NOTIFICATION, tone: 'success' },
     );
 
     expect(outcome).toEqual({ kind: 'delivered', messageId: 'legacy-embed', created: false });

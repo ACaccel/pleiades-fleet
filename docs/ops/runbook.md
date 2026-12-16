@@ -51,7 +51,7 @@ It validates the environment, pings MongoDB with the configured credentials and 
    view, post and embed links in that channel.
 4. Restart konata and look for `notification relay API is listening on 127.0.0.1:<port>`.
 
-To rotate the key, change both sides and restart; to disable, remove the port and restart.
+To rotate the key, change both sides and restart; to disable, remove the port and restart. What a caller sends is in [sending notifications](../guides/notification-relay.md).
 
 ## Daily digest
 

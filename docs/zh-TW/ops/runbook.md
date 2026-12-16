@@ -45,7 +45,7 @@ SMOKE_TIMEOUT_MS=60000 npm run smoke -- --bot tomori
    在該頻道檢視、發文與嵌入連結。
 4. 重新啟動 konata，確認出現 `notification relay API is listening on 127.0.0.1:<port>`。
 
-輪替金鑰時，兩端都要更換並重新啟動；停用時，移除 port 後重新啟動。
+輪替金鑰時，兩端都要更換並重新啟動；停用時，移除 port 後重新啟動。呼叫端要送出的內容見[送出通知](../guides/notification-relay.md)。
 
 ## 每日摘要
 

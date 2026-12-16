@@ -29,7 +29,7 @@ const BODY = {
     { label: 'Build', state: 'done' },
     { label: 'Restart', state: 'running' },
   ],
-  status: 'running',
+  tone: 'info',
 };
 
 interface Harness {
@@ -144,7 +144,11 @@ describe('notification relay HTTP API', () => {
     expect(first.status).toBe(200);
     expect(await first.json()).toEqual({ messageId: 'message-1', created: true });
 
-    const second = await put(h, DEPLOY, { ...BODY, status: 'succeeded', summary: 'Took 2m' });
+    const second = await put(h, DEPLOY, {
+      ...BODY,
+      tone: 'success',
+      fields: [{ label: 'Result', value: 'Took 2m' }],
+    });
     expect(second.status).toBe(200);
     expect(await second.json()).toEqual({ messageId: 'message-1', created: false });
     expect(h.send).toHaveBeenCalledTimes(1);

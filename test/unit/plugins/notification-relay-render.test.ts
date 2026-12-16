@@ -1,4 +1,4 @@
-/** Notification relay card: stage marks, status colors and labels, and V2 limits. */
+/** Notification relay card: stage marks, tone colors, fields, the source, and V2 limits. */
 import { describe, expect, it } from 'vitest';
 
 import { EMBED_COLORS } from '../../../src/infra/discord/presentation-colors';
@@ -13,6 +13,7 @@ import {
   renderNotification,
 } from '../../../src/plugins/notification-relay/internal/render';
 import {
+  FIELDS_TEXT_LIMIT,
   NotificationSchema,
   OCCURRED_AT_MAX_SKEW_MS,
   parseNotificationRequest,
@@ -22,13 +23,13 @@ import { echoTranslator } from '../../fixtures/runtime';
 
 const AT = new Date('2026-10-15T08:00:00.000Z');
 
-const base: Notification = { title: 'Deploy b5ffd42', stages: [], status: 'running' };
+const base: Notification = { title: 'Deploy b5ffd42' };
 
 const before = (ms: number): string => new Date(AT.getTime() - ms).toISOString();
 
 const unix = (iso: string | Date): number => Math.floor(new Date(iso).getTime() / 1000);
 
-/** The card's accent and its text displays: body, details, then the subtext time. */
+/** The card's accent and its text displays: body, details when there are any, then the subtext. */
 const render = (
   notification: Notification,
 ): {
@@ -64,41 +65,49 @@ describe('renderNotification', () => {
   });
 
   it.each([
-    ['running', EMBED_COLORS.info],
-    ['succeeded', EMBED_COLORS.success],
-    ['failed', EMBED_COLORS.error],
-    ['cancelled', EMBED_COLORS.neutral],
-  ] as const)('shows %s through its accent and translated label', (status, color) => {
-    const { accent, texts } = render({ ...base, status });
+    [undefined, EMBED_COLORS.neutral],
+    ['neutral', EMBED_COLORS.neutral],
+    ['info', EMBED_COLORS.info],
+    ['success', EMBED_COLORS.success],
+    ['warning', EMBED_COLORS.warning],
+    ['danger', EMBED_COLORS.error],
+  ] as const)('shows the %s tone through the accent alone', (tone, color) => {
+    const { accent, texts } = render(tone === undefined ? base : { ...base, tone });
 
     expect(accent).toBe(color);
-    expect(texts[1]).toBe(
-      `**replies:notification_relay.status_field** replies:notification_relay.status.${status}`,
-    );
+    // A card without fields has no details block: the body, then the time.
+    expect(texts).toEqual(['### Deploy b5ffd42', `-# <t:${unix(AT)}:f>`]);
   });
 
-  it('links the title, adds the summary, and omits an empty description', () => {
+  it('links the title, lists the fields in order, and omits an empty description', () => {
     const { texts } = render({
       ...base,
       title: 'Deploy\nb5ffd42',
       url: 'https://example.com/run/1',
-      summary: 'Took 3m 12s',
+      fields: [
+        { label: 'Status', value: 'Succeeded' },
+        { label: 'What\nto do', value: 'Nothing.\nIt is **done**.' },
+      ],
       description: '',
     });
 
-    // A heading cannot span lines.
+    // A heading cannot span lines, and neither can a label; a value keeps its own.
     expect(texts[0]).toBe('### [Deploy b5ffd42](https://example.com/run/1)');
-    expect(texts[1]?.split('\n')[1]).toBe(
-      '**replies:notification_relay.summary_field** Took 3m 12s',
-    );
+    expect(texts[1]).toBe('**Status** Succeeded\n**What to do** Nothing.\nIt is **done**.');
+  });
+
+  it('names the source before the time', () => {
+    const { texts } = render({ ...base, source: 'build\nserver' });
+
+    expect(texts.at(-1)).toBe(`-# build server · <t:${unix(AT)}:f>`);
   });
 
   it('stamps the card with occurredAt and keeps a prompt delivery unmarked', () => {
     for (const occurredAt of [before(DELAYED_DELIVERY_THRESHOLD_MS), before(-60_000)]) {
       const { texts } = render({ ...base, occurredAt });
 
+      expect(texts).toHaveLength(2);
       expect(texts.at(-1)).toBe(`-# <t:${unix(occurredAt)}:f>`);
-      expect(texts[1]?.split('\n')).toHaveLength(1);
     }
   });
 
@@ -107,9 +116,7 @@ describe('renderNotification', () => {
     const { texts } = render({ ...base, occurredAt });
 
     expect(texts.at(-1)).toBe(`-# <t:${unix(occurredAt)}:f>`);
-    expect(texts[1]?.split('\n').at(-1)).toBe(
-      `**replies:notification_relay.delayed_field** <t:${unix(AT)}:f>`,
-    );
+    expect(texts[1]).toBe(`**replies:notification_relay.delayed_field** <t:${unix(AT)}:f>`);
   });
 
   it('stays within the V2 limits for the largest accepted request', () => {
@@ -118,8 +125,13 @@ describe('renderNotification', () => {
       description: 'd'.repeat(3000),
       url: `https://example.com/${'p'.repeat(400)}`,
       stages: Array.from({ length: 10 }, () => ({ label: 'l'.repeat(100), state: 'running' })),
-      status: 'failed',
-      summary: 's'.repeat(500),
+      source: 'o'.repeat(64),
+      tone: 'danger',
+      fields: [
+        { label: 'a'.repeat(64), value: 's'.repeat(500) },
+        { label: 'b'.repeat(64), value: 's'.repeat(500) },
+        { label: 'c'.repeat(64), value: 's'.repeat(FIELDS_TEXT_LIMIT - 3 * 64 - 1000) },
+      ],
       occurredAt: before(7 * 24 * 60 * 60_000),
     });
     const { texts, json } = render(largest);
@@ -127,7 +139,7 @@ describe('renderNotification', () => {
     expect(v2TextLength([json])).toBeLessThanOrEqual(V2_MAX_TEXT_LENGTH);
     expect(v2TextLength([json])).toBeGreaterThan(V2_MAX_TEXT_LENGTH - 10);
     expect(countV2Components([json])).toBeLessThanOrEqual(V2_MAX_COMPONENTS);
-    // Only the description is cut; every stage and the summary survive.
+    // Only the description is cut; every stage and field survive.
     expect(texts[0]).toMatch(/d…\n\n(● l{100}\n){9}● l{100}$/);
     expect(texts[1]).toContain('s'.repeat(500));
   });
@@ -138,11 +150,19 @@ describe('NotificationSchema', () => {
     ['an unknown field', { ...base, color: 1 }],
     ['an unknown stage field', { ...base, stages: [{ label: 'a', state: 'done', at: 1 }] }],
     ['an unknown state', { ...base, stages: [{ label: 'a', state: 'queued' }] }],
-    ['an unknown status', { ...base, status: 'done' }],
+    ['an unknown tone', { ...base, tone: 'critical' }],
+    ['a status, which the caller words itself', { ...base, status: 'running' }],
+    ['an unknown field property', { ...base, fields: [{ label: 'a', value: 'b', inline: true }] }],
+    ['an empty field value', { ...base, fields: [{ label: 'a', value: '' }] }],
+    ['nine fields', { ...base, fields: Array(9).fill({ label: 'a', value: 'b' }) }],
+    [
+      'fields longer together than the card can hold',
+      { ...base, fields: Array(4).fill({ label: 'a', value: 'v'.repeat(400) }) },
+    ],
+    ['an empty source', { ...base, source: '' }],
     ['an empty title', { ...base, title: '' }],
     ['eleven stages', { ...base, stages: Array(11).fill({ label: 'a', state: 'done' }) }],
     ['a non-http URL', { ...base, url: 'javascript:alert(1)' }],
-    ['a missing stage list', { title: 't', status: 'running' }],
   ])('rejects %s', (_label, body) => {
     expect(NotificationSchema.safeParse(body).success).toBe(false);
   });
