@@ -38,7 +38,7 @@
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`                | 你使用的 LLM 供應商的 key                                                                                  |
 | `CWA_API_KEY`                                                                         | Nijika/Tomori 的 CWA 地震報告；可至 opendata.cwa.gov.tw 免費申請 key                                       |
 | `EARTHQUAKE_ALERT_PORT`, `EARTHQUAKE_ALERT_KEY`                                       | Nijika/Tomori 預警 API 的連接埠與 bearer key（32 字元以上）                                                |
-| `NOTIFY_API_PORT`, `NOTIFY_API_KEY`                                                   | Konata 通知轉發的連接埠與 bearer key（32 字元以上）                                                        |
+| `NOTIFY_API_PORT`, `NOTIFY_API_KEY`, `NOTIFY_API_KEYS`                                | Konata 通知轉發的連接埠與[金鑰](guides/notification-relay.md#金鑰)（每把 32 字元以上）                     |
 | `MONGO_INSPECT_URI`                                                                   | nijika `/db` 使用的唯讀 MongoDB 帳號；啟用 `db` 後為必填                                                   |
 | `PLEIADES_CONFIG_FILE`                                                                | `config.json` 的絕對路徑，預設 `src/bot/<bot>/config.json`（release 中為 `dist/`）                         |
 | `PLEIADES_DATA_DIR`                                                                   | 附件快取與伺服器圖片的可寫入根目錄，預設 `./data`                                                          |

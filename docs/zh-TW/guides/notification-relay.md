@@ -30,6 +30,22 @@ curl -X PUT "http://127.0.0.1:$NOTIFY_API_PORT/notifications/<route>/<key>" \
 
 `replyTo` 只在訊息第一次發出時生效。先前的訊息已不存在，或 konata 無權讀取該頻道的歷史訊息時，訊息會直接發出、不帶回覆。
 
+## 金鑰
+
+請讓每個呼叫端使用自己的金鑰：金鑰外洩時只影響該呼叫端的 route，輪替時也只牽涉一個服務。
+
+```bash
+NOTIFY_API_KEYS=deploys=<key>,alerts=<key>
+```
+
+```json
+"notificationRoutes": {
+  "site-deploy": { "guildId": "...", "channelId": "...", "callers": ["deploys"] }
+}
+```
+
+列出 `callers` 的 route 只接受這些名稱的金鑰。沒有 `callers` 的 route 只接受共用金鑰 `NOTIFY_API_KEY`，適合只有一個呼叫端的主機。route 指名的呼叫端沒有金鑰時 konata 不會啟動，因此請先加入金鑰，再加入 route。
+
 ## 回應
 
-`200` 回傳 `{"messageId", "created"}`。`400` 會列出不合格的欄位，`401` 是金鑰錯誤，`404` 是 route 不存在；這三種重試也不會成功。`502` 與 `503` 是暫時性的：稍後再送同一個請求即可。
+`200` 回傳 `{"messageId", "created"}`。`400` 會列出不合格的欄位，`401` 是不認得的金鑰，`403` 是該 route 不接受這把金鑰，`404` 是 route 不存在；這幾種重試也不會成功。`502` 與 `503` 是暫時性的：稍後再送同一個請求即可。

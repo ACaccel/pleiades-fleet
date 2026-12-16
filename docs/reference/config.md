@@ -223,10 +223,11 @@ Allowed models, the default model and per-user rate limits for `/talk`. Owner: `
 
 Named routes (guild and channel) for the notification relay API. Owner: `src/plugins/notification-relay/internal/config.ts`.
 
-| Field                                | Type                          | Required | Default | Description |
-| ------------------------------------ | ----------------------------- | -------- | ------- | ----------- |
-| `notificationRoutes.<key>.guildId`   | string matching `^\d{17,20}$` | yes      |         |             |
-| `notificationRoutes.<key>.channelId` | string matching `^\d{17,20}$` | yes      |         |             |
+| Field                                | Type                                                     | Required | Default | Description |
+| ------------------------------------ | -------------------------------------------------------- | -------- | ------- | ----------- |
+| `notificationRoutes.<key>.guildId`   | string matching `^\d{17,20}$`                            | yes      |         |             |
+| `notificationRoutes.<key>.channelId` | string matching `^\d{17,20}$`                            | yes      |         |             |
+| `notificationRoutes.<key>.callers`   | array of string matching `^[a-z0-9][a-z0-9-]{0,63}$` ≥ 1 |          |         |             |
 
 ## `ops_digest`
 

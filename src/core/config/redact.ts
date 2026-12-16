@@ -66,6 +66,8 @@ export const REDACT_FIELD_NAMES = Object.freeze([
   'cwaApiKey',
   'notify_api_key',
   'notifyApiKey',
+  'notify_api_keys',
+  'notifyApiKeys',
   'earthquake_alert_key',
   'earthquakeAlertKey',
 ] as const);

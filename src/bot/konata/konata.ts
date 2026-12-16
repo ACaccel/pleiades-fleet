@@ -17,10 +17,11 @@ import { parseUsageConfig } from '../../application/usage';
 /** `konata`'s `config.json`, validated against its schema at startup. */
 type KonataConfig = BotConfig<'konata'>;
 
-/** `NOTIFY_API_PORT` / `NOTIFY_API_KEY` from the validated env. */
+/** `NOTIFY_API_PORT`, `NOTIFY_API_KEY` and `NOTIFY_API_KEYS` from the validated env. */
 interface NotifyApiSettings {
   readonly port?: number | undefined;
   readonly apiKey?: string | undefined;
+  readonly callerKeys?: string | undefined;
 }
 
 /**
@@ -61,6 +62,7 @@ export class Konata extends BaseBot<KonataConfig> {
         botId: this.clientId,
         port: notifyApi.port,
         apiKey: notifyApi.apiKey,
+        callerKeys: notifyApi.callerKeys,
         routes: config.notificationRoutes,
         health: this.health.monitor,
       }),

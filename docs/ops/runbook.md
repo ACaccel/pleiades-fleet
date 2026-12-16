@@ -45,8 +45,8 @@ It validates the environment, pings MongoDB with the configured credentials and 
 ## Notification relay
 
 1. Generate a key with `openssl rand -hex 32`.
-2. Set `NOTIFY_API_PORT=<free port>` and `NOTIFY_API_KEY=<key>` in konata's
-   environment; give the same key to the calling service through its own secret store.
+2. Set `NOTIFY_API_PORT=<free port>` and the [keys](../guides/notification-relay.md#keys) in konata's
+   environment; give each caller its key through that service's own secret store.
 3. Add the route to `notificationRoutes` in konata's `config.json` and let konata
    view, post and embed links in that channel.
 4. Restart konata and look for `notification relay API is listening on 127.0.0.1:<port>`.

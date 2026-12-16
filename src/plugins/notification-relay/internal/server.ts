@@ -2,9 +2,9 @@
  * The Express app behind the notification relay API.
  *
  * Checks run cheapest and least revealing first: route syntax, then the
- * bearer token, and only then route existence, key syntax, body size and
- * body shape, so an unauthenticated caller learns nothing about the
- * configured routes. Responses never echo the token, and request headers
+ * bearer key, and only then route existence, whether that key may use the
+ * route, key syntax, body size and body shape, so an unauthenticated caller
+ * learns nothing about the configured routes. Responses never echo the token, and request headers
  * are never logged.
  *
  * Contract: the body is at most 16 KB and unknown fields are rejected. Error
@@ -16,6 +16,7 @@
  * | 200    | `{"messageId", "created"}`                                |
  * | 400    | invalid key or body                                       |
  * | 401    | missing or wrong token (`WWW-Authenticate: Bearer`)       |
+ * | 403    | the key belongs to a caller the route does not accept     |
  * | 404    | unknown route                                             |
  * | 413    | body too large                                            |
  * | 502    | Discord rejected the request                              |
@@ -33,6 +34,7 @@ import express, {
 import type { Logger } from '../../../core/logger';
 import type { Clock } from '../../../core/time';
 import { ROUTE_NAME_PATTERN, type NotificationRoute } from './config';
+import { mayUseRoute, type Caller } from './keys';
 import type { NotificationRelay, RelayOutcome } from './relay';
 import { parseNotificationRequest, THREAD_KEY_PATTERN } from './request';
 
@@ -42,7 +44,8 @@ const REPORTED_ISSUES = 5;
 
 export interface NotificationAppDeps {
   readonly routes: ReadonlyMap<string, NotificationRoute>;
-  readonly isAuthorized: (header: string | undefined) => boolean;
+  /** Names the caller behind an `Authorization` header; undefined for an unknown key. */
+  readonly identify: (header: string | undefined) => Caller | undefined;
   readonly relay: NotificationRelay;
   /** Bounds how far in the future a caller's `occurredAt` may be. */
   readonly clock: Clock;
@@ -75,7 +78,9 @@ export const buildNotificationApp = (deps: NotificationAppDeps): Express => {
   };
 
   const authorize: RequestHandler = (req, res, next) => {
-    if (deps.isAuthorized(req.get('authorization'))) {
+    const caller = deps.identify(req.get('authorization'));
+    if (caller !== undefined) {
+      res.locals['caller'] = caller;
       next();
       return;
     }
@@ -85,8 +90,15 @@ export const buildNotificationApp = (deps: NotificationAppDeps): Express => {
   };
 
   const checkTarget: RequestHandler = (req, res, next) => {
-    if (routeOf(req) === undefined) fail(res, 404, 'unknown route');
-    else if (!THREAD_KEY_PATTERN.test(String(req.params['key']))) fail(res, 400, 'invalid key');
+    const route = routeOf(req);
+    if (route === undefined) fail(res, 404, 'unknown route');
+    else if (!mayUseRoute(res.locals['caller'] as Caller, route)) {
+      deps.logger.warn(
+        { route: req.params['route'] },
+        'notification relay: key not accepted by the route',
+      );
+      fail(res, 403, 'route not allowed for this key');
+    } else if (!THREAD_KEY_PATTERN.test(String(req.params['key']))) fail(res, 400, 'invalid key');
     else next();
   };
 

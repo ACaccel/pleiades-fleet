@@ -43,7 +43,7 @@ validate `config.json`: an invalid value or unknown key stops startup. Every
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`                | Keys for the LLM providers you use                                                                       |
 | `CWA_API_KEY`                                                                         | Nijika/Tomori CWA earthquake reports; free key from opendata.cwa.gov.tw                                  |
 | `EARTHQUAKE_ALERT_PORT`, `EARTHQUAKE_ALERT_KEY`                                       | Nijika/Tomori early-warning API port and bearer key (32+ characters)                                     |
-| `NOTIFY_API_PORT`, `NOTIFY_API_KEY`                                                   | Konata notification relay port and bearer key (32+ characters)                                           |
+| `NOTIFY_API_PORT`, `NOTIFY_API_KEY`, `NOTIFY_API_KEYS`                                | Konata notification relay port and [keys](guides/notification-relay.md#keys) (32+ characters each)       |
 | `MONGO_INSPECT_URI`                                                                   | Read-only MongoDB account for nijika's `/db`; required once `db` is enabled                              |
 | `PLEIADES_CONFIG_FILE`                                                                | Absolute path of `config.json`, default `src/bot/<bot>/config.json` (`dist/` in a release)               |
 | `PLEIADES_DATA_DIR`                                                                   | Writable root for attachment caches and server images, default `./data`                                  |

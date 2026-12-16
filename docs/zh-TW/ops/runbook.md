@@ -39,8 +39,8 @@ SMOKE_TIMEOUT_MS=60000 npm run smoke -- --bot tomori
 ## 通知轉發
 
 1. 用 `openssl rand -hex 32` 產生金鑰。
-2. 在 konata 的環境變數中設定 `NOTIFY_API_PORT=<free port>` 與 `NOTIFY_API_KEY=<key>`；
-   把同一把金鑰透過呼叫端服務自己的 secret store 交給它。
+2. 在 konata 的環境變數中設定 `NOTIFY_API_PORT=<free port>` 與[金鑰](../guides/notification-relay.md#金鑰)；
+   把每個呼叫端的金鑰透過該服務自己的 secret store 交給它。
 3. 在 konata 的 `config.json` 的 `notificationRoutes` 加入 route，並讓 konata
    在該頻道檢視、發文與嵌入連結。
 4. 重新啟動 konata，確認出現 `notification relay API is listening on 127.0.0.1:<port>`。

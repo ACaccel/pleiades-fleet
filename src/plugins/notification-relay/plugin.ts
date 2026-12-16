@@ -20,12 +20,7 @@ import type { AddressInfo } from 'node:net';
 
 import { TOKENS } from '../../bot/tokens';
 import { NOTIFY_API_KEY_MIN_LENGTH } from '../../core/config';
-import {
-  closeServerBounded,
-  createBearerCheck,
-  withHealthRoute,
-  type HealthProbe,
-} from '../../core/http';
+import { closeServerBounded, withHealthRoute, type HealthProbe } from '../../core/http';
 import { asGuildId } from '../../core/ids';
 import { logError, logSystem } from '../../core/logger';
 import type { Plugin } from '../../core/plugin';
@@ -36,7 +31,9 @@ import {
 import {
   buildNotificationApp,
   countRelayDeliveries,
+  createCallerCheck,
   createNotificationRelay,
+  parseCallerKeys,
   parseNotificationRoutes,
 } from './internal';
 
@@ -51,8 +48,10 @@ interface NotificationRelayPluginConfig {
   readonly botId: string;
   /** Loopback port (`NOTIFY_API_PORT`); the API is disabled without it. */
   readonly port?: number | undefined;
-  /** Bearer secret (`NOTIFY_API_KEY`); required with a port. */
+  /** Shared bearer secret (`NOTIFY_API_KEY`), for the routes that name no callers. */
   readonly apiKey?: string | undefined;
+  /** Per-caller bearer secrets (`NOTIFY_API_KEYS`), for the routes that list callers. */
+  readonly callerKeys?: string | undefined;
   /** The bot's raw `notificationRoutes` block. */
   readonly routes?: unknown;
   /** Answers `GET /healthz` on the relay port; omitted, the port serves only the API. */
@@ -66,8 +65,9 @@ interface NotificationRelayPluginDeps {
 }
 
 /**
- * Build the notification relay plugin. Routes and the port/key pair are
- * validated here, so a malformed configuration stops startup.
+ * Build the notification relay plugin. Routes and keys are validated here,
+ * so a malformed configuration, or a route no configured key can reach,
+ * stops startup.
  */
 export const createNotificationRelayPlugin = (
   config: NotificationRelayPluginConfig,
@@ -75,10 +75,30 @@ export const createNotificationRelayPlugin = (
 ): Plugin => {
   const routes = parseNotificationRoutes(config.routes);
   const { port, apiKey } = config;
-  if (port !== undefined && (apiKey === undefined || apiKey.length < NOTIFY_API_KEY_MIN_LENGTH)) {
+  const callerKeys = parseCallerKeys(config.callerKeys, NOTIFY_API_KEY_MIN_LENGTH);
+  if (apiKey !== undefined && apiKey.length < NOTIFY_API_KEY_MIN_LENGTH) {
     throw new Error(
       `notification relay needs an API key of at least ${NOTIFY_API_KEY_MIN_LENGTH} characters`,
     );
+  }
+  const identify = createCallerCheck(apiKey, callerKeys);
+  if (port !== undefined) {
+    if (apiKey === undefined && callerKeys.size === 0) {
+      throw new Error('notification relay needs an API key: NOTIFY_API_KEY or NOTIFY_API_KEYS');
+    }
+    for (const [name, route] of routes) {
+      if (route.callers === undefined && apiKey === undefined) {
+        throw new Error(
+          `notification route ${name} lists no callers and NOTIFY_API_KEY is not set`,
+        );
+      }
+      const keyless = route.callers?.find((caller) => !callerKeys.has(caller));
+      if (keyless !== undefined) {
+        throw new Error(
+          `notification route ${name} names caller ${keyless}, which has no key in NOTIFY_API_KEYS`,
+        );
+      }
+    }
   }
   let server: Server | undefined;
 
@@ -86,7 +106,7 @@ export const createNotificationRelayPlugin = (
     id: PLUGIN_ID,
 
     async start(ctx): Promise<void> {
-      if (port === undefined || apiKey === undefined) {
+      if (port === undefined) {
         logSystem(ctx.logger, 'NOTIFY_API_PORT is not set; notification relay API is disabled');
         return;
       }
@@ -110,7 +130,7 @@ export const createNotificationRelayPlugin = (
       );
       const app = buildNotificationApp({
         routes,
-        isAuthorized: createBearerCheck(apiKey),
+        identify,
         relay,
         clock: ctx.clock,
         logger: ctx.logger,

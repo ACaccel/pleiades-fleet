@@ -204,11 +204,16 @@ const envShape = {
   EARTHQUAKE_ALERT_KEY: optionalApiKeySchema,
   /**
    * Loopback port for konata's notification relay API. Optional: without it
-   * the relay stays off. Requires {@link NOTIFY_API_KEY}.
+   * the relay stays off. Requires {@link NOTIFY_API_KEY} or {@link NOTIFY_API_KEYS}.
    */
   NOTIFY_API_PORT: optionalPortSchema,
-  /** Bearer secret for the notification relay API; required with its port. */
+  /** Shared bearer secret of the notification relay API, for routes that name no callers. */
   NOTIFY_API_KEY: optionalApiKeySchema,
+  /**
+   * Per-caller bearer secrets of the notification relay API, as comma-separated
+   * `name=key` pairs, for routes that list `callers`.
+   */
+  NOTIFY_API_KEYS: optionalApiKeySchema,
   /**
    * Loopback port of a listener that serves only `GET /healthz`, for a bot
    * without an API port. Optional; the notification relay and earthquake
@@ -284,13 +289,14 @@ export const loadEnv = (options: LoadEnvOptions = {}): Env => {
     }
     if (
       value.NOTIFY_API_PORT !== undefined &&
-      (value.NOTIFY_API_KEY === undefined ||
-        value.NOTIFY_API_KEY.length < NOTIFY_API_KEY_MIN_LENGTH)
+      (value.NOTIFY_API_KEY === undefined
+        ? value.NOTIFY_API_KEYS === undefined
+        : value.NOTIFY_API_KEY.length < NOTIFY_API_KEY_MIN_LENGTH)
     ) {
       ctx.addIssue({
         code: 'custom',
         path: ['NOTIFY_API_KEY'],
-        message: `NOTIFY_API_KEY of at least ${NOTIFY_API_KEY_MIN_LENGTH} characters is required when NOTIFY_API_PORT is set`,
+        message: `NOTIFY_API_KEY of at least ${NOTIFY_API_KEY_MIN_LENGTH} characters, or NOTIFY_API_KEYS, is required when NOTIFY_API_PORT is set`,
       });
     }
     if (

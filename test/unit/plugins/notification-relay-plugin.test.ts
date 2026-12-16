@@ -12,11 +12,35 @@ const KEY = 'k'.repeat(32);
 describe('notification relay plugin', () => {
   it('rejects a port without a long enough key', () => {
     expect(() => createNotificationRelayPlugin({ botId: 'konata', port: 8787 })).toThrow(
-      /at least 32 characters/,
+      /NOTIFY_API_KEY or NOTIFY_API_KEYS/,
     );
     expect(() =>
       createNotificationRelayPlugin({ botId: 'konata', port: 8787, apiKey: 'short' }),
     ).toThrow(/at least 32 characters/);
+  });
+
+  it('rejects a route that no configured key can reach', () => {
+    const route = { guildId: '123456789012345678', channelId: '223456789012345678' };
+    const build = (callerKeys: string, routes: unknown, apiKey?: string) => () =>
+      createNotificationRelayPlugin({ botId: 'konata', port: 8787, apiKey, callerKeys, routes });
+
+    expect(build(`lcm=${KEY}`, { deploy: route })).toThrow(/lists no callers/);
+    expect(build(`lcm=${KEY}`, { deploy: { ...route, callers: ['desk'] } })).toThrow(
+      /names caller desk, which has no key/,
+    );
+    expect(build(`lcm=${KEY}`, { deploy: { ...route, callers: ['lcm'] } })).not.toThrow();
+    expect(build(`lcm=${KEY}`, { deploy: route }, 's'.repeat(32))).not.toThrow();
+  });
+
+  it('rejects malformed caller keys without repeating them', () => {
+    const build = (callerKeys: string) => () =>
+      createNotificationRelayPlugin({ botId: 'konata', port: 8787, callerKeys });
+
+    expect(build('lcm')).toThrow(/name=key pairs/);
+    expect(build(`LCM=${KEY}`)).toThrow(/name=key pairs/);
+    expect(build('lcm=secret-but-short')).toThrow(/^NOTIFY_API_KEYS: the key of caller lcm needs/);
+    expect(build(`lcm=${KEY},lcm=${'j'.repeat(32)}`)).toThrow(/twice/);
+    expect(build(`lcm=${KEY},desk=${KEY}`)).toThrow(/must differ/);
   });
 
   it('rejects malformed routes at composition', () => {

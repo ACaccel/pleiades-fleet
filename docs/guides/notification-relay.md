@@ -42,8 +42,29 @@ the time. Unknown fields are rejected, and the exact limits are in
 gone, or konata may not read the channel's history, the message is posted
 without the reply.
 
+## Keys
+
+Give each caller its own key, so a leaked key exposes one caller's routes and
+rotating it concerns one service:
+
+```bash
+NOTIFY_API_KEYS=deploys=<key>,alerts=<key>
+```
+
+```json
+"notificationRoutes": {
+  "site-deploy": { "guildId": "...", "channelId": "...", "callers": ["deploys"] }
+}
+```
+
+A route that lists `callers` accepts only the keys of those names. A route
+without `callers` accepts only the shared key `NOTIFY_API_KEY`, which suits a
+host with a single caller. Konata does not start when a route names a caller
+without a key, so add the key before the route.
+
 ## Responses
 
 `200` returns `{"messageId", "created"}`. `400` names the invalid fields, `401`
-is a wrong key and `404` an unknown route; none of these succeed on a retry.
+is an unknown key, `403` a key the route does not accept and `404` an unknown
+route; none of these succeed on a retry.
 `502` and `503` are temporary: send the same request again later.

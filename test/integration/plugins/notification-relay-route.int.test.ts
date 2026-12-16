@@ -20,7 +20,12 @@ import { buildFakeClient } from '../../fixtures/discord/client-builder';
 const KEY = 'test-notify-key-0123456789abcdefghij';
 const GUILD = '123456789012345678';
 const CHANNEL = '223456789012345678';
-const ROUTES = { 'card-together-deploy': { guildId: GUILD, channelId: CHANNEL } };
+const LCM_KEY = 'l'.repeat(40);
+const DESK_KEY = 'd'.repeat(40);
+const ROUTES = {
+  'card-together-deploy': { guildId: GUILD, channelId: CHANNEL },
+  'security-alerts': { guildId: GUILD, channelId: CHANNEL, callers: ['lcm'] },
+};
 
 const BODY = {
   title: 'Deploy b5ffd42',
@@ -98,7 +103,13 @@ const start = async (
     ...(now === undefined ? {} : { clock: { now: () => now.getTime(), nowDate: () => now } }),
   });
   const plugin = createNotificationRelayPlugin(
-    { botId: 'konata', port: options.port ?? 0, apiKey: KEY, routes: ROUTES },
+    {
+      botId: 'konata',
+      port: options.port ?? 0,
+      apiKey: KEY,
+      callerKeys: `lcm=${LCM_KEY}, desk=${DESK_KEY}`,
+      routes: ROUTES,
+    },
     { store: async () => repo },
   );
   await plugin.start?.(ctx);
@@ -191,6 +202,23 @@ describe('notification relay HTTP API', () => {
     expect(badKey.status).toBe(400);
     expect(await badKey.json()).toEqual({ error: 'invalid key' });
     expect((await put(h, '/notifications/card-together-deploy/a%20b')).status).toBe(400);
+  });
+
+  it('lets a key reach only the routes that accept its caller', async () => {
+    const h = await start();
+    const alerts = '/notifications/security-alerts/inc-1';
+
+    expect((await put(h, alerts, BODY, `Bearer ${LCM_KEY}`)).status).toBe(200);
+    for (const key of [DESK_KEY, KEY]) {
+      const refused = await put(h, alerts, BODY, `Bearer ${key}`);
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toEqual({ error: 'route not allowed for this key' });
+    }
+    // A route without callers takes the shared key and no caller's key.
+    expect((await put(h, DEPLOY, BODY, `Bearer ${LCM_KEY}`)).status).toBe(403);
+    expect((await put(h, DEPLOY)).status).toBe(200);
+    expect(h.send).toHaveBeenCalledTimes(2);
+    expect(h.logLines()).not.toContain(LCM_KEY);
   });
 
   it('rejects unknown fields, invalid values and malformed JSON with 400', async () => {
