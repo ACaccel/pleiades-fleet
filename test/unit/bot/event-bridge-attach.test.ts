@@ -73,7 +73,7 @@ class MinimalBot extends BaseBot<Config> {
 }
 
 describe('BaseBot event-bridge attachment', () => {
-  it('routes a client InteractionCreate through the interaction router after run()', async () => {
+  it('routes a client InteractionCreate through the interaction router once ready', async () => {
     const fake = buildBridgeFakeClient();
     const bot = new MinimalBot(fake.client, testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' }), {});
     await bot.run();
@@ -97,8 +97,15 @@ describe('BaseBot event-bridge attachment', () => {
       guildId: 'g-1',
       reply: async () => {},
     };
+    // An interaction that beats the ready phase waits for it, then is served.
     await fake.fire(Events.InteractionCreate, fakeInteraction);
+    expect(dispatchSpy).not.toHaveBeenCalled();
+    await fake.fire(Events.ClientReady);
     expect(dispatchSpy).toHaveBeenCalledTimes(1);
+
+    await fake.fire(Events.InteractionCreate, fakeInteraction);
+    expect(dispatchSpy).toHaveBeenCalledTimes(2);
+    await bot.shutdown();
   });
 
   it.each([
@@ -112,6 +119,7 @@ describe('BaseBot event-bridge attachment', () => {
         commands: [...commands],
       });
       await bot.run();
+      await fake.fire(Events.ClientReady);
       const router = (
         bot as unknown as { interactionRouter: { dispatch: (ctx: unknown) => Promise<void> } }
       ).interactionRouter;

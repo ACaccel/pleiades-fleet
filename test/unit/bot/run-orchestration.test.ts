@@ -35,6 +35,7 @@ vi.mock('@button', () => barrelStubs.button);
 vi.mock('@modal', () => barrelStubs.modal);
 vi.mock('@select-menu', () => barrelStubs.selectMenu);
 
+import { ClientEventBridge } from '../../../src/bot/client-event-bridge';
 import { GuildDbConnector } from '../../../src/bot/guild-db-connector';
 import { BaseBot, type Config } from '../../../src/bot/index';
 import { TOKENS } from '../../../src/bot/tokens';
@@ -192,6 +193,40 @@ describe('BaseBot.run() — contract baseline', () => {
     await fake.fire(Events.ClientReady);
 
     expect(cb).toHaveBeenCalledTimes(1);
+    await bot.shutdown();
+  });
+
+  it('holds events until the ready phase has registered handlers', async () => {
+    const fake = buildRunFakeClient({ guilds: [{ id: 'g-1', name: 'G' }] });
+    const bot = new MinimalBot(fake.client, testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' }), {});
+    const release = vi.spyOn(ClientEventBridge.prototype, 'releaseStartupEvents');
+    const cb = vi.fn(async () => {
+      expect(release).toHaveBeenCalledTimes(1);
+    });
+
+    await bot.run(cb);
+    expect(release).not.toHaveBeenCalled();
+    await fake.fire(Events.ClientReady);
+
+    expect(cb).toHaveBeenCalledTimes(1);
+    release.mockRestore();
+    await bot.shutdown();
+  });
+
+  it('releases held events when the ready phase fails', async () => {
+    const fake = buildRunFakeClient({ guilds: [{ id: 'g-1', name: 'G' }] });
+    const bot = new MinimalBot(fake.client, testEnv({ TOKEN: 'tk', CLIENT_ID: 'bot-1' }), {});
+    const release = vi.spyOn(ClientEventBridge.prototype, 'releaseStartupEvents');
+    const connectAll = vi
+      .spyOn(GuildDbConnector.prototype, 'connectAll')
+      .mockRejectedValue(new Error('mongo down'));
+
+    await bot.run();
+    await fake.fire(Events.ClientReady);
+
+    expect(release).toHaveBeenCalledTimes(1);
+    connectAll.mockRestore();
+    release.mockRestore();
     await bot.shutdown();
   });
 

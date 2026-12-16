@@ -834,6 +834,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
         router: this.interactionRouter,
         guildInfo: () => this.allGuildInfo(),
         suppression: this.eventBridgeSuppression(),
+        // Released by `handleClientReady` once guilds can be served.
+        holdUntilReleased: true,
         // Only `/vote timeout` adds punishments, so other bots skip the gate.
         ...((this.config.commands ?? []).includes('vote')
           ? {
@@ -1125,20 +1127,28 @@ export abstract class BaseBot<TConfig extends Config = Config> {
    */
   private async handleClientReady(callback?: () => Promise<void>): Promise<void> {
     try {
-      const registered = this.guildRegistrar.registerAll(this.config);
-      for (const [guildId, info] of Object.entries(registered)) {
-        this.setGuildInfo(guildId, info);
+      try {
+        const registered = this.guildRegistrar.registerAll(this.config);
+        for (const [guildId, info] of Object.entries(registered)) {
+          this.setGuildInfo(guildId, info);
+        }
+        this.settingsInitialGuildIds ??= [...this.#guildInfo.keys()];
+        await this.guildDbConnector.connectAll(this.#guildInfo, (guildId, repos) =>
+          this.attachRepos(guildId, repos),
+        );
+        await this.hydrateGuildSettings();
+        if (this.shuttingDown) return;
+        await registerCommands(this);
+        await registerButtons(this);
+        await registerSSMs(this);
+        await registerModals(this);
+      } finally {
+        // Events held since the bridge attached run now that repositories,
+        // settings and handlers exist. A failure above releases them too: a
+        // guild that could not be prepared then fails per event, as it does
+        // for the rest of the process lifetime, instead of holding them forever.
+        this.clientEventBridge.releaseStartupEvents();
       }
-      this.settingsInitialGuildIds ??= [...this.#guildInfo.keys()];
-      await this.guildDbConnector.connectAll(this.#guildInfo, (guildId, repos) =>
-        this.attachRepos(guildId, repos),
-      );
-      await this.hydrateGuildSettings();
-      if (this.shuttingDown) return;
-      await registerCommands(this);
-      await registerButtons(this);
-      await registerSSMs(this);
-      await registerModals(this);
       this.logger?.info(
         handlerSummary({
           commands: this.commandHandlers.size,

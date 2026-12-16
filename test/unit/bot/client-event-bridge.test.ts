@@ -10,12 +10,16 @@
  *      (the dispatcher's per-subscription isolation is its own concern)
  *   6. router throw → fallback reply with traceId
  *   7. sendRebootMessages is best-effort over guildInfo
+ *   8. holdUntilReleased queues events until releaseStartupEvents
  */
 import { Events, MessageFlags } from 'discord.js';
 import type { Channel, Client, ClientEvents, Guild } from 'discord.js';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ClientEventBridge } from '../../../src/bot/client-event-bridge';
+import {
+  ClientEventBridge,
+  STARTUP_INTERACTION_WAIT_MS,
+} from '../../../src/bot/client-event-bridge';
 import { ThreadModeration } from '../../../src/bot/thread-moderation';
 import type { GuildInfo } from '../../../src/bot/index';
 import type { Translator } from '../../../src/core/i18n';
@@ -665,5 +669,118 @@ describe('ClientEventBridge reboot notices without setup', () => {
     const silentTranslator: Translator = { ...identityTranslator, t: () => '' };
     await bridge.sendRebootMessages(silentTranslator);
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe('ClientEventBridge startup hold', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const interactionOf = (overrides: Record<string, unknown> = {}) => ({
+    guildId: 'g-1',
+    isAutocomplete: () => false,
+    isRepliable: () => true,
+    reply: vi.fn(async () => {}),
+    respond: vi.fn(async () => {}),
+    ...overrides,
+  });
+
+  const heldBridge = (router: InteractionRouter | undefined, host: PluginHost = fakeHost()) => {
+    const fake = buildFakeClient();
+    const logger = spyLogger();
+    const bridge = new ClientEventBridge(fake.client, logger);
+    bridge.attach({ ...baseConfig({ router, host }), holdUntilReleased: true });
+    return { fake, bridge, logger };
+  };
+
+  it('holds events until release, then serves them in arrival order', async () => {
+    const order: string[] = [];
+    const emit = vi.fn(async (event: string) => {
+      order.push(event);
+    });
+    const dispatch = vi.fn(async () => {
+      order.push('interaction');
+    });
+    const host = {
+      getEventDispatcher: () => ({
+        subscribedEvents: () => [Events.MessageReactionAdd, Events.GuildMemberAdd],
+        emit,
+      }),
+    } as unknown as PluginHost;
+    const { fake, bridge } = heldBridge(fakeRouter(dispatch), host);
+
+    await fake.fire(Events.MessageReactionAdd, {}, {});
+    await fake.fire(Events.InteractionCreate, interactionOf());
+    await fake.fire(Events.GuildMemberAdd, {});
+    expect(order).toEqual([]);
+
+    bridge.releaseStartupEvents();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(order).toEqual([Events.MessageReactionAdd, 'interaction', Events.GuildMemberAdd]);
+
+    await fake.fire(Events.GuildMemberAdd, {});
+    expect(order).toHaveLength(4);
+  });
+
+  it('tells the user to retry an interaction startup could not serve in time', async () => {
+    const dispatch = vi.fn(async () => {});
+    const { fake, bridge } = heldBridge(fakeRouter(dispatch));
+    const interaction = interactionOf();
+
+    await fake.fire(Events.InteractionCreate, interaction);
+    await vi.advanceTimersByTimeAsync(STARTUP_INTERACTION_WAIT_MS);
+
+    expect(interaction.reply).toHaveBeenCalledExactlyOnceWith({
+      content: 'errors:command.handler_not_initialised',
+      flags: MessageFlags.Ephemeral,
+    });
+    bridge.releaseStartupEvents();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('answers an expired autocomplete with no choices', async () => {
+    const { fake } = heldBridge(fakeRouter(vi.fn(async () => {})));
+    const interaction = interactionOf({ isAutocomplete: () => true });
+
+    await fake.fire(Events.InteractionCreate, interaction);
+    await vi.advanceTimersByTimeAsync(STARTUP_INTERACTION_WAIT_MS);
+
+    expect(interaction.respond).toHaveBeenCalledExactlyOnceWith([]);
+    expect(interaction.reply).not.toHaveBeenCalled();
+  });
+
+  it('records a skipped reply when Discord refuses the expiry notice', async () => {
+    const { fake, logger } = heldBridge(fakeRouter(vi.fn(async () => {})));
+    const interaction = interactionOf({
+      reply: vi.fn(async () => {
+        throw new Error('Unknown interaction');
+      }),
+    });
+
+    await fake.fire(Events.InteractionCreate, interaction);
+    await vi.advanceTimersByTimeAsync(STARTUP_INTERACTION_WAIT_MS);
+
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('ops:router.reply_skipped'));
+  });
+
+  it('drops held events on detach', async () => {
+    const dispatch = vi.fn(async () => {});
+    const { fake, bridge } = heldBridge(fakeRouter(dispatch));
+    const interaction = interactionOf();
+    const listener = fake.listeners.get(Events.InteractionCreate)![0]!;
+
+    await listener(interaction);
+    bridge.detach();
+    bridge.releaseStartupEvents();
+    await vi.advanceTimersByTimeAsync(STARTUP_INTERACTION_WAIT_MS);
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(interaction.reply).not.toHaveBeenCalled();
   });
 });

@@ -40,8 +40,16 @@ import { TOKENS } from './tokens';
 import { opsStatusMessage, type OpsCheck } from '../application/ops/status-notice';
 import { logHandlerError } from '../infra/discord/reply-for-error';
 import type { PunishmentGate } from './punishment-gate';
+import { StartupEventQueue } from './startup-event-queue';
 import type { ThreadModeration } from './thread-moderation';
 import { guildIdForInteraction } from '../core/plugin/event-guild';
+
+/**
+ * How long a held interaction may wait for startup. Discord drops an
+ * interaction that is not acknowledged within three seconds, so past this
+ * point the user is told to retry while a reply can still reach them.
+ */
+export const STARTUP_INTERACTION_WAIT_MS = 2000;
 
 /**
  * Per-bot suppression flags. A subclass that does not want one of the
@@ -69,6 +77,12 @@ interface ClientEventBridgeConfig {
   /** Live view over the bot's `guildInfo` — read only. */
   readonly guildInfo: () => ReadonlyMap<string, GuildInfo>;
   readonly suppression?: ClientEventBridgeSuppression;
+  /**
+   * When true, every event is held in arrival order until
+   * {@link ClientEventBridge.releaseStartupEvents} is called. BaseBot sets it
+   * because the gateway delivers events before guild repositories connect.
+   */
+  readonly holdUntilReleased?: boolean;
 }
 
 /** A pre-fan-out check that may consume a message or an interaction. */
@@ -85,6 +99,7 @@ export class ClientEventBridge {
   private readonly logger: Logger;
   private config: ClientEventBridgeConfig | undefined;
   private readonly subscriptions: Subscription[] = [];
+  private startupQueue: StartupEventQueue | undefined;
 
   public constructor(client: Client, logger: Logger) {
     this.client = client;
@@ -112,6 +127,9 @@ export class ClientEventBridge {
       );
     }
     this.config = config;
+    if (config.holdUntilReleased === true) {
+      this.startupQueue = new StartupEventQueue(this.logger);
+    }
     this.installRawListeners(config);
     this.installDispatcherForwarders(config.host);
   }
@@ -128,7 +146,18 @@ export class ClientEventBridge {
       this.client.off(sub.event, sub.listener as never);
     }
     this.subscriptions.length = 0;
+    this.startupQueue?.discard();
+    this.startupQueue = undefined;
     this.config = undefined;
+  }
+
+  /**
+   * Run the events held since {@link attach} and deliver later ones directly.
+   * Call it once the bot can serve events, and also when startup fails, so
+   * held events are never stranded. A no-op when nothing is being held.
+   */
+  public releaseStartupEvents(): void {
+    this.startupQueue?.release();
   }
 
   /**
@@ -166,14 +195,18 @@ export class ClientEventBridge {
     const suppress = config.suppression ?? {};
 
     if (suppress.interaction !== true) {
-      this.on(Events.InteractionCreate, async (interaction: Interaction) => {
-        await this.onInteraction(interaction).catch((err) => {
-          logError(this.logger, interaction.guildId ?? null, err, {
-            component: 'router',
-            message: 'interaction handling failed',
+      this.on(
+        Events.InteractionCreate,
+        async (interaction: Interaction) => {
+          await this.onInteraction(interaction).catch((err) => {
+            logError(this.logger, interaction.guildId ?? null, err, {
+              component: 'router',
+              message: 'interaction handling failed',
+            });
           });
-        });
-      });
+        },
+        (interaction: Interaction) => this.replyStillStarting(interaction),
+      );
     }
 
     // BaseBot historically wired no-op default listeners for the
@@ -266,17 +299,50 @@ export class ClientEventBridge {
 
   /**
    * Capture a (event, listener) pair, install it via `client.on`, and
-   * remember it so {@link detach} can mirror the removal.
+   * remember it so {@link detach} can mirror the removal. While startup
+   * events are held the listener is queued instead of run; `onExpire`
+   * answers an event that cannot wait longer than
+   * {@link STARTUP_INTERACTION_WAIT_MS}.
    */
   private on<K extends keyof ClientEvents>(
     event: K,
     listener: (...args: ClientEvents[K]) => void | Promise<void>,
+    onExpire?: (...args: ClientEvents[K]) => void | Promise<void>,
   ): void {
-    this.client.on(event, listener);
+    const installed = (...args: ClientEvents[K]): void | Promise<void> => {
+      const queue = this.startupQueue;
+      if (queue?.holding !== true) return listener(...args);
+      queue.hold(
+        () => listener(...args),
+        onExpire === undefined
+          ? undefined
+          : { afterMs: STARTUP_INTERACTION_WAIT_MS, onExpire: () => onExpire(...args) },
+      );
+    };
+    this.client.on(event, installed);
     this.subscriptions.push({
       event,
-      listener: listener as unknown as (...args: unknown[]) => unknown,
+      listener: installed as unknown as (...args: unknown[]) => unknown,
     });
+  }
+
+  /** Tell the user to retry an interaction that startup could not serve in time. */
+  private async replyStillStarting(interaction: Interaction): Promise<void> {
+    const translator = this.config?.container.tryResolve<Translator>(TOKENS.Translator);
+    try {
+      if (interaction.isAutocomplete()) {
+        await interaction.respond([]);
+      } else if (interaction.isRepliable() && translator !== undefined) {
+        await withGuildContext(translator, guildIdForInteraction(interaction), () =>
+          interaction.reply({
+            content: translator.t('errors:command.handler_not_initialised'),
+            flags: MessageFlags.Ephemeral,
+          }),
+        );
+      }
+    } catch (err) {
+      logSystem(this.logger, ops.router.replySkipped(String(err)));
+    }
   }
 
   private async onInteraction(interaction: Interaction): Promise<void> {

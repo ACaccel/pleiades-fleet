@@ -58,7 +58,8 @@ alone binds the archive writer and control services.
    (`MONGO_READY_TIMEOUT_SECONDS`) before logging in.
 4. After login, guilds register, per-guild repositories connect and `onReady` runs.
    A guild whose database fails is isolated and retried; on recovery its plugins
-   get `onGuildDatabaseReady`.
+   get `onGuildDatabaseReady`. Events arriving before handlers are registered are
+   held in order ([`startup-event-queue.ts`](../src/bot/startup-event-queue.ts)).
 5. `PLEIADES_READY_FILE`, when set, is written once Discord, repositories and every
    plugin are ready; a disabled plugin withholds it. It attests startup only.
 6. Liveness is `GET /healthz` on loopback ([`health.ts`](../src/core/http/health.ts)):
