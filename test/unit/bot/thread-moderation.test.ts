@@ -423,6 +423,31 @@ describe('ThreadModeration bot response sources', () => {
     expect(target.data.delete).toHaveBeenCalledOnce();
   });
 
+  it('preserves a reply whose original was deleted, without reporting a failure', async () => {
+    const { gate, isBlocked, error } = setup();
+    const fetch = vi
+      .fn()
+      .mockRejectedValue(Object.assign(new Error('Unknown Message'), { code: 10008 }));
+    const target = reply({ channel: { ...thread, messages: { fetch } } });
+    expect(await gate.allowMessage(target.value, true)).toBe(true);
+    expect(isBlocked).not.toHaveBeenCalled();
+    expect(target.data.delete).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('reports any other failure to read the original and preserves the bot reply', async () => {
+    const { gate, error } = setup();
+    const failure = Object.assign(new Error('Missing Access'), { code: 50001 });
+    const fetch = vi.fn().mockRejectedValue(failure);
+    const target = reply({ channel: { ...thread, messages: { fetch } } });
+    expect(await gate.allowMessage(target.value, true)).toBe(true);
+    expect(target.data.delete).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+      { err: failure, guildId: 'guild' },
+      'thread moderation lookup failed',
+    );
+  });
+
   it('preserves a reply to an unblocked original', async () => {
     const { gate, isBlocked } = setup();
     isBlocked.mockResolvedValue(ok(false));

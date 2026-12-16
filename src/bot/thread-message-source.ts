@@ -25,7 +25,17 @@ export const findThreadMessageSource = async (
   const stored = await repo.findMessageSource(botId, message.channel.id, reference.messageId);
   if (!stored.ok) throw stored.error;
   if (stored.value !== undefined) return stored.value;
-  const original = await message.channel.messages.fetch(reference.messageId);
+  let original: Message;
+  try {
+    original = await message.channel.messages.fetch(reference.messageId);
+  } catch (err) {
+    // A removed original cannot be attributed. A message this bot removed for a
+    // ban was stored above first, so this is one deleted by someone else.
+    if (typeof err === 'object' && err !== null && 'code' in err && err.code === 10008) {
+      return undefined;
+    }
+    throw err;
+  }
   if (original.channel.id !== message.channel.id || original.guildId !== message.guildId) {
     return undefined;
   }
