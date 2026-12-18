@@ -12,19 +12,25 @@ the thread:
 
 ```text
 /thread ban user:@Alice
+/thread ban user:@Alice duration:1h30m
 /thread allow user:@Alice
 /thread list
 ```
 
-- Without `user`, `ban` and `allow` open a form to pick up to 20 members. An invalid
-  target rejects the whole batch. Replies are private and ping nobody.
+- Without `user`, `ban` and `allow` open a form to pick up to 20 members; the ban
+  form also takes the ban length. An invalid target rejects the whole batch. Replies
+  are private and ping nobody.
 - Owners, delegated managers, bot admins and bots cannot be banned. Discord's
   Administrator permission alone does not grant these commands.
 - A ban deletes the member's new messages in the thread, refuses their commands and
   buttons, and keeps automatic replies and link previews from reacting to them.
   Existing messages stay; allowing a member does not restore deleted messages.
-- `/thread ban` is permanent until `/thread allow`. `/thread list` shows current
-  bans, 20 per page, with when each vote ban ends.
+- `/thread ban` is permanent until `/thread allow` unless `duration` is given: one
+  minute to 365 days, as a number with a unit (`m`, `h`, `d` or `w`) or several such
+  as `1h30m`. A timed ban ends silently.
+- Banning a member again replaces their current ban, so a timed ban can shorten,
+  extend or take the place of a permanent one.
+- `/thread list` shows current bans, 20 per page, with when each timed ban ends.
 
 ## Vote bans
 
@@ -35,8 +41,8 @@ Any member can ask the thread to decide:
 /thread voteban user:@Alice duration:1h30m
 ```
 
-- `duration` sets the ban length, from one minute to seven days: a number with a
-  unit (`m`, `h`, `d` or `w`), or several such as `1h30m`. Otherwise the server's
+- `duration` sets the ban length in the same format, from one minute to seven days.
+  Otherwise the server's
   [thread vote ban length](settings.md#thread-votes-and-thread-management) applies.
 - The initiator must be able to view the thread and not be banned. The target cannot
   be the owner, a delegated manager, a bot admin, a bot, already banned or gone.

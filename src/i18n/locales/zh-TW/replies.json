@@ -1205,6 +1205,8 @@
     "unavailable": "暫時無法讀取討論串管理資料，請稍後再試。",
     "failed": "無法更新討論串限制，請稍後再試。追蹤碼：{{traceId}}。",
     "banned": "已透過此 bot 限制 {{count}} 位使用者在本討論串的權利。新訊息及可辨識由其觸發的 bot 公開回應將自動刪除，此 bot 也會忽略其指令與觸發。",
+    "banned_until": "已透過此 bot 限制 {{count}} 位使用者在本討論串的權利，直到 {{until}}。新訊息及可辨識由其觸發的 bot 公開回應將自動刪除，此 bot 也會忽略其指令與觸發。",
+    "invalid_duration": "限制時間請填 1 分鐘到 365 天，例如 30m、2h、1h30m、7d；留空則為永久限制。本次未變更任何限制。",
     "allowed": "已透過此 bot 恢復 {{count}} 位使用者在此討論串的發言、指令與 bot 觸發權利。",
     "blocked": "你已被限制在此討論串使用此 bot。",
     "list_header": "此 bot 在本討論串的禁止名單：共 {{count}} 位（第 {{page}}／{{pages}} 頁）。",
@@ -1281,7 +1283,9 @@
     "claim_reviewer_only": "只有這個伺服器目前的申請審核人可以審核這份申請。",
     "modal_title_ban": "限制此討論串的成員",
     "modal_title_allow": "恢復此討論串的成員",
-    "modal_users": "成員(最多 {{max}} 位)"
+    "modal_users": "成員(最多 {{max}} 位)",
+    "modal_duration": "限制時間（選填）",
+    "modal_duration_hint": "例如 30m、2h、1h30m、7d。留空則為永久限制。"
   },
   "thread_vote": {
     "title": "討論串投票禁言",

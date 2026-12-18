@@ -334,6 +334,9 @@
         "options": {
           "user": {
             "description": "Restrict this member; omit to pick up to 20 in a form"
+          },
+          "duration": {
+            "description": "How long, 1m to 365d, e.g. 30m, 2h, 1h30m; omit for a permanent ban"
           }
         }
       },

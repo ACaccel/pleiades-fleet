@@ -224,6 +224,77 @@ describe('MongoThreadModerationRepo timed bans (integration)', () => {
     });
   });
 
+  it('bans several members until an end, replacing permanent and timed bans', async () => {
+    await withFreshConnection(async (connection) => {
+      const conn = await new StaticConnectionManager(connection).getConnection(guildId);
+      const repo = new MongoThreadModerationRepo(conn);
+      unwrap(await repo.setBlocked('bot', 'thread', [first], true, NOW));
+      unwrap(await repo.blockUntil('bot', 'thread', second, NOW + 9_000, NOW));
+      unwrap(await repo.setBlockedUntil('bot', 'thread', [first, second], NOW + 1_000, NOW));
+      const blocks = unwrap(await repo.listBlocked('bot', 'thread', NOW));
+      expect(blocks).toHaveLength(2);
+      expect(blocks).toEqual(
+        expect.arrayContaining([
+          { userId: first, until: NOW + 1_000 },
+          { userId: second, until: NOW + 1_000 },
+        ]),
+      );
+      expect(unwrap(await repo.isBlocked('bot', 'thread', first, NOW + 1_000))).toBe(false);
+      unwrap(await repo.setBlockedUntil('bot', 'thread', [], NOW + 1_000, NOW));
+      // A permanent ban afterwards takes the timed one's place.
+      unwrap(await repo.setBlocked('bot', 'thread', [first], true, NOW));
+      expect(await timed(conn)).toEqual({ [second]: NOW + 1_000 });
+      await expect(
+        repo.setBlockedUntil('bot', 'thread', [first, 'alice'], NOW + 1, NOW),
+      ).rejects.toThrow(TypeError);
+      await expect(repo.setBlockedUntil('bot', 'thread', [first], NOW, NOW)).rejects.toThrow(
+        RangeError,
+      );
+    });
+  });
+
+  it('holds timed bans to the manager grant and target protection', async () => {
+    await withFreshConnection(async (connection) => {
+      const conn = await new StaticConnectionManager(connection).getConnection(guildId);
+      const repo = new MongoThreadModerationRepo(conn);
+      // Without a document there is no grant to act under.
+      expect(
+        (await repo.setBlockedUntil('bot', 'thread', [first], NOW + 1_000, NOW, second)).ok,
+      ).toBe(false);
+      unwrap(await repo.setManager('bot', 'thread', second, 'admin', true, NOW));
+      unwrap(await repo.setBlockedUntil('bot', 'thread', [first], NOW + 1_000, NOW, second));
+      expect(unwrap(await repo.isBlocked('bot', 'thread', first, NOW))).toBe(true);
+      const protectedTarget = await repo.setBlockedUntil(
+        'bot',
+        'thread',
+        [third, second],
+        NOW + 1_000,
+        NOW,
+      );
+      expect(protectedTarget.ok).toBe(false);
+      expect(unwrap(await repo.isBlocked('bot', 'thread', third, NOW))).toBe(false);
+      unwrap(await repo.setManager('bot', 'thread', second, 'admin', false, NOW));
+      expect(
+        (await repo.setBlockedUntil('bot', 'thread', [third], NOW + 1_000, NOW, second)).ok,
+      ).toBe(false);
+    });
+  });
+
+  it('retries a first timed ban that loses the insert race', async () => {
+    await withFreshConnection(async (connection) => {
+      const conn = await new StaticConnectionManager(connection).getConnection(guildId);
+      const repo = new MongoThreadModerationRepo(conn);
+      const results = await Promise.all(
+        [first, second, third].map((id) =>
+          repo.setBlockedUntil('bot', 'thread', [id], NOW + 1_000, NOW),
+        ),
+      );
+      results.forEach(unwrap);
+      expect(await conn.models.ThreadModeration.countDocuments()).toBe(1);
+      expect(Object.keys(await timed(conn)).sort()).toEqual([first, second, third].sort());
+    });
+  });
+
   it('prunes expired timed bans on writes and clears timed bans on allow, ban and grant', async () => {
     await withFreshConnection(async (connection) => {
       const conn = await new StaticConnectionManager(connection).getConnection(guildId);

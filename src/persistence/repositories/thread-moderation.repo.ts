@@ -1,7 +1,9 @@
+import type { UpdateQuery } from 'mongoose';
 import type { DatabaseError } from '../../core/errors/external-service-error';
 import { err, ok, type Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
 import { databaseErrorFrom, dbResult } from '../error-translator';
+import type { ThreadModerationDoc } from '../schemas/thread-moderation.schema';
 
 export interface ThreadClaim {
   readonly id: string;
@@ -134,6 +136,19 @@ export interface ThreadModerationRepo {
     managerActorId?: string,
   ): Promise<Result<void, DatabaseError>>;
   /**
+   * Atomically ban all users until `until`, replacing each one's existing
+   * ban, permanent or timed, with this end. Authorization and target
+   * protection follow {@link ThreadModerationRepo.setBlocked}.
+   */
+  setBlockedUntil(
+    botId: string,
+    threadId: string,
+    userIds: readonly string[],
+    until: number,
+    now: number,
+    managerActorId?: string,
+  ): Promise<Result<void, DatabaseError>>;
+  /**
    * Ban `userId` until `until`, keeping a later existing end. A permanent ban
    * stays permanent. Fails when the user is a manager. Returns the ban's
    * effective end, or `'permanent'`.
@@ -238,6 +253,65 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
     now: number,
     managerActorId?: string,
   ): Promise<Result<void, DatabaseError>> {
+    const timed = clearTimed(userIds);
+    return this.writeBlocks(
+      { name: 'setBlocked', botId, threadId, userIds, blocked, now, managerActorId },
+      {
+        ...(blocked
+          ? { $addToSet: { blocked_user_ids: { $each: [...userIds] } } }
+          : { $pull: { blocked_user_ids: { $in: [...userIds] } } }),
+        ...(Object.keys(timed).length > 0 ? { $unset: timed } : {}),
+      },
+    );
+  }
+
+  public async setBlockedUntil(
+    botId: string,
+    threadId: string,
+    userIds: readonly string[],
+    until: number,
+    now: number,
+    managerActorId?: string,
+  ): Promise<Result<void, DatabaseError>> {
+    // User IDs become document paths; anything but a snowflake is a programming error.
+    if (!userIds.every((userId) => SNOWFLAKE.test(userId)))
+      throw new TypeError('Timed ban target must be a user ID');
+    if (!Number.isFinite(until) || until <= now)
+      throw new RangeError('Timed ban must end after now');
+    return this.writeBlocks(
+      { name: 'setBlockedUntil', botId, threadId, userIds, blocked: true, now, managerActorId },
+      {
+        $pull: { blocked_user_ids: { $in: [...userIds] } },
+        $set: Object.fromEntries(userIds.map((userId) => [timedPath(userId), until] as const)),
+      },
+    );
+  }
+
+  /**
+   * Apply one ban or allow `update` for `userIds`. A ban refuses protected
+   * targets; a delegated manager's write also requires their grant to still
+   * stand. Only an owner's or admin's ban may create the thread's document.
+   */
+  private async writeBlocks(
+    {
+      name,
+      botId,
+      threadId,
+      userIds,
+      blocked,
+      now,
+      managerActorId,
+    }: {
+      readonly name: string;
+      readonly botId: string;
+      readonly threadId: string;
+      readonly userIds: readonly string[];
+      readonly blocked: boolean;
+      readonly now: number;
+      readonly managerActorId: string | undefined;
+    },
+    update: UpdateQuery<ThreadModerationDoc>,
+  ): Promise<Result<void, DatabaseError>> {
     if (userIds.length === 0) return ok(undefined);
     const filter = {
       bot_id: botId,
@@ -253,13 +327,6 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
           ? { manager_ids: { $nin: [...userIds] } }
           : {}),
     };
-    const timed = clearTimed(userIds);
-    const update = {
-      ...(blocked
-        ? { $addToSet: { blocked_user_ids: { $each: [...userIds] } } }
-        : { $pull: { blocked_user_ids: { $in: [...userIds] } } }),
-      ...(Object.keys(timed).length > 0 ? { $unset: timed } : {}),
-    };
     const write = async (upsert: boolean): Promise<void> => {
       const result = await this.conn.models.ThreadModeration.updateOne(filter, update, {
         upsert,
@@ -273,23 +340,18 @@ export class MongoThreadModerationRepo implements ThreadModerationRepo {
         throw new Error('Thread manager authorization or target protection changed');
       }
     };
+    const operation = `MongoThreadModerationRepo.${name}`;
     try {
       await this.pruneExpiredBlocks(botId, threadId, now);
       await write(blocked && managerActorId === undefined);
       return ok(undefined);
     } catch (raw: unknown) {
-      const failure = databaseErrorFrom(raw, {
-        operation: 'MongoThreadModerationRepo.setBlocked',
-        input: { botId, threadId, blocked },
-      });
+      const failure = databaseErrorFrom(raw, { operation, input: { botId, threadId, blocked } });
       if (!blocked || failure.code !== 'DATABASE_DUPLICATE_KEY') return err(failure);
       // Concurrent first bans can race to insert. Documents are retained
       // when unblocked, so the winner is available for a non-upsert retry.
       return dbResult(
-        {
-          operation: 'MongoThreadModerationRepo.setBlocked.retry',
-          input: { botId, threadId, blocked },
-        },
+        { operation: `${operation}.retry`, input: { botId, threadId, blocked } },
         async () => {
           await write(false);
           return undefined;

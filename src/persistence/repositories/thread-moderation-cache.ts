@@ -67,6 +67,12 @@ export class CachedThreadModerationRepo implements ThreadModerationRepo {
     return this.writing(args[0], args[1], () => this.inner.setBlocked(...args));
   }
 
+  public setBlockedUntil(
+    ...args: Parameters<ThreadModerationRepo['setBlockedUntil']>
+  ): ReturnType<ThreadModerationRepo['setBlockedUntil']> {
+    return this.writing(args[0], args[1], () => this.inner.setBlockedUntil(...args));
+  }
+
   public blockUntil(
     ...args: Parameters<ThreadModerationRepo['blockUntil']>
   ): ReturnType<ThreadModerationRepo['blockUntil']> {

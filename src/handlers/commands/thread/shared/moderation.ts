@@ -1,14 +1,17 @@
 import {
   MessageFlags,
   PermissionFlagsBits,
+  TimestampStyles,
   type ChatInputCommandInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { canManageThread } from '../../../thread-shared/moderation-access';
-import { buildThreadListReply } from '../../../thread-shared/list-view';
 import { logError } from '@core/logger';
 import { replyForError } from '../../../../infra/discord/reply-for-error';
+import { timeWithRelative } from '../../../../application/moderation-vote/vote-card';
+import { MAX_THREAD_BAN_MINUTES, readBanMinutes } from './ban-duration';
+import { listThreadRestrictions } from './list-restrictions';
 
 /** Members one ban or allow may name, as the form's user select allows. */
 export const MAX_THREAD_USERS = 20;
@@ -16,17 +19,20 @@ export const MAX_THREAD_USERS = 20;
 /**
  * Ban or allow `userIds` in the invoking thread, or list its bans. Shared by
  * the `/thread` actions and the member form they open; every answer is private.
+ * A ban with a `duration` such as `1h30m` ends by itself and takes the place
+ * of the members' existing bans; without one it is permanent.
  */
 export const executeThreadModeration = async (
   interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
   bot: BaseBot,
   blocked: boolean | 'list',
   userIds: readonly string[] = [],
+  duration = '',
 ): Promise<void> => {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const reply = async (key: string, count?: number): Promise<void> => {
+  const reply = async (key: string, params?: Record<string, string | number>): Promise<void> => {
     await interaction.editReply({
-      content: bot.t(`replies:thread_moderation.${key}`, { count: count ?? 0 }),
+      content: bot.t(`replies:thread_moderation.${key}`, { count: 0, ...params }),
       allowedMentions: { parse: [] },
     });
   };
@@ -58,6 +64,14 @@ export const executeThreadModeration = async (
       await reply('invalid_users');
       return;
     }
+    const minutes =
+      blocked && duration.trim() !== ''
+        ? readBanMinutes(duration, MAX_THREAD_BAN_MINUTES)
+        : undefined;
+    if (blocked && duration.trim() !== '' && minutes === undefined) {
+      await reply('invalid_duration');
+      return;
+    }
     if (blocked) {
       const me = await interaction.guild.members.fetchMe();
       if (
@@ -87,19 +101,24 @@ export const executeThreadModeration = async (
       }
     }
     const now = Date.now();
-    const result =
+    // A delegated manager's write is rechecked against their grant; owners and admins need none.
+    const actor: readonly [] | readonly [string] =
       bot.isAdmin(interaction.user.id) || thread.ownerId === interaction.user.id
-        ? await repos.threadModeration.setBlocked(bot.clientId, thread.id, userIds, blocked, now)
-        : await repos.threadModeration.setBlocked(
-            bot.clientId,
-            thread.id,
-            userIds,
-            blocked,
-            now,
-            interaction.user.id,
-          );
+        ? []
+        : [interaction.user.id];
+    const target = [bot.clientId, thread.id, userIds] as const;
+    const until = minutes === undefined ? undefined : now + minutes * 60_000;
+    const result =
+      until === undefined
+        ? await repos.threadModeration.setBlocked(...target, blocked, now, ...actor)
+        : await repos.threadModeration.setBlockedUntil(...target, until, now, ...actor);
     if (!result.ok) throw result.error;
-    await reply(blocked ? 'banned' : 'allowed', userIds.length);
+    if (until === undefined) await reply(blocked ? 'banned' : 'allowed', { count: userIds.length });
+    else
+      await reply('banned_until', {
+        count: userIds.length,
+        until: timeWithRelative(until, TimestampStyles.LongDateShortTime),
+      });
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'code' in error && error.code === 10007) {
       logError(bot.logger, interaction.guildId, error);
@@ -116,25 +135,4 @@ export const executeThreadModeration = async (
       interaction.guildId,
     );
   }
-};
-
-const listThreadRestrictions = async (
-  interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
-  bot: BaseBot,
-  guildId: string,
-  threadId: string,
-): Promise<void> => {
-  const reply = async (content: string): Promise<void> => {
-    await interaction.editReply({ content, allowedMentions: { parse: [] } });
-  };
-  const repos = bot.getRepos(guildId);
-  if (!repos) {
-    await reply(bot.t('replies:thread_moderation.unavailable'));
-    return;
-  }
-  const result = await repos.threadModeration.listBlocked(bot.clientId, threadId, Date.now());
-  if (!result.ok) throw result.error;
-  await interaction.editReply(
-    buildThreadListReply(bot, threadId, interaction.user.id, result.value, 1),
-  );
 };

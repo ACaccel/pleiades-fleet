@@ -17,6 +17,12 @@ export default class thread_users extends ModalHandler {
       });
       return;
     }
-    await executeThreadModeration(interaction, bot, submitted.action === 'ban', submitted.userIds);
+    await executeThreadModeration(
+      interaction,
+      bot,
+      submitted.action === 'ban',
+      submitted.userIds,
+      submitted.duration,
+    );
   }
 }

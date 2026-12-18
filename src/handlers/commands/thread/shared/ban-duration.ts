@@ -12,3 +12,6 @@ export const readBanMinutes = (text: string, maxMinutes: number): number | undef
   const minutes = parseDurationMinutes(text);
   return minutes === null || minutes < 1 || minutes > maxMinutes ? undefined : minutes;
 };
+
+/** The longest timed `/thread ban`; a longer ban is a permanent one. */
+export const MAX_THREAD_BAN_MINUTES = 365 * 24 * 60;

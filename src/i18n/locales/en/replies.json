@@ -1205,6 +1205,8 @@
     "unavailable": "Thread moderation data is temporarily unavailable. Please try again later.",
     "failed": "Could not update thread restrictions. Please try again later. Reference: {{traceId}}.",
     "banned": "Restricted {{count}} users in this thread through this bot. New messages and attributable public bot replies will be deleted; this bot will ignore their commands and triggers.",
+    "banned_until": "Restricted {{count}} users in this thread through this bot until {{until}}. New messages and attributable public bot replies will be deleted; this bot will ignore their commands and triggers.",
+    "invalid_duration": "Enter a ban length from 1 minute to 365 days, for example 30m, 2h, 1h30m or 7d, or leave it empty for a permanent ban. No restrictions were changed.",
     "allowed": "Restored speaking, command, and bot trigger rights for {{count}} users in this thread for this bot.",
     "blocked": "You are restricted from using this bot in this thread.",
     "list_header": "Banned by this bot in this thread: {{count}} users (page {{page}}/{{pages}}).",
@@ -1281,7 +1283,9 @@
     "claim_reviewer_only": "Only this server's current claim reviewers can review this request.",
     "modal_title_ban": "Restrict members in this thread",
     "modal_title_allow": "Restore members in this thread",
-    "modal_users": "Members (up to {{max}})"
+    "modal_users": "Members (up to {{max}})",
+    "modal_duration": "Ban length (optional)",
+    "modal_duration_hint": "For example 30m, 2h, 1h30m or 7d. Leave empty for a permanent ban."
   },
   "thread_vote": {
     "title": "Thread ban vote",

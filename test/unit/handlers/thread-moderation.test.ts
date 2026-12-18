@@ -34,6 +34,8 @@ interface BuildOptions {
   readonly actor?: string;
   /** The `user` option when one member, else the members chosen in the form. */
   readonly users?: readonly string[];
+  /** The `duration` option, and the ban length typed in the form. */
+  readonly duration?: string;
   /** Whether the command runs inside a thread. */
   readonly inThread?: boolean;
 }
@@ -61,6 +63,22 @@ const build = (opts: BuildOptions = {}) => {
       return ok(undefined);
     },
   );
+  const setBlockedUntil = vi.fn(
+    async (
+      _bot: string,
+      _thread: string,
+      users: readonly string[],
+      until: number,
+      _now: number,
+      _actor?: string,
+    ): Promise<Result<void>> => {
+      for (const user of users) {
+        blocked.delete(user);
+        timed.set(user, until);
+      }
+      return ok(undefined);
+    },
+  );
   const listBlocked = vi.fn(
     async (_bot: string, _thread: string, now: number): Promise<Result<ThreadBlock[]>> =>
       ok([
@@ -82,7 +100,9 @@ const build = (opts: BuildOptions = {}) => {
     clientId: 'this-bot',
     threadModerationEnabled: true,
     isAdmin: (id: string) => id === ADMIN,
-    getRepos: () => ({ threadModeration: { setBlocked, listBlocked, isManager } }),
+    getRepos: () => ({
+      threadModeration: { setBlocked, setBlockedUntil, listBlocked, isManager },
+    }),
   });
   const guild = buildGuild({ id: 'guild' });
   Object.assign(guild.members, { fetchMe, fetch: fetchMember });
@@ -97,6 +117,7 @@ const build = (opts: BuildOptions = {}) => {
     userId: opts.actor ?? OWNER,
     guild,
     channel,
+    options: opts.duration === undefined ? {} : { duration: opts.duration },
     sink,
   });
   const getInteger = vi.fn().mockReturnValue(null);
@@ -118,6 +139,8 @@ const build = (opts: BuildOptions = {}) => {
         guild,
         channel: channel as never,
         selects: { users: { type, values } },
+        // Only the ban form has the ban length field.
+        ...(action === 'ban' ? { textInputs: { duration: opts.duration ?? '' } } : {}),
         sink,
       }),
       bot,
@@ -132,6 +155,7 @@ const build = (opts: BuildOptions = {}) => {
     timed,
     getInteger,
     setBlocked,
+    setBlockedUntil,
     isManager,
     listBlocked,
     thread,
@@ -171,6 +195,98 @@ describe('thread moderation commands', () => {
     );
     expect([...f.blocked]).toEqual([TARGET, OTHER]);
     expectReply(f, 'banned');
+  });
+
+  it.each([
+    ['30m', 30],
+    ['1h30m', 90],
+    [' 2D ', 2880],
+    ['365d', 525_600],
+  ])('bans for %s and says when the ban ends', async (duration, minutes) => {
+    const f = build({ duration });
+    Object.assign(f.bot, { translator: echoTranslatorWithParams() });
+    f.blocked.clear();
+    await new ThreadBan().execute(f.interaction, f.bot);
+    expect(f.setBlocked).not.toHaveBeenCalled();
+    const [, , users, until, now] = f.setBlockedUntil.mock.calls[0]!;
+    expect(f.setBlockedUntil.mock.calls[0]).toHaveLength(5);
+    expect(users).toEqual([TARGET]);
+    expect(until - now).toBe(minutes * 60_000);
+    const seconds = Math.floor(until / 1000);
+    expect(f.sink.editReplies.at(-1)?.content).toMatch(/^replies:thread_moderation.banned_until:/u);
+    expect(f.sink.editReplies.at(-1)?.content).toContain(`<t:${seconds}:f> (<t:${seconds}:R>)`);
+    expect(f.timed.get(TARGET)).toBe(until);
+  });
+
+  it('applies the ban length typed in the form to every chosen member', async () => {
+    const f = build({ users: [TARGET, OTHER], duration: '45m' });
+    f.blocked.clear();
+    await f.submit('ban');
+    expect(f.setBlockedUntil).toHaveBeenCalledWith(
+      'this-bot',
+      'thread',
+      [TARGET, OTHER],
+      expect.any(Number),
+      expect.any(Number),
+    );
+    expect([...f.timed.keys()]).toEqual([TARGET, OTHER]);
+    expectReply(f, 'banned_until');
+  });
+
+  it('prefills the form with the duration option and leaves it out of the allow form', async () => {
+    const texts = (f: Built): unknown[] =>
+      JSON.stringify((f.sink.modals[0] as { toJSON: () => unknown }).toJSON()).match(
+        /"custom_id":"duration"[^}]*/gu,
+      ) ?? [];
+    const ban = build({ users: [], duration: '2h' });
+    await new ThreadBan().execute(ban.interaction, ban.bot);
+    expect(texts(ban)).toHaveLength(1);
+    expect(String(texts(ban)[0])).toContain('"value":"2h"');
+    const allow = build({ users: [], duration: '2h' });
+    await new ThreadAllow().execute(allow.interaction, allow.bot);
+    expect(texts(allow)).toEqual([]);
+  });
+
+  it.each(['0m', '30s', '366d', '90', 'soon', '1h1h'])(
+    'refuses the ban length %s without changing restrictions',
+    async (duration) => {
+      const f = build({ duration });
+      await new ThreadBan().execute(f.interaction, f.bot);
+      expectReply(f, 'invalid_duration');
+      expect(f.setBlocked).not.toHaveBeenCalled();
+      expect(f.setBlockedUntil).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rechecks a delegated manager on a timed ban and reports a lost grant', async () => {
+    const f = build({ actor: OTHER, duration: '1h' });
+    Object.assign(f.bot, { translator: echoTranslatorWithParams() });
+    f.isManager.mockImplementation(async (_botId, _threadId, userId) => ok(userId === OTHER));
+    f.setBlockedUntil.mockResolvedValue(dbErr('Manager authority revoked'));
+    await new ThreadBan().execute(f.interaction, f.bot);
+    expect(f.setBlockedUntil.mock.calls[0]?.[5]).toBe(OTHER);
+    expect(f.sink.editReplies.at(-1)).toEqual({
+      content: expect.stringMatching(/^replies:thread_moderation.failed:.*traceId/u),
+    });
+  });
+
+  it('ignores a duration on allow and refuses a ban form without its length field', async () => {
+    const f = build({ duration: 'soon' });
+    await new ThreadAllow().execute(f.interaction, f.bot);
+    expectReply(f, 'allowed');
+    expect(f.setBlockedUntil).not.toHaveBeenCalled();
+    await new thread_users().execute(
+      buildModalSubmitInteraction({
+        customId: 'thread_users|ban',
+        userId: OWNER,
+        guild: buildGuild({ id: 'guild' }),
+        selects: { users: { type: ComponentType.UserSelect, values: [TARGET] } },
+        sink: f.sink,
+      }),
+      f.bot,
+    );
+    expect(f.sink.replies.at(-1)?.content).toBe('replies:thread_moderation.invalid_users');
+    expect(f.setBlocked).toHaveBeenCalledOnce();
   });
 
   it('allows a configured admin who is not the owner', async () => {

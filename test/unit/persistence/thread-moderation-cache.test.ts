@@ -20,6 +20,10 @@ const innerRepo = () => {
         return ok(undefined);
       },
     ),
+    setBlockedUntil: vi.fn(async (_bot: string, thread: string, users: readonly string[]) => {
+      for (const user of users) blocked.add(`${thread}:${user}`);
+      return ok(undefined);
+    }),
     blockUntil: vi.fn(async (_bot: string, thread: string, user: string, until: number) => {
       blocked.add(`${thread}:${user}`);
       return ok(until);
@@ -69,6 +73,10 @@ describe('CachedThreadModerationRepo', () => {
 
   it.each([
     ['setBlocked', (repo: ThreadModerationRepo) => repo.setBlocked('bot', 't', ['u'], true, 0)],
+    [
+      'setBlockedUntil',
+      (repo: ThreadModerationRepo) => repo.setBlockedUntil('bot', 't', ['u'], 10, 0),
+    ],
     ['blockUntil', (repo: ThreadModerationRepo) => repo.blockUntil('bot', 't', 'u', 10, 0)],
   ] as const)('sees its own %s on the next check', async (_name, write) => {
     const { inner } = innerRepo();
