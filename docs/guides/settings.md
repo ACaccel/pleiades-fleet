@@ -129,7 +129,7 @@ switch, on by default, separate from thread management.
 | Required votes | 2–50, fixed mode                   | 5                         |
 | Active share   | 1–100%, dynamic mode               | 30%                       |
 | Voting window  | 1–1440 minutes                     | 10                        |
-| Ban length     | `1m`–`7d`, such as `2h` or `1h30m` | `1d`                      |
+| Ban length     | `1s`–`7d`, such as `2h` or `1h30m` | `1d`                      |
 | Voter roles    | Up to 25 roles; any one qualifies  | Empty: every human member |
 
 A vote keeps the settings it started with. The **Thread management** page also

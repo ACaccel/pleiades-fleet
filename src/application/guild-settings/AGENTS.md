@@ -56,5 +56,5 @@ factory: [`src/bot/guild-settings.ts`](../../bot/guild-settings.ts); guide:
 
 ## Version history
 
-Version 12 is current; steps 10 and 11 upgrade older records, version 10 being the
+Version 13 is current; steps 10 to 12 upgrade older records, version 10 being the
 oldest read. Steps 1–9 were retired once every server reached version 10.

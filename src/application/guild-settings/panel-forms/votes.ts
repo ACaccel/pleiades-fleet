@@ -1,13 +1,13 @@
 /** Moderation and thread vote thresholds, timing and voter roles. */
 import {
-  MAX_THREAD_VOTE_BAN_MINUTES,
+  MAX_THREAD_VOTE_BAN_SECONDS,
   VOTE_THRESHOLD_MODES,
   type GuildSettings,
 } from '../../../core/guild-settings';
-import { formatDurationMinutes } from '../../../core/scheduling';
+import { formatDurationSeconds } from '../../../core/scheduling';
 import { canEdit, roleLabel, type PanelContext } from '../panel-context';
 import {
-  durationMinutesOf,
+  durationSecondsOf,
   listOf,
   numberOf,
   oneOf,
@@ -25,15 +25,15 @@ const voteSummary = (vote: GuildSettings[VoteSection], ctx: PanelContext): strin
 export const voteForms = (section: VoteSection, prefix: string): SettingsForm[] => {
   const path = (field: string): string => `${section}.${field}`;
   const thread = section === 'threadVote';
-  // The last element marks a field typed as a duration (`1h30m`) and stored in minutes.
+  // The last element marks a field typed as a duration (`1h30m`) and stored in seconds.
   const timing = thread
     ? ([
         ['window', 'voteWindowMinutes', 1, 1440, 'vote_window_minutes_range', false],
         [
           'ban_duration',
-          'banDurationMinutes',
+          'banDurationSeconds',
           1,
-          MAX_THREAD_VOTE_BAN_MINUTES,
+          MAX_THREAD_VOTE_BAN_SECONDS,
           'ban_duration_range',
           true,
         ],
@@ -103,7 +103,7 @@ export const voteForms = (section: VoteSection, prefix: string): SettingsForm[] 
           ? [
               ctx.t('summary.window_minutes', { minutes: settings.threadVote.voteWindowMinutes }),
               ctx.t('summary.ban_duration', {
-                duration: formatDurationMinutes(settings.threadVote.banDurationMinutes),
+                duration: formatDurationSeconds(settings.threadVote.banDurationSeconds),
               }),
             ].join(ctx.t('summary.separator'))
           : [
@@ -118,7 +118,7 @@ export const voteForms = (section: VoteSection, prefix: string): SettingsForm[] 
             const value = (settings[section] as Record<string, unknown>)[key];
             return [
               field,
-              duration && typeof value === 'number' ? formatDurationMinutes(value) : String(value),
+              duration && typeof value === 'number' ? formatDurationSeconds(value) : String(value),
             ];
           }),
         ),
@@ -130,7 +130,7 @@ export const voteForms = (section: VoteSection, prefix: string): SettingsForm[] 
         for (const [field, key, min, max, hint, duration] of timing) {
           const rule = { min, max, label: ctx.t(`parameter.${key}`), hint: ctx.t(hint) };
           (draft[section] as Record<string, unknown>)[key] = duration
-            ? durationMinutesOf(values, field, rule)
+            ? durationSecondsOf(values, field, rule)
             : numberOf(values, field, { ...rule, integer: true });
         }
       },

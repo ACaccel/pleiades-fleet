@@ -10,7 +10,7 @@ import { canManageThread } from '../../../thread-shared/moderation-access';
 import { logError } from '@core/logger';
 import { replyForError } from '../../../../infra/discord/reply-for-error';
 import { timeWithRelative } from '../../../../application/moderation-vote/vote-card';
-import { MAX_THREAD_BAN_MINUTES, readBanMinutes } from './ban-duration';
+import { MAX_THREAD_BAN_SECONDS, readBanSeconds } from './ban-duration';
 import { listThreadRestrictions } from './list-restrictions';
 
 /** Members one ban or allow may name, as the form's user select allows. */
@@ -64,11 +64,11 @@ export const executeThreadModeration = async (
       await reply('invalid_users');
       return;
     }
-    const minutes =
+    const seconds =
       blocked && duration.trim() !== ''
-        ? readBanMinutes(duration, MAX_THREAD_BAN_MINUTES)
+        ? readBanSeconds(duration, MAX_THREAD_BAN_SECONDS)
         : undefined;
-    if (blocked && duration.trim() !== '' && minutes === undefined) {
+    if (blocked && duration.trim() !== '' && seconds === undefined) {
       await reply('invalid_duration');
       return;
     }
@@ -107,7 +107,7 @@ export const executeThreadModeration = async (
         ? []
         : [interaction.user.id];
     const target = [bot.clientId, thread.id, userIds] as const;
-    const until = minutes === undefined ? undefined : now + minutes * 60_000;
+    const until = seconds === undefined ? undefined : now + seconds * 1000;
     const result =
       until === undefined
         ? await repos.threadModeration.setBlocked(...target, blocked, now, ...actor)

@@ -26,8 +26,6 @@ export const THREAD_VOTE_BOT_PERMISSIONS = [
   PermissionFlagsBits.ReadMessageHistory,
 ] as const;
 
-const MINUTE_MS = 60 * 1000;
-
 /** A target whose vote failed cannot face another one in the thread for this long. */
 export const THREAD_VOTE_FAILURE_COOLDOWN_MS = 30 * 60 * 1000;
 
@@ -124,7 +122,7 @@ const judgeThreadVote = async (
     deps.botId,
     channel.id,
     vote.targetId,
-    now + vote.banDurationMinutes * MINUTE_MS,
+    now + vote.banDurationSeconds * 1000,
     now,
   );
   if (banned.ok)

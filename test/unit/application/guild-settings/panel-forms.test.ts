@@ -329,14 +329,14 @@ describe('settings form semantics', () => {
   });
   it('reads and writes the thread vote ban length as a duration', () => {
     const target = form('thread_vote-timing');
-    const draft = applied(target, { window: '10', ban_duration: ' 1H30M ' });
-    expect(draft.threadVote.banDurationMinutes).toBe(90);
-    expect(target.read(draft, panelContext())).toMatchObject({ ban_duration: '1h30m' });
+    const draft = applied(target, { window: '10', ban_duration: ' 1M30S ' });
+    expect(draft.threadVote.banDurationSeconds).toBe(90);
+    expect(target.read(draft, panelContext())).toMatchObject({ ban_duration: '1m30s' });
     expect(target.read(panelContext().committed, panelContext())).toMatchObject({
       window: '10',
       ban_duration: '1d',
     });
-    for (const ban_duration of ['24', '0m', '30s', '8d', '1h1h'])
+    for (const ban_duration of ['24', '0s', '8d', '7d1s', '1h1h'])
       expect(() => applied(target, { window: '10', ban_duration })).toThrow(SettingsInputError);
   });
   it('edits announcement publisher roles in their own manager-only form', () => {

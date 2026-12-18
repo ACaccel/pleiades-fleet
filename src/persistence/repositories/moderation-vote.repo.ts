@@ -59,13 +59,13 @@ type ModerationVoteTerms =
   | {
       readonly kind: Extract<ModerationVoteKind, 'timeout'>;
       readonly durationMinutes?: number;
-      readonly banDurationMinutes?: undefined;
+      readonly banDurationSeconds?: undefined;
     }
   | {
       readonly kind: Extract<ModerationVoteKind, 'thread_ban'>;
       readonly durationMinutes?: undefined;
       /** Fixed when the vote starts. */
-      readonly banDurationMinutes: number;
+      readonly banDurationSeconds: number;
     };
 
 export type ModerationVote = ModerationVoteFields & ModerationVoteTerms;
@@ -158,12 +158,13 @@ const termsFromDoc = (doc: ModerationVoteDoc): ModerationVoteTerms => {
       kind: 'timeout',
       ...(doc.duration_minutes === undefined ? {} : { durationMinutes: doc.duration_minutes }),
     };
-  const banDurationMinutes =
-    doc.ban_duration_minutes ??
-    (doc.ban_duration_hours === undefined ? undefined : doc.ban_duration_hours * 60);
-  if (banDurationMinutes === undefined)
+  const banDurationSeconds =
+    doc.ban_duration_seconds ??
+    (doc.ban_duration_minutes === undefined ? undefined : doc.ban_duration_minutes * 60) ??
+    (doc.ban_duration_hours === undefined ? undefined : doc.ban_duration_hours * 3600);
+  if (banDurationSeconds === undefined)
     throw new Error(`Thread vote ${doc._id} has no ban duration`);
-  return { kind: 'thread_ban', banDurationMinutes };
+  return { kind: 'thread_ban', banDurationSeconds };
 };
 
 const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => {
@@ -253,9 +254,9 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
       },
       voter_role_ids: [...vote.voterRoleIds],
       ...(vote.durationMinutes === undefined ? {} : { duration_minutes: vote.durationMinutes }),
-      ...(vote.banDurationMinutes === undefined
+      ...(vote.banDurationSeconds === undefined
         ? {}
-        : { ban_duration_minutes: vote.banDurationMinutes }),
+        : { ban_duration_seconds: vote.banDurationSeconds }),
       ends_at: vote.endsAt,
       status: 'open',
       created_at: vote.createdAt,

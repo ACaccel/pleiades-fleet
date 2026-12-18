@@ -147,7 +147,7 @@ describe('MongoGuildSettingsRepo', () => {
           'settings.threadVote.banDurationHours': 36,
         },
         $unset: {
-          'settings.threadVote.banDurationMinutes': '',
+          'settings.threadVote.banDurationSeconds': '',
           'settings.personas': '',
           'settings.profileRotation': '',
           'settings.entertainment.change_avatar': '',
@@ -175,7 +175,7 @@ describe('MongoGuildSettingsRepo', () => {
       expect(upgraded?.settings.entertainment.gay.enabled).toBe(false);
       expect(upgraded?.settings.personas).toEqual({ cooldownMinutes: 10, items: [] });
       expect(upgraded?.settings.profileRotation).toMatchObject({ enabled: false, profiles: [] });
-      expect(upgraded?.settings.threadVote).toMatchObject({ banDurationMinutes: 2160 });
+      expect(upgraded?.settings.threadVote).toMatchObject({ banDurationSeconds: 129_600 });
       expect(upgraded?.settings.threadVote).not.toHaveProperty('banDurationHours');
 
       // A manager's later opt-out sticks: the switch is added by the upgrade only.

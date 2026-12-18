@@ -336,7 +336,7 @@
             "description": "限制這位成員;不填則在表單中最多選 20 位"
           },
           "duration": {
-            "description": "限制多久，1m 到 365d，例如 30m、2h、1h30m；不填則永久限制"
+            "description": "限制多久，1s 到 365d，例如 30m、2h、1h30m；不填則永久限制"
           }
         }
       },
@@ -369,7 +369,7 @@
             "description": "投票對象"
           },
           "duration": {
-            "description": "禁止多久，1m 到 7d，例如 30m、2h、1h30m（不填則用伺服器設定，預設 1d）"
+            "description": "禁止多久，1s 到 7d，例如 30m、2h、1h30m（不填則用伺服器設定，預設 1d）"
           }
         }
       }

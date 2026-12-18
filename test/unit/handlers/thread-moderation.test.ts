@@ -198,11 +198,12 @@ describe('thread moderation commands', () => {
   });
 
   it.each([
-    ['30m', 30],
-    ['1h30m', 90],
-    [' 2D ', 2880],
-    ['365d', 525_600],
-  ])('bans for %s and says when the ban ends', async (duration, minutes) => {
+    ['1s', 1],
+    ['90s', 90],
+    ['1h30m', 5400],
+    [' 2D ', 172_800],
+    ['365d', 31_536_000],
+  ])('bans for %s and says when the ban ends', async (duration, length) => {
     const f = build({ duration });
     Object.assign(f.bot, { translator: echoTranslatorWithParams() });
     f.blocked.clear();
@@ -211,7 +212,7 @@ describe('thread moderation commands', () => {
     const [, , users, until, now] = f.setBlockedUntil.mock.calls[0]!;
     expect(f.setBlockedUntil.mock.calls[0]).toHaveLength(5);
     expect(users).toEqual([TARGET]);
-    expect(until - now).toBe(minutes * 60_000);
+    expect(until - now).toBe(length * 1000);
     const seconds = Math.floor(until / 1000);
     expect(f.sink.editReplies.at(-1)?.content).toMatch(/^replies:thread_moderation.banned_until:/u);
     expect(f.sink.editReplies.at(-1)?.content).toContain(`<t:${seconds}:f> (<t:${seconds}:R>)`);
@@ -247,7 +248,7 @@ describe('thread moderation commands', () => {
     expect(texts(allow)).toEqual([]);
   });
 
-  it.each(['0m', '30s', '366d', '90', 'soon', '1h1h'])(
+  it.each(['0s', '366d', '365d1s', '90', 'soon', '1h1h'])(
     'refuses the ban length %s without changing restrictions',
     async (duration) => {
       const f = build({ duration });

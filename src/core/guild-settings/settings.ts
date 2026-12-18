@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-export const GUILD_SETTINGS_SCHEMA_VERSION = 12;
+export const GUILD_SETTINGS_SCHEMA_VERSION = 13;
 
 /** The longest ban a thread vote may impose: one week. */
-export const MAX_THREAD_VOTE_BAN_MINUTES = 7 * 24 * 60;
+export const MAX_THREAD_VOTE_BAN_SECONDS = 7 * 24 * 60 * 60;
 
 /** How a vote's pass threshold is chosen when the vote starts. */
 export const VOTE_THRESHOLD_MODES = ['fixed', 'dynamic'] as const;
@@ -216,7 +216,7 @@ export const guildSettingsDraftSchema = z
         activeRatioPercent: z.number().int().min(1).max(100),
         voteWindowMinutes: z.number().int().min(1).max(1440),
         /** How long a passing vote bans the target; at most one week. */
-        banDurationMinutes: z.number().int().min(1).max(MAX_THREAD_VOTE_BAN_MINUTES),
+        banDurationSeconds: z.number().int().min(1).max(MAX_THREAD_VOTE_BAN_SECONDS),
         voterRoleIds: ids,
       })
       .strict()
@@ -225,7 +225,7 @@ export const guildSettingsDraftSchema = z
         threshold: 5,
         activeRatioPercent: 30,
         voteWindowMinutes: 10,
-        banDurationMinutes: 24 * 60,
+        banDurationSeconds: 24 * 60 * 60,
         voterRoleIds: [],
       }),
     announcements: z
@@ -300,6 +300,16 @@ export const normalizeGuildSettings = (value: unknown): GuildSettings => {
   });
 };
 
+/** Move the thread vote ban length to the next smaller unit, sixty to one. */
+const renameBanDuration = (value: unknown, from: string, to: string): unknown => {
+  if (!isRecord(value) || !isRecord(value.threadVote)) return value;
+  const { [from]: length, ...threadVote } = value.threadVote;
+  return {
+    ...value,
+    threadVote: typeof length === 'number' ? { ...threadVote, [to]: length * 60 } : threadVote,
+  };
+};
+
 /**
  * Steps that upgrade stored settings by one version, keyed by the version they
  * read. A schema bump adds the step for the previous version; records older
@@ -320,18 +330,9 @@ const UPGRADE_STEPS: Readonly<Record<number, (value: unknown) => unknown>> = {
           profileRotation: profileRotationSchema.parse(undefined),
         }
       : value,
-  // The thread vote ban length moved from whole hours to minutes.
-  11: (value) => {
-    if (!isRecord(value) || !isRecord(value.threadVote)) return value;
-    const { banDurationHours, ...threadVote } = value.threadVote;
-    return {
-      ...value,
-      threadVote:
-        typeof banDurationHours === 'number'
-          ? { ...threadVote, banDurationMinutes: banDurationHours * 60 }
-          : threadVote,
-    };
-  },
+  // The thread vote ban length moved from whole hours to minutes, then to seconds.
+  11: (value) => renameBanDuration(value, 'banDurationHours', 'banDurationMinutes'),
+  12: (value) => renameBanDuration(value, 'banDurationMinutes', 'banDurationSeconds'),
 };
 
 /** Older stored versions the repository upgrades on read. */

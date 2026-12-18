@@ -179,7 +179,7 @@ describe('/vote timeout ballot buttons', () => {
       ...openVote(),
       kind: 'thread_ban',
       durationMinutes: undefined,
-      banDurationMinutes: 24 * 60,
+      banDurationSeconds: 24 * 3600,
     });
     expect((await h.press('yes', VOTER)).replies.at(-1)?.content).toBe(
       'replies:ban_user.ballot_stale',

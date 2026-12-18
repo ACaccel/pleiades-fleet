@@ -125,7 +125,7 @@ export const prepareThreadVote = async ({
     initiatorId,
     threshold,
     voterRoleIds: [...preferences.voterRoleIds],
-    banDurationMinutes: preferences.banDurationMinutes,
+    banDurationSeconds: preferences.banDurationSeconds,
     endsAt: now + preferences.voteWindowMinutes * 60 * 1000,
     createdAt: now,
   };

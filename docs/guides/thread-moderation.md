@@ -26,8 +26,8 @@ the thread:
   buttons, and keeps automatic replies and link previews from reacting to them.
   Existing messages stay; allowing a member does not restore deleted messages.
 - `/thread ban` is permanent until `/thread allow` unless `duration` is given: one
-  minute to 365 days, as a number with a unit (`m`, `h`, `d` or `w`) or several such
-  as `1h30m`. A timed ban ends silently.
+  second to 365 days, as a number with a unit (`s`, `m`, `h`, `d` or `w`) or several
+  such as `1h30m`. A timed ban ends silently.
 - Banning a member again replaces their current ban, so a timed ban can shorten,
   extend or take the place of a permanent one.
 - `/thread list` shows current bans, 20 per page, with when each timed ban ends.
@@ -41,7 +41,7 @@ Any member can ask the thread to decide:
 /thread voteban user:@Alice duration:1h30m
 ```
 
-- `duration` sets the ban length in the same format, from one minute to seven days.
+- `duration` sets the ban length in the same format, from one second to seven days.
   Otherwise the server's
   [thread vote ban length](settings.md#thread-votes-and-thread-management) applies.
 - The initiator must be able to view the thread and not be banned. The target cannot

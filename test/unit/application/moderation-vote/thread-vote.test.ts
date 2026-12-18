@@ -44,7 +44,7 @@ const vote = (overrides: Partial<ThreadBanVote> = {}): ThreadBanVote => ({
   initiatorId: voter(0),
   threshold: { mode: 'dynamic', required: 3, active: 9, activeCapped: false, ratioPercent: 30 },
   voterRoleIds: [],
-  banDurationMinutes: 24 * 60,
+  banDurationSeconds: 24 * 3600,
   endsAt: NOW - 1,
   status: 'open',
   createdAt: NOW - 600_000,
@@ -182,12 +182,12 @@ describe('thread vote judgement', () => {
     const translator = paramTranslator();
     h.repo.seed(
       vote({
-        banDurationMinutes: 90,
+        banDurationSeconds: 90,
         ballots: { [voter(1)]: 'yes', [voter(2)]: 'yes', [voter(3)]: 'yes' },
       }),
     );
     await settleModerationVote({ ...h.deps, translator }, GUILD, 'a'.repeat(24));
-    const until = NOW + 90 * 60_000;
+    const until = NOW + 90_000;
     expect(h.blockUntil).toHaveBeenCalledWith('bot-1', THREAD, TARGET, until, NOW);
     expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.result_passed', {
       target: `<@${TARGET}>`,
@@ -370,12 +370,13 @@ describe('thread vote card', () => {
 
   it('states the snapshotted ban length', () => {
     const translator = paramTranslator();
-    buildThreadVoteCard(translator, vote({ banDurationMinutes: 26 * 60 + 5 }));
+    buildThreadVoteCard(translator, vote({ banDurationSeconds: (26 * 60 + 5) * 60 + 7 }));
     expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.ban_days', { count: 1 });
     expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.ban_hours', { count: 2 });
     expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.ban_minutes', { count: 5 });
+    expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.ban_seconds', { count: 7 });
     translator.t.mockClear();
-    buildThreadVoteCard(translator, vote({ banDurationMinutes: 30 }));
+    buildThreadVoteCard(translator, vote({ banDurationSeconds: 1800 }));
     expect(translator.t).toHaveBeenCalledWith('replies:thread_vote.ban_minutes', { count: 30 });
     expect(translator.t).not.toHaveBeenCalledWith('replies:thread_vote.ban_hours', {
       count: expect.anything(),

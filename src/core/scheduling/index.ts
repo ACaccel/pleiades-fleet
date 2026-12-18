@@ -1,8 +1,8 @@
 export { JobManager } from './job-manager';
 export { CardRefreshCoalescer, type CardRefresher } from './card-refresher';
 export {
-  formatDurationMinutes,
+  formatDurationSeconds,
   parseDuration,
-  parseDurationMinutes,
-  splitDurationMinutes,
+  parseDurationSeconds,
+  splitDurationSeconds,
 } from './duration';

@@ -87,7 +87,7 @@ export const settingsFieldLabel = (path: string, t: SettingsDiffTranslate): stri
       'threshold',
       'activeRatioPercent',
       'voteWindowMinutes',
-      'banDurationMinutes',
+      'banDurationSeconds',
       'voterRoleIds',
     ].includes(name ?? '')
   )

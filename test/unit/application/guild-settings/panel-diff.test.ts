@@ -48,7 +48,7 @@ describe('settingsFieldLabel', () => {
     ['general.other', 'unknown_setting'],
     ['moderationVote.voterRoleIds', 'parameter.voterRoleIds'],
     ['moderationVote.other', 'unknown_setting'],
-    ['threadVote.banDurationMinutes', 'feature.thread_vote · parameter.banDurationMinutes'],
+    ['threadVote.banDurationSeconds', 'feature.thread_vote · parameter.banDurationSeconds'],
     ['threadVote.other', 'unknown_setting'],
     ['announcements.publisherRoleIds', 'parameter.publisherRoleIds'],
     ['threadManagement.claimReviewerUserIds', 'field.reviewer_users'],

@@ -1,7 +1,7 @@
 import { MessageFlags, type ChatInputCommandInteraction, type Message } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { logError } from '@core/logger';
-import { MAX_THREAD_VOTE_BAN_MINUTES } from '@core/guild-settings';
+import { MAX_THREAD_VOTE_BAN_SECONDS } from '@core/guild-settings';
 import { unwrap } from '@core/result';
 import type { CommandAction, CommandOptions } from '../../command';
 import { getOptionalString, getRequiredString } from '../../../../infra/discord/options';
@@ -14,7 +14,7 @@ import {
   ThreadManagementError,
   threadManagementFailure,
 } from '../../../thread-shared/management-common';
-import { BAN_DURATION_MAX_LENGTH, readBanMinutes } from '../shared/ban-duration';
+import { BAN_DURATION_MAX_LENGTH, readBanSeconds } from '../shared/ban-duration';
 import { prepareThreadVote, threadVotePreferences } from '../shared/voteban-start';
 
 export default class ThreadVotebanAction implements CommandAction {
@@ -39,9 +39,9 @@ export default class ThreadVotebanAction implements CommandAction {
       const duration = getOptionalString(interaction, 'duration');
       if (duration !== undefined) {
         // A vote may ban for at most the server setting's limit.
-        const minutes = readBanMinutes(duration, MAX_THREAD_VOTE_BAN_MINUTES);
-        if (minutes === undefined) throw new ThreadManagementError('voteban_invalid_duration');
-        preferences.banDurationMinutes = minutes;
+        const seconds = readBanSeconds(duration, MAX_THREAD_VOTE_BAN_SECONDS);
+        if (seconds === undefined) throw new ThreadManagementError('voteban_invalid_duration');
+        preferences.banDurationSeconds = seconds;
       }
       const vote = await prepareThreadVote({
         deps,

@@ -141,10 +141,10 @@ describe('guild settings model', () => {
       { ...settings.threadVote, activeRatioPercent: 0 },
       { ...settings.threadVote, voteWindowMinutes: 0 },
       { ...settings.threadVote, voteWindowMinutes: 1441 },
-      { ...settings.threadVote, banDurationMinutes: 0 },
-      { ...settings.threadVote, banDurationMinutes: 10_081 },
-      { ...settings.threadVote, banDurationMinutes: 1.5 },
-      { ...settings.threadVote, banDurationHours: 24 },
+      { ...settings.threadVote, banDurationSeconds: 0 },
+      { ...settings.threadVote, banDurationSeconds: 604_801 },
+      { ...settings.threadVote, banDurationSeconds: 1.5 },
+      { ...settings.threadVote, banDurationMinutes: 1440 },
       { ...settings.threadVote, voterRoleIds: ['foreign'] },
       { ...settings.threadVote, thresholdMode: 'weighted' },
     ])
@@ -152,7 +152,11 @@ describe('guild settings model', () => {
     expect(
       guildSettingsSchema.safeParse({
         ...settings,
-        threadVote: { ...settings.threadVote, voteWindowMinutes: 1440, banDurationMinutes: 10_080 },
+        threadVote: {
+          ...settings.threadVote,
+          voteWindowMinutes: 1440,
+          banDurationSeconds: 604_800,
+        },
       }).success,
     ).toBe(true);
   });
@@ -233,17 +237,23 @@ describe('guild settings upgrades', () => {
     });
   });
 
-  it('turns the thread vote ban length of a version 11 record into minutes', () => {
-    const stored = defaultGuildSettings(capabilities);
-    const { banDurationMinutes: _minutes, ...threadVote } = stored.threadVote;
+  it.each([
+    [11, { banDurationHours: 36 }, 129_600],
+    [12, { banDurationMinutes: 90 }, 5400],
+  ])(
+    'turns the thread vote ban length of a version %i record into seconds',
+    (version, old, seconds) => {
+      const stored = defaultGuildSettings(capabilities);
+      const { banDurationSeconds: _seconds, ...threadVote } = stored.threadVote;
 
-    const upgraded = upgradeGuildSettings(11, {
-      ...stored,
-      threadVote: { ...threadVote, banDurationHours: 36 },
-    });
+      const upgraded = upgradeGuildSettings(version, {
+        ...stored,
+        threadVote: { ...threadVote, ...old },
+      });
 
-    expect(upgraded.threadVote).toEqual({ ...threadVote, banDurationMinutes: 2160 });
-  });
+      expect(upgraded.threadVote).toEqual({ ...threadVote, banDurationSeconds: seconds });
+    },
+  );
 
   it('carries a version 10 record through every later step', () => {
     const {
@@ -252,7 +262,7 @@ describe('guild settings upgrades', () => {
       ...stored
     } = defaultGuildSettings(capabilities);
     const { change_avatar: _switch, ...entertainment } = stored.entertainment;
-    const { banDurationMinutes: _minutes, ...threadVote } = stored.threadVote;
+    const { banDurationSeconds: _seconds, ...threadVote } = stored.threadVote;
 
     const upgraded = upgradeGuildSettings(10, {
       ...stored,
@@ -260,7 +270,7 @@ describe('guild settings upgrades', () => {
       threadVote: { ...threadVote, banDurationHours: 168 },
     });
 
-    expect(upgraded.threadVote.banDurationMinutes).toBe(10_080);
+    expect(upgraded.threadVote.banDurationSeconds).toBe(604_800);
     expect(upgraded.entertainment.change_avatar.enabled).toBe(true);
   });
 

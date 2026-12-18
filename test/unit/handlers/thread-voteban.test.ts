@@ -167,7 +167,7 @@ const openVote = (overrides: Partial<ThreadBanVote> = {}): ThreadBanVote => ({
   initiatorId: INITIATOR,
   threshold: { mode: 'fixed', required: 2 },
   voterRoleIds: [],
-  banDurationMinutes: 24 * 60,
+  banDurationSeconds: 24 * 3600,
   endsAt: Date.now() + 60_000,
   status: 'open',
   createdAt: Date.now(),
@@ -194,7 +194,7 @@ describe('/thread voteban', () => {
 
   it('posts a card, stores the frozen settings and schedules the deadline', async () => {
     const h = harness({
-      settings: settingsWith({ threshold: 4, voteWindowMinutes: 15, banDurationMinutes: 4320 }),
+      settings: settingsWith({ threshold: 4, voteWindowMinutes: 15, banDurationSeconds: 259_200 }),
     });
     const sink = await h.run(TARGET);
     expect(sink.editReplies.at(-1)?.content).toBe('replies:thread_moderation.voteban_started');
@@ -206,7 +206,7 @@ describe('/thread voteban', () => {
       targetId: TARGET,
       initiatorId: INITIATOR,
       threshold: { mode: 'fixed', required: 4 },
-      banDurationMinutes: 4320,
+      banDurationSeconds: 259_200,
       status: 'open',
     });
     expect(stored!.endsAt - stored!.createdAt).toBe(15 * 60_000);
@@ -223,18 +223,19 @@ describe('/thread voteban', () => {
   });
 
   it.each([
-    ['1m', 1],
-    ['6h', 360],
-    ['1h30m', 90],
-    ['7d', 10_080],
+    ['1s', 1],
+    ['90s', 90],
+    ['6h', 21_600],
+    ['1h30m', 5400],
+    ['7d', 604_800],
   ])('lets the initiator choose a %s ban', async (duration, stored) => {
-    const h = harness({ settings: settingsWith({ banDurationMinutes: 4320 }) });
+    const h = harness({ settings: settingsWith({ banDurationSeconds: 259_200 }) });
     await h.run(TARGET, INITIATOR, { duration });
-    expect([...h.votes.votes.values()][0]).toMatchObject({ banDurationMinutes: stored });
-    expect(h.settings.threadVote.banDurationMinutes).toBe(4320);
+    expect([...h.votes.votes.values()][0]).toMatchObject({ banDurationSeconds: stored });
+    expect(h.settings.threadVote.banDurationSeconds).toBe(259_200);
   });
 
-  it.each(['0m', '30s', '8d', '6', 'soon'])(
+  it.each(['0s', '8d', '7d1s', '6', 'soon'])(
     'refuses the ban length %s without starting a vote',
     async (duration) => {
       const h = harness();

@@ -336,7 +336,7 @@
             "description": "Restrict this member; omit to pick up to 20 in a form"
           },
           "duration": {
-            "description": "How long, 1m to 365d, e.g. 30m, 2h, 1h30m; omit for a permanent ban"
+            "description": "How long, 1s to 365d, e.g. 30m, 2h, 1h30m; omit for a permanent ban"
           }
         }
       },
@@ -369,7 +369,7 @@
             "description": "Member to vote on"
           },
           "duration": {
-            "description": "Ban length from 1m to 7d, e.g. 30m, 2h, 1h30m (defaults to the server setting, 1d unless changed)"
+            "description": "Ban length from 1s to 7d, e.g. 30m, 2h, 1h30m (defaults to the server setting, 1d unless changed)"
           }
         }
       }

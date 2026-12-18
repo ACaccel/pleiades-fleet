@@ -1,7 +1,7 @@
 import { ButtonBuilder, ButtonStyle, TimestampStyles, type ContainerBuilder } from 'discord.js';
 
 import { bindTranslator, type Translator } from '../../core/i18n';
-import { splitDurationMinutes } from '../../core/scheduling';
+import { splitDurationSeconds } from '../../core/scheduling';
 import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
 import type {
   ClosedModerationVoteStatus,
@@ -43,13 +43,14 @@ const thresholdText = (t: ReturnType<typeof bindTranslator>, vote: ModerationVot
 };
 
 /** A ban length in words, e.g. "1 hour 30 minutes"; zero units are left out. */
-const banDurationText = (t: ReturnType<typeof bindTranslator>, totalMinutes: number): string => {
-  const { days, hours, minutes } = splitDurationMinutes(totalMinutes);
+const banDurationText = (t: ReturnType<typeof bindTranslator>, totalSeconds: number): string => {
+  const { days, hours, minutes, seconds } = splitDurationSeconds(totalSeconds);
   return (
     [
       ['days', days],
       ['hours', hours],
       ['minutes', minutes],
+      ['seconds', seconds],
     ] as const
   )
     .filter(([, count]) => count !== 0)
@@ -126,7 +127,7 @@ export const buildThreadVoteCard = (
       [t('replies:thread_vote.field_target'), `<@${vote.targetId}>`],
       [t('replies:thread_vote.field_initiator'), `<@${vote.initiatorId}>`],
       [t('replies:thread_vote.field_deadline'), timeWithRelative(vote.endsAt)],
-      [t('replies:thread_vote.field_ban_duration'), banDurationText(t, vote.banDurationMinutes)],
+      [t('replies:thread_vote.field_ban_duration'), banDurationText(t, vote.banDurationSeconds)],
       [t('replies:thread_vote.field_threshold'), thresholdText(t, vote)],
     ],
     tally: `**${t(

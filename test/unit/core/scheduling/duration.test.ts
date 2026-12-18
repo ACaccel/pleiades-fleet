@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  formatDurationMinutes,
+  formatDurationSeconds,
   parseDuration,
-  parseDurationMinutes,
-  splitDurationMinutes,
+  parseDurationSeconds,
+  splitDurationSeconds,
 } from '../../../../src/core/scheduling';
 
 describe('parseDuration', () => {
@@ -45,38 +45,39 @@ describe('parseDuration', () => {
   });
 });
 
-describe('parseDurationMinutes', () => {
+describe('parseDurationSeconds', () => {
   it.each([
-    ['1m', 1],
-    ['90m', 90],
-    ['1h30m', 90],
-    ['120s', 2],
-    ['1w', 10_080],
-    [' 2H ', 120],
-  ])('reads %s as %d minutes', (input, expected) => {
-    expect(parseDurationMinutes(input)).toBe(expected);
+    ['1s', 1],
+    ['90s', 90],
+    ['1m30s', 90],
+    ['1h30m', 5400],
+    ['1w', 604_800],
+    [' 2H ', 7200],
+  ])('reads %s as %d seconds', (input, expected) => {
+    expect(parseDurationSeconds(input)).toBe(expected);
   });
 
-  it.each([['90s'], ['30'], ['1.5h'], ['soon'], ['']])('rejects %s', (input) => {
-    expect(parseDurationMinutes(input)).toBeNull();
+  it.each([['30'], ['1.5h'], ['soon'], ['']])('rejects %s', (input) => {
+    expect(parseDurationSeconds(input)).toBeNull();
   });
 });
 
-describe('formatDurationMinutes', () => {
+describe('formatDurationSeconds', () => {
   it.each([
-    [1, '1m'],
-    [60, '1h'],
-    [90, '1h30m'],
-    [1440, '1d'],
-    [1501, '1d1h1m'],
-    [10_080, '7d'],
-    [0, '0m'],
-  ])('writes %d minutes as %s, which parses back', (minutes, text) => {
-    expect(formatDurationMinutes(minutes)).toBe(text);
-    expect(parseDurationMinutes(text)).toBe(minutes);
+    [1, '1s'],
+    [90, '1m30s'],
+    [3600, '1h'],
+    [5400, '1h30m'],
+    [86_400, '1d'],
+    [90_061, '1d1h1m1s'],
+    [604_800, '7d'],
+    [0, '0s'],
+  ])('writes %d seconds as %s, which parses back', (seconds, text) => {
+    expect(formatDurationSeconds(seconds)).toBe(text);
+    expect(parseDurationSeconds(text)).toBe(seconds);
   });
 
-  it('splits minutes into days, hours and minutes', () => {
-    expect(splitDurationMinutes(1501)).toEqual({ days: 1, hours: 1, minutes: 1 });
+  it('splits seconds into days, hours, minutes and seconds', () => {
+    expect(splitDurationSeconds(90_061)).toEqual({ days: 1, hours: 1, minutes: 1, seconds: 1 });
   });
 });
