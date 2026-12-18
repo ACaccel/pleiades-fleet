@@ -123,14 +123,14 @@ is judged if it ended at most five minutes earlier, otherwise cancelled.
 [`/thread voteban`](thread-moderation.md#vote-bans) has its own `thread_vote`
 switch, on by default, separate from thread management.
 
-| Preference     | Accepted values                   | Default                   |
-| -------------- | --------------------------------- | ------------------------- |
-| Threshold mode | Fixed or dynamic                  | Dynamic                   |
-| Required votes | 2–50, fixed mode                  | 5                         |
-| Active share   | 1–100%, dynamic mode              | 30%                       |
-| Voting window  | 1–1440 minutes                    | 10                        |
-| Ban length     | 1–168 hours                       | 24                        |
-| Voter roles    | Up to 25 roles; any one qualifies | Empty: every human member |
+| Preference     | Accepted values                    | Default                   |
+| -------------- | ---------------------------------- | ------------------------- |
+| Threshold mode | Fixed or dynamic                   | Dynamic                   |
+| Required votes | 2–50, fixed mode                   | 5                         |
+| Active share   | 1–100%, dynamic mode               | 30%                       |
+| Voting window  | 1–1440 minutes                     | 10                        |
+| Ban length     | `1m`–`7d`, such as `2h` or `1h30m` | `1d`                      |
+| Voter roles    | Up to 25 roles; any one qualifies  | Empty: every human member |
 
 A vote keeps the settings it started with. The **Thread management** page also
 holds **Claim reviewers**: up to 25 members and 25 roles who review

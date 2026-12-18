@@ -1,9 +1,10 @@
 import { MessageFlags, type ChatInputCommandInteraction, type Message } from 'discord.js';
 import type { BaseBot } from '@bot';
 import { logError } from '@core/logger';
+import { MAX_THREAD_VOTE_BAN_MINUTES } from '@core/guild-settings';
 import { unwrap } from '@core/result';
 import type { CommandAction, CommandOptions } from '../../command';
-import { getOptionalNumber, getRequiredString } from '../../../../infra/discord/options';
+import { getOptionalString, getRequiredString } from '../../../../infra/discord/options';
 import { scheduleModerationVote } from '../../../../application/moderation-vote/service';
 import { buildThreadVoteCard } from '../../../../application/moderation-vote/thread-vote-view';
 import { v2Message } from '../../../../infra/discord/v2';
@@ -13,15 +14,13 @@ import {
   ThreadManagementError,
   threadManagementFailure,
 } from '../../../thread-shared/management-common';
+import { BAN_DURATION_MAX_LENGTH, readBanMinutes } from '../shared/ban-duration';
 import { prepareThreadVote, threadVotePreferences } from '../shared/voteban-start';
-
-/** The longest ban a vote may impose, matching the server setting's limit. */
-const MAX_BAN_HOURS = 168;
 
 export default class ThreadVotebanAction implements CommandAction {
   public readonly options: CommandOptions = {
     user: [{ name: 'user', required: true }],
-    integer: [{ name: 'hours', required: false, min: 1, max: MAX_BAN_HOURS }],
+    string: [{ name: 'duration', required: false, maxLength: BAN_DURATION_MAX_LENGTH }],
   };
 
   public async execute(interaction: ChatInputCommandInteraction, bot: BaseBot): Promise<void> {
@@ -37,10 +36,13 @@ export default class ThreadVotebanAction implements CommandAction {
       const deps = buildModerationVoteDepsFromBot(bot);
       const targetId = getRequiredString(interaction, 'user');
       const preferences = threadVotePreferences(bot, interaction.guild.id);
-      const hours = getOptionalNumber(interaction, 'hours');
-      // Discord bounds the option; clamp again for direct API calls.
-      if (hours !== undefined)
-        preferences.banDurationHours = Math.min(MAX_BAN_HOURS, Math.max(1, Math.trunc(hours)));
+      const duration = getOptionalString(interaction, 'duration');
+      if (duration !== undefined) {
+        // A vote may ban for at most the server setting's limit.
+        const minutes = readBanMinutes(duration, MAX_THREAD_VOTE_BAN_MINUTES);
+        if (minutes === undefined) throw new ThreadManagementError('voteban_invalid_duration');
+        preferences.banDurationMinutes = minutes;
+      }
       const vote = await prepareThreadVote({
         deps,
         repo,

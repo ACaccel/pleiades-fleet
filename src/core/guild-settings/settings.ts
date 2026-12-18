@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-export const GUILD_SETTINGS_SCHEMA_VERSION = 11;
+export const GUILD_SETTINGS_SCHEMA_VERSION = 12;
+
+/** The longest ban a thread vote may impose: one week. */
+export const MAX_THREAD_VOTE_BAN_MINUTES = 7 * 24 * 60;
 
 /** How a vote's pass threshold is chosen when the vote starts. */
 export const VOTE_THRESHOLD_MODES = ['fixed', 'dynamic'] as const;
@@ -213,7 +216,7 @@ export const guildSettingsDraftSchema = z
         activeRatioPercent: z.number().int().min(1).max(100),
         voteWindowMinutes: z.number().int().min(1).max(1440),
         /** How long a passing vote bans the target; at most one week. */
-        banDurationHours: z.number().int().min(1).max(168),
+        banDurationMinutes: z.number().int().min(1).max(MAX_THREAD_VOTE_BAN_MINUTES),
         voterRoleIds: ids,
       })
       .strict()
@@ -222,7 +225,7 @@ export const guildSettingsDraftSchema = z
         threshold: 5,
         activeRatioPercent: 30,
         voteWindowMinutes: 10,
-        banDurationHours: 24,
+        banDurationMinutes: 24 * 60,
         voterRoleIds: [],
       }),
     announcements: z
@@ -317,6 +320,18 @@ const UPGRADE_STEPS: Readonly<Record<number, (value: unknown) => unknown>> = {
           profileRotation: profileRotationSchema.parse(undefined),
         }
       : value,
+  // The thread vote ban length moved from whole hours to minutes.
+  11: (value) => {
+    if (!isRecord(value) || !isRecord(value.threadVote)) return value;
+    const { banDurationHours, ...threadVote } = value.threadVote;
+    return {
+      ...value,
+      threadVote:
+        typeof banDurationHours === 'number'
+          ? { ...threadVote, banDurationMinutes: banDurationHours * 60 }
+          : threadVote,
+    };
+  },
 };
 
 /** Older stored versions the repository upgrades on read. */

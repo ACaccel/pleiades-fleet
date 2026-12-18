@@ -141,9 +141,10 @@ describe('guild settings model', () => {
       { ...settings.threadVote, activeRatioPercent: 0 },
       { ...settings.threadVote, voteWindowMinutes: 0 },
       { ...settings.threadVote, voteWindowMinutes: 1441 },
-      { ...settings.threadVote, banDurationHours: 0 },
-      { ...settings.threadVote, banDurationHours: 169 },
-      { ...settings.threadVote, banDurationHours: 1.5 },
+      { ...settings.threadVote, banDurationMinutes: 0 },
+      { ...settings.threadVote, banDurationMinutes: 10_081 },
+      { ...settings.threadVote, banDurationMinutes: 1.5 },
+      { ...settings.threadVote, banDurationHours: 24 },
       { ...settings.threadVote, voterRoleIds: ['foreign'] },
       { ...settings.threadVote, thresholdMode: 'weighted' },
     ])
@@ -151,7 +152,7 @@ describe('guild settings model', () => {
     expect(
       guildSettingsSchema.safeParse({
         ...settings,
-        threadVote: { ...settings.threadVote, voteWindowMinutes: 1440, banDurationHours: 168 },
+        threadVote: { ...settings.threadVote, voteWindowMinutes: 1440, banDurationMinutes: 10_080 },
       }).success,
     ).toBe(true);
   });
@@ -230,6 +231,37 @@ describe('guild settings upgrades', () => {
       endDate: null,
       profiles: [],
     });
+  });
+
+  it('turns the thread vote ban length of a version 11 record into minutes', () => {
+    const stored = defaultGuildSettings(capabilities);
+    const { banDurationMinutes: _minutes, ...threadVote } = stored.threadVote;
+
+    const upgraded = upgradeGuildSettings(11, {
+      ...stored,
+      threadVote: { ...threadVote, banDurationHours: 36 },
+    });
+
+    expect(upgraded.threadVote).toEqual({ ...threadVote, banDurationMinutes: 2160 });
+  });
+
+  it('carries a version 10 record through every later step', () => {
+    const {
+      personas: _personas,
+      profileRotation: _rotation,
+      ...stored
+    } = defaultGuildSettings(capabilities);
+    const { change_avatar: _switch, ...entertainment } = stored.entertainment;
+    const { banDurationMinutes: _minutes, ...threadVote } = stored.threadVote;
+
+    const upgraded = upgradeGuildSettings(10, {
+      ...stored,
+      entertainment,
+      threadVote: { ...threadVote, banDurationHours: 168 },
+    });
+
+    expect(upgraded.threadVote.banDurationMinutes).toBe(10_080);
+    expect(upgraded.entertainment.change_avatar.enabled).toBe(true);
   });
 
   it.each([1, 5, 9])('refuses version %s, which this release no longer upgrades', (version) => {

@@ -59,13 +59,13 @@ type ModerationVoteTerms =
   | {
       readonly kind: Extract<ModerationVoteKind, 'timeout'>;
       readonly durationMinutes?: number;
-      readonly banDurationHours?: undefined;
+      readonly banDurationMinutes?: undefined;
     }
   | {
       readonly kind: Extract<ModerationVoteKind, 'thread_ban'>;
       readonly durationMinutes?: undefined;
       /** Fixed when the vote starts. */
-      readonly banDurationHours: number;
+      readonly banDurationMinutes: number;
     };
 
 export type ModerationVote = ModerationVoteFields & ModerationVoteTerms;
@@ -158,9 +158,12 @@ const termsFromDoc = (doc: ModerationVoteDoc): ModerationVoteTerms => {
       kind: 'timeout',
       ...(doc.duration_minutes === undefined ? {} : { durationMinutes: doc.duration_minutes }),
     };
-  if (doc.ban_duration_hours === undefined)
-    throw new Error(`Thread vote ${doc._id} has no ban_duration_hours`);
-  return { kind: 'thread_ban', banDurationHours: doc.ban_duration_hours };
+  const banDurationMinutes =
+    doc.ban_duration_minutes ??
+    (doc.ban_duration_hours === undefined ? undefined : doc.ban_duration_hours * 60);
+  if (banDurationMinutes === undefined)
+    throw new Error(`Thread vote ${doc._id} has no ban duration`);
+  return { kind: 'thread_ban', banDurationMinutes };
 };
 
 const moderationVoteFromDoc = (doc: ModerationVoteDoc): ModerationVote => {
@@ -250,7 +253,9 @@ export class MongoModerationVoteRepo implements ModerationVoteRepo {
       },
       voter_role_ids: [...vote.voterRoleIds],
       ...(vote.durationMinutes === undefined ? {} : { duration_minutes: vote.durationMinutes }),
-      ...(vote.banDurationHours === undefined ? {} : { ban_duration_hours: vote.banDurationHours }),
+      ...(vote.banDurationMinutes === undefined
+        ? {}
+        : { ban_duration_minutes: vote.banDurationMinutes }),
       ends_at: vote.endsAt,
       status: 'open',
       created_at: vote.createdAt,

@@ -128,7 +128,7 @@ const harness = (options: Options = {}) => {
     guildSettings: { get: () => ({ settings }), isEnabled: () => true },
     client: { guilds: { cache: new Map() }, channels: { cache: cardChannels } },
   });
-  const run = async (targetId: string, userId = INITIATOR, extra: Record<string, number> = {}) => {
+  const run = async (targetId: string, userId = INITIATOR, extra: Record<string, string> = {}) => {
     const sink = newInteractionSink();
     const interaction = buildChatInputInteraction({
       userId,
@@ -167,7 +167,7 @@ const openVote = (overrides: Partial<ThreadBanVote> = {}): ThreadBanVote => ({
   initiatorId: INITIATOR,
   threshold: { mode: 'fixed', required: 2 },
   voterRoleIds: [],
-  banDurationHours: 24,
+  banDurationMinutes: 24 * 60,
   endsAt: Date.now() + 60_000,
   status: 'open',
   createdAt: Date.now(),
@@ -194,7 +194,7 @@ describe('/thread voteban', () => {
 
   it('posts a card, stores the frozen settings and schedules the deadline', async () => {
     const h = harness({
-      settings: settingsWith({ threshold: 4, voteWindowMinutes: 15, banDurationHours: 72 }),
+      settings: settingsWith({ threshold: 4, voteWindowMinutes: 15, banDurationMinutes: 4320 }),
     });
     const sink = await h.run(TARGET);
     expect(sink.editReplies.at(-1)?.content).toBe('replies:thread_moderation.voteban_started');
@@ -206,7 +206,7 @@ describe('/thread voteban', () => {
       targetId: TARGET,
       initiatorId: INITIATOR,
       threshold: { mode: 'fixed', required: 4 },
-      banDurationHours: 72,
+      banDurationMinutes: 4320,
       status: 'open',
     });
     expect(stored!.endsAt - stored!.createdAt).toBe(15 * 60_000);
@@ -223,15 +223,29 @@ describe('/thread voteban', () => {
   });
 
   it.each([
-    [6, 6],
-    [500, 168],
-    [0, 1],
-  ])('lets the initiator choose a %i-hour ban, bounded to one week', async (hours, stored) => {
-    const h = harness({ settings: settingsWith({ banDurationHours: 72 }) });
-    await h.run(TARGET, INITIATOR, { hours });
-    expect([...h.votes.votes.values()][0]).toMatchObject({ banDurationHours: stored });
-    expect(h.settings.threadVote.banDurationHours).toBe(72);
+    ['1m', 1],
+    ['6h', 360],
+    ['1h30m', 90],
+    ['7d', 10_080],
+  ])('lets the initiator choose a %s ban', async (duration, stored) => {
+    const h = harness({ settings: settingsWith({ banDurationMinutes: 4320 }) });
+    await h.run(TARGET, INITIATOR, { duration });
+    expect([...h.votes.votes.values()][0]).toMatchObject({ banDurationMinutes: stored });
+    expect(h.settings.threadVote.banDurationMinutes).toBe(4320);
   });
+
+  it.each(['0m', '30s', '8d', '6', 'soon'])(
+    'refuses the ban length %s without starting a vote',
+    async (duration) => {
+      const h = harness();
+      const sink = await h.run(TARGET, INITIATOR, { duration });
+      expect(sink.editReplies.at(-1)?.content).toBe(
+        'replies:thread_moderation.voteban_invalid_duration',
+      );
+      expect(h.votes.votes.size).toBe(0);
+      expect(h.send).not.toHaveBeenCalled();
+    },
+  );
 
   it('derives a dynamic threshold from seven days of thread activity', async () => {
     const message = (index: number, author: string) => [

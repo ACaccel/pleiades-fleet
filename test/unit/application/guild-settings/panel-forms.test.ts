@@ -322,10 +322,22 @@ describe('settings form semantics', () => {
     const timing =
       prefix === 'moderation'
         ? applied(form('moderation-timing'), { window: '120', duration: '5' })
-        : applied(form('thread_vote-timing'), { window: '30', ban_duration: '168' });
+        : applied(form('thread_vote-timing'), { window: '30', ban_duration: '1h30m' });
     expect(changedSettingsPaths(panelContext().committed, timing)).toHaveLength(2);
     const roles = applied(form(`${prefix}-roles`), { voter_roles: [PANEL_IDS.role] });
     expect(roles[section].voterRoleIds).toEqual([PANEL_IDS.role]);
+  });
+  it('reads and writes the thread vote ban length as a duration', () => {
+    const target = form('thread_vote-timing');
+    const draft = applied(target, { window: '10', ban_duration: ' 1H30M ' });
+    expect(draft.threadVote.banDurationMinutes).toBe(90);
+    expect(target.read(draft, panelContext())).toMatchObject({ ban_duration: '1h30m' });
+    expect(target.read(panelContext().committed, panelContext())).toMatchObject({
+      window: '10',
+      ban_duration: '1d',
+    });
+    for (const ban_duration of ['24', '0m', '30s', '8d', '1h1h'])
+      expect(() => applied(target, { window: '10', ban_duration })).toThrow(SettingsInputError);
   });
   it('edits announcement publisher roles in their own manager-only form', () => {
     const target = form('announcements-roles');

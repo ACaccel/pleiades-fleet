@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseDuration } from '../../../../src/core/scheduling';
+import {
+  formatDurationMinutes,
+  parseDuration,
+  parseDurationMinutes,
+  splitDurationMinutes,
+} from '../../../../src/core/scheduling';
 
 describe('parseDuration', () => {
   it.each([
@@ -37,5 +42,41 @@ describe('parseDuration', () => {
     ['5M', 'uppercase unit'],
   ])('returns null for %s (%s)', (input) => {
     expect(parseDuration(input)).toBeNull();
+  });
+});
+
+describe('parseDurationMinutes', () => {
+  it.each([
+    ['1m', 1],
+    ['90m', 90],
+    ['1h30m', 90],
+    ['120s', 2],
+    ['1w', 10_080],
+    [' 2H ', 120],
+  ])('reads %s as %d minutes', (input, expected) => {
+    expect(parseDurationMinutes(input)).toBe(expected);
+  });
+
+  it.each([['90s'], ['30'], ['1.5h'], ['soon'], ['']])('rejects %s', (input) => {
+    expect(parseDurationMinutes(input)).toBeNull();
+  });
+});
+
+describe('formatDurationMinutes', () => {
+  it.each([
+    [1, '1m'],
+    [60, '1h'],
+    [90, '1h30m'],
+    [1440, '1d'],
+    [1501, '1d1h1m'],
+    [10_080, '7d'],
+    [0, '0m'],
+  ])('writes %d minutes as %s, which parses back', (minutes, text) => {
+    expect(formatDurationMinutes(minutes)).toBe(text);
+    expect(parseDurationMinutes(text)).toBe(minutes);
+  });
+
+  it('splits minutes into days, hours and minutes', () => {
+    expect(splitDurationMinutes(1501)).toEqual({ days: 1, hours: 1, minutes: 1 });
   });
 });

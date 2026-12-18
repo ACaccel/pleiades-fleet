@@ -32,10 +32,11 @@ Any member can ask the thread to decide:
 
 ```text
 /thread voteban user:@Alice
-/thread voteban user:@Alice hours:6
+/thread voteban user:@Alice duration:1h30m
 ```
 
-- `hours` (1–168) sets the ban length; otherwise the server's
+- `duration` sets the ban length, from one minute to seven days: a number with a
+  unit (`m`, `h`, `d` or `w`), or several such as `1h30m`. Otherwise the server's
   [thread vote ban length](settings.md#thread-votes-and-thread-management) applies.
 - The initiator must be able to view the thread and not be banned. The target cannot
   be the owner, a delegated manager, a bot admin, a bot, already banned or gone.

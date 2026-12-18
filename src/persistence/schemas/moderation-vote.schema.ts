@@ -45,6 +45,7 @@ export const moderationVoteSchema = new Schema(
     threshold: { type: thresholdSchema, required: true },
     voter_role_ids: { type: [String], required: true },
     duration_minutes: { type: Number, min: 1, max: 5 },
+    ban_duration_minutes: { type: Number, min: 1, max: 10080 },
     ban_duration_hours: { type: Number, min: 1, max: 168 },
     ends_at: { type: Number, required: true },
     status: { type: String, enum: MODERATION_VOTE_STATUSES, required: true },
@@ -95,7 +96,9 @@ export interface ModerationVoteDoc {
   };
   readonly voter_role_ids: readonly string[];
   readonly duration_minutes?: number;
-  /** Thread votes started since the ban duration setting; older ones ban for 24 hours. */
+  /** The ban length of a thread vote. */
+  readonly ban_duration_minutes?: number;
+  /** The ban length of a thread vote stored before lengths were kept in minutes; read only. */
   readonly ban_duration_hours?: number;
   readonly ends_at: number;
   readonly status: (typeof MODERATION_VOTE_STATUSES)[number];

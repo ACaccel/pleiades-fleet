@@ -1,7 +1,20 @@
 /** Moderation and thread vote thresholds, timing and voter roles. */
-import { VOTE_THRESHOLD_MODES, type GuildSettings } from '../../../core/guild-settings';
+import {
+  MAX_THREAD_VOTE_BAN_MINUTES,
+  VOTE_THRESHOLD_MODES,
+  type GuildSettings,
+} from '../../../core/guild-settings';
+import { formatDurationMinutes } from '../../../core/scheduling';
 import { canEdit, roleLabel, type PanelContext } from '../panel-context';
-import { listOf, numberOf, oneOf, radio, roleField, textField } from '../panel-fields';
+import {
+  durationMinutesOf,
+  listOf,
+  numberOf,
+  oneOf,
+  radio,
+  roleField,
+  textField,
+} from '../panel-fields';
 import { ids, list, raw, type SettingsForm } from './common';
 
 type VoteSection = 'moderationVote' | 'threadVote';
@@ -12,14 +25,22 @@ const voteSummary = (vote: GuildSettings[VoteSection], ctx: PanelContext): strin
 export const voteForms = (section: VoteSection, prefix: string): SettingsForm[] => {
   const path = (field: string): string => `${section}.${field}`;
   const thread = section === 'threadVote';
+  // The last element marks a field typed as a duration (`1h30m`) and stored in minutes.
   const timing = thread
     ? ([
-        ['window', 'voteWindowMinutes', 1, 1440, 'vote_window_minutes_range'],
-        ['ban_duration', 'banDurationHours', 1, 168, 'ban_duration_hours_range'],
+        ['window', 'voteWindowMinutes', 1, 1440, 'vote_window_minutes_range', false],
+        [
+          'ban_duration',
+          'banDurationMinutes',
+          1,
+          MAX_THREAD_VOTE_BAN_MINUTES,
+          'ban_duration_range',
+          true,
+        ],
       ] as const)
     : ([
-        ['window', 'voteWindowSeconds', 10, 600, 'vote_window_range'],
-        ['duration', 'durationMinutes', 1, 5, 'duration_range'],
+        ['window', 'voteWindowSeconds', 10, 600, 'vote_window_range', false],
+        ['duration', 'durationMinutes', 1, 5, 'duration_range', false],
       ] as const);
   return [
     {
@@ -81,7 +102,9 @@ export const voteForms = (section: VoteSection, prefix: string): SettingsForm[] 
         thread
           ? [
               ctx.t('summary.window_minutes', { minutes: settings.threadVote.voteWindowMinutes }),
-              ctx.t('summary.ban_hours', { hours: settings.threadVote.banDurationHours }),
+              ctx.t('summary.ban_duration', {
+                duration: formatDurationMinutes(settings.threadVote.banDurationMinutes),
+              }),
             ].join(ctx.t('summary.separator'))
           : [
               ctx.t('summary.window_seconds', {
@@ -91,24 +114,25 @@ export const voteForms = (section: VoteSection, prefix: string): SettingsForm[] 
             ].join(ctx.t('summary.separator')),
       read: (settings) =>
         Object.fromEntries(
-          timing.map(([field, key]) => [
-            field,
-            String((settings[section] as Record<string, unknown>)[key]),
-          ]),
+          timing.map(([field, key, , , , duration]) => {
+            const value = (settings[section] as Record<string, unknown>)[key];
+            return [
+              field,
+              duration && typeof value === 'number' ? formatDurationMinutes(value) : String(value),
+            ];
+          }),
         ),
       fields: (values, ctx) =>
         timing.map(([field, key, , , hint]) =>
           textField(field, ctx.t(`parameter.${key}`), raw(values, field), ctx.t(hint)),
         ),
       apply: (draft, values, ctx) => {
-        for (const [field, key, min, max, hint] of timing)
-          (draft[section] as Record<string, unknown>)[key] = numberOf(values, field, {
-            min,
-            max,
-            integer: true,
-            label: ctx.t(`parameter.${key}`),
-            hint: ctx.t(hint),
-          });
+        for (const [field, key, min, max, hint, duration] of timing) {
+          const rule = { min, max, label: ctx.t(`parameter.${key}`), hint: ctx.t(hint) };
+          (draft[section] as Record<string, unknown>)[key] = duration
+            ? durationMinutesOf(values, field, rule)
+            : numberOf(values, field, { ...rule, integer: true });
+        }
       },
     },
     {

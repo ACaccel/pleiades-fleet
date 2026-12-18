@@ -365,8 +365,8 @@
           "user": {
             "description": "Member to vote on"
           },
-          "hours": {
-            "description": "Ban length in hours, 1–168 (defaults to the server setting, 24 hours unless changed)"
+          "duration": {
+            "description": "Ban length from 1m to 7d, e.g. 30m, 2h, 1h30m (defaults to the server setting, 1d unless changed)"
           }
         }
       }

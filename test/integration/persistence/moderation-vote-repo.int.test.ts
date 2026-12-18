@@ -35,7 +35,7 @@ const vote = (overrides: Partial<NewTimeoutVote> = {}): NewTimeoutVote => ({
 
 const threadVote = (overrides: Partial<NewThreadBanVote> = {}): NewThreadBanVote => {
   const { durationMinutes: _minutes, ...base } = vote();
-  return { ...base, kind: 'thread_ban', banDurationHours: 24, ...overrides };
+  return { ...base, kind: 'thread_ban', banDurationMinutes: 90, ...overrides };
 };
 
 describe('MongoModerationVoteRepo (integration)', () => {
@@ -288,8 +288,23 @@ describe('MongoModerationVoteRepo (integration)', () => {
       unwrap(await repo.create(threadVote({ id })));
       await connection
         .collection('moderation_votes')
-        .updateOne({ _id: id as never }, { $unset: { ban_duration_hours: '' } });
+        .updateOne({ _id: id as never }, { $unset: { ban_duration_minutes: '' } });
       expect(isErr(await repo.find(botId, id))).toBe(true);
+    });
+  });
+
+  it('reads a thread vote stored with its ban length in hours', async () => {
+    await withFreshConnection(async (connection) => {
+      const repo = await buildRepo(new StaticConnectionManager(connection));
+      const id = 'f'.repeat(24);
+      unwrap(await repo.create(threadVote({ id })));
+      await connection
+        .collection('moderation_votes')
+        .updateOne(
+          { _id: id as never },
+          { $unset: { ban_duration_minutes: '' }, $set: { ban_duration_hours: 6 } },
+        );
+      expect(unwrap(await repo.find(botId, id))).toMatchObject({ banDurationMinutes: 360 });
     });
   });
 

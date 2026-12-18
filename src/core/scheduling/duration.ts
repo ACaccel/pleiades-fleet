@@ -43,3 +43,50 @@ export const parseDuration = (duration: string): number | null => {
   }
   return total;
 };
+
+const MINUTE_MS = UNIT_TO_MS.m;
+const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
+
+/**
+ * Parse a human-typed duration into whole minutes, ignoring surrounding
+ * whitespace and letter case.
+ *
+ * @returns the minutes, or `null` when {@link parseDuration} rejects the
+ *          text or the duration is not a whole number of minutes.
+ */
+export const parseDurationMinutes = (duration: string): number | null => {
+  const ms = parseDuration(duration.trim().toLowerCase());
+  return ms === null || ms % MINUTE_MS !== 0 ? null : ms / MINUTE_MS;
+};
+
+/** A whole-minute duration split into days, hours and minutes. */
+interface DurationParts {
+  readonly days: number;
+  readonly hours: number;
+  readonly minutes: number;
+}
+
+/** Split `totalMinutes` into the largest whole days, then hours, then minutes. */
+export const splitDurationMinutes = (totalMinutes: number): DurationParts => ({
+  days: Math.floor(totalMinutes / MINUTES_PER_DAY),
+  hours: Math.floor((totalMinutes % MINUTES_PER_DAY) / MINUTES_PER_HOUR),
+  minutes: totalMinutes % MINUTES_PER_HOUR,
+});
+
+/**
+ * Write `totalMinutes` in the grammar {@link parseDurationMinutes} reads,
+ * e.g. `90` as `1h30m`; zero is `0m`.
+ */
+export const formatDurationMinutes = (totalMinutes: number): string => {
+  const { days, hours, minutes } = splitDurationMinutes(totalMinutes);
+  const text = [
+    [days, 'd'],
+    [hours, 'h'],
+    [minutes, 'm'],
+  ]
+    .filter(([count]) => count !== 0)
+    .map(([count, unit]) => `${String(count)}${String(unit)}`)
+    .join('');
+  return text === '' ? '0m' : text;
+};

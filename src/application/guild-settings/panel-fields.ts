@@ -21,6 +21,7 @@ import {
   type ModalSubmitFields,
 } from 'discord.js';
 import { GuildSettingsError } from '../../core/guild-settings';
+import { parseDurationMinutes } from '../../core/scheduling';
 import type { PanelContext } from './panel-context';
 import type { SettingsFormValues } from './session';
 
@@ -299,6 +300,19 @@ export const numberOf = (values: SettingsFormValues, id: string, rule: NumberRul
     result > rule.max ||
     (rule.integer && !Number.isInteger(result))
   )
+    throw new SettingsInputError(rule.label, rule.hint, raw);
+  return result;
+};
+
+/** A duration such as `30m` or `1h30m`, as whole minutes within `rule`. */
+export const durationMinutesOf = (
+  values: SettingsFormValues,
+  id: string,
+  rule: Omit<NumberRule, 'integer'>,
+): number => {
+  const raw = textOf(values, id).trim();
+  const result = parseDurationMinutes(raw);
+  if (result === null || result < rule.min || result > rule.max)
     throw new SettingsInputError(rule.label, rule.hint, raw);
   return result;
 };
