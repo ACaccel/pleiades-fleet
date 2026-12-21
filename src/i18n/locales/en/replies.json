@@ -753,6 +753,7 @@
       "depth_value": "{{depth}} km",
       "epicenter": "Epicenter",
       "intensity": "Maximum intensity by county",
+      "intensity_separator": ", ",
       "intensity_more": "...and {{count}} more",
       "footer": "Source: Central Weather Administration (CWA)"
     }

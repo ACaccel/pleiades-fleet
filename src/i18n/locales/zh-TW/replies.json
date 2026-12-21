@@ -753,6 +753,7 @@
       "depth_value": "{{depth}} 公里",
       "epicenter": "震央位置",
       "intensity": "各縣市最大震度",
+      "intensity_separator": "、",
       "intensity_more": "...另有 {{count}} 個縣市",
       "footer": "資料來源:中央氣象署"
     }

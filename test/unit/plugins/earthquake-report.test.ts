@@ -40,7 +40,11 @@ import {
   intensityRank,
   summariseCountyIntensities,
 } from '../../../src/plugins/earthquake/internal/report-card';
+import { downloadReportImage } from '../../../src/plugins/earthquake/internal/report-image';
 import { buildFakeClient } from '../../fixtures/discord/client-builder';
+
+/** The PNG signature followed by filler: enough to pass the image sniff. */
+const PNG_BYTES = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(16)]);
 
 let translator: Translator;
 
@@ -252,8 +256,8 @@ describe('buildReportCard', () => {
       readonly items?: readonly { readonly media: { readonly url: string } }[];
     }[];
   }
-  const render = (input: CwaReport): { json: CardJson; text: string } => {
-    const json = buildReportCard(input, translator).toJSON() as unknown as CardJson;
+  const render = (input: CwaReport, imageName?: string): { json: CardJson; text: string } => {
+    const json = buildReportCard(input, translator, imageName).toJSON() as unknown as CardJson;
     const text = json.components.map((component) => component.content ?? '').join('\n');
     return { json, text };
   };
@@ -266,21 +270,40 @@ describe('buildReportCard', () => {
 
   it('renders the report with translated labels and upstream data', () => {
     const [parsed] = parseReportPayload(fixture).reports;
-    const { json, text } = render(parsed as CwaReport);
+    const { json, text } = render(parsed as CwaReport, 'earthquake-report.png');
+    const unixSeconds = Math.floor(Date.parse('2026-09-22T05:16:13+08:00') / 1000);
 
     expect(text).toContain(`## [Earthquake report No. 115064](${String(parsed?.webUrl)})`);
     expect(text).toContain(String(parsed?.content));
-    expect(gallery(json)?.items?.[0]?.media.url).toBe(parsed?.imageUrl);
+    // The uploaded copy is shown; Discord cannot load the CWA's own URL.
+    expect(gallery(json)?.items?.[0]?.media.url).toBe('attachment://earthquake-report.png');
     expect(json.accent_color).toBe(EARTHQUAKE_REPORT_COLORS.green);
     expect(text).toMatch(/-# .*Central Weather Administration/);
-    expect(text).toContain(
-      `**Origin time** <t:${Math.floor(Date.parse('2026-09-22T05:16:13+08:00') / 1000)}:F>`,
-    );
-    expect(text).toContain('**Magnitude (ML)** 4.2');
-    expect(text).toContain('**Depth** 7.5 km');
+    expect(text).toContain('### Magnitude (ML) 4.2 · Depth 7.5 km');
+    expect(text).toContain(`**Origin time** <t:${unixSeconds}:F> (<t:${unixSeconds}:R>)`);
     // Runs of padding spaces in the upstream location are collapsed.
     expect(text.split('\n').find((line) => line.startsWith('**Epicenter**'))).not.toMatch(/ {2}/);
-    expect(intensityList(text)[0]).toBe('臺南市 4級');
+    expect(intensityList(text)[0]).toBe('**4級** 臺南市');
+  });
+
+  it('groups counties by intensity level, strongest first', () => {
+    const { text } = render(
+      report(1, {
+        areas: [
+          { county: 'A', intensity: '3級' },
+          { county: 'B', intensity: '5強' },
+          { county: 'C', intensity: '3級' },
+        ],
+      }),
+    );
+
+    expect(intensityList(text)).toEqual(['**5強** B', '**3級** A, C']);
+  });
+
+  it('shows no picture without an uploaded image', () => {
+    const { json } = render(report(1, { imageUrl: 'https://scweb.cwa.gov.tw/map.png' }));
+
+    expect(gallery(json)).toBeUndefined();
   });
 
   it('falls back to the info colour and omits optional parts', () => {
@@ -292,17 +315,19 @@ describe('buildReportCard', () => {
     expect(intensityList(text)).toEqual([]);
   });
 
-  it('lists counties beyond the old 1024-character field limit and counts the rest', () => {
+  it('drops whole levels from the weak end and counts their counties', () => {
+    // Ten levels of forty long names each: every level is one ~900-character line.
     const areas = Array.from({ length: 400 }, (_, i) => ({
-      county: `County number ${i}`,
-      intensity: '1級',
+      county: `County number ${String(i).padStart(3, '0')} xx`,
+      intensity: `${9 - Math.floor(i / 40)}級`,
     }));
     const { json, text } = render(report(1, { areas }));
     const lines = intensityList(text);
     const listed = lines.length - 1;
 
-    expect(lines.join('\n').length).toBeGreaterThan(1024);
-    expect(lines.at(-1)).toBe(`...and ${400 - listed} more`);
+    expect(listed).toBeGreaterThan(1);
+    expect(lines[0]).toMatch(/^\*\*9級\*\* /);
+    expect(lines.at(-1)).toBe(`...and ${400 - listed * 40} more`);
     expect(v2TextLength([json])).toBeLessThanOrEqual(V2_MAX_TEXT_LENGTH);
   });
 
@@ -312,9 +337,9 @@ describe('buildReportCard', () => {
       report(1, {
         content: 'x'.repeat(10_000),
         epicenter: 'y'.repeat(5_000),
-        imageUrl: 'https://example.com/map.png',
         areas,
       }),
+      'earthquake-report.png',
     );
 
     expect(v2TextLength([json])).toBeLessThanOrEqual(V2_MAX_TEXT_LENGTH);
@@ -322,7 +347,63 @@ describe('buildReportCard', () => {
   });
 });
 
+describe('downloadReportImage', () => {
+  it('returns the bytes under a name matching their type', async () => {
+    const fetchBytes = vi.fn(async () => PNG_BYTES);
+
+    const result = await downloadReportImage('https://scweb.cwa.gov.tw/a_H.png', fetchBytes);
+
+    expect(result).toEqual({
+      ok: true,
+      image: { name: 'earthquake-report.png', bytes: PNG_BYTES },
+    });
+    expect(fetchBytes).toHaveBeenCalledExactlyOnceWith(
+      'https://scweb.cwa.gov.tw/a_H.png',
+      expect.any(Number),
+    );
+  });
+
+  it.each([
+    'http://scweb.cwa.gov.tw/a.png',
+    'https://example.com/a.png',
+    'https://evilcwa.gov.tw/a.png',
+    'https://cwa.gov.tw.example.com/a.png',
+    'not a url',
+  ])('never fetches %s', async (url) => {
+    const fetchBytes = vi.fn(async () => PNG_BYTES);
+
+    await expect(downloadReportImage(url, fetchBytes)).resolves.toEqual({
+      ok: false,
+      reason: 'untrusted_url',
+    });
+    expect(fetchBytes).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed download with its cause', async () => {
+    const cause = new Error('ETIMEDOUT');
+
+    const result = await downloadReportImage('https://scweb.cwa.gov.tw/a.png', async () => {
+      throw cause;
+    });
+
+    expect(result).toEqual({ ok: false, reason: 'download_failed', cause });
+  });
+
+  it('rejects bytes that are not an image', async () => {
+    const result = await downloadReportImage('https://scweb.cwa.gov.tw/a.png', async () =>
+      Buffer.from('<html>blocked</html>'),
+    );
+
+    expect(result).toEqual({ ok: false, reason: 'not_an_image' });
+  });
+});
+
 describe('broadcastEarthquakeReport', () => {
+  interface SentPayload {
+    readonly components: readonly { toJSON(): unknown }[];
+    readonly files?: readonly { readonly name: string; readonly attachment: unknown }[];
+  }
+
   /** Guilds that opted into reports, each with its report channel's `send`. */
   const harness = (sends: Readonly<Record<string, ReturnType<typeof vi.fn>>>, others: string[]) => {
     const guildIds = [...Object.keys(sends), ...others];
@@ -390,6 +471,65 @@ describe('broadcastEarthquakeReport', () => {
       allowedMentions: { parse: [] },
       components: [expect.anything()],
     });
+  });
+
+  it('uploads the report map with the card', async () => {
+    const send = vi.fn(async () => undefined);
+    const { client, settings } = harness({ a: send, b: send }, []);
+    const { logger, warn } = makeLogger();
+    const fetchImage = vi.fn(async () => PNG_BYTES);
+    const withImage = report(7, { imageUrl: 'https://scweb.cwa.gov.tw/webdata/map_H.png' });
+
+    await broadcastEarthquakeReport(
+      client,
+      withImage,
+      translator,
+      logger,
+      settings,
+      undefined,
+      fetchImage,
+    );
+
+    // One download serves every guild.
+    expect(fetchImage).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledTimes(2);
+    const payload = (send.mock.calls as unknown as [SentPayload][])[0]?.[0];
+    expect(payload?.files).toHaveLength(1);
+    expect(payload?.files?.[0]?.name).toBe('earthquake-report.png');
+    expect(payload?.files?.[0]?.attachment).toBe(PNG_BYTES);
+    expect(JSON.stringify(payload?.components[0]?.toJSON())).toContain(
+      'attachment://earthquake-report.png',
+    );
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('posts without the map when its download fails', async () => {
+    const send = vi.fn(async () => undefined);
+    const { client, settings } = harness({ a: send }, []);
+    const { logger, warn } = makeLogger();
+    const fetchImage = vi.fn(async () => {
+      throw new Error('timeout');
+    });
+    const withImage = report(7, { imageUrl: 'https://scweb.cwa.gov.tw/webdata/map_H.png' });
+
+    await broadcastEarthquakeReport(
+      client,
+      withImage,
+      translator,
+      logger,
+      settings,
+      undefined,
+      fetchImage,
+    );
+
+    const payload = (send.mock.calls as unknown as [SentPayload][])[0]?.[0];
+    expect(send).toHaveBeenCalledOnce();
+    expect(payload?.files).toBeUndefined();
+    expect(JSON.stringify(payload?.components[0]?.toJSON())).not.toContain('attachment://');
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ report: 7, reason: 'download_failed' }),
+      expect.any(String),
+    );
   });
 
   it('posts nothing without server settings', async () => {

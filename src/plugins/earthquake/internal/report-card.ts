@@ -3,9 +3,9 @@
  *
  * Labels come from the translator; the report's own text (content,
  * epicenter, county names, intensity labels) is upstream data and is
- * shown as published. Every variable-length part is capped, and the county
- * list takes whatever remains of the 4000-character message budget, ending
- * in an "N more" line when it does not fit.
+ * shown as published. Every variable-length part is capped, and the
+ * intensity list takes whatever remains of the 4000-character message
+ * budget, ending in an "N more" line when it does not fit.
  */
 import { ContainerBuilder, MediaGalleryBuilder } from 'discord.js';
 
@@ -86,46 +86,87 @@ export const summariseCountyIntensities = (
 const truncate = (text: string, max: number): string =>
   text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 
-/** Build the card for one report in the bot's configured language. */
-export const buildReportCard = (report: CwaReport, translator: Translator): ContainerBuilder => {
+/**
+ * One line per intensity level, strongest first, naming every county at it:
+ * a felt report lists most of the country, which reads better grouped than
+ * as one county per line.
+ */
+const intensityLines = (
+  counties: readonly CountyIntensity[],
+  separator: string,
+): readonly { readonly text: string; readonly counties: number }[] => {
+  const byLevel = new Map<string, string[]>();
+  for (const { county, intensity } of counties) {
+    const level = byLevel.get(intensity);
+    if (level === undefined) byLevel.set(intensity, [county]);
+    else level.push(county);
+  }
+  return [...byLevel].map(([intensity, names]) => ({
+    text: `**${intensity}** ${names.join(separator)}`,
+    counties: names.length,
+  }));
+};
+
+/**
+ * Build the card for one report in the bot's configured language.
+ *
+ * `imageName` is the file uploaded with the message (see `report-image.ts`);
+ * without it the card has no picture, because Discord cannot load the CWA's
+ * image URL itself.
+ */
+export const buildReportCard = (
+  report: CwaReport,
+  translator: Translator,
+  imageName?: string,
+): ContainerBuilder => {
   const unixSeconds = Math.floor(report.originTimeMs / 1000);
-  const label = (key: string): string => `**${translator.t(`replies:earthquake.report.${key}`)}**`;
-  const title = translator.t('replies:earthquake.report.title', { number: report.number });
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string =>
+    translator.t(`replies:earthquake.report.${key}`, values);
+  const label = (key: string): string => `**${t(key)}**`;
+  const title = t('title', { number: report.number });
   const head = [
     `## ${report.webUrl === undefined ? title : `[${title}](${report.webUrl})`}`,
     truncate(report.content, CONTENT_MAX),
-    '',
-    `${label('origin_time')} <t:${unixSeconds}:F>`,
-    `${label('magnitude')} ${report.magnitude.toFixed(1)}`,
-    `${label('depth')} ${translator.t('replies:earthquake.report.depth_value', { depth: report.depthKm })}`,
+  ].join('\n');
+  const facts = [
+    `### ${t('magnitude')} ${report.magnitude.toFixed(1)} · ${t('depth')} ${t('depth_value', { depth: report.depthKm })}`,
+    `${label('origin_time')} <t:${unixSeconds}:F> (<t:${unixSeconds}:R>)`,
     // The feed pads distances with runs of spaces.
     `${label('epicenter')} ${truncate(report.epicenter.replace(/\s+/g, ' ').trim(), EPICENTER_MAX)}`,
   ].join('\n');
-  const footer = `-# ${translator.t('replies:earthquake.report.footer')}`;
+  const footer = `-# ${t('footer')}`;
   const card = new ContainerBuilder()
     .setAccentColor(
       (report.color === undefined ? undefined : REPORT_COLOR_BY_NAME[report.color]) ??
         EMBED_COLORS.info,
     )
-    .addTextDisplayComponents(textBlock(head));
+    .addTextDisplayComponents(textBlock(head))
+    .addSeparatorComponents(divider())
+    .addTextDisplayComponents(textBlock(facts));
 
-  const counties = summariseCountyIntensities(report.areas);
-  if (counties.length > 0) {
+  const lines = intensityLines(summariseCountyIntensities(report.areas), t('intensity_separator'));
+  if (lines.length > 0) {
     const heading = label('intensity');
     const list = joinWithinLimit(
-      counties.map((entry) => `${entry.county} ${entry.intensity}`),
+      lines.map((line) => line.text),
       {
         // One newline joins the heading to the list.
-        maxLength: V2_MAX_TEXT_LENGTH - head.length - footer.length - heading.length - 1,
-        more: (count) => translator.t('replies:earthquake.report.intensity_more', { count }),
+        maxLength:
+          V2_MAX_TEXT_LENGTH - head.length - facts.length - footer.length - heading.length - 1,
+        // Whole levels are dropped from the weak end; count their counties.
+        more: (hidden) =>
+          t('intensity_more', {
+            count: lines.slice(-hidden).reduce((sum, line) => sum + line.counties, 0),
+          }),
       },
     );
     card.addSeparatorComponents(divider()).addTextDisplayComponents(textBlock(heading, list));
   }
-  const { imageUrl } = report;
-  if (imageUrl !== undefined) {
+  if (imageName !== undefined) {
     card.addMediaGalleryComponents(
-      new MediaGalleryBuilder().addItems((item) => item.setURL(imageUrl)),
+      new MediaGalleryBuilder().addItems((item) =>
+        item.setURL(`attachment://${imageName}`).setDescription(title),
+      ),
     );
   }
   return card.addTextDisplayComponents(textBlock(footer));
