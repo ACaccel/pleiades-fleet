@@ -4,14 +4,9 @@ English | [繁體中文](../../docs/zh-TW/tools/archive-benchmark/README.md)
 
 Developer probes for the archive worker end to end, the history pipeline, REST
 admission, CPU normalization, repository persistence, capacity sampling, progress
-publication and statistics queries. They use synthetic
-data and disposable resources only; they accept no database URI, Discord token,
-operator configuration or production input.
-
-The repair-service benchmark (`run.ts`) and the durable enrichment batching
-comparison (`enrichment.ts`) measured the one-shot repair workflow, which is
-retired; their recorded results remain in the Git history.
-Operator-facing workflows are documented in the
+publication and statistics queries. They use synthetic data and disposable resources
+only; they accept no database URI, Discord token, operator configuration or production
+input. The operator workflow is in the
 [message archive guide](../../docs/guides/message-archive.md).
 
 ## Pipeline, CPU and publication probes
@@ -47,8 +42,6 @@ isolated majority/journaled progress writes and mock payload encoding; remote
 Discord latency is outside its claim. In-flight publication,
 retry, coalescing and terminal drain behavior are tested independently.
 
-Adopted results are kept in the Git history.
-
 ## Worker, re-observation and storage probes
 
 `worker.ts` runs the real `ArchiveWorker`, repository and a disposable MongoDB 8.2.6
@@ -69,10 +62,11 @@ an empty archive; `periodic` runs the next periodic pass, whose overlap window
 (`overlap_minutes: 1440`) revisits every message; `live` decodes MESSAGE_CREATE
 and MESSAGE_REACTION_ADD packets and drains them; `segments` splits the largest
 channel into adjacent snowflake ranges that share its SDK handlers (`shared`) or not
-(`independent`), the measurement behind cancelling channel segmentation (C9); `rescan`
-runs a full backup, then measures a second one over the stored archive, which orders
-its sources by stored work. Each scenario verifies stored reaction lists against the
-source.
+(`independent`), which measures what splitting a channel could gain under the SDK's
+per-handler serialization; `rescan` runs a full backup, then measures a second one over
+the stored archive, which orders its sources by stored work. Each scenario verifies
+stored reaction lists against the source.
+
 Sizes: `--largest` (2000) and `--small` (300) messages in one large and
 `--small-channels` (3) small channels, `--reaction-rate` (0.1), `--concurrency`
 (2), `--runs` (3), `--live-creates` (100), `--live-reactions` (50), `--segments`

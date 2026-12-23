@@ -34,12 +34,12 @@ everyone.
 The panel is one private message with four tabs. Rows the editor cannot change
 and features this deployment does not offer are hidden.
 
-| Tab        | Rows                                                                                                         |
-| ---------- | ------------------------------------------------------------------------------------------------------------ |
-| Chat       | Automatic replies, social previews, `/talk`, entertainment, personas                                         |
-| Moderation | Event mirroring, command logs, moderation votes, thread management, thread votes, announcements              |
-| Activities | Activities, giveaways, roll calls, temporary roles, role panels, reports                                     |
-| Server     | Earthquake notifications, profile rotation, editing access, language and time zone, output channels, history |
+| Tab              | Rows                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Chat             | Automatic replies, social previews, `/talk`, entertainment, personas                                                |
+| Moderation       | Event mirroring, command logs, moderation votes, thread management, thread votes, announcements                     |
+| Activities & fun | Activities, giveaways, roll calls, temporary roles, role panels, reports                                            |
+| Server           | Earthquake notifications, profile rotation, editing access, language and time zone, output channels, change history |
 
 Each row shows a green check (on), a gray dash (off) or a yellow ! (needs
 attention) with a one-line summary. The **needs attention** list above the tabs
@@ -48,8 +48,8 @@ roles were all deleted, each with a button that opens its fix.
 
 **Settings** on a row opens its form, or a page with one **Edit** button per
 group of options. A disabled simple feature shows **Turn on** instead.
-`/settings feature:<name>` jumps straight to one row. **History** lists recent
-changes with editor, time and changed fields.
+`/settings feature:<name>` jumps straight to one row. **Change history** lists
+recent changes with editor, time and changed fields.
 
 ## Saving and undo
 
@@ -115,8 +115,14 @@ avatar, sticker and score context menus; each also has its own switch and a per-
 - **Exempt.** Bots and the bot's configured admins cannot be voted on. The initiator
   and bot admins can cancel a vote.
 
-Votes and punishments survive restarts. A vote that ended while the bot was offline
-is judged if it ended at most five minutes earlier, otherwise cancelled.
+Votes and punishments survive restarts. A `/vote timeout` vote is judged only within
+five minutes of its end; a later one, such as a vote that ended while the bot was
+offline, is cancelled.
+
+If Discord cannot return a vote's guild or channel when the vote ends, the vote stays
+open and is judged once Discord answers: the bot retries every minute and cancels the
+vote 24 hours after its deadline. A deleted channel or guild cancels the vote. Thread
+votes are settled the same way.
 
 ## Thread votes and thread management
 

@@ -58,7 +58,8 @@ Any member can ask the thread to decide:
 
 The dynamic threshold is `max(2, ⌈active × share⌉)`, where active counts distinct
 human authors in the thread over the last 7 days (at most 1000 messages read).
-Votes survive restarts.
+Votes survive restarts and wait out Discord errors as
+[moderation votes](settings.md#moderation-votes) do.
 
 ## Replies from other bots
 

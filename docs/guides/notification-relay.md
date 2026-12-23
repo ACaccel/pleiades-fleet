@@ -5,7 +5,7 @@ English | [繁體中文](../zh-TW/guides/notification-relay.md)
 Konata's notification relay lets any service on the same host post a card to a
 Discord channel and keep editing it. It knows nothing about its callers: a
 deployment, an alert and a report send the same request. Enable it and add
-routes as the [runbook](../ops/runbook.md#notification-relay) describes.
+routes as [operations](../operations.md#notification-relay) describes.
 
 ```bash
 curl -X PUT "http://127.0.0.1:$NOTIFY_API_PORT/notifications/<route>/<key>" \

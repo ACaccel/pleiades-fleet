@@ -37,20 +37,12 @@
       "max": 50,
       "bilingual": true
     },
-    "docs/ops/local-setup.md": {
-      "max": 110,
+    "docs/guides/notification-relay.md": {
+      "max": 80,
       "bilingual": true
     },
-    "docs/ops/deploy.md": {
-      "max": 110,
-      "bilingual": true
-    },
-    "docs/ops/runbook.md": {
-      "max": 175,
-      "bilingual": true
-    },
-    "docs/ops/branches.md": {
-      "max": 50,
+    "docs/operations.md": {
+      "max": 340,
       "bilingual": true
     },
     "tools/migration/README.md": {
@@ -96,13 +88,13 @@
     "src/infra/link-preview/AGENTS.md": {
       "max": 40
     },
-    "docs/playbooks/config-field.md": {
+    "docs/agents/config-field.md": {
       "max": 40
     },
-    "docs/playbooks/retire-legacy.md": {
+    "docs/agents/retire-legacy.md": {
       "max": 40
     },
-    "docs/playbooks/deploy-config.md": {
+    "docs/agents/deploy-config.md": {
       "max": 40
     },
     "docs/reference/config.md": {

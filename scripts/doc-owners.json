@@ -67,7 +67,7 @@
     },
     {
       "paths": ["package.json", "scripts/**", "bin/**", ".githooks/**", ".github/workflows/**"],
-      "docs": ["docs/ops/local-setup.md", "docs/ops/deploy.md", "AGENTS.md"]
+      "docs": ["README.md", "CONTRIBUTING.md", "docs/operations.md", "AGENTS.md"]
     },
     {
       "paths": ["tools/migration/one-off/**"],

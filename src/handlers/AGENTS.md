@@ -11,7 +11,7 @@ Commands, context menus, buttons, modals and select menus. Build messages with
    before slow work. Add `en` and `zh-TW` keys (`commands.json`, `replies.json`,
    `errors.json`); `replyForError` fallbacks need `{{traceId}}`. `commands.json` texts also
    register as en-US/en-GB/zh-TW localizations (max 100 characters); names stay English.
-3. Run `npm run handlers:gen`, commit it, and follow [config-field](../../docs/playbooks/config-field.md).
+3. Run `npm run handlers:gen`, commit it, and follow [config-field](../../docs/agents/config-field.md).
 4. Test happy and failure paths with [Discord fixtures](../../test/fixtures/discord/README.md);
    MongoDB tests use `withFreshConnection` (no fixed database name); port-binding tests
    without MongoDB go in `integration-nodb`.
@@ -45,14 +45,16 @@ deadline), returns `[]` for unusable states and applies the command's visibility
 
 ## Mention safety
 
-Every message that re-posts member-authored text sets explicit `allowedMentions`.
+Every message that re-posts member-authored text sets explicit `allowedMentions`, and
+cards never ping.
 
-- Cards never ping. A needed ping is a plain-text line allowing only the intended
-  users or roles, sent before the card; if the card fails, delete the line
-  (earthquake warnings excepted).
-- Auto-replies, event mirrors, feed posts, relayed notifications and `/reply list`
-  ping nobody. `/talk` may ping members and roles, never `@everyone`/`@here`.
-- Giveaway winners and roll calls ping at most 50 users (Discord's mention and length limits).
+- A needed ping is a plain-text line before the card (mobile push shows `content`, not
+  V2 text), allowing only the intended users or roles; if the card fails, delete the line
+  (earthquake warnings keep it).
+- Re-posted member content (auto-replies, event mirrors, feed posts, relayed
+  notifications, reply lists) pings nobody; no member-triggered message pings
+  `@everyone` or `@here`.
+- One message pings at most 50 users (Discord's mention and length limits).
 - A non-mentionable role pings only when both the bot and the actor hold Mention
   Everyone; otherwise refuse.
 
@@ -70,11 +72,9 @@ Aggregates (`/traffic`, archive-aware `/fun gay`) use
 4. Filter before aggregating, use one permitted set for every statistic, and answer a
    hidden channel like a missing one. Emoji and sticker counts are the exception.
 
-Optional archive inputs degrade to the basic reply. `/db` is exempt: admins only, private.
+`/db` is exempt only because it is admin-only and private.
 
 ## MEE6 dependency
 
-`/level detail` and `/level sync` use MEE6's undocumented leaderboard through `mee6-levels-api`,
-cached five minutes per guild ([`leaderboard.ts`](commands/level/shared/leaderboard.ts)). MEE6
-bans clients that poll too often and may break it without notice; never bypass the cache.
-The owner keeps this dependency as-is.
+Never bypass the leaderboard cache in [`leaderboard.ts`](commands/level/shared/leaderboard.ts):
+MEE6 bans clients that poll too often ([Key Decisions](../../docs/architecture.md#key-decisions)).

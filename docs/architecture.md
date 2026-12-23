@@ -1,8 +1,6 @@
 # Architecture
 
-How the code is organized and how a request moves through it. Feature behaviour
-lives in the human guides and in JSDoc on the owning modules; the
-[root AGENTS.md](../AGENTS.md) lists which file to read before editing an area.
+The [root AGENTS.md](../AGENTS.md) lists which file to read before editing an area.
 
 ## Layers and boundaries
 
@@ -33,7 +31,7 @@ Code with more than one consumer goes to `application/` (for example the activit
 announcement, giveaway, moderation-vote and temporary-role services, and archive
 control); code with one consumer stays with it. Infra holds adapters and probes
 only: Discord helpers, the bounded `fetch` HTTP client, connection management, MongoDB
-administration, storage measurement, process checks and the store for images servers
+administration, storage measurement, process checks and the store for images guilds
 upload through `/settings`.
 
 ## Processes and composition
@@ -62,10 +60,8 @@ alone binds the archive writer and control services.
    held in order ([`startup-event-queue.ts`](../src/bot/startup-event-queue.ts)).
 5. `PLEIADES_READY_FILE`, when set, is written once Discord, repositories and every
    plugin are ready; a disabled plugin withholds it. It attests startup only.
-6. Liveness is `GET /healthz` on loopback ([`health.ts`](../src/core/http/health.ts)):
-   503 until startup finishes, after two minutes without the gateway or after an
-   event-loop stall over 5 s; the relay and alert APIs serve it on their ports,
-   `HEALTH_PORT` adds a listener of its own.
+6. Liveness is `GET /healthz` on loopback ([`health.ts`](../src/core/http/health.ts));
+   its answers are in [operations](operations.md#health-checks).
 
 Shutdown runs `onShutdown` in reverse registration order within a deadline,
 including for disabled plugins; a second signal exits at once. Discord.js handles
@@ -135,9 +131,9 @@ Discord gateway event
   registers its models once and builds indexes. A failed database check disables only
   that guild; a client that cannot connect disables every unopened guild, and both
   recover after `MONGO_RECOVERY_INTERVAL_MS`.
-- **No transactions.** Standalone MongoDB is supported, so multi-step changes use
-  single-document atomic updates: conditional status switches (`open` → `judging`,
-  `scheduled` → `publishing`) that record the claiming process, partial unique
+- **Atomic updates.** Without transactions ([Key Decisions](#key-decisions)), multi-step
+  changes use single-document atomic updates: conditional status switches (`open` →
+  `judging`, `scheduled` → `publishing`) that record the claiming process, partial unique
   indexes for "one open item" rules, and revision compare-and-swap for settings.
 - **Recovery.** Plugins that schedule work (votes, announcements, activities,
   giveaways, temporary roles) rebuild their timers from storage in `onReady` and
@@ -149,22 +145,18 @@ Discord gateway event
   they answer (`replylinks`, seven days) and deleted with it, also after a restart;
   deletions come from the raw gateway stream
   ([`ReplyWithdrawal`](../src/application/reply-withdrawal/reply-withdrawal.ts)).
-- **Usage.** Nijika, Tomori and Konata count interactions, automatic replies, previews,
-  posts and human messages through the bot's
-  [`UsageRecorder`](../src/application/usage/recorder.ts) (`TOKENS.UsageRecorder`, a
-  no-op elsewhere) under [feature ids](../src/application/usage/features.ts). Counters
-  stay in memory and are written once a minute and on shutdown to `usage_daily` (per
-  bot, day and feature, kept) and `usage_members_daily` (per member, TTL); a failed
-  write drops that minute. Each bot also keeps its personality key and guild list in
-  `ops_bot_presence` in the `usage.hubGuildId` database; the digest names bots by key. Days follow `usage.timeZone`, not `timeZone`.
-- **Operator digest.** Konata's [`ops-digest`](../src/plugins/ops-digest/plugin.ts) plugin
-  reads the registry, every listed guild's usage through the shared client
-  (`ConnectionManager.readDatabase`, which creates nothing) and each bot's log files,
-  and records each posted period in `ops_digest_runs` in the hub database.
+- **Usage.** Nijika, Tomori and Konata count served interactions and automatic output
+  in memory through [`UsageRecorder`](../src/application/usage/recorder.ts) under
+  [feature ids](../src/application/usage/features.ts), write them once a minute to each
+  guild's `usage_daily` and `usage_members_daily`, and list themselves in
+  `ops_bot_presence` in the `usage.hubGuildId` database.
+- **Operator digest.** Konata's [`ops-digest`](../src/plugins/ops-digest/plugin.ts)
+  plugin reads that registry, each listed guild's usage through the shared client and
+  the bots' log files, and records each posted period in the hub database.
 
 ## Guild settings
 
-Tomori and Nijika keep per-server preferences in an application-scoped singleton
+Tomori and Nijika keep per-guild preferences in an application-scoped singleton
 document per guild database, versioned so a future schema upgrades on read. Saved
 preferences are combined with operator capabilities from `config.json` into an
 immutable effective snapshot that commands, components and plugins read. Missing
@@ -206,25 +198,45 @@ data. Invariants: [`src/plugins/message-backup/AGENTS.md`](../src/plugins/messag
 ## Deployment boundary
 
 The launcher ([`scripts/runtime.mjs`](../scripts/runtime.mjs)) selects the exact
-official Node.js in `.nvmrc` and the pinned chart fonts in `.fonts/`. [LCM](https://github.com/ACaccel/LCM), a separate deployment project, builds one read-only
-release with `npm run build:release` and runs it through
-[`bin/start.cjs`](../bin/start.cjs); configuration, data and logs come from the
-environment. Running bots hold no repository credentials. See
-[deployment](ops/deploy.md).
+official Node.js in `.nvmrc` and the pinned chart fonts in `.fonts/`.
+[LCM](operations.md#deployment) builds one read-only release with
+`npm run build:release` and runs it through [`bin/start.cjs`](../bin/start.cjs);
+configuration, data and logs come from the environment. Running bots hold no
+repository credentials.
 
 Every bot shares one `PLEIADES_DATA_DIR` and `LOG_DIR`, so per-bot state (logs,
-the [attachment cache](../src/infra/discord/attachment-cache.ts), server images) is
+the [attachment cache](../src/infra/discord/attachment-cache.ts), guild images) is
 namespaced by Discord client id; only the deleted-attachment archive is shared.
 
-## Design trade-offs
+## Key Decisions
 
-| Choice                            | Benefit                                        | Cost                                                   |
-| --------------------------------- | ---------------------------------------------- | ------------------------------------------------------ |
-| One process per personality       | Fault isolation, per-bot config and commands   | Shared code runs once per bot; no cross-bot memory     |
-| Manual typed IoC                  | Explicit wiring, compile-time token types      | Composition roots must bind every service by hand      |
-| Compiled JavaScript in releases   | Fast startup, small memory, type-checked build | Development runs (`ts-node`) differ from the release   |
-| Database per guild                | Natural isolation and per-guild recovery       | Cross-guild queries need the read-only `/db` path      |
-| No MongoDB transactions           | Works on standalone MongoDB                    | Atomic single-document patterns everywhere             |
-| One process per application       | In-memory snapshots and panels stay simple     | Replicas would need cross-process cache invalidation   |
-| Discord send, then database write | Users see results even during database trouble | A crash in between can duplicate a feed post or notice |
-| Rank gates on disclosure only     | Logs and caches keep complete data             | Host storage holds private-channel content             |
+- **Database per guild.** Each guild has its own MongoDB database, so isolation and
+  recovery are per guild and a failing database disables only its guild. Rejected: one
+  shared database with a guild field on every record, where one missed filter leaks across
+  guilds and one outage stops them all.
+- **No multi-document transactions.** Standalone MongoDB must keep working, so every
+  multi-step change is a single-document atomic update ([persistence](#persistence-model)).
+  Rejected: transactions, which require a replica set on every deployment.
+- **One process per personality and application.** Fault isolation and per-bot config and
+  commands; in-memory snapshots, panels and card redraws assume one process per
+  application. Rejected: one process for every bot (a shared failure domain) and replicas
+  (cross-process cache invalidation).
+- **Manual typed IoC.** Composition roots bind every service by hand to a
+  `ServiceToken<T>`, so wiring is explicit and token types are checked at compile time.
+  Rejected: a decorator or reflection container, whose wiring is implicit and whose errors
+  appear only at run time.
+- **Discord send, then database write.** Users see results during database trouble, at the
+  cost of a possible duplicate feed post or notice after a crash in between. Rejected:
+  writing first, which lets a database outage block every visible result.
+- **Rank gates on disclosure only.** Logs, caches and the archive keep complete data and
+  [privacy checks](../src/handlers/AGENTS.md#privacy-aware-data-commands) apply when data
+  is shown, so host storage holds private-channel content. Rejected: filtering at capture,
+  which loses data a later, higher-ranked reader may see.
+- **MEE6 leaderboard.** `/level` reads MEE6's undocumented leaderboard
+  (`mee6-levels-api`), cached five minutes per guild; MEE6 bans clients that poll too
+  often and may break it without notice, which the maintainer accepts. Rejected: a level
+  system of the bot's own, which would discard members' MEE6 levels.
+- **Measured archive scan strategy.** [Benchmarks](../tools/archive-benchmark/README.md)
+  set largest sources first, 256 KiB per reaction read (not the 4 MiB page maximum) and
+  one indexed `$facet` scan in 15-minute UTC buckets. Rejected: parallel segments of one
+  channel (they share its REST queue) and CPU worker threads (startup and memory cost).

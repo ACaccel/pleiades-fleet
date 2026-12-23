@@ -143,6 +143,15 @@ describe('repository path tokens', () => {
     ]);
   });
 
+  it('checks docs/ path tokens too', () => {
+    expect(
+      check({
+        'a.md': '`docs/gone.md` and docs/real.md, but not `bin/x` or `<prefix>/docs/y`.\n',
+        'docs/real.md': '',
+      }),
+    ).toEqual(['a.md:1 path does not exist: docs/gone.md']);
+  });
+
   it('accepts existing paths, extension-less module names and gitignored paths', () => {
     expect(
       check(
@@ -204,8 +213,8 @@ describe('budgets and twins', () => {
   });
 
   const pair = (en: string, zh: string) => ({
-    'docs/a.md': `[中文](zh-TW/a.md)\n${en}`,
-    'docs/zh-TW/a.md': `[English](../a.md)\n${zh}`,
+    'docs/a.md': `English | [繁體中文](zh-TW/a.md)\n\n${en}`,
+    'docs/zh-TW/a.md': `[English](../a.md) | 繁體中文\n\n${zh}`,
   });
   const twinBudget = budgets({ 'docs/a.md': { max: 10, bilingual: true } });
 
@@ -214,7 +223,7 @@ describe('budgets and twins', () => {
   });
 
   it('reports a missing twin', () => {
-    expect(check({ 'docs/a.md': '[中文](zh-TW/a.md)\n' }, twinBudget)).toEqual([
+    expect(check({ 'docs/a.md': 'English | [繁體中文](zh-TW/a.md)\n' }, twinBudget)).toEqual([
       'docs/a.md:1 broken link: zh-TW/a.md',
       'docs/zh-TW/a.md bilingual twin of docs/a.md does not exist',
     ]);
@@ -223,7 +232,7 @@ describe('budgets and twins', () => {
   it('holds the twin to the same max', () => {
     const files = pair('## A\n', '## 甲\n');
     files['docs/zh-TW/a.md'] += lines(12);
-    expect(check(files, twinBudget)).toEqual(['docs/zh-TW/a.md 14 lines exceeds the budget of 10']);
+    expect(check(files, twinBudget)).toEqual(['docs/zh-TW/a.md 15 lines exceeds the budget of 10']);
   });
 
   it('reports mismatched heading counts, ignoring headings in code fences', () => {
@@ -237,77 +246,102 @@ describe('budgets and twins', () => {
     ]);
   });
 
-  it('requires a language switch on the first line of both files', () => {
+  it('requires the exact language switcher on line 1 of both files', () => {
     const files = {
       'docs/a.md': '# Title\n## A\n',
-      'docs/zh-TW/a.md': '[English](../other.md)\n## 甲\n',
+      'docs/zh-TW/a.md': '[English](../other.md) | 繁體中文\n\n## 甲\n',
       'docs/other.md': '',
     };
     expect(check(files, twinBudget).sort()).toEqual([
-      'docs/a.md:1 first line must link to the language twin docs/zh-TW/a.md',
-      'docs/zh-TW/a.md:1 first line must link to the language twin docs/a.md',
+      'docs/a.md:1 line 1 must be the language switcher "English | [繁體中文](<twin>)" linking to docs/zh-TW/a.md',
+      'docs/zh-TW/a.md:1 line 1 must be the language switcher "[English](<twin>) | 繁體中文" linking to docs/a.md',
+    ]);
+  });
+
+  it('rejects a switcher with other wording or order', () => {
+    const files = {
+      'docs/a.md': '[中文](zh-TW/a.md)\n\n## A\n',
+      'docs/zh-TW/a.md': '繁體中文 | [English](../a.md)\n\n## 甲\n',
+    };
+    expect(check(files, twinBudget).sort()).toEqual([
+      'docs/a.md:1 line 1 must be the language switcher "English | [繁體中文](<twin>)" linking to docs/zh-TW/a.md',
+      'docs/zh-TW/a.md:1 line 1 must be the language switcher "[English](<twin>) | 繁體中文" linking to docs/a.md',
+    ]);
+  });
+
+  it('requires a blank line 2 after the switcher', () => {
+    const files = {
+      'docs/a.md': 'English | [繁體中文](zh-TW/a.md)\n## A\n',
+      'docs/zh-TW/a.md': '[English](../a.md) | 繁體中文\n\n## 甲\n',
+    };
+    expect(check(files, twinBudget)).toEqual([
+      'docs/a.md:2 line 2 must be blank after the language switcher',
     ]);
   });
 
   it('does not accept a switch to a same-named file elsewhere', () => {
     const files = {
       ...pair('## A\n', '## 甲\n'),
-      'docs/zh-TW/a.md': '[English](../../b/a.md)\n## 甲\n',
+      'docs/zh-TW/a.md': '[English](../../b/a.md) | 繁體中文\n\n## 甲\n',
       'b/a.md': '',
     };
     expect(check(files, twinBudget)).toEqual([
-      'docs/zh-TW/a.md:1 first line must link to the language twin docs/a.md',
+      'docs/zh-TW/a.md:1 line 1 must be the language switcher "[English](<twin>) | 繁體中文" linking to docs/a.md',
     ]);
   });
 
   it('keeps the root README twin beside it', () => {
     const files = {
-      'README.md': '[中文](README.zh-TW.md)\n## A\n',
-      'README.zh-TW.md': '[English](README.md)\n## 甲\n',
+      'README.md': 'English | [繁體中文](README.zh-TW.md)\n\n## A\n',
+      'README.zh-TW.md': '[English](README.md) | 繁體中文\n\n## 甲\n',
     };
     expect(check(files, budgets({ 'README.md': { max: 10, bilingual: true } }))).toEqual([]);
   });
 });
 
-describe('AGENTS.md and playbook wiring', () => {
-  const rootDoc = '# Root\n[h](src/h/AGENTS.md) [p](docs/playbooks/one.md)\n';
+describe('agent doc wiring and language', () => {
+  const rootDoc = '# Root\n[h](src/h/AGENTS.md) [p](docs/agents/one.md)\n';
 
-  it('accepts a linked nested AGENTS.md with a CLAUDE.md pointer and a linked playbook', () => {
+  it('accepts a linked nested AGENTS.md and a linked agent doc', () => {
     expect(
       check({
         'AGENTS.md': rootDoc,
         'src/h/AGENTS.md': '# H\n',
-        'src/h/CLAUDE.md': '@AGENTS.md\n',
-        'docs/playbooks/one.md': '# One\n',
+        'docs/agents/one.md': '# One\n',
       }),
     ).toEqual([]);
   });
 
-  it('reports unreferenced nested AGENTS.md and playbooks', () => {
+  it('reports unreferenced nested AGENTS.md and agent docs', () => {
     expect(
       check({
         'AGENTS.md': '# Root\n',
         'src/h/AGENTS.md': '# H\n',
-        'src/h/CLAUDE.md': '@AGENTS.md',
-        'docs/playbooks/one.md': '# One\n',
+        'docs/agents/one.md': '# One\n',
       }),
     ).toEqual([
-      'AGENTS.md does not link to docs/playbooks/one.md',
+      'AGENTS.md does not link to docs/agents/one.md',
       'AGENTS.md does not link to src/h/AGENTS.md',
     ]);
   });
 
-  it('reports a nested AGENTS.md without or with a wrong CLAUDE.md', () => {
+  it('does not index files below docs/agents subdirectories or other docs', () => {
+    expect(
+      check({ 'AGENTS.md': '# Root\n', 'docs/agents/x/two.md': '# Two\n', 'docs/g.md': '# G\n' }),
+    ).toEqual([]);
+  });
+
+  it('rejects Han characters in agent docs, including code, and allows them elsewhere', () => {
     expect(
       check({
-        'AGENTS.md': '[h](src/h/AGENTS.md)\n[g](src/g/AGENTS.md)\n',
-        'src/h/AGENTS.md': '# H\n',
-        'src/g/AGENTS.md': '# G\n',
-        'src/g/CLAUDE.md': 'hello\n',
+        'AGENTS.md': '# Root\n[h](src/h/AGENTS.md) [p](docs/agents/one.md)\nUse 設定.\n',
+        'src/h/AGENTS.md': '# H\n```\n中文\n```\n',
+        'docs/agents/one.md': '# One\n',
+        'docs/zh-TW/g.md': '# 指南\n',
       }),
     ).toEqual([
-      'src/g/CLAUDE.md must contain exactly "@AGENTS.md"',
-      'src/h/AGENTS.md sibling src/h/CLAUDE.md does not exist',
+      'AGENTS.md:3 agent docs are English only: Han characters found',
+      'src/h/AGENTS.md:3 agent docs are English only: Han characters found',
     ]);
   });
 });
@@ -397,7 +431,7 @@ describe('helpers', () => {
 
   it('derives twin names and formats problems', () => {
     expect(mod.twinOf('README.md')).toBe('README.zh-TW.md');
-    expect(mod.twinOf('docs/ops/x.md')).toBe('docs/zh-TW/ops/x.md');
+    expect(mod.twinOf('docs/guides/x.md')).toBe('docs/zh-TW/guides/x.md');
     expect(mod.twinOf('docs/configuration.md')).toBe('docs/zh-TW/configuration.md');
     expect(mod.twinOf('CONTRIBUTING.md')).toBe('docs/zh-TW/CONTRIBUTING.md');
     expect(mod.twinOf('SECURITY.md')).toBe('docs/zh-TW/SECURITY.md');

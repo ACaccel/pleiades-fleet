@@ -11,7 +11,7 @@ system, with English and Traditional Chinese replies throughout.
 - **Self-host:** run any of the bots yourself, each as its own Discord application.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/node-24.22.1-brightgreen)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/node-24-brightgreen)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](tsconfig.json)
 
 ## Bots
@@ -34,7 +34,7 @@ replies follow the server's language.
 
 - **Server settings.** Tomori and Nijika's private [`/settings`](docs/guides/settings.md) panel lets each server manage its features, channels, language and time zone, and optionally rotate its name and icon.
 - **Moderation.** `/vote timeout` button votes with timeouts or message bans, and [thread moderation](docs/guides/thread-moderation.md) with vote bans and DM-reviewed delegates.
-- **Announcements.** [`/announce`](docs/guides/announcements.md) previews, publishes or schedules Components V2 announcements with an optional image and role ping.
+- **Announcements.** [`/announce`](docs/guides/announcements.md) previews, publishes or schedules card announcements with an optional image and role ping.
 - **Community tools.** Giveaways, activities and roll calls, temporary and self-service roles, MEE6 level roles and leaderboards, [daily fun readings](docs/guides/fun-readings.md), and per-server bot [personas](docs/guides/settings.md#personas) for `/change_avatar`.
 - **Automatic replies.** Keyword, random, dice and special-reaction replies; members add them with `/reply add`, and `/reply list` opens a private panel where everyone browses all replies and deletes their own (managers can delete any).
 - **Social media.** Previews for X, Facebook, Threads, Instagram, Reddit, Bilibili, Pixiv and Bahamut links, gallery readers in age-restricted channels, and `/feed` subscriptions to X, Bahamut and YouTube with keyword filters.
@@ -42,35 +42,85 @@ replies follow the server's language.
 - **Message archive.** Live capture, resumable full backups and an optional periodic schedule, controlled through `/archive`.
 - **Activity reports.** [`/traffic`](docs/guides/message-archive.md#activity-reports) dashboards built from the archive and filtered by channel visibility.
 - **Event mirroring.** Message edits, deletions and role changes posted to an event channel, with deleted attachments kept.
-- **Earthquake alerts.** Early warnings from a local caller and CWA earthquake reports on Nijika and Tomori, opt-in per server in `/settings`.
+- **Earthquake alerts.** Early warnings from a local caller and Central Weather Administration (CWA) earthquake reports on Nijika and Tomori, opt-in per server in `/settings`.
 - **Operator tools.** Read-only `/db` inspection, konata's notification relay API, command logs and `/bug_report` tickets.
 
 ## Quick start
 
-Requirements: Linux x64 or arm64, a bootstrap Node.js 18+, `tar` with xz, MongoDB
-(every bot except gopher) and a Discord application per bot; see
-[Discord application setup](docs/ops/local-setup.md#discord-application-setup).
+From a clean checkout to a running bot on Linux.
+
+### Prerequisites
+
+- Linux x64 or arm64, a bootstrap Node.js 18+ (only to run setup) and `tar` with xz support.
+- Network access to nodejs.org, github.com, raw.githubusercontent.com,
+  registry.npmjs.org and fastdl.mongodb.org.
+- A MongoDB server for every bot except gopher (see [MongoDB](#mongodb)).
+- A C/C++ toolchain, Python 3 and the cairo and pango development headers, only when
+  no prebuilt `canvas` binary exists for your platform
+  ([node-canvas build requirements](https://github.com/Automattic/node-canvas#compiling)).
+
+### Install
 
 ```bash
 git clone https://github.com/ACaccel/pleiades-fleet.git
 cd pleiades-fleet
 bash scripts/setup-env.sh
 export PATH="$(dirname "$(node scripts/runtime.mjs path)"):$PATH"
-cp src/bot/nijika/config.example.json src/bot/nijika/config.json
 ```
 
-Edit `config.json` with your Discord IDs and commands, and create
-`src/bot/nijika/.env` with `TOKEN`, `CLIENT_ID` and `MONGO_URI`. Keep both files out
-of version control.
+Setup downloads the Node.js version pinned in [`.nvmrc`](.nvmrc) into `.runtime/`
+and the chart fonts into `.fonts/`, verifying each SHA-256 checksum, then runs
+`npm ci` and checks that Chinese text and colour emoji render. `npm ci` also
+downloads a `mongod` binary for the integration tests and a prebuilt `canvas`
+binary, which falls back to a native build. In a Git checkout setup also installs the
+[Git hooks](CONTRIBUTING.md#setup). npm scripts always use the pinned runtime; the
+`export` makes it your `node` and `npm` in this shell.
+
+### MongoDB
+
+Use an existing server, or install the pinned MongoDB with Conda (`conda` on `PATH`
+or `CONDA_EXE` set) and start it in another terminal:
 
 ```bash
-npm run register nijika -- --dry-run # preview the commands
-npm run register nijika              # register one bot
-npm run nijika
+bash scripts/setup-mongo.sh "$HOME/.local/pleiades-mongo"
+mkdir -p "$HOME/.local/pleiades-mongo-data"
+"$HOME/.local/pleiades-mongo/bin/mongod" --dbpath "$HOME/.local/pleiades-mongo-data" --bind_ip 127.0.0.1
 ```
 
-Global registration prunes guild-scoped commands; see
-[local setup](docs/ops/local-setup.md#registering-slash-commands).
+Point the bot at the server without naming a database, for example
+`MONGO_URI=mongodb://127.0.0.1:27017/`: each guild gets its own database.
+
+### Discord application
+
+Create one application per bot in the
+[Discord Developer Portal](https://discord.com/developers/applications). `CLIENT_ID`
+is the application ID and `TOKEN` comes from the Bot page.
+
+- Enable the privileged gateway intents on the Bot page: Server Members and Message
+  Content for every bot, plus Presence for nijika, tomori and msg-archive. Without
+  them login fails with `Used disallowed intents`.
+- Invite each bot with the `bot` and `applications.commands` scopes and the
+  permissions its features need.
+
+### Configure and run
+
+```bash
+cp src/bot/nijika/config.example.json src/bot/nijika/config.json
+cp src/bot/nijika/.env.example src/bot/nijika/.env
+```
+
+Fill in your Discord IDs and commands in `config.json`, and `TOKEN`, `CLIENT_ID` and
+`MONGO_URI` in `.env`; Git ignores both files. Other settings are in
+[configuration](docs/configuration.md).
+
+```bash
+npm run register nijika -- --dry-run                # preview the commands
+npm run register nijika -- --dev-guild <guild_id>   # register in one test guild
+npm run nijika                                      # or tomori, konata, gopher, msg-archive
+```
+
+Global registration and its options are in
+[operations](docs/operations.md#registering-slash-commands).
 
 ## Documentation
 
@@ -86,23 +136,22 @@ Global registration prunes guild-scoped commands; see
 
 ### Self-host and operate
 
-| Need                                       | Document                                                   |
-| ------------------------------------------ | ---------------------------------------------------------- |
-| Install and run locally                    | [Local setup](docs/ops/local-setup.md)                     |
-| Configure a bot                            | [Configuration](docs/configuration.md)                     |
-| Build and deploy                           | [Deployment](docs/ops/deploy.md)                           |
-| Operate, recover or rebuild the deployment | [Runbook](docs/ops/runbook.md)                             |
-| Move to another host                       | [Migration runbook](tools/migration/README.md)             |
-| Send earthquake alerts from Windows        | [Windows caller](tools/earthquake-alert/windows/README.md) |
+| Need                                         | Document                                                   |
+| -------------------------------------------- | ---------------------------------------------------------- |
+| Configure a bot                              | [Configuration](docs/configuration.md)                     |
+| Deploy, monitor, recover or rebuild          | [Operations](docs/operations.md)                           |
+| Send notifications from another host service | [Notification relay](docs/guides/notification-relay.md)    |
+| Move to another host                         | [Migration runbook](tools/migration/README.md)             |
+| Send earthquake alerts from Windows          | [Windows caller](tools/earthquake-alert/windows/README.md) |
+| See what changed and what operators must do  | [Changelog](CHANGELOG.md)                                  |
 
 ### Contribute
 
-| Need                        | Document                                                |
-| --------------------------- | ------------------------------------------------------- |
-| Set up and submit changes   | [Contributing](CONTRIBUTING.md)                         |
-| Understand the design       | [Architecture](docs/architecture.md)                    |
-| Branches and dependencies   | [Branches](docs/ops/branches.md)                        |
-| Measure archive performance | [Archive benchmarks](tools/archive-benchmark/README.md) |
+| Need                             | Document                                                |
+| -------------------------------- | ------------------------------------------------------- |
+| Set up, check and submit changes | [Contributing](CONTRIBUTING.md)                         |
+| Understand the design            | [Architecture](docs/architecture.md)                    |
+| Measure archive performance      | [Archive benchmarks](tools/archive-benchmark/README.md) |
 
 ## Contributing and security
 

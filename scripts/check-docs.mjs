@@ -3,8 +3,9 @@
  *
  * Checks every tracked or untracked Markdown file for: broken relative links
  * and heading anchors, repository path tokens that no longer exist, line
- * budgets, bilingual twins, AGENTS.md / playbook wiring, and the owner map
- * used by the pre-commit warning.
+ * budgets, bilingual twins and their language switchers, the root AGENTS.md
+ * index of nested AGENTS.md files and `docs/agents/` docs, English-only agent
+ * docs, and the owner map used by the pre-commit warning.
  *
  * CLI: `node scripts/check-docs.mjs [--root <dir>] [--owners-staged]`
  * `--owners-staged` prints non-blocking owner-doc warnings for the staged
@@ -18,6 +19,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const IGNORE_MARKER = '<!-- docs-check: ignore-path -->';
 const BUDGETS_FILE = 'docs/budgets.json';
 const OWNERS_FILE = 'scripts/doc-owners.json';
+const AGENT_DOCS_DIR = 'docs/agents';
+const HAN = /\p{Script=Han}/u;
 
 /** @typedef {{ file: string, line?: number, message: string }} Problem */
 
@@ -129,7 +132,7 @@ function resolveLink(fromFile, target) {
 }
 
 const MODULE_SUFFIXES = ['.ts', '.js', '.mjs', '.json', '/index.ts'];
-const PATH_TOKEN = /(^|[\s`"'([])((?:src|test|scripts|tools)\/[^\s`"')\]<>{}*|#:,]*)/g;
+const PATH_TOKEN = /(^|[\s`"'([])((?:src|test|scripts|tools|docs)\/[^\s`"')\]<>{}*|#:,]*)/g;
 
 /** Repository path tokens in a line, truncated at placeholders. */
 export function extractPathTokens(line) {
@@ -248,6 +251,14 @@ export function loadBudgets(root, problems = []) {
 export const twinOf = (file) =>
   file === 'README.md' ? 'README.zh-TW.md' : `docs/zh-TW/${file.replace(/^docs\//, '')}`;
 
+/** Agent docs: every `AGENTS.md` and the Markdown files directly under `docs/agents/`. */
+export const isAgentDoc = (file) =>
+  posix.basename(file) === 'AGENTS.md' || posix.dirname(file) === AGENT_DOCS_DIR;
+
+// Line 1 of a bilingual doc; the captured link target must resolve to the twin.
+const ENGLISH_SWITCHER = /^English \| \[繁體中文\]\(([^)\s]+)\)$/;
+const CHINESE_SWITCHER = /^\[English\]\(([^)\s]+)\) \| 繁體中文$/;
+
 /**
  * Runs every documentation check.
  * `isIgnored` reports gitignored repository paths (operator-owned config), which docs may name
@@ -281,7 +292,10 @@ export function checkDocs({ root, files, budgets, owners, isIgnored = () => fals
     .filter((f) => f.endsWith('.md'))
     .sort();
 
-  for (const file of docs) checkLinksAndPaths(file);
+  for (const file of docs) {
+    checkLinksAndPaths(file);
+    checkAgentDocLanguage(file);
+  }
   budgets ??= loadBudgets(root, problems);
   owners ??= loadOwners(root, problems);
   if (budgets) checkBudgets(budgets);
@@ -361,24 +375,29 @@ export function checkDocs({ root, files, budgets, owners, isIgnored = () => fals
     const [zh2, zh3] = counts(chinese);
     if (en2 !== zh2) report(twin, undefined, `${zh2} "##" headings, ${file} has ${en2}`);
     if (en3 !== zh3) report(twin, undefined, `${zh3} "###" headings, ${file} has ${en3}`);
-    for (const [doc, text, other] of [
-      [file, english, twin],
-      [twin, chinese, file],
+    for (const [doc, text, other, switcher, shape] of [
+      [file, english, twin, ENGLISH_SWITCHER, 'English | [繁體中文](<twin>)'],
+      [twin, chinese, file, CHINESE_SWITCHER, '[English](<twin>) | 繁體中文'],
     ]) {
-      const first = text.split(/\r?\n/)[0] ?? '';
-      const linked = [...first.matchAll(/\]\(([^)]*)\)/g)].some(
-        (m) => resolveLink(doc, m[1])?.path === other,
-      );
-      if (!linked) report(doc, 1, `first line must link to the language twin ${other}`);
+      const [first = '', second = ''] = text.split(/\r?\n/);
+      const target = switcher.exec(first)?.[1];
+      if (target === undefined || resolveLink(doc, target)?.path !== other) {
+        report(doc, 1, `line 1 must be the language switcher "${shape}" linking to ${other}`);
+      } else if (second !== '') {
+        report(doc, 2, 'line 2 must be blank after the language switcher');
+      }
+    }
+  }
+
+  function checkAgentDocLanguage(file) {
+    if (!isAgentDoc(file)) return;
+    for (const { text, line } of scanMarkdown(read(file) ?? '').lines) {
+      if (HAN.test(text)) report(file, line, 'agent docs are English only: Han characters found');
     }
   }
 
   function checkWiring(markdown) {
-    const wired = markdown.filter(
-      (f) =>
-        (posix.basename(f) === 'AGENTS.md' && f !== 'AGENTS.md') ||
-        posix.dirname(f) === 'docs/playbooks',
-    );
+    const wired = markdown.filter((f) => isAgentDoc(f) && f !== 'AGENTS.md');
     if (wired.length === 0) return;
     const rootText = read('AGENTS.md');
     const referenced = new Set();
@@ -392,14 +411,6 @@ export function checkDocs({ root, files, budgets, owners, isIgnored = () => fals
     for (const file of wired) {
       if (rootText !== null && !referenced.has(file)) {
         report('AGENTS.md', undefined, `does not link to ${file}`);
-      }
-      if (posix.basename(file) === 'AGENTS.md') {
-        const sibling = posix.join(posix.dirname(file), 'CLAUDE.md');
-        const content = read(sibling);
-        if (content === null) report(file, undefined, `sibling ${sibling} does not exist`);
-        else if (content.trim() !== '@AGENTS.md') {
-          report(sibling, undefined, 'must contain exactly "@AGENTS.md"');
-        }
       }
     }
   }

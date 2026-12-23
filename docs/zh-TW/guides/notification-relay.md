@@ -2,7 +2,7 @@
 
 # 送出通知
 
-Konata 的通知轉發讓同一台主機上的任何服務把一張卡片發到 Discord 頻道，並持續編輯它。它不認識呼叫端：部署、警示與報表送的是同一種請求。啟用方式與 route 設定見 [runbook](../ops/runbook.md#通知轉發)。
+Konata 的通知轉發讓同一台主機上的任何服務把一張卡片發到 Discord 頻道，並持續編輯它。它不認識呼叫端：部署、警示與報表送的是同一種請求。啟用方式與 route 設定見[維運](../operations.md#通知轉發)。
 
 ```bash
 curl -X PUT "http://127.0.0.1:$NOTIFY_API_PORT/notifications/<route>/<key>" \
@@ -23,7 +23,7 @@ curl -X PUT "http://127.0.0.1:$NOTIFY_API_PORT/notifications/<route>/<key>" \
 | `fields`      | 最多 8 行 `{label, value}`，例如狀態或接下來該做什麼                  |
 | `stages`      | 最多 10 個 `{label, state}` 步驟，各自依狀態畫上記號                  |
 | `source`      | 送出通知的服務名稱，顯示在時間旁                                      |
-| `replyTo`     | 同一路由上先前某則通知的 key；新訊息會以回覆它的方式發出              |
+| `replyTo`     | 同一個 route 上先前某則通知的 key；新訊息會以回覆它的方式發出         |
 | `occurredAt`  | 這次更新產生的時間（ISO 8601 UTC）；延遲送達時會標示                  |
 
 步驟的 `state` 是 `pending`、`running`、`done`、`failed` 或 `skipped`。卡片上的每個字都由呼叫端提供，語言也由呼叫端決定；轉發端只加上時間。不認得的欄位會被拒絕，確切的長度上限見 [`request.ts`](../../../src/plugins/notification-relay/internal/request.ts)。

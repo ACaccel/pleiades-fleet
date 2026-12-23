@@ -20,17 +20,15 @@ domain contracts: `src/core/archive/`; control and panels: `src/application/arch
 - Every `/archive` command and button rechecks the `admin` list, `backup_server`,
   the debug channel and msg-archive ownership, and rejects privately without
   changing the shared panel. The command has no default member permission.
-- Only starting a full backup asks for confirmation; the confirmation is bound to
-  operator, channel and message, expires after five minutes, persists, and a replay
-  returns the existing job.
+- Only starting a full backup asks for confirmation; a replayed confirmation returns
+  the existing job, never a second one.
 - Panels render in the application layer from durable job, run, schedule and channel
   records. They never show message bodies, raw errors, membership lists or signed URLs.
-- Host migration and unrelated cleanup stay in their own tools; no transactions
-  (standalone MongoDB is supported).
+- Host migration and unrelated cleanup stay in their own tools.
 
 ## Message documents
 
-- `messages` use schema version 3 ([`message.schema.ts`](../../persistence/schemas/message.schema.ts));
+- `messages` follow [`message.schema.ts`](../../persistence/schemas/message.schema.ts);
   `MessageDoc` is the writer's `ArchiveMessage`, pinned by compile-time checks. A
   normalizer change must keep the schema contract test passing.
 - Each write merges an observation: stale observations only fill absent fields, a
@@ -68,8 +66,8 @@ domain contracts: `src/core/archive/`; control and panels: `src/application/arch
   capture or a backup, and schedule updates are idempotent.
 - Transient source failures retry from the checkpoint behind waiting sources, never holding a reader.
   Progress excludes restored work from recent throughput.
-- Job and run records are pruned to the ten newest finished ones, never an active
-  backup, the newest complete one or the newest resumable one.
+- Pruning job and run records never removes an active backup, the newest complete one
+  or the newest resumable one.
 
 ## Capture and continuity
 
@@ -86,15 +84,12 @@ domain contracts: `src/core/archive/`; control and panels: `src/application/arch
   and reserves live capacity. Admission allows one request per route and channel.
 - While Discord's invalid-request count is high, background reads are capped; live capture and live message
   reads never are.
-- History and reaction staging share a 128 MiB logical budget with a reserved reaction lane; oversized pages
-  produce partial coverage, never a silent checkpoint.
+- History and reaction staging share one bounded memory budget with a reserved reaction lane; oversized
+  pages produce partial coverage, never a silent checkpoint.
 
 ## Benchmarks
 
 Compare with the [isolated benchmarks](../../../tools/archive-benchmark/README.md), never production
-messages; keep resources, durability, dataset and cache mode comparable. Adopted constraints:
-
-- Full backups scan sources largest-first; periodic passes keep discovery order.
-- The reaction lane reserves 256 KiB per reaction read, not the 4 MiB page maximum.
-- Never segment one channel (segments share its REST queues); no CPU workers (startup and memory cost).
-- Statistics use one `$facet` scan, an explicit index hint and 15-minute UTC buckets.
+messages; keep resources, durability, dataset and cache mode comparable. Keep the measured scan strategy
+in [Key Decisions](../../../docs/architecture.md#key-decisions) (periodic passes keep discovery order)
+unless new measurements justify a change.

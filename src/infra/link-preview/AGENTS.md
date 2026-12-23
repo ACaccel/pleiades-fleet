@@ -14,17 +14,14 @@ settings schemas are linked from [configuration](../../../docs/configuration.md#
 - Every request goes through the shared [HTTP client](../http/client.ts) with the
   address-guard dispatcher (`createPublicDispatcher`: bounded DNS, private addresses
   refused on every hop) and an `onRedirect` host check; downloads add size caps,
-  deadlines and concurrency limits.
-  Only `*.hath.network` image hosts may use a non-default (unprivileged) port.
+  deadlines and concurrency limits. Only `*.hath.network` image hosts may use a
+  non-default port, and only an unprivileged one.
 - When media cannot be delivered, keep the card and add a clickable fallback link.
-- Facebook and Threads cards use validated OpenGraph metadata from the proxies
-  instead of relying on Discord to expand a proxy URL.
-- Pixiv reuses the rewrite strategy with normalized artwork paths; its proxy-host
-  list gates both registry loading and guild settings capabilities, so a deployment
-  without it never advertises Pixiv.
+- Pixiv is neither loaded nor advertised in guild settings while its proxy-host list
+  is empty.
 - Gallery providers (nhentai, wnacg, E-Hentai) act only in age-restricted channels
-  and skip before any request elsewhere. E-Hentai reads stay behind a two-request
-  concurrency limit to avoid rate bans.
+  and make no request elsewhere; E-Hentai reads keep their concurrency limit to avoid
+  rate bans.
 
 ## Feeds
 

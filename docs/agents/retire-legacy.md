@@ -1,4 +1,4 @@
-# Playbook: retire a command, feature or legacy path
+# Retire a command, feature or legacy path
 
 Use when removing a command, a config field, a stored preference, or a compatibility
 path kept for older records or messages.
@@ -7,9 +7,9 @@ path kept for older records or messages.
    `src/`, `test/`, the locale catalogs, every `config.example.json` and the docs.
 2. **Commands.** Remove the handler and its catalog keys, run `npm run handlers:gen`,
    and drop the ID from the examples. `npm run register` refuses unknown names, so
-   the `BREAKING CHANGE:` footer must tell operators to remove it from `commands` and re-register.
+   the operator action is to remove it from `commands` and re-register.
 3. **Config fields.** Remove the field from the schema. Strict schemas then reject
-   it, so state the removal in the `BREAKING CHANGE:` footer.
+   it, so removing it from `config.json` is an operator action.
 4. **Stored data.** Prefer read-time tolerance: ignore the old field on read and drop
    it at the next save, without a schema version bump. Never delete data at startup;
    ship a dry-run-first tool under `tools/` if cleanup is required.
@@ -18,7 +18,8 @@ path kept for older records or messages.
    no live item can still need it: check retention (TTL) and the longest lifetime of
    the affected items. Keep custom-ID prefixes of retired panels answering privately
    that the panel is stale until such messages can no longer be pressed.
-6. **Docs.** Remove the feature from human guides (both languages), its rows in
-   [`docs/configuration.md`](../configuration.md), and state the operator action
-   and rollback impact in the commit's `BREAKING CHANGE:` footer.
+6. **Docs.** Remove the feature from human guides (both languages) and its rows in
+   [`docs/configuration.md`](../configuration.md). State every operator action under
+   the footer rule in the [root AGENTS.md](../../AGENTS.md#documentation-policy) and in
+   [CHANGELOG.md](../../CHANGELOG.md).
 7. Run `npm run verify`; after deploying, follow [deploy-config](deploy-config.md).

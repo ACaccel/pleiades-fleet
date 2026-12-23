@@ -8,7 +8,7 @@
 
 - Local quality gates: State the result of `npm run verify`.
 - Manual checks: Describe what you exercised, or state why none were needed.
-- GitHub checks: Review the required CI and CodeQL results before merging.
+- GitHub checks: Review the CI and CodeQL results before merging.
 
 ## Risks and rollback
 

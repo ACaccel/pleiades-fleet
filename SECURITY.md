@@ -4,8 +4,8 @@ English | [繁體中文](docs/zh-TW/SECURITY.md)
 
 ## Supported versions
 
-Only the latest commit on `main` receives security fixes. Deployments should track
-`main`; tagged releases are not patched separately.
+Only the latest commit on `main` receives security fixes. There are no tagged
+releases; deployments track `main`.
 
 ## Reporting a vulnerability
 

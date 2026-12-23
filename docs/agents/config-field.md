@@ -1,4 +1,4 @@
-# Playbook: add or change a configuration field
+# Add or change a configuration field
 
 Use for any new or changed environment variable, `config.json` field, command ID in
 `commands`, or `/settings` preference.
@@ -20,8 +20,9 @@ Use for any new or changed environment variable, `config.json` field, command ID
    [`docs/configuration.md`](../configuration.md) and its [zh-TW twin](../zh-TW/configuration.md). Describe
    only what the schema cannot express; link the schema for fields and defaults.
 5. **Upgrade notes.** If an existing deployment must act (new required key, renamed or
-   removed field, new command to register), add a `BREAKING CHANGE:` footer to the
-   commit that states the action; it is the only upgrade note.
+   removed field, new command to register), apply the footer rule in the
+   [root AGENTS.md](../../AGENTS.md#documentation-policy) and list the action under
+   "Operator actions" in [CHANGELOG.md](../../CHANGELOG.md).
 6. **Deployed instances.** If the live deployment needs the change, follow
    [deploy-config](deploy-config.md).
 7. Run `npm run verify`.

@@ -6,8 +6,8 @@ Shared Discord helpers; handlers and plugins build every message with them.
 
 [`v2/`](v2/index.ts) holds the building blocks. A V2 message
 (`MessageFlags.IsComponentsV2`) has no `content` or embeds, at most 40 components
-counting nested ones and 4000 characters across its text displays; mentions in its
-text notify, so every payload sets `allowedMentions`.
+counting nested ones and 4000 characters across its text displays. Every payload sets
+`allowedMentions`; mention rules: [`src/handlers/AGENTS.md`](../../handlers/AGENTS.md#mention-safety).
 
 | Helper                                                                     | Use                                                                            |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -24,27 +24,13 @@ text notify, so every payload sets `allowedMentions`.
   `replyForError` or `sendFailureText`.
 - Vote cards share [`vote-card.ts`](../../application/moderation-vote/vote-card.ts).
 
-## Mentions
-
-Cards default to `allowedMentions: { parse: [] }`; a message that must ping is a
-plain-text line (mobile push shows `content`, not V2 text) sent before the card.
-Per-feature rules: [`src/handlers/AGENTS.md`](../../handlers/AGENTS.md#mention-safety).
-
 ## Live cards
 
-Cards that change on every button press (giveaways, activities, roll calls, votes,
-temp-role claims) never edit directly from the press, because Discord allows about five edits
-per five seconds per channel:
-
-1. The press stores its change and answers privately at once.
-2. It asks the bot's [`CardRefresher`](../../core/scheduling/card-refresher.ts)
-   (`TOKENS.CardRefresher`) to redraw; requests within 3 seconds collapse into one
-   trailing edit, one edit in flight per card.
-3. A redraw re-reads the record and renders stored state, never the press's snapshot.
-4. Closing edits (draw, cancel, close, judgement) go through `settle`, which waits for
-   the edit in flight, replaces any pending redraw and lands last.
-
-Pending redraws are in memory only and dropped on shutdown.
+A live card never edits from the button press: Discord allows about five edits per
+five seconds per channel. The press stores its change, answers privately and asks
+[`CardRefresher`](../../core/scheduling/card-refresher.ts) (`TOKENS.CardRefresher`) to
+redraw from the stored record, never from the press's snapshot; closing edits (draw,
+cancel, close, judgement) go through `settle` so they land last.
 
 ## Presentation colours
 
@@ -53,8 +39,7 @@ palettes mapped onto it; [`statusMark`](status-marks.ts) owns status-line marks 
 uploaded emoji, Unicode until synced). Choose by state before feature identity, and make
 text and buttons carry the state too.
 
-## Other helpers
+## Input safety
 
-[HTTP client](../http/index.ts), [`fetchCdnBytes`](image-download.ts), [option readers](options.ts),
-[modal selects](modal-select.ts) (members and roles are picked, never typed as mentions),
-[`isSelfAssignableRole`](self-assignable-role.ts), rechecked on every role-button click, and [`describeInteraction`](interaction-feature.ts), each interaction's stable feature id.
+- Members and roles are picked with [modal selects](modal-select.ts), never typed as mentions.
+- Role buttons recheck [`isSelfAssignableRole`](self-assignable-role.ts) on every click.

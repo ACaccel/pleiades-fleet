@@ -19,25 +19,24 @@ factory: [`src/bot/guild-settings.ts`](../../bot/guild-settings.ts); guide:
   `config.json` maps.
 - Operator capabilities from `config.json` cap saved preferences; the panel never
   overrides secrets, endpoints, commands or ceilings.
-- Delayed work keeps the guild's locale and time zone through asynchronous context;
-  never mutate shared translator defaults.
+- Delayed work keeps the guild's locale and time zone through asynchronous context,
+  and rechecks authority and settings when it runs; never mutate shared translator defaults.
 - Select handlers declare their component types in the shared select-menu contract;
   modal submissions consume an owner-bound one-use nonce.
-- Votes recheck membership, voter roles and timeout authority at judgement; Tomori
-  earthquake updates recheck settings before mentioning a role.
 
 ## Persistence rules
 
-- One application-scoped document per guild database with a unique
-  application/guild index, a revision and the latest 50 audit entries (actor, time,
-  field names only; never reply text, tokens or message content).
+The model is in [architecture](../../../docs/architecture.md#guild-settings).
+
 - Saves are revision compare-and-swap writes keyed by an operation ID. A save merges
   onto a newer revision unless that revision touched the same fields; undo follows
   the same rule.
-- A server without stored settings is seeded with safe defaults; `config.json`
-  never seeds preferences.
-- One process per application: snapshots are cached in memory without cross-process
-  invalidation.
+- Audit entries keep actor, time and field names only; never reply text, tokens or
+  message content.
+- A guild without stored settings is seeded with safe defaults; `config.json` never
+  seeds preferences.
+- Snapshots are cached in memory without cross-process invalidation
+  ([Key Decisions](../../../docs/architecture.md#key-decisions)).
 
 ## Bumping the schema version
 
@@ -46,15 +45,10 @@ factory: [`src/bot/guild-settings.ts`](../../bot/guild-settings.ts); guide:
 2. Add the `UPGRADE_STEPS` entry for the previous version, so it upgrades on read
    keeping revision and history; a concurrent user save must win over a stale
    upgrade. Versions older than the oldest step are refused, never guessed at.
-3. Additions that should reach existing servers once (providers, switches) are added
+3. Additions that should reach existing guilds once (providers, switches) are added
    only in the upgrade step, so a later manager removal sticks.
 4. Test the upgrade, the refusal of older versions and the upgrade-versus-save race.
-5. State the new version and its rollback impact in the commit's `BREAKING CHANGE:`
-   footer: an earlier build refuses newer records.
+5. Under the footer rule in the [root AGENTS.md](../../../AGENTS.md#documentation-policy),
+   state the new version and its rollback impact: an earlier build refuses newer records.
 6. Retiring a preference without a version bump: ignore it on read and drop it at the
    next save (as for `random_restaurant`).
-
-## Version history
-
-Version 13 is current; steps 10 to 12 upgrade older records, version 10 being the
-oldest read. Steps 1–9 were retired once every server reached version 10.
