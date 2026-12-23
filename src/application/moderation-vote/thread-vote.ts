@@ -18,6 +18,13 @@ import { countValidBallots, fetchCurrentMember, rawTally } from './ballots';
 import { settleVoteCard } from './card-refresh';
 import { nowOf, type ModerationVoteDeps } from './deps';
 import { buildThreadVoteCard, type ThreadVoteResult } from './thread-vote-view';
+import {
+  channelLookupFailure,
+  resolveVoteGuild,
+  VENUE_GONE,
+  venueFound,
+  type VenueLookup,
+} from './venue';
 
 /** Permissions the bot needs in the thread to enforce a thread vote. */
 export const THREAD_VOTE_BOT_PERMISSIONS = [
@@ -133,6 +140,33 @@ const judgeThreadVote = async (
   return { ...tally, status: 'cancelled', reason: 'enforcement_failed' };
 };
 
+/** Where a thread vote is judged. */
+export interface ThreadVoteVenue {
+  readonly kind: 'thread_ban';
+  readonly guild: Guild;
+  readonly channel: ThreadChannel;
+}
+
+/**
+ * The thread a vote was started in, fetched fresh so its parent and
+ * permissions are current. A thread that is no longer a thread is gone.
+ */
+export const resolveThreadVoteVenue = async (
+  deps: Pick<ModerationVoteDeps, 'client'>,
+  vote: Pick<ModerationVote, 'guildId' | 'channelId'>,
+): Promise<VenueLookup<ThreadVoteVenue>> => {
+  const guild = await resolveVoteGuild(deps, vote.guildId);
+  if (guild.status !== 'found') return guild;
+  try {
+    const channel = await guild.value.channels.fetch(vote.channelId, { force: true });
+    return channel?.isThread()
+      ? venueFound({ kind: 'thread_ban', guild: guild.value, channel })
+      : VENUE_GONE;
+  } catch (error) {
+    return channelLookupFailure(error);
+  }
+};
+
 /**
  * Judge a thread vote at its deadline. Ballots are rechecked against current
  * membership, voter roles and bans; after rechecking the feature, the target
@@ -142,12 +176,8 @@ const judgeThreadVote = async (
 export const settleThreadVote = async (
   deps: ModerationVoteDeps,
   vote: ThreadBanVote,
+  { guild, channel }: ThreadVoteVenue,
 ): Promise<ClosedModerationVoteStatus> => {
-  const guild =
-    deps.client.guilds.cache.get(vote.guildId) ??
-    (await deps.client.guilds.fetch(vote.guildId).catch(() => null));
-  const channel = await guild?.channels.fetch(vote.channelId, { force: true }).catch(() => null);
-  if (!guild || !channel?.isThread()) return 'cancelled';
   let result: ThreadVoteResult;
   try {
     result = await judgeThreadVote(deps, guild, channel, vote);

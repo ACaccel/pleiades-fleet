@@ -18,6 +18,7 @@ import type { Client, GuildTextBasedChannel } from 'discord.js';
 
 import type { Translator } from '../../../core/i18n';
 import { v2Edit, v2Message } from '../../../infra/discord/v2';
+import { isUnknownMessageError } from '../../../infra/discord/unknown-resource';
 import type { Logger } from '../../../core/logger';
 import type { Clock } from '../../../core/time';
 import type {
@@ -32,7 +33,6 @@ import type { UsageRecorder } from '../../../application/usage';
 
 /** Discord error codes for a channel that does not exist or the bot cannot see. */
 const MISSING_CHANNEL_CODES = new Set([10003, 50001]);
-const UNKNOWN_MESSAGE = 10008;
 
 /** Threads remembered in process; enough for any realistic number of threads updated at once. */
 const RECENT_THREADS_LIMIT = 256;
@@ -166,7 +166,7 @@ export const createNotificationRelay = (deps: NotificationRelayDeps): Notificati
         await save(existing);
         return { kind: 'delivered', messageId: existing.messageId, created: false };
       } catch (error: unknown) {
-        if (errorCode(error) !== UNKNOWN_MESSAGE) {
+        if (!isUnknownMessageError(error)) {
           deps.logger.error(
             { ...context, code: errorCode(error) },
             'notification relay: edit failed',

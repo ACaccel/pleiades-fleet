@@ -4,6 +4,7 @@
  * so a stale panel cannot undo a newer change.
  */
 import type { GuildMember } from 'discord.js';
+
 import { bindTranslator } from '../../core/i18n';
 import { logError } from '../../core/logger';
 import { JobManager } from '../../core/scheduling';
@@ -13,6 +14,7 @@ import type {
   AnnouncementPatch,
   AnnouncementStatus,
 } from '../../persistence/repositories/announcement.repo';
+import { isUnknownChannelError, isUnknownMessageError } from '../../infra/discord/unknown-resource';
 import { checkAnnouncementTarget, type TargetCheck } from './access';
 import { nowOf, type AnnouncementDeps } from './deps';
 import { buildAnnouncementLine, buildAnnouncementMessage, lineSummaryOf } from './render';
@@ -37,11 +39,9 @@ export type EditOutcome =
   | { readonly status: 'conflict' }
   | { readonly status: 'refused'; readonly check: Exclude<TargetCheck, { ok: true }> };
 
+/** The post's channel or message was deleted, so there is nothing left to edit or remove. */
 const isGone = (error: unknown): boolean =>
-  error !== null &&
-  typeof error === 'object' &&
-  'code' in error &&
-  (error.code === 10003 || error.code === 10008);
+  isUnknownChannelError(error) || isUnknownMessageError(error);
 
 const rank = (announcement: Announcement): number => (announcement.status === 'published' ? 1 : 0);
 

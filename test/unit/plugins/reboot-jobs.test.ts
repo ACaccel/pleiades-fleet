@@ -21,7 +21,7 @@ import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import type { Repos } from '../../../src/persistence/repositories';
 import { buildGuildRegistry } from '../../fixtures/guild-registry';
 import { buildPluginContext } from '../../fixtures/runtime';
-import { expectV2Payload, texts } from '../../helpers/v2-message';
+import { expectV2Payload, texts } from '../../fixtures/discord/v2-card';
 import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -130,7 +130,10 @@ const buildCtx = (registry: GuildRegistry, jobMap: Map<string, Job>) => {
         user: { id: 'bot-1' },
         guilds: { cache: guilds },
         // The rows' channels no longer exist, so an overdue draw cannot be announced.
-        channels: { fetch: async () => Promise.reject(new Error('Unknown Channel')) },
+        channels: {
+          fetch: async () =>
+            Promise.reject(Object.assign(new Error('Unknown Channel'), { code: 10003 })),
+        },
       }) as never,
   );
   container.registerSingleton(TOKENS.JobMap, () => jobMap);

@@ -12,6 +12,7 @@ import {
   canvasEmojiAvailable,
   renderEmojiImage,
 } from '../../../../src/infra/graphics/canvas-emoji';
+import { spyLogger } from '../../../fixtures/runtime';
 
 const pixelsOf = (image: Image): ImageData => {
   const canvas = createCanvas(image.width, image.height);
@@ -120,5 +121,42 @@ describe('renderEmojiImage without the emoji font', () => {
     expect(emoji.canvasEmojiAvailable()).toBe(false);
     expect(emoji.renderEmojiImage('\u{1F44D}', 24)).toBeNull();
     expect(() => font.ensureCanvasFont()).not.toThrow();
+  });
+});
+
+describe('renderEmojiImage when the emoji font cannot be registered', () => {
+  afterEach(() => {
+    vi.doUnmock('canvas');
+    vi.resetModules();
+  });
+
+  it('logs the registration failure once and reports emoji unavailable', async () => {
+    vi.resetModules();
+    const cause = new Error('fontconfig rejected the file');
+    vi.doMock('canvas', async (importOriginal) => {
+      const actual = await importOriginal<{
+        registerFont: (path: string, options: { family: string }) => void;
+      }>();
+      return {
+        ...actual,
+        registerFont: (path: string, options: { family: string }) => {
+          if (path.endsWith('NotoColorEmoji.ttf')) throw cause;
+          actual.registerFont(path, options);
+        },
+      };
+    });
+    const emoji = await import('../../../../src/infra/graphics/canvas-emoji');
+    const logger = spyLogger();
+
+    // A render before the availability check must not lose the cause.
+    expect(emoji.renderEmojiImage('\u{1F44D}', 24)).toBeNull();
+    expect(emoji.canvasEmojiAvailable(logger)).toBe(false);
+    expect(emoji.canvasEmojiAvailable(logger)).toBe(false);
+
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ component: 'graphics', err: cause }),
+      'graphics: colour emoji font could not be registered',
+    );
   });
 });

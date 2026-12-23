@@ -1,6 +1,5 @@
 /**
- * Handler-level tests for `handleGiveawayCreate` after the modal
- * redesign:
+ * Handler-level tests for `handleGiveawayCreate`:
  *   - parameters arrive through modal text inputs (not slash options),
  *   - the giveaway is published in the channel the command was invoked
  *     from unless the configured giveaway channel is selected,

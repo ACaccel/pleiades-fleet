@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Routes } from 'discord.js';
 import type { ArchiveInboxEntry, ArchiveMessage } from '../../../core/archive/types';
+import { isUnknownMessageError } from '../../../infra/discord/unknown-resource';
 import {
   isArchiveInboxUnclaimable,
   type ArchiveInboxCounters,
@@ -488,7 +489,7 @@ export class ArchiveInboxReducer {
       );
       await this.deps.ingestor.ingest(state, raw as Record<string, unknown>, { scope });
     } catch (error) {
-      if (!(typeof error === 'object' && error !== null && 'code' in error && error.code === 10008))
+      if (!isUnknownMessageError(error))
         throw isProgrammerError(error) ? error : new ArchiveLiveReconcileError(error);
       await mutateArchive(state, () =>
         state.repos.messages.tombstone(messageId, channelId, Date.now()),

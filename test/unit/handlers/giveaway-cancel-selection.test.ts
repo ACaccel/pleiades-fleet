@@ -158,8 +158,8 @@ describe('handleGiveawayDeleteSelection', () => {
 
     await handleGiveawayDeleteSelection(interaction, bot);
 
-    // Previously the reply interpolated the literal 'Database not found'
-    // into the localised template, so a zh-TW user saw English.
+    // The reply is the catalog key itself, so no English reason reaches a
+    // localised (for example zh-TW) reply.
     expect(inPlace(sink)).toBe('errors:db.not_found');
     expect(repos.stored.has(MESSAGE_ID)).toBe(true);
   });

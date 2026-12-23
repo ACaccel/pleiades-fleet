@@ -18,6 +18,7 @@
  */
 import { logError, type Logger } from '../../core/logger';
 import type { Clock } from '../../core/time';
+import { isUnknownMessageError } from '../../infra/discord/unknown-resource';
 import type { ReplyLinkRepo } from '../../persistence/repositories';
 
 /** How long a stored link lets a deleted message take its replies with it. */
@@ -26,8 +27,6 @@ const MAX_REPLY_RECORDS = 5000;
 /** Covers the slowest reply: metadata, a video download and upload, or an LLM answer. */
 const WITHDRAWN_TTL_MS = 5 * 60 * 1000;
 const MAX_WITHDRAWN = 1000;
-/** Discord's "Unknown Message": the reply is already gone. */
-const UNKNOWN_MESSAGE = 10008;
 
 const LOG_WITHDRAWN = 'reply withdrawal: answered message deleted; withdrew its replies';
 
@@ -69,9 +68,6 @@ const prune = <V extends Expiring>(map: Map<string, V>, now: number, max: number
     map.delete(key);
   }
 };
-
-const isUnknownMessage = (err: unknown): boolean =>
-  typeof err === 'object' && err !== null && 'code' in err && err.code === UNKNOWN_MESSAGE;
 
 export class ReplyWithdrawal implements ReplyRecorder {
   /** Insertion order is expiry order, because every TTL is the same. */
@@ -179,7 +175,7 @@ export class ReplyWithdrawal implements ReplyRecorder {
     try {
       await this.deps.deleteMessage(channelId, replyId);
     } catch (err: unknown) {
-      if (!isUnknownMessage(err)) logError(this.deps.logger, guildId, err);
+      if (!isUnknownMessageError(err)) logError(this.deps.logger, guildId, err);
     }
   }
 }

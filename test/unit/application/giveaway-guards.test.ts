@@ -10,6 +10,7 @@ import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 import {
   deleteGiveaway,
   findGiveaway,
+  GIVEAWAY_DRAW_POSTPONE_MS,
   giveawayAnnouncement,
   giveawayJobKey,
   rebootGiveawayJobs,
@@ -27,6 +28,8 @@ const GUILD = 'g1';
 const MESSAGE = 'm1';
 const NOW = Date.UTC(2026, 0, 15, 12);
 const failure = () => databaseErrorFrom(new Error('down'), { operation: 'test' });
+const unknownChannel = () => Object.assign(new Error('Unknown Channel'), { code: 10003 });
+const unknownMessage = () => Object.assign(new Error('Unknown Message'), { code: 10008 });
 const translator: Translator = {
   t: (key, params) => (params === undefined ? key : `${key}${JSON.stringify(params)}`),
   tStrict: (key) => key,
@@ -174,7 +177,7 @@ describe('scheduleGiveaway preconditions', () => {
       status: 'channel_not_found',
     });
     const rejected = build({ cached: false });
-    rejected.fetchChannel.mockRejectedValue(new Error('unknown channel'));
+    rejected.fetchChannel.mockRejectedValue(unknownChannel());
     expect(await scheduleGiveaway(rejected.deps, GUILD, MESSAGE)).toEqual({
       status: 'channel_not_found',
     });
@@ -186,7 +189,7 @@ describe('scheduleGiveaway preconditions', () => {
 
   it('reports a card that was deleted and keeps the record', async () => {
     const { deps, channel, giveaway } = build();
-    channel.messages.fetch.mockRejectedValueOnce(new Error('unknown message'));
+    channel.messages.fetch.mockRejectedValueOnce(unknownMessage());
     expect(await scheduleGiveaway(deps, GUILD, MESSAGE)).toEqual({ status: 'message_not_found' });
     expect(giveaway.deleteByMessageId).not.toHaveBeenCalled();
   });
@@ -326,7 +329,7 @@ describe('toggleGiveawayEntry', () => {
 describe('runGiveawayDraw outcomes', () => {
   it('drops the record when the card or its channel is gone and warns', async () => {
     const card = build();
-    card.channel.messages.fetch.mockRejectedValueOnce(new Error('unknown message'));
+    card.channel.messages.fetch.mockRejectedValueOnce(unknownMessage());
     await runGiveawayDraw(card.deps, GUILD, MESSAGE);
     expect(card.giveaway.deleteByMessageId).toHaveBeenCalledWith(MESSAGE);
     expect(card.logger.warn).toHaveBeenCalledWith(
@@ -336,6 +339,11 @@ describe('runGiveawayDraw outcomes', () => {
     const channel = build({ sendable: false });
     await runGiveawayDraw(channel.deps, GUILD, MESSAGE);
     expect(channel.giveaway.deleteByMessageId).toHaveBeenCalledWith(MESSAGE);
+    const deleted = build({ cached: false });
+    deleted.fetchChannel.mockRejectedValue(unknownChannel());
+    await runGiveawayDraw(deleted.deps, GUILD, MESSAGE);
+    expect(deleted.giveaway.deleteByMessageId).toHaveBeenCalledWith(MESSAGE);
+    expect(deleted.deps.jobMap.has(giveawayJobKey(MESSAGE))).toBe(false);
   });
 
   it('only warns for other outcomes and surfaces a failed cleanup', async () => {
@@ -353,6 +361,52 @@ describe('runGiveawayDraw outcomes', () => {
     const failing = build({ sendable: false });
     failing.giveaway.deleteByMessageId.mockResolvedValueOnce(err(failure()) as never);
     await expect(runGiveawayDraw(failing.deps, GUILD, MESSAGE)).rejects.toThrow();
+  });
+});
+
+describe('runGiveawayDraw when Discord fails to answer', () => {
+  const serverError = () => Object.assign(new Error('Internal Server Error'), { status: 500 });
+
+  const expectPostponed = (built: ReturnType<typeof build>) => {
+    expect(built.giveaway.deleteByMessageId).not.toHaveBeenCalled();
+    expect(built.channel.send).not.toHaveBeenCalled();
+    expect(built.logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        guildId: GUILD,
+        messageId: MESSAGE,
+        outcome: 'discord_unavailable',
+      }),
+      'giveaway draw postponed: Discord could not be reached',
+    );
+    const job = built.deps.jobMap.get(giveawayJobKey(MESSAGE));
+    expect(job?.nextInvocation()?.getTime()).toBe(NOW + GIVEAWAY_DRAW_POSTPONE_MS);
+    job?.cancel();
+  };
+
+  it('keeps the giveaway and retries later when the channel fetch fails', async () => {
+    const built = build({ cached: false });
+    built.fetchChannel.mockRejectedValue(serverError());
+    expect(await scheduleGiveaway(built.deps, GUILD, MESSAGE)).toMatchObject({
+      status: 'discord_unavailable',
+    });
+    await runGiveawayDraw(built.deps, GUILD, MESSAGE);
+    expectPostponed(built);
+  });
+
+  it('keeps the giveaway and retries later when the card fetch fails', async () => {
+    const built = build();
+    built.channel.messages.fetch.mockRejectedValue(serverError());
+    await runGiveawayDraw(built.deps, GUILD, MESSAGE);
+    expectPostponed(built);
+  });
+
+  it('keeps the giveaway when the bot lost access to the channel', async () => {
+    const built = build({ cached: false });
+    built.fetchChannel.mockRejectedValue(
+      Object.assign(new Error('Missing Access'), { code: 50001 }),
+    );
+    await runGiveawayDraw(built.deps, GUILD, MESSAGE);
+    expectPostponed(built);
   });
 });
 

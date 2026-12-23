@@ -6,6 +6,7 @@ import { findThreadMessageSource } from './thread-message-source';
 import type { Translator } from '../core/i18n';
 import type { Logger } from '../core/logger';
 import type { ThreadModerationRepo } from '../persistence/repositories/thread-moderation.repo';
+import { isUnknownMessageError } from '../infra/discord/unknown-resource';
 
 export const threadModerationConfigSchema = z.object({ enabled: z.boolean() }).strict();
 
@@ -73,7 +74,9 @@ export class ThreadModeration {
     message: Message | PartialMessage,
     deleteNewMessage: boolean,
   ): Promise<boolean> {
-    if (!message.guildId || !message.channel.isThread()) return true;
+    // A fetch returns the same message, so this guild ID also holds for `resolved`.
+    const { guildId } = message;
+    if (!guildId || !message.channel.isThread()) return true;
     let botAuthored = message.author?.bot === true;
     try {
       // A human author is all the check needs; bot replies need the full message.
@@ -86,7 +89,7 @@ export class ThreadModeration {
             // Already fetched above when partial; this only narrows the type.
             resolved.partial ? await resolved.fetch() : resolved,
             this.deps.botId,
-            this.deps.getRepo(resolved.guildId!),
+            this.deps.getRepo(guildId),
           )
         : resolved.author.id;
       if (userId === undefined) {
@@ -102,7 +105,7 @@ export class ThreadModeration {
       if (deleteNewMessage || botAuthored) {
         // Persist before deletion so delayed replies can resolve a removed original.
         try {
-          const repo = this.deps.getRepo(resolved.guildId!);
+          const repo = this.deps.getRepo(guildId);
           if (!repo) throw new Error('Thread moderation repository is unavailable');
           const recorded = await repo.recordMessageSource(
             this.deps.botId,
@@ -121,7 +124,7 @@ export class ThreadModeration {
           await resolved.delete();
         } catch (err) {
           // Another moderation client may already have removed this message.
-          if (!(typeof err === 'object' && err !== null && 'code' in err && err.code === 10008)) {
+          if (!isUnknownMessageError(err)) {
             this.deps.logger.error(
               { err, guildId: resolved.guildId, messageId: resolved.id },
               'thread moderation could not delete a blocked message',

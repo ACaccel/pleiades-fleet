@@ -3,6 +3,7 @@ import { scheduled } from '../../../helpers/fake-node-schedule';
 
 import type { ModerationVoteDeps } from '../../../../src/application/moderation-vote/deps';
 import {
+  MODERATION_VOTE_VENUE_GIVE_UP_MS,
   moderationVoteJobKey,
   rebootModerationVotes,
   scheduleModerationVote,
@@ -18,7 +19,7 @@ import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 import { MemberPunishments } from '../../../../src/application/moderation-vote/member-punishments';
 import { batchAwareMemberFetch } from '../../../fixtures/discord/member-builder';
-import { v2Text } from '../../../fixtures/v2-card';
+import { v2Text } from '../../../fixtures/discord/v2-card';
 
 vi.mock(
   'node-schedule',
@@ -81,7 +82,12 @@ const harness = (options: { enabled?: boolean } = {}) => {
   const logger = spyLogger();
   const deps: ModerationVoteDeps = {
     client: {
-      guilds: { cache: new Map([[GUILD, guild]]), fetch: vi.fn(async () => null) },
+      guilds: {
+        cache: new Map([[GUILD, guild]]),
+        fetch: vi.fn(async () => {
+          throw discordError(10004);
+        }),
+      },
       channels: { cache: new Map([['c1', channel]]) },
     } as never,
     botId: 'bot-1',
@@ -106,6 +112,21 @@ const harness = (options: { enabled?: boolean } = {}) => {
   };
   return { deps, repo, timeout, edit, send, fetchMessage, enabled, logger };
 };
+
+const discordError = (code: number) => Object.assign(new Error('Unknown'), { code });
+const serverError = () => Object.assign(new Error('Internal Server Error'), { status: 500 });
+
+/** `deps` whose channel cache is empty, so every channel goes through `fetchChannel`. */
+const withChannelFetch = (
+  deps: ModerationVoteDeps,
+  fetchChannel: ReturnType<typeof vi.fn>,
+): ModerationVoteDeps => ({
+  ...deps,
+  client: {
+    guilds: deps.client.guilds,
+    channels: { cache: new Map(), fetch: fetchChannel },
+  } as never,
+});
 
 /** The text of the last card edit. */
 const cardText = (edit: ReturnType<typeof vi.fn>): string =>
@@ -292,5 +313,77 @@ describe('timeout vote edge paths', () => {
     await settleModerationVote(deps, GUILD, 'vote-1');
     expect(missing.repo.votes.get('vote-1')?.status).toBe('cancelled');
     expect(missing.send).not.toHaveBeenCalled();
+  });
+
+  it('cancels when Discord reports the channel deleted', async () => {
+    const channelGone = harness();
+    channelGone.repo.seed(vote({ channelId: 'missing' }));
+    await settleModerationVote(
+      withChannelFetch(channelGone.deps, vi.fn().mockRejectedValue(discordError(10003))),
+      GUILD,
+      'vote-1',
+    );
+    expect(channelGone.repo.votes.get('vote-1')?.status).toBe('cancelled');
+    expect(scheduled).toHaveLength(0);
+  });
+});
+
+describe('timeout votes while Discord is unavailable', () => {
+  it('leaves the vote open and retries when the channel cannot be fetched', async () => {
+    const h = harness();
+    h.repo.seed(vote({ channelId: 'uncached' }));
+    const fetchChannel = vi.fn().mockRejectedValue(serverError());
+    const deps = withChannelFetch(h.deps, fetchChannel);
+
+    await settleModerationVote(deps, GUILD, 'vote-1');
+
+    expect(h.repo.votes.get('vote-1')?.status).toBe('open');
+    expect(h.timeout).not.toHaveBeenCalled();
+    expect(h.edit).not.toHaveBeenCalled();
+    expect(h.send).not.toHaveBeenCalled();
+    expect(h.logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ component: 'moderation-vote', voteId: 'vote-1' }),
+      'moderation vote judgement postponed: Discord could not be reached',
+    );
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0]?.when.getTime()).toBeGreaterThan(Date.now());
+    expect(deps.jobMap.has(moderationVoteJobKey('vote-1'))).toBe(true);
+
+    fetchChannel.mockResolvedValue({
+      id: 'uncached',
+      isSendable: () => true,
+      send: h.send,
+      messages: { fetch: h.fetchMessage },
+    });
+    scheduled[0]?.run();
+    await vi.waitFor(() => expect(h.repo.votes.get('vote-1')?.status).toBe('passed'));
+    expect(h.timeout).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the vote open when the guild cannot be fetched', async () => {
+    const h = harness();
+    h.repo.seed(vote({ guildId: 'uncached' }));
+    (h.deps.client.guilds.fetch as ReturnType<typeof vi.fn>).mockRejectedValue(serverError());
+
+    await settleModerationVote(h.deps, GUILD, 'vote-1');
+
+    expect(h.repo.votes.get('vote-1')?.status).toBe('open');
+    expect(scheduled).toHaveLength(1);
+  });
+
+  it('gives up and cancels once the venue stays unreachable long past the deadline', async () => {
+    const h = harness();
+    h.repo.seed(
+      vote({ channelId: 'uncached', endsAt: NOW - MODERATION_VOTE_VENUE_GIVE_UP_MS - 1 }),
+    );
+
+    await settleModerationVote(
+      withChannelFetch(h.deps, vi.fn().mockRejectedValue(serverError())),
+      GUILD,
+      'vote-1',
+    );
+
+    expect(h.repo.votes.get('vote-1')?.status).toBe('cancelled');
+    expect(scheduled).toHaveLength(0);
   });
 });

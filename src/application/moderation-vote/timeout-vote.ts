@@ -16,6 +16,13 @@ import {
   timeoutVotePasses,
   type TimeoutVoteResult,
 } from './timeout-vote-view';
+import {
+  channelLookupFailure,
+  resolveVoteGuild,
+  VENUE_GONE,
+  venueFound,
+  type VenueLookup,
+} from './venue';
 
 /** Restarted `/vote timeout` votes this far past their deadline are cancelled, not enforced. */
 export const TIMEOUT_VOTE_GRACE_MS = 5 * 60 * 1000;
@@ -23,17 +30,38 @@ export const TIMEOUT_VOTE_GRACE_MS = 5 * 60 * 1000;
 const sameIds = (left: readonly string[], right: readonly string[]): boolean =>
   JSON.stringify([...left].sort()) === JSON.stringify([...right].sort());
 
-const fetchSendable = async (
+/** Where a `/vote timeout` vote is judged. */
+export interface TimeoutVoteVenue {
+  readonly kind: 'timeout';
+  readonly guild: Guild;
+  readonly channel: SendableChannels;
+}
+
+/** The vote's guild and its channel; a channel that cannot hold messages is gone. */
+export const resolveTimeoutVoteVenue = async (
   deps: Pick<ModerationVoteDeps, 'client'>,
-  channelId: string,
-): Promise<SendableChannels | null> => {
-  const channel =
-    deps.client.channels.cache.get(channelId) ??
-    (await deps.client.channels.fetch(channelId).catch(() => null));
-  return channel?.isSendable() ? channel : null;
+  vote: Pick<ModerationVote, 'guildId' | 'channelId'>,
+): Promise<VenueLookup<TimeoutVoteVenue>> => {
+  const guild = await resolveVoteGuild(deps, vote.guildId);
+  if (guild.status !== 'found') return guild;
+  try {
+    const channel =
+      deps.client.channels.cache.get(vote.channelId) ??
+      (await deps.client.channels.fetch(vote.channelId));
+    return channel?.isSendable()
+      ? venueFound({ kind: 'timeout', guild: guild.value, channel })
+      : VENUE_GONE;
+  } catch (error) {
+    return channelLookupFailure(error);
+  }
 };
 
-/** Count the ballots and, on a pass, punish the target; throws on unexpected failures. */
+/**
+ * Count the ballots and, on a pass, punish the target; throws on unexpected failures.
+ * Nothing is trusted from vote time: ballots are recounted against current membership
+ * and voter roles, and the target's membership, protection and the bot's authority to
+ * time them out (or delete their messages) are read again before punishing.
+ */
 const judgeButtonVote = async (
   deps: ModerationVoteDeps,
   guild: Guild,
@@ -95,12 +123,8 @@ export const settleTimeoutVote = async (
   deps: ModerationVoteDeps,
   vote: ModerationVote,
   now: number,
+  { guild, channel }: TimeoutVoteVenue,
 ): Promise<ClosedModerationVoteStatus> => {
-  const guild =
-    deps.client.guilds.cache.get(vote.guildId) ??
-    (await deps.client.guilds.fetch(vote.guildId).catch(() => null));
-  const channel = await fetchSendable(deps, vote.channelId);
-  if (!guild || !channel) return 'cancelled';
   const ancestors = ancestorChannelIdsOf(channel, guild.channels.cache);
   const voteEnabled = (): boolean => {
     const current = deps.settings?.get(vote.guildId)?.settings.moderationVote;

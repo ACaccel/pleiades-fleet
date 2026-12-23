@@ -1,7 +1,10 @@
 import { ButtonStyle, ChannelType, MessageFlags } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { ModerationVoteDeps } from '../../../../src/application/moderation-vote/deps';
-import { settleModerationVote } from '../../../../src/application/moderation-vote/service';
+import {
+  moderationVoteJobKey,
+  settleModerationVote,
+} from '../../../../src/application/moderation-vote/service';
 import { requestVoteCardRefresh } from '../../../../src/application/moderation-vote/card-refresh';
 import { echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 import { isEligibleVoter, rawTally } from '../../../../src/application/moderation-vote/ballots';
@@ -14,7 +17,7 @@ import { databaseErrorFrom } from '../../../../src/persistence/error-translator'
 import type { ThreadBanVote } from '../../../../src/persistence/repositories/moderation-vote.repo';
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
-import { v2Buttons, v2Text } from '../../../fixtures/v2-card';
+import { v2Buttons, v2Text } from '../../../fixtures/discord/v2-card';
 import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 import { MemberPunishments } from '../../../../src/application/moderation-vote/member-punishments';
 import { batchAwareMemberFetch } from '../../../fixtures/discord/member-builder';
@@ -405,11 +408,32 @@ describe('thread vote judgement edge paths', () => {
     const guild = h.deps.client.guilds.cache.get(GUILD) as unknown as {
       channels: { fetch: ReturnType<typeof vi.fn> };
     };
-    guild.channels.fetch.mockRejectedValue(new Error('Unknown Channel'));
+    guild.channels.fetch.mockRejectedValue(
+      Object.assign(new Error('Unknown Channel'), { code: 10003 }),
+    );
     h.repo.seed(vote());
     await settleModerationVote(h.deps, GUILD, 'a'.repeat(24));
     expect(h.repo.votes.get('a'.repeat(24))?.status).toBe('cancelled');
     expect(h.edit).not.toHaveBeenCalled();
+  });
+
+  it('leaves the vote open and retries when Discord fails to return the thread', async () => {
+    const h = harness();
+    const guild = h.deps.client.guilds.cache.get(GUILD) as unknown as {
+      channels: { fetch: ReturnType<typeof vi.fn> };
+    };
+    guild.channels.fetch.mockRejectedValueOnce(
+      Object.assign(new Error('Internal Server Error'), { status: 500 }),
+    );
+    h.repo.seed(vote({ ballots: { [voter(1)]: 'yes', [voter(2)]: 'yes', [voter(3)]: 'yes' } }));
+    await settleModerationVote(h.deps, GUILD, 'a'.repeat(24));
+    expect(h.repo.votes.get('a'.repeat(24))?.status).toBe('open');
+    expect(h.blockUntil).not.toHaveBeenCalled();
+    expect(h.edit).not.toHaveBeenCalled();
+    expect(h.send).not.toHaveBeenCalled();
+    const retry = h.deps.jobMap.get(moderationVoteJobKey('a'.repeat(24)));
+    expect(retry).toBeDefined();
+    retry?.cancel();
   });
 
   it('announces a judgement failure on the card and closes the vote as cancelled', async () => {

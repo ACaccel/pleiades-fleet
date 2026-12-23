@@ -30,6 +30,7 @@
  */
 import { ArchiveBackpressureError, ArchiveCapacityError } from '../../../core/archive/errors';
 import { DatabaseError } from '../../../core/errors/external-service-error';
+import { isUnknownChannelError } from '../../../infra/discord/unknown-resource';
 import { databaseErrorFrom, isTransient } from '../../../persistence/error-translator';
 import { isForbiddenDiscordError } from '../flow/discovery';
 
@@ -131,7 +132,7 @@ function isTransientFailure(error: unknown): boolean {
 export function classifyArchiveInboxFailure(error: unknown): ArchiveInboxFailure {
   const chain = causeChain(error);
   for (const link of chain) {
-    if (field(link, 'code') === 10003)
+    if (isUnknownChannelError(link))
       return { kind: 'inaccessible', access: 'deleted', reason: 'discord-unknown-channel' };
     if (isForbiddenDiscordError(link))
       return { kind: 'inaccessible', access: 'denied', reason: `discord-${link.code}-forbidden` };

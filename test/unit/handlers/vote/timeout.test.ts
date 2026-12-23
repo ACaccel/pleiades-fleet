@@ -1,12 +1,12 @@
 /**
  * `/vote timeout` failure handling.
  *
- * Two failures used to vanish: a rejected `member.timeout` was caught by
- * a bare `catch {}`, and the scheduled judgement's rejection escaped as a
- * detached `unhandledRejection`. Also covers the hybrid punishment: a
- * timeout when Discord allows one, a message ban otherwise.
+ * Preconditions, refusals and failures of starting and judging a vote: a
+ * refused `member.timeout` is reported instead of passing silently, and a
+ * card that cannot be posted cancels the record. Also covers the hybrid
+ * punishment: a timeout when Discord allows one, a message ban otherwise.
  */
-/* eslint-disable import-x/first */
+/* eslint-disable import-x/first -- vi.mock must precede the mocked imports */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Collection, MessageFlags, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import {
@@ -39,7 +39,7 @@ import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { err } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import type { BallotChoice } from '../../../../src/persistence/repositories/moderation-vote.repo';
-import { v2Buttons, v2Text } from '../../../fixtures/v2-card';
+import { v2Buttons, v2Text } from '../../../fixtures/discord/v2-card';
 import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 import { MemberPunishments } from '../../../../src/application/moderation-vote/member-punishments';
 

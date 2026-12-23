@@ -1,5 +1,6 @@
 import { MessageReferenceType, MessageType, type Message } from 'discord.js';
 import type { ThreadModerationRepo } from '../persistence/repositories/thread-moderation.repo';
+import { isUnknownMessageError } from '../infra/discord/unknown-resource';
 
 /** Follow only Discord-authenticated interaction and same-thread reply references. */
 export const findThreadMessageSource = async (
@@ -31,7 +32,7 @@ export const findThreadMessageSource = async (
   } catch (err) {
     // A removed original cannot be attributed. A message this bot removed for a
     // ban was stored above first, so this is one deleted by someone else.
-    if (typeof err === 'object' && err !== null && 'code' in err && err.code === 10008) {
+    if (isUnknownMessageError(err)) {
       return undefined;
     }
     throw err;

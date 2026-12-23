@@ -1,12 +1,12 @@
 /**
- * Regression test for `scheduleGiveaway` channel resolution.
+ * `scheduleGiveaway` channel resolution.
  *
- * After the giveaway redesign the announcement is published in the
- * channel `/giveaway create` was invoked from, so the persisted
- * `channel_id` may be a thread or a channel that is not in
- * `guild.channels.cache` after a restart. The reboot/end path must
- * fall back to an API fetch so the winner draw is not stranded; if even
- * the fetch cannot resolve a sendable channel it must fail cleanly.
+ * The announcement is published in the channel `/giveaway create` was
+ * invoked from, so the persisted `channel_id` may be a thread or a channel
+ * that is not in `guild.channels.cache` after a restart. The reboot/end path
+ * must fall back to an API fetch so the winner draw is not stranded; a
+ * channel Discord reports deleted fails cleanly, and any other fetch failure
+ * is reported as Discord being unavailable so the draw can be retried.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -94,13 +94,26 @@ describe('scheduleGiveaway channel resolution (thread / uncached channel)', () =
     expect(result).toEqual({ status: 'completed' });
   });
 
-  it('fails cleanly when neither cache nor fetch resolves the channel', async () => {
+  it('fails cleanly when Discord reports the channel deleted', async () => {
     const repos = makeRepos();
-    const channelsFetch = vi.fn().mockRejectedValue(new Error('unknown channel'));
+    const channelsFetch = vi
+      .fn()
+      .mockRejectedValue(Object.assign(new Error('Unknown Channel'), { code: 10003 }));
 
     const result = await scheduleGiveaway(makeDeps(repos, channelsFetch), GUILD_ID, MESSAGE_ID);
 
     expect(result).toEqual({ status: 'channel_not_found' });
+    expect(repos.giveaway.deleteByMessageId).not.toHaveBeenCalled();
+  });
+
+  it('reports Discord unavailable when the fetch fails for another reason', async () => {
+    const repos = makeRepos();
+    const outage = Object.assign(new Error('Service Unavailable'), { status: 503 });
+    const channelsFetch = vi.fn().mockRejectedValue(outage);
+
+    const result = await scheduleGiveaway(makeDeps(repos, channelsFetch), GUILD_ID, MESSAGE_ID);
+
+    expect(result).toEqual({ status: 'discord_unavailable', error: outage });
     expect(repos.giveaway.deleteByMessageId).not.toHaveBeenCalled();
   });
 });

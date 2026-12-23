@@ -6,6 +6,7 @@ import { timeWithRelative } from '../application/moderation-vote/vote-card';
 import type { Translator } from '../core/i18n';
 import type { Logger } from '../core/logger';
 import { suppressAutoReplies } from '../infra/discord/suppressed-auto-replies';
+import { isUnknownMessageError } from '../infra/discord/unknown-resource';
 
 interface Dependencies {
   readonly punishments: MemberPunishments;
@@ -14,9 +15,6 @@ interface Dependencies {
   /** Configured bot admins, who are never restricted. */
   readonly isAdmin: (userId: string) => boolean;
 }
-
-const isUnknownMessage = (err: unknown): boolean =>
-  typeof err === 'object' && err !== null && 'code' in err && err.code === 10008;
 
 /**
  * Enforces `/vote timeout` punishments before event fan-out, in every channel of
@@ -58,7 +56,7 @@ export class PunishmentGate {
       try {
         await resolved.delete();
       } catch (err) {
-        if (!isUnknownMessage(err)) {
+        if (!isUnknownMessageError(err)) {
           this.deps.logger.error(
             { err, guildId, messageId: resolved.id },
             'punishment gate could not delete a blocked message',

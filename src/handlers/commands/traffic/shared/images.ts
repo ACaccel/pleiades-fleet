@@ -21,5 +21,5 @@ export const trafficImageLoader = (logger: Logger | undefined): RemoteImageLoade
 export const warnOnceWithoutEmojiFont = (logger: Logger | undefined): void => {
   if (emojiFontChecked) return;
   emojiFontChecked = true;
-  if (!canvasEmojiAvailable()) logger?.warn(ops.graphics.emojiFontUnavailable());
+  if (!canvasEmojiAvailable(logger)) logger?.warn(ops.graphics.emojiFontUnavailable());
 };

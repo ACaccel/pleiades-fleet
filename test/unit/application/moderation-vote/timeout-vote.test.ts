@@ -1,4 +1,4 @@
-/* eslint-disable import-x/first */
+/* eslint-disable import-x/first -- vi.mock must precede the mocked imports */
 import { ButtonStyle, MessageFlags, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,7 +32,7 @@ import type { ModerationVote } from '../../../../src/persistence/repositories/mo
 type TimeoutVote = Extract<ModerationVote, { readonly kind: 'timeout' }>;
 import { FakeModerationVoteRepo } from '../../../fixtures/moderation-vote-repo';
 import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
-import { v2Accent, v2Buttons, v2Text } from '../../../fixtures/v2-card';
+import { v2Accent, v2Buttons, v2Text } from '../../../fixtures/discord/v2-card';
 import { CardRefreshCoalescer } from '../../../../src/core/scheduling';
 import { MemberPunishments } from '../../../../src/application/moderation-vote/member-punishments';
 import { batchAwareMemberFetch } from '../../../fixtures/discord/member-builder';

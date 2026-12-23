@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ok } from '../../../../src/core/result';
 import { relayAdminMessage, relayReporterDm } from '../../../../src/application/bug-report/relay';
 import { dmNotice, TICKET_MARKER_ID } from '../../../../src/application/bug-report/views';
+import { spyLogger } from '../../../fixtures/runtime';
 import { buildDeps, buildRepo, HUB, ticket } from './fakes';
 import { GuildLocaleContext, type Translator } from '../../../../src/core/i18n';
 
@@ -89,6 +90,20 @@ describe('admin replies', () => {
     await relayAdminMessage(deps, message as never);
 
     expect(message.react).toHaveBeenCalledWith('⚠️');
+  });
+
+  it('logs a failed mark on a reply that could not reach the reporter', async () => {
+    const { deps } = buildDeps(buildRepo(), { dmFails: true });
+    const logger = spyLogger();
+    const message = adminMessage('Can you send logs?');
+    message.react.mockRejectedValueOnce(new Error('Missing Permissions'));
+
+    await relayAdminMessage({ ...deps, logger }, message as never);
+
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ component: 'bug-report', ticket: 7 }),
+      'bug-report: undelivered reply could not be marked',
+    );
   });
 
   it('keeps // notes in the post', async () => {

@@ -21,7 +21,7 @@
  * Event state lives in memory only: after a restart the next alert posts a
  * new pair.
  */
-import { RESTJSONErrorCodes, type Client, type Message, type SendableChannels } from 'discord.js';
+import { type Client, type Message, type SendableChannels } from 'discord.js';
 
 import type { Translator } from '../../../core/i18n';
 import { logError, type ErrorLogContext, type Logger } from '../../../core/logger';
@@ -29,6 +29,7 @@ import type { Clock } from '../../../core/time';
 import type { GuildSettingsRuntime } from '../../../core/guild-settings';
 import type { UsageRecorder } from '../../../application/usage';
 import { v2Edit, v2Message } from '../../../infra/discord/v2';
+import { isUnknownMessageError } from '../../../infra/discord/unknown-resource';
 import { resolveEarthquakeDestination } from './destination';
 import {
   isPingWorthy,
@@ -110,11 +111,6 @@ export interface AlertDispatcher {
   dispatch(alert: EarthquakeAlert): Promise<DispatchOutcome>;
 }
 
-const isUnknownMessage = (error: unknown): boolean =>
-  typeof error === 'object' &&
-  error !== null &&
-  (error as { code?: unknown }).code === RESTJSONErrorCodes.UnknownMessage;
-
 export const createAlertDispatcher = (deps: AlertDispatcherDeps): AlertDispatcher => {
   const { client, translator, logger, pingThreshold } = deps;
   let current: AlertEvent | undefined;
@@ -173,7 +169,7 @@ export const createAlertDispatcher = (deps: AlertDispatcherDeps): AlertDispatche
           await record.card.edit(v2Edit([card]));
           return;
         } catch (error: unknown) {
-          if (!isUnknownMessage(error)) {
+          if (!isUnknownMessageError(error)) {
             logError(logger, guildId, error, ALERT_FAILED('alert card edit failed'));
             return;
           }
@@ -218,7 +214,7 @@ export const createAlertDispatcher = (deps: AlertDispatcherDeps): AlertDispatche
             allowedMentions: { parse: [] },
           });
         } catch (error: unknown) {
-          if (!isUnknownMessage(error)) throw error;
+          if (!isUnknownMessageError(error)) throw error;
           logger.info({ guildId }, 'earthquake alert: line was deleted; posting anew');
           // The pair is replaced together, so the old card does not linger.
           await existing.card?.delete().catch(() => undefined);
@@ -228,6 +224,8 @@ export const createAlertDispatcher = (deps: AlertDispatcherDeps): AlertDispatche
         // The upgrade ping goes out before the card edit, which it must not wait for.
         try {
           if (pingNow && roleId !== undefined) {
+            // Settings can change while the line is edited; read them again so a switched-off
+            // feature, moved channel or changed role never receives the upgrade ping.
             const latest = await resolveEarthquakeDestination(
               client,
               guildId,

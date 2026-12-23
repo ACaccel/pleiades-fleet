@@ -14,6 +14,8 @@
  * as the fallback for pictographs the CJK chart font lacks (e.g. U+261D),
  * which path-mode `fillText` draws as near-empty masks, so a caller that
  * opts in should route every pictograph through `renderEmojiImage`.
+ * A registration that throws is kept and reported once to the first
+ * `canvasEmojiAvailable` caller that passes a logger.
  */
 import { existsSync } from 'node:fs';
 import {
@@ -24,6 +26,7 @@ import {
   type CanvasRenderingContext2D,
 } from 'canvas';
 
+import type { Logger } from '../../core/logger';
 import { fontAssetPath } from './canvas-font';
 
 const EMOJI_FONT_FAMILY = 'Pleiades Emoji';
@@ -55,6 +58,8 @@ interface EmojiCell {
 }
 
 let cell: EmojiCell | null | undefined;
+/** Why registering the font threw, until it has been logged. */
+let unreportedRegistrationError: unknown;
 const cache = new Map<string, Image | null>();
 
 const emojiContext = (canvas: Canvas): CanvasRenderingContext2D => {
@@ -100,7 +105,8 @@ const loadEmojiFont = (): EmojiCell | null => {
   if (!existsSync(fontPath)) return null;
   try {
     registerFont(fontPath, { family: EMOJI_FONT_FAMILY });
-  } catch {
+  } catch (error) {
+    unreportedRegistrationError = error;
     return null;
   }
   const metrics = emojiContext(createCanvas(1, 1)).measureText(PROBE_EMOJI);
@@ -121,9 +127,20 @@ const emojiCell = (): EmojiCell | null => {
 
 /**
  * Whether colour emoji can be drawn: the emoji font is installed,
- * registered, and renders a known emoji in colour. Never throws.
+ * registered, and renders a known emoji in colour. Never throws. With
+ * `logger`, a registration failure is logged with its cause, once per process.
  */
-export const canvasEmojiAvailable = (): boolean => emojiCell() !== null;
+export const canvasEmojiAvailable = (logger?: Logger): boolean => {
+  const available = emojiCell() !== null;
+  if (logger !== undefined && unreportedRegistrationError !== undefined) {
+    logger.warn(
+      { component: 'graphics', err: unreportedRegistrationError },
+      'graphics: colour emoji font could not be registered',
+    );
+    unreportedRegistrationError = undefined;
+  }
+  return available;
+};
 
 const remember = (key: string, image: Image | null): Image | null => {
   if (cache.size >= CACHE_LIMIT) {

@@ -436,7 +436,6 @@ export class ScanPass {
           policyHash: ctx.policyHash,
         });
     }
-    const saved = checkpoint as unknown as Record<string, unknown>;
     await mutateArchive(state, () =>
       state.repos.channels.upsertChannel({
         channelId: channel.id,
@@ -445,7 +444,7 @@ export class ScanPass {
         observedAt: Date.now(),
         access: 'readable',
         ...(channel.parentId === null ? {} : { parentId: channel.parentId }),
-        checkpoints: { [kind]: saved },
+        checkpoints: { [kind]: checkpoint },
       }),
     );
     const duration = performance.now() - checkpointStarted;
@@ -470,7 +469,7 @@ export class ScanPass {
       type: channel.type,
       observedAt: Date.now(),
       access: 'readable',
-      checkpoints: { ...previous?.checkpoints, [kind]: saved },
+      checkpoints: { ...previous?.checkpoints, [kind]: checkpoint },
     });
     if (checkpoint.complete && checkpoint.latest !== undefined) {
       const latest = checkpoint.latest;

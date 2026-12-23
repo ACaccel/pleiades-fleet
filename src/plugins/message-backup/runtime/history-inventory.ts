@@ -10,6 +10,7 @@ import {
 } from '../flow/discovery';
 import { ARCHIVE_CONTAINER_CHANNEL_TYPES } from '../../../core/archive/types';
 import type { Logger } from '../../../core/logger';
+import { isUnknownChannelError } from '../../../infra/discord/unknown-resource';
 import { collectChannels } from '../internal/collect-channels';
 import type { HistoryHooks } from './history-hooks';
 import type { HistoryScanLedger } from './history-ledger';
@@ -132,8 +133,7 @@ export const revalidateKnownSource = async (
     return undefined;
   } catch (error) {
     if (hooks.signal.aborted) return 'stopped';
-    const code = (error as { code?: unknown } | null)?.code;
-    if (code === 10003) {
+    if (isUnknownChannelError(error)) {
       ledger.forgetKnown(channelId);
       ledger.confirmGap(channelId);
       await hooks.revalidated?.(channelId, 'deleted', undefined, 'discord-unknown-channel');

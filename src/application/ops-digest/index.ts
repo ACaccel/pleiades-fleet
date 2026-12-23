@@ -42,7 +42,7 @@ export const buildOpsDigest = async (
   options: BuildOpsDigestOptions,
 ): Promise<OpsDigestMessage> => {
   const period = digestPeriod(options.kind, options.today, options.timeZone);
-  const data = await collectDigest(sources, period, options.nowMs);
+  const data = await collectDigest(sources, period, options.nowMs, options.logger);
   const t = bindTranslator(options.translator);
   if (options.kind === 'daily') return renderDailyDigest(data, t);
   const draw = (table: string, paint: () => Buffer): Buffer | undefined => {

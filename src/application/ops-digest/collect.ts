@@ -8,6 +8,7 @@
 import { join } from 'node:path';
 
 import type { DatabaseError } from '../../core/errors/external-service-error';
+import { logError, type Logger } from '../../core/logger';
 import type { Result } from '../../core/result';
 import type { BotPresence, UsageReportRepo } from '../../persistence/repositories';
 import { readBotLogHealth, type LogHealth } from './log-health';
@@ -69,10 +70,13 @@ const unwrap = <T>(result: Result<T, DatabaseError>): T => {
   return result.value;
 };
 
+const COMPONENT = 'ops-digest';
+
 const readHealthOf = async (
   sources: DigestSources,
   presence: BotPresence,
   period: DigestPeriod,
+  logger: Logger | undefined,
 ): Promise<BotHealthState> => {
   if (sources.logRoot === undefined) return { status: 'unavailable', reason: 'no_log_dir' };
   if (!presence.logDirAvailable) return { status: 'unavailable', reason: 'logs_off' };
@@ -80,7 +84,12 @@ const readHealthOf = async (
     const read = sources.readHealth ?? readBotLogHealth;
     const health = await read(join(sources.logRoot, presence.bot), period.days, period);
     return { status: 'available', health };
-  } catch {
+  } catch (error) {
+    logError(logger, null, error, {
+      component: COMPONENT,
+      message: 'bot log health could not be read',
+      fields: { bot: presence.bot },
+    });
     return { status: 'unavailable', reason: 'unreadable' };
   }
 };
@@ -90,6 +99,7 @@ const readGuild = async (
   presence: BotPresence,
   guild: { readonly id: string; readonly name: string },
   period: DigestPeriod,
+  logger: Logger | undefined,
 ): Promise<GuildDigest> => {
   const base = {
     bot: presence.bot,
@@ -120,13 +130,19 @@ const readGuild = async (
     if (period.kind !== 'weekly' || !stats.inactive) return { ...base, stats };
     const lastActive = unwrap(await repo.lastActiveDay(presence.bot, last));
     return { ...base, stats, lastActiveDay: lastActive ?? null };
-  } catch {
+  } catch (error) {
+    logError(logger, guild.id, error, {
+      component: COMPONENT,
+      message: 'guild usage could not be read',
+      fields: { bot: presence.bot },
+    });
     return { ...base, stats: undefined };
   }
 };
 
 /**
- * Collect one digest's data.
+ * Collect one digest's data. `logger` is told why a bot's health or a
+ * guild's usage could not be read; the digest itself only shows that it was not.
  *
  * @throws the registry's `DatabaseError` when it cannot be read, or an
  *   `Error` when it lists no bot.
@@ -135,6 +151,7 @@ export const collectDigest = async (
   sources: DigestSources,
   period: DigestPeriod,
   nowMs: number,
+  logger?: Logger,
 ): Promise<DigestData> => {
   const registry = unwrap(await sources.presence());
   if (registry.length === 0) throw new Error('the bot presence registry lists no bot');
@@ -148,11 +165,11 @@ export const collectDigest = async (
       bot: presence.bot,
       name: displayName(presence),
       updatedAt: presence.updatedAt,
-      health: await readHealthOf(sources, presence, period),
+      health: await readHealthOf(sources, presence, period, logger),
     });
     if (!presence.usageEnabled) continue;
     for (const guild of presence.guilds) {
-      guilds.push(await readGuild(sources, presence, guild, period));
+      guilds.push(await readGuild(sources, presence, guild, period, logger));
     }
   }
   return { period, generatedAtMs: nowMs, bots, guilds };

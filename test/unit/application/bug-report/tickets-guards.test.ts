@@ -167,19 +167,38 @@ describe('setTicketClosed', () => {
     );
   });
 
-  it('keeps going when locking or archiving the post fails', async () => {
-    const { deps, thread, send } = buildDeps(buildRepo());
-    thread.setLocked.mockRejectedValueOnce(new Error('Missing Permissions'));
-    thread.setArchived.mockRejectedValueOnce(new Error('Missing Permissions'));
-    expect(await setTicketClosed(deps, thread as never, ticket() as never, true, 'admin', 9)).toBe(
-      true,
+  it('keeps going and logs each failure when locking or archiving the post fails', async () => {
+    const built = buildDeps(buildRepo());
+    const logger = spyLogger();
+    built.thread.setLocked.mockRejectedValueOnce(new Error('Missing Permissions'));
+    built.thread.setArchived.mockRejectedValueOnce(new Error('Missing Permissions'));
+    expect(
+      await setTicketClosed(
+        { ...built.deps, logger },
+        built.thread as never,
+        ticket() as never,
+        true,
+        'admin',
+        9,
+      ),
+    ).toBe(true);
+    expect(built.send).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledTimes(2);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ component: 'bug-report', ticket: 7, action: 'lock' }),
+      'bug-report: ticket post state change failed',
     );
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ component: 'bug-report', ticket: 7, action: 'archive' }),
+      'bug-report: ticket post state change failed',
+    );
+
     const reopen = buildDeps(buildRepo());
+    const reopenLogger = spyLogger();
     reopen.thread.setArchived.mockRejectedValueOnce(new Error('Missing Permissions'));
     expect(
       await setTicketClosed(
-        reopen.deps,
+        { ...reopen.deps, logger: reopenLogger },
         reopen.thread as never,
         ticket({ status: 'closed' }) as never,
         false,
@@ -188,6 +207,10 @@ describe('setTicketClosed', () => {
       ),
     ).toBe(true);
     expect(reopen.thread.setLocked).toHaveBeenCalledWith(false);
+    expect(reopenLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ component: 'bug-report', action: 'unarchive' }),
+      'bug-report: ticket post state change failed',
+    );
   });
 
   it('reports false without a store and surfaces a failed status write', async () => {

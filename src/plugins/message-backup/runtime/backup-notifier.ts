@@ -20,6 +20,7 @@ import {
   type ArchivePanel,
 } from '../../../application/archive/panel';
 import { withArchivePublicMessageLock } from '../../../application/archive/public-message';
+import { isUnknownMessageError } from '../../../infra/discord/unknown-resource';
 
 /**
  * Discord errors retrying cannot fix: the message or channel is gone (10008,
@@ -98,7 +99,7 @@ class ArchiveBackupNotifier implements ArchiveBackupPanelPublisher {
           latest: true,
         });
         try {
-          // Clearing content and embeds converts a panel posted before the V2 redesign.
+          // Clearing content and embeds converts a panel that was posted as an embed.
           await client.rest.patch(Routes.channelMessage(current.channelId, messageId), {
             body: archivePanelRestEdit(rendered),
           });
@@ -246,13 +247,13 @@ export const publishArchivePeriodicSummary = async (
   if (current?.startedAt === summary.startedAt) {
     try {
       await rest.patch(Routes.channelMessage(current.channelId, current.messageId), {
-        // Clearing content and embeds converts a summary posted before the V2 redesign.
+        // Clearing content and embeds converts a summary that was posted as an embed.
         body: archivePanelRestEdit(panel),
       });
       return { kind: 'edited' };
     } catch (error) {
       // Recreate only a deleted message; lost permissions must not cause repeated sends.
-      if ((error as { code?: unknown } | null)?.code !== 10008) throw error;
+      if (!isUnknownMessageError(error)) throw error;
     }
   }
   const sent = await channel.send(archivePanelMessage(panel));

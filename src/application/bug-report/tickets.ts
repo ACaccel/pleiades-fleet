@@ -50,6 +50,9 @@ export interface BugReportDeps {
   readonly isAdmin: (userId: string) => boolean;
 }
 
+/** Names this feature's error lines. */
+export const BUG_REPORT_COMPONENT = 'bug-report';
+
 /** At most this many tickets per reporter may be open, one new one per cooldown. */
 const MAX_OPEN_TICKETS = 3;
 const CREATE_COOLDOWN_MS = 10 * 60_000;
@@ -220,7 +223,13 @@ export const createTicket = async (
       await repo.markDmFailed(deps.botId, number);
       await thread
         .send({ content: t('replies:bug_report.thread_dm_failed') })
-        .catch(() => undefined);
+        .catch((error: unknown) =>
+          logError(deps.logger, deps.config.hub.guildId, error, {
+            component: BUG_REPORT_COMPONENT,
+            message: 'dm-failed notice could not be posted',
+            fields: { ticket: number },
+          }),
+        );
     }
     return { status: 'created', number, dmDelivered };
   });
@@ -293,12 +302,22 @@ export const setTicketClosed = async (
         t,
       ),
     );
+    // The ticket's status is already stored and the reporter told, so a post
+    // that stays unlocked is logged for an operator rather than undoing that.
+    const changePost = (action: string, change: () => Promise<unknown>): Promise<unknown> =>
+      change().catch((error: unknown) =>
+        logError(deps.logger, deps.config.hub.guildId, error, {
+          component: BUG_REPORT_COMPONENT,
+          message: 'ticket post state change failed',
+          fields: { ticket: ticket.number, threadId: thread.id, action },
+        }),
+      );
     if (close) {
-      await thread.setLocked(true).catch(() => undefined);
-      await thread.setArchived(true).catch(() => undefined);
+      await changePost('lock', () => thread.setLocked(true));
+      await changePost('archive', () => thread.setArchived(true));
     } else {
-      await thread.setArchived(false).catch(() => undefined);
-      await thread.setLocked(false).catch(() => undefined);
+      await changePost('unarchive', () => thread.setArchived(false));
+      await changePost('unlock', () => thread.setLocked(false));
     }
     return true;
   });

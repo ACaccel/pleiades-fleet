@@ -15,8 +15,9 @@ import type {
   ModerationVoteRepo,
 } from '../../persistence/repositories/moderation-vote.repo';
 import { nowOf, type ModerationVoteDeps } from './deps';
-import { settleThreadVote } from './thread-vote';
-import { settleTimeoutVote } from './timeout-vote';
+import { resolveThreadVoteVenue, settleThreadVote, type ThreadVoteVenue } from './thread-vote';
+import { resolveTimeoutVoteVenue, settleTimeoutVote, type TimeoutVoteVenue } from './timeout-vote';
+import type { VenueLookup } from './venue';
 
 export const moderationVoteJobKey = (voteId: string): string => `moderation-vote:${voteId}`;
 
@@ -26,20 +27,64 @@ export const moderationVoteJobKey = (voteId: string): string => `moderation-vote
  */
 const PROCESS_ID = randomBytes(12).toString('hex');
 
+/** How long a vote waits to be judged again after Discord failed to return its guild or channel. */
+const MODERATION_VOTE_VENUE_RETRY_MS = 60 * 1000;
+
+/**
+ * A vote whose guild or channel Discord still fails to return this long after
+ * its deadline is closed as cancelled, so lost access cannot retry it forever.
+ */
+export const MODERATION_VOTE_VENUE_GIVE_UP_MS = 24 * 60 * 60 * 1000;
+
+type VoteVenue = TimeoutVoteVenue | ThreadVoteVenue;
+
+const resolveVenue = (
+  deps: ModerationVoteDeps,
+  vote: ModerationVote,
+): Promise<VenueLookup<VoteVenue>> =>
+  vote.kind === 'timeout'
+    ? resolveTimeoutVoteVenue(deps, vote)
+    : resolveThreadVoteVenue(deps, vote);
+
 const judge = (
   deps: ModerationVoteDeps,
   vote: ModerationVote,
+  venue: VoteVenue,
   now: number,
 ): Promise<ClosedModerationVoteStatus> => {
-  return vote.kind === 'timeout'
-    ? settleTimeoutVote(deps, vote, now)
-    : settleThreadVote(deps, vote);
+  if (venue.kind === 'timeout') return settleTimeoutVote(deps, vote, now, venue);
+  if (vote.kind === 'thread_ban') return settleThreadVote(deps, vote, venue);
+  // A vote's kind is fixed at creation, so its venue always matches it.
+  throw new Error('Moderation vote kind does not match its venue');
+};
+
+const postponeJudgement = (
+  deps: ModerationVoteDeps,
+  vote: ModerationVote,
+  error: unknown,
+): void => {
+  const retryAt = new Date(Date.now() + MODERATION_VOTE_VENUE_RETRY_MS);
+  new JobManager(deps.jobMap, deps.logger).schedule(moderationVoteJobKey(vote.id), retryAt, () =>
+    settleModerationVote(deps, vote.guildId, vote.id),
+  );
+  deps.logger.warn(
+    {
+      component: 'moderation-vote',
+      err: error,
+      guildId: vote.guildId,
+      voteId: vote.id,
+      retryAt: retryAt.toISOString(),
+    },
+    'moderation vote judgement postponed: Discord could not be reached',
+  );
 };
 
 /**
  * Judge a vote whose deadline has passed. The `open` to `judging` switch is
  * atomic, so a timer and a restart recovery racing for the same vote judge
- * it once. A judgement failure still closes the vote as cancelled.
+ * it once. A judgement failure still closes the vote as cancelled, and so
+ * does a deleted guild or channel; a guild or channel Discord failed to
+ * return leaves the vote open and judges it again later.
  */
 export const settleModerationVote = async (
   deps: ModerationVoteDeps,
@@ -49,11 +94,27 @@ export const settleModerationVote = async (
   deps.jobMap.delete(moderationVoteJobKey(voteId));
   const repo = deps.registry.getRepos(guildId)?.moderationVote;
   if (!repo) throw new Error('Moderation vote repository unavailable');
+  // The venue is resolved before claiming the vote, so a lookup that may
+  // clear leaves the vote open rather than locked in `judging`.
+  const pending = unwrap(await repo.find(deps.botId, voteId));
+  if (pending?.status !== 'open') return;
+  const venue = await resolveVenue(deps, pending);
+  if (venue.status === 'unavailable') {
+    if (nowOf(deps) - pending.endsAt < MODERATION_VOTE_VENUE_GIVE_UP_MS) {
+      postponeJudgement(deps, pending, venue.error);
+      return;
+    }
+    logError(deps.logger, guildId, venue.error, {
+      component: 'moderation-vote',
+      message: 'vote cancelled: Discord kept failing to return its guild or channel',
+      fields: { voteId },
+    });
+  }
   const vote = unwrap(await repo.beginJudging(deps.botId, voteId, PROCESS_ID));
   if (!vote) return;
   let status: ClosedModerationVoteStatus = 'cancelled';
   try {
-    status = await judge(deps, vote, nowOf(deps));
+    if (venue.status === 'found') status = await judge(deps, vote, venue.value, nowOf(deps));
   } finally {
     // A vote left in `judging` keeps its lock, so closing is retried before giving up.
     await retryWithBackoff(async () =>

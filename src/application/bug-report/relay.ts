@@ -14,7 +14,9 @@ import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
 import { v2Message } from '../../infra/discord/v2';
 import { bindTranslator, withGuildContext, type BoundTranslate } from '../../core/i18n';
 import type { BugTicketDoc } from '../../persistence/schemas/bug-ticket.schema';
+import { logError } from '../../core/logger';
 import {
+  BUG_REPORT_COMPONENT,
   dmReporter,
   markInProgress,
   ticketNumberOfDm,
@@ -60,7 +62,14 @@ export const relayAdminMessage = async (deps: BugReportDeps, message: Message): 
       ),
     );
     // Only a failure is marked; an unmarked reply reached the reporter.
-    if (!delivered) await message.react('⚠️').catch(() => undefined);
+    if (!delivered)
+      await message.react('⚠️').catch((error: unknown) =>
+        logError(deps.logger, deps.config.hub.guildId, error, {
+          component: BUG_REPORT_COMPONENT,
+          message: 'undelivered reply could not be marked',
+          fields: { ticket: ticket.number },
+        }),
+      );
     else await markInProgress(deps, thread, ticket);
   });
 };

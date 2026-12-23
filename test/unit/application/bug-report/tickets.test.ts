@@ -11,6 +11,7 @@ import {
 } from '../../../../src/application/bug-report/tickets';
 import { dmNotice, TICKET_MARKER_ID } from '../../../../src/application/bug-report/views';
 import { parseBugReportConfig } from '../../../../src/application/bug-report/config';
+import { spyLogger } from '../../../fixtures/runtime';
 import { buildDeps, buildRepo, HUB, ticket } from './fakes';
 
 const args = {
@@ -67,6 +68,18 @@ describe('createTicket', () => {
     expect(await createTicket(deps, args)).toMatchObject({ dmDelivered: false });
     expect(repo.markDmFailed).toHaveBeenCalledWith('bot', 7);
     expect(thread.send).toHaveBeenCalled();
+  });
+
+  it('logs a notice about the closed DMs that cannot be posted', async () => {
+    const { deps, thread } = buildDeps(buildRepo(), { dmFails: true });
+    const logger = spyLogger();
+    thread.send.mockRejectedValueOnce(new Error('Missing Permissions'));
+
+    expect(await createTicket({ ...deps, logger }, args)).toMatchObject({ dmDelivered: false });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ component: 'bug-report', ticket: 7 }),
+      'bug-report: dm-failed notice could not be posted',
+    );
   });
 
   it('removes the reserved record when the post cannot be created', async () => {

@@ -15,6 +15,7 @@ import type { Guild, GuildMember, Channel, Message } from 'discord.js';
 import type { ScheduledCardDeps } from '../scheduled-card-deps';
 import { bindTranslator, withGuildContext } from '../../core/i18n';
 import { logError } from '../../core/logger';
+import { isUnknownChannelError, isUnknownMessageError } from '../../infra/discord/unknown-resource';
 import { v2Edit, v2Message } from '../../infra/discord/v2';
 import type { GiveawayDoc } from '../../persistence/schemas/giveaway.schema';
 import { renderGiveaway, type GiveawayCardState } from './giveaway-view';
@@ -41,6 +42,11 @@ type ScheduleGiveawayOutcome =
   | { readonly status: 'completed' }
   /** Discord could not confirm who is still a member; nothing was drawn. */
   | { readonly status: 'entrants_unavailable' }
+  /**
+   * Discord failed to return the channel or the card for a reason other than
+   * its deletion (outage, rate limit, lost access); nothing was drawn.
+   */
+  | { readonly status: 'discord_unavailable'; readonly error: unknown }
   | { readonly status: 'guild_not_found' }
   | { readonly status: 'no_db' }
   | { readonly status: 'giveaway_not_found' }
@@ -161,14 +167,27 @@ export const scheduleGiveaway = async (
   // in `guild.channels.cache` after a restart (threads in particular
   // are not all delivered on GUILD_CREATE). Fall back to an API fetch
   // so a persisted `channel_id` the cache cannot resolve does not
-  // strand the winner draw on reboot.
-  const giveawayChannel =
-    guild.channels.cache.get(giveaway.channel_id) ??
-    (await deps.client.channels.fetch(giveaway.channel_id).catch(() => null));
+  // strand the winner draw on reboot. Only Discord's own "unknown" answers
+  // count as gone, because the caller deletes the record on them.
+  let giveawayChannel: Channel | null | undefined = guild.channels.cache.get(giveaway.channel_id);
+  if (giveawayChannel === undefined) {
+    try {
+      giveawayChannel = await deps.client.channels.fetch(giveaway.channel_id);
+    } catch (error) {
+      if (!isUnknownChannelError(error)) return { status: 'discord_unavailable', error };
+      giveawayChannel = null;
+    }
+  }
   if (!giveawayChannel?.isSendable()) return { status: 'channel_not_found' };
 
-  const message = await giveawayChannel.messages.fetch(message_id).catch(() => null);
-  if (!message) return { status: 'message_not_found' };
+  let message: Message;
+  try {
+    message = await giveawayChannel.messages.fetch(message_id);
+  } catch (error) {
+    if (isUnknownMessageError(error)) return { status: 'message_not_found' };
+    if (isUnknownChannelError(error)) return { status: 'channel_not_found' };
+    return { status: 'discord_unavailable', error };
+  }
 
   const participants = await eligibleMembers(guild, [...new Set(giveaway.participants ?? [])]);
   if (participants === null) return { status: 'entrants_unavailable' };
@@ -375,14 +394,23 @@ export const drawWinners = <T>(entrants: readonly T[], count: number): T[] => {
   return pool.slice(0, picks);
 };
 
-/** How long a draw waits after Discord could not confirm its entrants. */
+/** How long a draw waits after Discord could not confirm its entrants, channel or card. */
 export const GIVEAWAY_DRAW_POSTPONE_MS = 5 * 60 * 1000;
+
+const postponeDraw = (deps: GiveawayDeps, guildId: string, messageId: string): Date => {
+  const retryAt = new Date(Date.now() + GIVEAWAY_DRAW_POSTPONE_MS);
+  new JobManager(deps.jobMap, deps.logger).schedule(giveawayJobKey(messageId), retryAt, () =>
+    runGiveawayDraw(deps, guildId, messageId),
+  );
+  return retryAt;
+};
 
 /**
  * Run a deferred draw, recording a non-success outcome on the operator
  * channel. The job callback has no user to answer, so a silent return
  * would make a missing channel or message indistinguishable from a
- * completed draw.
+ * completed draw. Only a deleted channel or card drops the record; a draw
+ * Discord failed to serve is retried later.
  */
 export const runGiveawayDraw = async (
   deps: GiveawayDeps,
@@ -392,13 +420,25 @@ export const runGiveawayDraw = async (
   const outcome = await scheduleGiveaway(deps, guildId, messageId);
   if (outcome.status === 'completed') return;
   if (outcome.status === 'entrants_unavailable') {
-    const retryAt = new Date(Date.now() + GIVEAWAY_DRAW_POSTPONE_MS);
-    new JobManager(deps.jobMap, deps.logger).schedule(giveawayJobKey(messageId), retryAt, () =>
-      runGiveawayDraw(deps, guildId, messageId),
-    );
+    const retryAt = postponeDraw(deps, guildId, messageId);
     deps.logger.warn(
       { guildId, messageId, retryAt: retryAt.toISOString() },
       'giveaway draw postponed: entrants could not be fetched',
+    );
+    return;
+  }
+  if (outcome.status === 'discord_unavailable') {
+    const retryAt = postponeDraw(deps, guildId, messageId);
+    deps.logger.warn(
+      {
+        component: 'giveaway',
+        err: outcome.error,
+        guildId,
+        messageId,
+        outcome: outcome.status,
+        retryAt: retryAt.toISOString(),
+      },
+      'giveaway draw postponed: Discord could not be reached',
     );
     return;
   }
