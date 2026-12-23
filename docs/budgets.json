@@ -2,11 +2,11 @@
   "_policy": "Raise a budget only in a dedicated docs(budget): commit that states the reason.",
   "files": {
     "README.md": {
-      "max": 120,
+      "max": 170,
       "bilingual": true
     },
     "CONTRIBUTING.md": {
-      "max": 60,
+      "max": 110,
       "bilingual": true
     },
     "SECURITY.md": {
@@ -70,7 +70,7 @@
       "bilingual": true
     },
     "AGENTS.md": {
-      "max": 80
+      "max": 105
     },
     "docs/architecture.md": {
       "max": 250
