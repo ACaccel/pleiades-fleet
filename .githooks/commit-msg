@@ -6,6 +6,18 @@ if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
   exit 1
 fi
 
+# Commits carry no AI attribution: no trailer (`Co-authored-by:` and other
+# `*-by:` lines) naming an AI assistant or its vendor, and no "Generated
+# with" line. Comment lines and the `--verbose` diff below the scissors
+# line are not part of the message, so they are not checked.
+ai_names='claude|anthropic|codex|openai|chatgpt|copilot|gemini'
+if sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1" |
+  grep -Eiq "^([a-z-]+-by:|[^[:alnum:]]*generated (with|by)[[:space:]]).*($ai_names)"; then
+  echo 'Commit message must not carry AI attribution (a Co-authored-by or other *-by: trailer' >&2
+  echo 'naming an AI assistant, or a "Generated with" line). Remove it and commit again.' >&2
+  exit 1
+fi
+
 subject=$(sed -n '1p' "$1")
 case "$subject" in
   'Merge '*|'Revert "'*|fixup\!*|squash\!*)

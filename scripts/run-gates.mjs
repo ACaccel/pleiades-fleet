@@ -7,9 +7,15 @@
  * run, and a failed static gate skips the tests.
  *
  * Each gate is `npm run <gate>` with the caller's environment and directory.
+ * The coverage run also records per-project test counts
+ * (`scripts/vitest-project-counts.ts`) and fails when a Vitest project
+ * collected no tests: Vitest itself passes a project whose glob matches
+ * nothing. CI applies the same check to its own coverage run.
  */
 import { spawn } from 'node:child_process';
-import { resolve } from 'node:path';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Gates that only read the tree; safe to run side by side. */
@@ -28,6 +34,30 @@ export const PARALLEL_GATES = [
 
 /** Gates that run alone, after the parallel ones pass. */
 export const SERIAL_GATES = ['test:coverage'];
+
+/** The gate whose run must collect tests in every {@link VITEST_PROJECTS} entry. */
+const COVERAGE_GATE = 'test:coverage';
+
+/** Every Vitest project in `vitest.projects.ts`; each must contain tests. */
+export const VITEST_PROJECTS = [
+  'unit',
+  'integration',
+  'integration-nodb',
+  'contract',
+  'i18n',
+  'tools',
+];
+
+/** Extra `npm run test:coverage --` arguments that write the counts to `file`. */
+export const projectCountArguments = (file) => [
+  '--reporter=default',
+  '--reporter=./scripts/vitest-project-counts.ts',
+  `--outputFile.project-counts=${file}`,
+];
+
+/** The projects of {@link VITEST_PROJECTS} with no collected test in `counts`. */
+export const emptyProjects = (counts, projects = VITEST_PROJECTS) =>
+  projects.filter((project) => !((counts[project] ?? 0) > 0));
 
 const seconds = (started) => `${((Date.now() - started) / 1000).toFixed(1)} s`;
 
@@ -52,16 +82,42 @@ function runBuffered(gate) {
   });
 }
 
-function runStreamed(gate) {
+function runStreamed(gate, extraArguments = []) {
   return new Promise((resolveGate) => {
     process.stdout.write(`Running ${gate}...\n`);
-    const child = spawn('npm', ['run', gate], { stdio: 'inherit' });
+    const args = extraArguments.length > 0 ? ['--', ...extraArguments] : [];
+    const child = spawn('npm', ['run', gate, ...args], { stdio: 'inherit' });
     child.once('error', (error) => {
       process.stderr.write(`${error.message}\n`);
       resolveGate(false);
     });
     child.once('close', (code) => resolveGate(code === 0));
   });
+}
+
+/** Run the coverage gate, then require tests in every Vitest project. */
+async function runCoverage(gate) {
+  const directory = await mkdtemp(join(tmpdir(), 'pleiades-gates-'));
+  try {
+    const countsFile = join(directory, 'project-counts.json');
+    if (!(await runStreamed(gate, projectCountArguments(countsFile)))) return false;
+    let counts;
+    try {
+      counts = JSON.parse(await readFile(countsFile, 'utf8'));
+    } catch (error) {
+      process.stderr.write(`Vitest project counts are unreadable: ${error.message}\n`);
+      return false;
+    }
+    const empty = emptyProjects(counts);
+    if (empty.length > 0) {
+      process.stderr.write(`Empty Vitest projects: ${empty.join(', ')}\n`);
+      return false;
+    }
+    process.stdout.write(`All ${VITEST_PROJECTS.length} Vitest projects contain tests.\n`);
+    return true;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 }
 
 /** Run every gate; resolves to the names of the gates that failed. */
@@ -74,7 +130,8 @@ export async function runGates({ parallel = PARALLEL_GATES, serial = SERIAL_GATE
     return failed;
   }
   for (const gate of serial) {
-    if (!(await runStreamed(gate))) failed.push(gate);
+    const ok = gate === COVERAGE_GATE ? await runCoverage(gate) : await runStreamed(gate);
+    if (!ok) failed.push(gate);
   }
   return failed;
 }

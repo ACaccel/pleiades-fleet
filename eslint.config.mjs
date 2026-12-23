@@ -57,6 +57,21 @@ const PROCESS_ENV_SELECTORS = [
       'Direct process.env access is banned. Import the typed Env from "@core/config" / "src/core/config" instead.',
   },
 ];
+/**
+ * `processEnvironment()` hands out the raw `process.env` for the readers that
+ * must run before `loadEnv` (the bootstrap logger, the deployment path
+ * helpers), so it is as restricted as `process.env` itself: only
+ * `src/core/config/` may use it. Both the named import and a member access
+ * through a namespace import are caught.
+ */
+const PROCESS_ENVIRONMENT_SELECTORS = [
+  "ImportSpecifier[imported.name='processEnvironment']",
+  "MemberExpression[property.name='processEnvironment']",
+].map((selector) => ({
+  selector,
+  message:
+    'processEnvironment() is reserved for src/core/config/. Import the typed Env from "@core/config" / "src/core/config" instead.',
+}));
 const RAW_COLLECTION_MESSAGE =
   'Raw MongoDB access belongs in a src/persistence repository; add a repository method instead.';
 /** Driver collections by name (`connection.collection('archive_jobs')`, `db.collection(name)`). */
@@ -138,18 +153,21 @@ export default defineConfig(
       '@typescript-eslint/explicit-module-boundary-types': 'error',
     },
   },
-  // Hard rule: only src/core/config/env.ts may read process.env directly.
-  // Everywhere else must import the typed Env from `core/config`.
-  // `tools/` is in scope too: an ops CLI reaching for a raw env var is
-  // the same defect, and the two legitimate writes (forcing `LOG_DIR`
-  // empty to keep a one-shot tool out of the bot's log tree) carry an
-  // explanatory inline disable. Tests and scripts set up environments
-  // on purpose and are exempt (see their override below).
+  // Hard rule: only src/core/config/env.ts may read process.env directly,
+  // and only src/core/config/ may call `processEnvironment()`. Everywhere
+  // else must import the typed Env from `core/config`. TypeScript under
+  // `tools/` is in scope too: an ops CLI reaching for a raw env var is the
+  // same defect, and a deliberate exception (an opt-in test that launches
+  // database executables) carries an explanatory inline disable. Tests and
+  // TypeScript scripts set up environments on purpose and are exempt (see
+  // their override below). JavaScript launchers and scripts (`bin/*.cjs`,
+  // `scripts/*.mjs`, the `tools/migration` `.mjs` CLI) are outside the rule:
+  // they run before, or without, the TypeScript config loader.
   {
     files: ['src/**/*.ts', 'tools/**/*.ts'],
     ignores: ['src/core/config/env.ts'],
     rules: {
-      'no-restricted-syntax': ['error', ...PROCESS_ENV_SELECTORS],
+      'no-restricted-syntax': ['error', ...PROCESS_ENV_SELECTORS, ...PROCESS_ENVIRONMENT_SELECTORS],
     },
   },
   // Raw MongoDB access lives in `src/persistence/` repositories: no other
@@ -160,6 +178,20 @@ export default defineConfig(
   {
     files: ['src/**/*.ts'],
     ignores: ['src/core/config/env.ts', 'src/persistence/**', 'src/infra/mongo/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...PROCESS_ENV_SELECTORS,
+        ...PROCESS_ENVIRONMENT_SELECTORS,
+        RAW_COLLECTION_SELECTOR,
+      ],
+    },
+  },
+  // The config module owns `processEnvironment()`; its readers keep the
+  // other selectors.
+  {
+    files: ['src/core/config/**/*.ts'],
+    ignores: ['src/core/config/env.ts'],
     rules: {
       'no-restricted-syntax': ['error', ...PROCESS_ENV_SELECTORS, RAW_COLLECTION_SELECTOR],
     },
@@ -173,6 +205,7 @@ export default defineConfig(
       'no-restricted-syntax': [
         'error',
         ...PROCESS_ENV_SELECTORS,
+        ...PROCESS_ENVIRONMENT_SELECTORS,
         RAW_COLLECTION_SELECTOR,
         GUILD_MODELS_SELECTOR,
       ],

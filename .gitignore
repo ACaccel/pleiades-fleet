@@ -9,8 +9,15 @@
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
 
-.env
+# Operator-supplied secrets and settings in every spelling (`.env.local`,
+# `.env.bak`, `config.prod.json`, `config.json.bak`); only the
+# `.env.example` and `config.example.json` templates are tracked.
+.env*
+!.env.example
 config.json
+config.json.*
+config.*.json
+!config.example.json
 guild_profile.json
 avatar_url_list.txt
 remove_list.txt
@@ -21,15 +28,13 @@ debug.sh
 # Local scratch output, such as ad-hoc guild asset backups.
 /tmp/
 
-# Internal design / proposal working documents are kept local, not
-# version-controlled (an earlier cleanup removed the tracked ones).
-docs/proposal.md
+# Working plans are local to each checkout and never version-controlled.
 .plan/
 
 # Ops tools — operator-supplied configs and per-run log output.
 # `config.json` is already matched by the global rule above; the
 # explicit entries below keep the tool-specific layout self-documenting.
-# Archive exports from the removed `tools/db` CLI may remain on operator hosts.
+# Operator hosts may still hold archive exports under `tools/db/backups/`.
 tools/db/backups/
 tools/migration/config.*.json
 !tools/migration/config.example.json

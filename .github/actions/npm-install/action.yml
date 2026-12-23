@@ -16,25 +16,27 @@ runs:
     # modules) on every job, and setup re-verifies each cached font's
     # SHA-256, so a stale or altered cache costs a download but never
     # changes what is installed.
-    - uses: actions/cache@v6
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.npm
         key: npm-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
         restore-keys: npm-cache-${{ runner.os }}-${{ runner.arch }}-
     - if: inputs.fonts == 'true'
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .fonts
         key: fonts-${{ hashFiles('scripts/setup-fonts.mjs') }}
     - if: inputs.conda == 'true'
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/conda_pkgs_dir
         key: conda-pkgs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('environments/mongodb.yml') }}
     - if: inputs.conda == 'true'
-      uses: conda-incubator/setup-miniconda@v4
+      uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
       with:
-        miniforge-version: latest
+        # A concrete installer release, so an upstream Miniforge release
+        # cannot change the drill's base environment unannounced.
+        miniforge-version: 26.9.4-2
         activate-environment: ''
         auto-activate: false
         conda-remove-defaults: true

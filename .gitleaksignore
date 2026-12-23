@@ -182,7 +182,6 @@ f4fd037947d208314eae72871989977f87039dca:tools/mongo-backup/backup.test.ts:mongo
 
 # Placeholder `user:pass` URIs in tests of the removed msg_backup tool.
 f42a969e7aadc58a4e1ca34eac1d7bf2afb5bba9:tools/msg_backup/msg_backup.test.ts:mongodb-connection-uri:446
-f42a969e7aadc58a4e1ca34eac1d7bf2afb5bba9:tools/msg_backup/msg_backup.test.ts:mongodb-connection-uri:446
 f42a969e7aadc58a4e1ca34eac1d7bf2afb5bba9:tools/msg_backup/msg_backup.test.ts:mongodb-connection-uri:454
 f42a969e7aadc58a4e1ca34eac1d7bf2afb5bba9:tools/msg_backup/msg_backup.test.ts:mongodb-connection-uri:455
 

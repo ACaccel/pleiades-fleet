@@ -15,7 +15,7 @@ import { httpsDownload } from './https-download.mjs';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Upstream releases of the fonts Conda used to provide (same files, same hashes). */
+/** Pinned upstream font releases; each download is verified against its SHA-256. */
 export const FONTS = [
   {
     name: 'NotoSansCJKtc-VF.ttf',

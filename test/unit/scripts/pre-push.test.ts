@@ -19,7 +19,12 @@ const checks = [
   'test:coverage',
 ];
 
-let gates: { PARALLEL_GATES: string[]; SERIAL_GATES: string[] };
+let gates: {
+  PARALLEL_GATES: string[];
+  SERIAL_GATES: string[];
+  VITEST_PROJECTS: string[];
+  emptyProjects: (counts: Record<string, number>, projects?: string[]) => string[];
+};
 beforeAll(async () => {
   gates = (await import(pathToFileURL(resolve('scripts/run-gates.mjs')).href)) as typeof gates;
 });
@@ -35,6 +40,16 @@ describe('quality gate list', () => {
     expect([...gates.PARALLEL_GATES, ...gates.SERIAL_GATES]).toEqual(checks);
     expect(gates.SERIAL_GATES).toEqual(['test:coverage']);
     for (const gate of checks) expect(pkg.scripts[gate]).toBeDefined();
+  });
+});
+
+describe('empty Vitest project check', () => {
+  it('names every project without a collected test, including absent ones', () => {
+    expect(gates.emptyProjects({ unit: 3, i18n: 0 }, ['unit', 'i18n', 'tools'])).toEqual([
+      'i18n',
+      'tools',
+    ]);
+    expect(gates.emptyProjects({ unit: 1, tools: 2 }, ['unit', 'tools'])).toEqual([]);
   });
 });
 
@@ -97,6 +112,16 @@ if (process.argv[3] === process.env.TEST_FAIL_GATE) {
   console.error('fixture failure in ' + process.argv[3]);
   process.exit(1);
 }
+const countsArgument = process.argv.find((arg) => arg.startsWith('--outputFile.project-counts='));
+if (countsArgument !== undefined) {
+  const counts = Object.fromEntries(
+    JSON.parse(process.env.TEST_VITEST_PROJECTS).map((name) => [
+      name,
+      name === process.env.TEST_EMPTY_PROJECT ? 0 : 1,
+    ]),
+  );
+  writeFileSync(countsArgument.split('=')[1], JSON.stringify(counts));
+}
 if (process.argv[3] === 'test:coverage') {
   const cwd = process.env.TEST_CHILD_REPO;
   mkdirSync(cwd);
@@ -121,11 +146,14 @@ process.exit(Number(process.env.TEST_GITLEAKS_EXIT ?? 0));
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  const push = (extra: NodeJS.ProcessEnv = {}) =>
+  const push = (
+    extra: NodeJS.ProcessEnv = {},
+    input = `refs/heads/main ${head} refs/heads/main ${'0'.repeat(40)}\n`,
+  ) =>
     spawnSync('sh', [resolve('.githooks/pre-push')], {
       cwd: repo,
       encoding: 'utf8',
-      input: `refs/heads/main ${head} refs/heads/main ${'0'.repeat(40)}\n`,
+      input,
       env: {
         ...env,
         PATH: `${bin}:${env.PATH ?? ''}`,
@@ -138,6 +166,7 @@ process.exit(Number(process.env.TEST_GITLEAKS_EXIT ?? 0));
         TEST_GATE_LOG: log,
         TEST_SCAN_LOG: scans,
         TEST_CHILD_REPO: childRepo,
+        TEST_VITEST_PROJECTS: JSON.stringify(gates.VITEST_PROJECTS),
         ...extra,
       },
     });
@@ -155,7 +184,14 @@ process.exit(Number(process.env.TEST_GITLEAKS_EXIT ?? 0));
     expect(result.error).toBeUndefined();
     expect(result.status, result.stderr || result.stdout).toBe(0);
     expect(readFileSync(scans, 'utf8').trim()).toBe(
-      JSON.stringify(['git', '--no-banner', '--redact', `--log-opts=${head} --not --remotes`, '.']),
+      JSON.stringify([
+        'git',
+        '--no-banner',
+        '--redact',
+        '--verbose',
+        `--log-opts=${head} --not --remotes`,
+        '.',
+      ]),
     );
     const ran = gateLog();
     expect(
@@ -164,7 +200,16 @@ process.exit(Number(process.env.TEST_GITLEAKS_EXIT ?? 0));
         .map(([, gate]) => gate)
         .sort(),
     ).toEqual([...gates.PARALLEL_GATES].sort());
-    expect(ran.at(-1)).toEqual(['run', 'test:coverage']);
+    const [run, coverage, separator, ...coverageArguments] = ran.at(-1) ?? [];
+    expect([run, coverage, separator]).toEqual(['run', 'test:coverage', '--']);
+    expect(coverageArguments).toEqual([
+      '--reporter=default',
+      '--reporter=./scripts/vitest-project-counts.ts',
+      expect.stringMatching(/^--outputFile\.project-counts=.+project-counts\.json$/),
+    ]);
+    expect(result.stdout).toContain(
+      `All ${gates.VITEST_PROJECTS.length} Vitest projects contain tests.`,
+    );
     expect(git('rev-parse', 'HEAD')).toBe(head);
     expect(git('status', '--porcelain')).toBe('');
     expect(readFileSync(join(repo, '.git/config'), 'utf8')).toBe(originalConfig);
@@ -184,12 +229,32 @@ process.exit(Number(process.env.TEST_GITLEAKS_EXIT ?? 0));
     expect(gateLog()).toEqual([]);
   });
 
-  it('skips the secret scan with a notice when gitleaks is not installed', () => {
+  it('refuses the push with install instructions when gitleaks is not installed', () => {
     rmSync(join(bin, 'gitleaks'));
     const result = push({ PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin` });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toContain('gitleaks is not installed');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('gitleaks is required');
+    expect(result.stderr).toContain('https://github.com/gitleaks/gitleaks#installing');
     expect(existsSync(scans)).toBe(false);
+    expect(gateLog()).toEqual([]);
+  });
+
+  it('needs no scanner for a push that only deletes a branch', () => {
+    rmSync(join(bin, 'gitleaks'));
+    const zero = '0'.repeat(40);
+    const result = push(
+      { PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin` },
+      `(delete) ${zero} refs/heads/feature ${head}\n`,
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(gateLog()).toEqual([]);
+  });
+
+  it('fails the coverage gate when a Vitest project collected no tests', () => {
+    const result = push({ TEST_EMPTY_PROJECT: 'tools' });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Empty Vitest projects: tools');
+    expect(result.stderr).toContain('Gates failed: test:coverage');
   });
 
   it('fails on a failed gate, prints its output and skips the tests', () => {

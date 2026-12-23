@@ -9,7 +9,10 @@
  *
  * Fonts come from `$LCM_INPUTS_DIR/fonts` when that variable is set; otherwise
  * from `$PLEIADES_FONT_DIR`, `.fonts` (written by `scripts/setup-fonts.mjs`) or a
- * checkout's older `.conda-fonts/fonts`.
+ * checkout's older `.conda-fonts/fonts`. Both fonts are OFL-1.1, which requires
+ * the license to travel with every copy, so the tracked `LICENSES/OFL-1.1.txt`
+ * (the text both upstream releases ship) is copied beside them whatever the
+ * font source.
  */
 import { spawn } from 'node:child_process';
 import {
@@ -36,6 +39,7 @@ const BOTS = bots.listBots(root);
 const FILES = ['package.json', 'package-lock.json'];
 const DIRECTORIES = ['bin', 'assets'];
 const FONT_FILES = ['NotoSansCJKtc-VF.ttf', 'NotoColorEmoji.ttf'];
+const FONT_LICENSE = 'OFL-1.1.txt';
 /** Operator-owned files that live beside the sources in a local checkout. */
 const OPERATOR_FILES = /^(?:\.env(?:\..*)?|config\.json|avatar_url_list\.txt|remove_list\.txt)$/;
 
@@ -117,6 +121,7 @@ async function copySources() {
   log(`fonts from ${fonts}`);
   await mkdir(join(output, 'fonts'));
   for (const name of FONT_FILES) await copyFile(join(fonts, name), join(output, 'fonts', name));
+  await copyFile(join(root, 'LICENSES', FONT_LICENSE), join(output, 'fonts', FONT_LICENSE));
 }
 
 /** Fail on a link that is absolute, dangling or leaving the release, and on operator files. */

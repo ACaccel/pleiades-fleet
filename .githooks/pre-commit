@@ -6,6 +6,16 @@ cd "$repo_root"
 
 git diff --cached --check
 
+# Every commit is scanned for secrets before it exists: content that cannot
+# be scanned is not committed, so a missing scanner fails the commit.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo 'gitleaks is required to scan staged changes for secrets, but it is not installed.' >&2
+  echo 'Install gitleaks 8.19 or later on PATH (https://github.com/gitleaks/gitleaks#installing),' >&2
+  echo 'for example a release binary in ~/.local/bin, then commit again.' >&2
+  exit 1
+fi
+gitleaks git --staged --no-banner --redact --verbose . </dev/null
+
 # Format check covers the working-tree content of the staged files.
 staged_list=$(mktemp)
 trap 'rm -f "$staged_list"' EXIT

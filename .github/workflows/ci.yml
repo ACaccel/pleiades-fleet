@@ -25,10 +25,13 @@ concurrency:
 # Runners are pinned to the deployment host's Ubuntu release rather than
 # `ubuntu-latest`, so a runner image migration is a deliberate change.
 jobs:
+  # Each gate of scripts/run-gates.mjs (`npm run verify`) runs as its own
+  # step for a separate log; test/unit/ci/gate-parity.test.ts fails when a
+  # local gate is missing here.
   quality:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/npm-install
       - run: npm run lint
       - run: npm run format:check
@@ -45,9 +48,11 @@ jobs:
     # vitest.config.ts. The same run records per-project test counts,
     # because Vitest can succeed when one project silently contains no
     # tests; a separate `vitest list` pass would collect every file twice.
+    # `npm run verify` applies the same check locally, and
+    # test/unit/ci/gate-parity.test.ts keeps the two project lists equal.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/npm-install
         with:
           fonts: 'true'
@@ -74,7 +79,7 @@ jobs:
     # also loads every bot through the launcher, including native Canvas.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/npm-install
         with:
           fonts: 'true'
@@ -88,7 +93,7 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # gitleaks needs full history
       - uses: ./.github/actions/npm-install
@@ -101,7 +106,7 @@ jobs:
           npm run security -- --output-format=json | tee audit-ci-report.json
       - name: Archive audit report + allowlist
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: audit-ci-report-${{ github.run_id }}
           path: |
@@ -109,10 +114,10 @@ jobs:
             audit-ci.jsonc
           retention-days: 90
       - name: gitleaks
-        # Pinned to a commit SHA, not the moving `v2` tag: a secret
-        # scanner runs with repository contents in scope, so an
-        # upstream tag repoint must not change what executes here.
-        # Bump deliberately alongside the version comment.
+        # Pinned to a commit SHA, like every action here, not a moving
+        # major tag: a secret scanner runs with repository contents in
+        # scope, so an upstream tag repoint must not change what
+        # executes here. Bump deliberately alongside the version comment.
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

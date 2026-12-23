@@ -24,3 +24,12 @@ export PATH="$node_prefix/bin:$PATH"
 # A clean install rebuilds native dependencies for the selected official runtime.
 "$node_prefix/bin/node" scripts/runtime.mjs exec npm ci
 "$node_prefix/bin/node" scripts/runtime.mjs exec node -r ts-node/register -e 'require("./src/infra/graphics/canvas-font").ensureCanvasFont(); if (!require("./src/infra/graphics/canvas-emoji").renderEmojiImage("\u{1F44D}", 28)) throw new Error("Emoji font cannot render a colour glyph");'
+# A git checkout gets the commit and push checks. The installer refuses to
+# replace custom hooks; that refusal leaves the runtime set up, so it warns
+# instead of failing setup.
+if git -C "$project_root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  bash scripts/install-hooks.sh || echo 'Git hooks were not installed; review the message above, then run: bash scripts/install-hooks.sh' >&2
+  if ! command -v gitleaks >/dev/null 2>&1; then
+    echo 'gitleaks is not installed; the hooks refuse commits and pushes until it is on PATH.' >&2
+  fi
+fi

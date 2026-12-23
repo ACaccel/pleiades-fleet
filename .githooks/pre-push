@@ -27,18 +27,21 @@ $remote_oid..$local_oid"
   fi
 done
 
-# Secret scan of every pushed commit; CI scans again, but only after the push.
-if command -v gitleaks >/dev/null 2>&1; then
-  while read -r range; do
-    [ -n "$range" ] || continue
-    echo "Scanning $range for secrets..."
-    gitleaks git --no-banner --redact --log-opts="$range" . </dev/null || exit 1
-  done <<RANGES
+# Secret scan of every pushed commit; CI scans again, but only after the push,
+# so a push that cannot be scanned locally is refused.
+if [ -n "$scan_ranges" ] && ! command -v gitleaks >/dev/null 2>&1; then
+  echo 'gitleaks is required to scan the pushed commits for secrets, but it is not installed.' >&2
+  echo 'Install gitleaks 8.19 or later on PATH (https://github.com/gitleaks/gitleaks#installing),' >&2
+  echo 'for example a release binary in ~/.local/bin, then push again.' >&2
+  exit 1
+fi
+while read -r range; do
+  [ -n "$range" ] || continue
+  echo "Scanning $range for secrets..."
+  gitleaks git --no-banner --redact --verbose --log-opts="$range" . </dev/null || exit 1
+done <<RANGES
 $scan_ranges
 RANGES
-elif [ -n "$scan_ranges" ]; then
-  echo 'gitleaks is not installed; skipping the local secret scan (CI still runs it).' >&2
-fi
 
 if [ "$check_main" = false ]; then
   exit 0

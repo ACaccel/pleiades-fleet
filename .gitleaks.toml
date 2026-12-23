@@ -1,6 +1,6 @@
 # gitleaks configuration: extends the default ruleset, ignoring placeholder
-# strings in example / template files. CI runs gitleaks on PR + push; the
-# pre-push hook runs it on the pushed commits when gitleaks is installed.
+# strings in example / template files. The pre-commit hook scans the staged
+# changes, the pre-push hook the pushed commits, and CI runs it on PR + push.
 [extend]
 useDefault = true
 
@@ -15,6 +15,22 @@ id = "mongodb-connection-uri"
 description = "MongoDB connection string with inline credentials"
 regex = '''mongodb(\+srv)?://[^\s:/@]+:[^\s:/@]+@'''
 tags = ["mongodb", "credentials"]
+
+# A third-party API key passed as a URL query parameter
+# (`https://host/path?apikey=<key>`). The default ruleset only knows the
+# key formats of specific providers, so an opaque key in a hand-built
+# request URL commits clean. The value must be a run of at least 20 key
+# characters with high entropy, so a `${...}` template, a short fixture
+# or a repeated character does not match; a long fixture value should be
+# built at run time or use a low-entropy filler.
+[[rules]]
+id = "url-query-api-key"
+description = "API key or token in a URL query parameter"
+regex = '''[?&](?i:api[_-]?key|access[_-]?key|key|token)=([A-Za-z0-9_~.-]{20,})'''
+secretGroup = 1
+entropy = 3.5
+keywords = ["key=", "token="]
+tags = ["api-key", "url"]
 
 [allowlist]
 description = "Example/template files that may carry placeholder secrets"
