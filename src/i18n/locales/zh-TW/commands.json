@@ -30,21 +30,21 @@
     "description": "純娛樂的小占卜",
     "subcommands": {
       "gay": {
-        "description": "測量成員的 gay 指數,或兩人的 CP 指數(純娛樂)",
+        "description": "測量成員的 gay 指數，或兩人的 CP 指數（純娛樂）",
         "options": {
           "user": {
             "description": "要測量的成員"
           },
           "user2": {
-            "description": "第二位成員,填了就改測兩人的 CP 指數"
+            "description": "第二位成員，填了就改測兩人的 CP 指數"
           }
         }
       },
       "score": {
-        "description": "幫任何東西打 0-10 分,每天結果固定",
+        "description": "幫任何東西打 0-10 分，每天結果固定",
         "options": {
           "subject": {
-            "description": "要評分的東西(不填則幫你自己打分)"
+            "description": "要評分的東西（不填則幫你自己打分）"
           },
           "user": {
             "description": "要評分的成員"
@@ -54,7 +54,7 @@
     }
   },
   "help": {
-    "description": "顯示指令清單,或查看某個指令的詳細用法",
+    "description": "顯示指令清單，或查看某個指令的詳細用法",
     "options": {
       "command": {
         "description": "要查看的指令"
@@ -62,16 +62,16 @@
     }
   },
   "level": {
-    "description": "MEE6 等級:排行榜、等級卡片與等級身分組",
+    "description": "MEE6 等級：排行榜、等級卡片與等級身分組",
     "subcommands": {
       "detail": {
-        "description": "查看 MEE6 等級排行榜,或某位成員的等級卡片",
+        "description": "查看 MEE6 等級排行榜，或某位成員的等級卡片",
         "options": {
           "rank": {
             "description": "跳到這個名次所在的頁面並標示出來"
           },
           "member": {
-            "description": "查看這位成員的等級卡片(與 rank 同時填寫時以此為準)"
+            "description": "查看這位成員的等級卡片（與 rank 同時填寫時以此為準）"
           }
         }
       },
@@ -81,13 +81,13 @@
     }
   },
   "menu_get_avatar": {
-    "name": "取得用戶頭像連結"
+    "name": "取得使用者頭像連結"
   },
   "menu_author_avatar": {
     "name": "取得作者頭像連結"
   },
   "menu_get_sticker": {
-    "name": "取得表符/貼圖連結"
+    "name": "取得表情符號/貼圖連結"
   },
   "menu_give_score": {
     "name": "幫這則訊息打分"
@@ -96,31 +96,31 @@
     "name": "刪除這則 bot 訊息"
   },
   "talk": {
-    "description": "讓 bot 代你發言(預設會署名)",
+    "description": "讓 bot 代你發言（預設會署名）",
     "options": {
       "content": {
-        "description": "要說的話(最多 1900 字;有附檔案時可省略)"
+        "description": "要說的話（最多 1900 字；有附檔案時可省略）"
       },
       "channel": {
-        "description": "發送到哪個頻道(預設為目前頻道)"
+        "description": "發送到哪個頻道（預設為目前頻道）"
       },
       "anonymous": {
-        "description": "不署名發送(僅 bot 管理員)"
+        "description": "不署名發送（僅 bot 管理員）"
       },
       "file1": {
-        "description": "要附上的第 1 個檔案(最大 20 MB)"
+        "description": "要附上的第 1 個檔案（最大 20 MB）"
       },
       "file2": {
-        "description": "要附上的第 2 個檔案(最大 20 MB)"
+        "description": "要附上的第 2 個檔案（最大 20 MB）"
       },
       "file3": {
-        "description": "要附上的第 3 個檔案(最大 20 MB)"
+        "description": "要附上的第 3 個檔案（最大 20 MB）"
       },
       "file4": {
-        "description": "要附上的第 4 個檔案(最大 20 MB)"
+        "description": "要附上的第 4 個檔案（最大 20 MB）"
       },
       "file5": {
-        "description": "要附上的第 5 個檔案(最大 20 MB)"
+        "description": "要附上的第 5 個檔案（最大 20 MB）"
       }
     }
   },
@@ -161,7 +161,7 @@
             }
           },
           "channel": {
-            "description": "要轉發到的頻道 (預設為目前頻道)"
+            "description": "要轉發到的頻道（預設為目前頻道）"
           },
           "target": {
             "description": "訂閱目標：X 帳號、巴哈網址或 YouTube 頻道；以逗號分隔"
@@ -172,7 +172,7 @@
         "description": "停止將貼文或論壇更新轉發到頻道",
         "options": {
           "channel": {
-            "description": "要退訂的頻道 (預設為目前頻道)"
+            "description": "要退訂的頻道（預設為目前頻道）"
           },
           "platform": {
             "description": "只移除這個平台的訂閱",
@@ -196,16 +196,16 @@
     "description": "管理自動回覆",
     "subcommands": {
       "add": {
-        "description": "新增自動回覆:關鍵字回覆或隨機插話",
+        "description": "新增自動回覆：關鍵字回覆或隨機插話",
         "options": {
           "reply": {
             "description": "bot 要回覆的內容"
           },
           "keyword": {
-            "description": "關鍵字回覆要對應的完整訊息(隨機插話請留空)"
+            "description": "關鍵字回覆要對應的完整訊息（隨機插話請留空）"
           },
           "type": {
-            "description": "關鍵字回覆(預設)或隨機插話",
+            "description": "關鍵字回覆（預設）或隨機插話",
             "choices": {
               "keyword": "關鍵字",
               "random": "隨機插話"
@@ -227,10 +227,10 @@
     "description": "發起與管理活動",
     "subcommands": {
       "create": {
-        "description": "在這個頻道發起活動,只有看得到頻道的人能報名",
+        "description": "在這個頻道發起活動，只有看得到頻道的人能報名",
         "options": {
           "role": {
-            "description": "只開放這個身分組報名(選填)"
+            "description": "只開放這個身分組報名（選填）"
           }
         }
       },
@@ -238,7 +238,7 @@
         "description": "列出你看得到的進行中活動"
       },
       "cancel": {
-        "description": "取消活動(發起人或管理員)",
+        "description": "取消活動（發起人或管理員）",
         "options": {
           "activity": {
             "description": "要取消的活動"
@@ -246,7 +246,7 @@
         }
       },
       "rollcall": {
-        "description": "點名活動、成員或身分組;三者都不填則在表單中選擇多位",
+        "description": "點名活動、成員或身分組；三者都不填則在表單中選擇多位",
         "options": {
           "role": {
             "description": "點名這個身分組的成員"
@@ -258,7 +258,7 @@
             "description": "點名這個活動的參加者"
           },
           "deadline": {
-            "description": "多久後自動結束(例:10m、2h,最長 1d)"
+            "description": "多久後自動結束（例：10m、2h，最長 1d）"
           }
         }
       }
@@ -268,12 +268,12 @@
     "description": "管理抽獎",
     "subcommands": {
       "create": {
-        "description": "建立抽獎(會開啟表單,填寫獎品、名額與時間)",
+        "description": "建立抽獎（會開啟表單，填寫獎品、名額與時間）",
         "options": {
           "destination": {
-            "description": "抽獎發布頻道（預設為當前頻道）",
+            "description": "抽獎發布頻道（預設為目前頻道）",
             "choices": {
-              "current": "當前頻道",
+              "current": "目前頻道",
               "configured": "預設抽獎頻道"
             }
           }
@@ -303,23 +303,23 @@
       "whitelist": {
         "subcommands": {
           "add": {
-            "description": "[管理員] 將用戶加入 AI 白名單",
+            "description": "[管理員] 將使用者加入 AI 白名單",
             "options": {
               "user": {
-                "description": "要加入白名單的用戶"
+                "description": "要加入白名單的使用者"
               }
             }
           },
           "remove": {
-            "description": "[管理員] 將用戶從 AI 白名單移除",
+            "description": "[管理員] 將使用者從 AI 白名單移除",
             "options": {
               "user": {
-                "description": "要移除的用戶"
+                "description": "要移除的使用者"
               }
             }
           },
           "list": {
-            "description": "[管理員] 列出目前 AI 白名單的所有用戶"
+            "description": "[管理員] 列出目前 AI 白名單的所有使用者"
           }
         },
         "description": "管理 AI 白名單"
@@ -333,7 +333,7 @@
         "description": "透過此 bot 禁止指定成員在此討論串發言、使用指令及觸發 bot",
         "options": {
           "user": {
-            "description": "限制這位成員;不填則在表單中最多選 20 位"
+            "description": "限制這位成員；不填則在表單中最多選 20 位"
           },
           "duration": {
             "description": "限制多久，1s 到 365d，例如 30m、2h、1h30m；不填則永久限制"
@@ -344,7 +344,7 @@
         "description": "透過此 bot 恢復指定成員在此討論串發言、使用指令及觸發 bot 的權利",
         "options": {
           "user": {
-            "description": "恢復這位成員;不填則在表單中最多選 20 位"
+            "description": "恢復這位成員；不填則在表單中最多選 20 位"
           }
         }
       },
@@ -355,7 +355,7 @@
         "description": "申請成為討論串代理管理者",
         "options": {
           "thread": {
-            "description": "要申請管理的討論串(預設為目前的討論串)"
+            "description": "要申請管理的討論串（預設為目前的討論串）"
           },
           "reason": {
             "description": "申請原因（1–1000 字）"
@@ -382,7 +382,7 @@
             "description": "授予討論串代理管理權",
             "options": {
               "thread": {
-                "description": "目標討論串(預設為目前的討論串)"
+                "description": "目標討論串（預設為目前的討論串）"
               },
               "user": {
                 "description": "指定使用者"
@@ -393,7 +393,7 @@
             "description": "撤銷討論串代理管理權",
             "options": {
               "thread": {
-                "description": "目標討論串(預設為目前的討論串)"
+                "description": "目標討論串（預設為目前的討論串）"
               },
               "user": {
                 "description": "指定使用者"
@@ -419,7 +419,7 @@
         "description": "顯示伺服器活動：數量、趨勢、排行、熱度圖與熱門訊息",
         "options": {
           "range": {
-            "description": "回顧的時間範圍 (optional,預設:7d)",
+            "description": "回顧的時間範圍（選填，預設：7d）",
             "choices": {
               "24h": "最近 24 小時",
               "7d": "最近 7 天",
@@ -429,7 +429,7 @@
             }
           },
           "visibility": {
-            "description": "誰能看到回覆 (optional,預設:public)",
+            "description": "誰能看到回覆（選填，預設：public）",
             "choices": {
               "ephemeral": "僅你自己",
               "public": "所有人"
@@ -444,10 +444,10 @@
             "description": "要查詢的頻道、論壇或討論串"
           },
           "include_threads": {
-            "description": "是否包含頻道底下的討論串 (optional,預設:true)"
+            "description": "是否包含頻道底下的討論串（選填，預設：true）"
           },
           "range": {
-            "description": "回顧的時間範圍 (optional,預設:7d)",
+            "description": "回顧的時間範圍（選填，預設：7d）",
             "choices": {
               "24h": "最近 24 小時",
               "7d": "最近 7 天",
@@ -457,7 +457,7 @@
             }
           },
           "visibility": {
-            "description": "誰能看到回覆 (optional,預設:public)",
+            "description": "誰能看到回覆（選填，預設：public）",
             "choices": {
               "ephemeral": "僅你自己",
               "public": "所有人"
@@ -469,7 +469,7 @@
         "description": "顯示你自己的活動統計",
         "options": {
           "range": {
-            "description": "回顧的時間範圍 (optional,預設:7d)",
+            "description": "回顧的時間範圍（選填，預設：7d）",
             "choices": {
               "24h": "最近 24 小時",
               "7d": "最近 7 天",
@@ -479,7 +479,7 @@
             }
           },
           "visibility": {
-            "description": "誰能看到回覆 (optional,預設:public)",
+            "description": "誰能看到回覆（選填，預設：public）",
             "choices": {
               "ephemeral": "僅你自己",
               "public": "所有人"
@@ -494,7 +494,7 @@
             "description": "要查詢的成員"
           },
           "range": {
-            "description": "回顧的時間範圍 (optional,預設:7d)",
+            "description": "回顧的時間範圍（選填，預設：7d）",
             "choices": {
               "24h": "最近 24 小時",
               "7d": "最近 7 天",
@@ -504,7 +504,7 @@
             }
           },
           "visibility": {
-            "description": "誰能看到回覆 (optional,預設:ephemeral)",
+            "description": "誰能看到回覆（選填，預設：ephemeral）",
             "choices": {
               "ephemeral": "僅你自己",
               "public": "所有人"
@@ -516,10 +516,10 @@
         "description": "顯示指令與應用程式的使用統計",
         "options": {
           "app": {
-            "description": "只顯示這個 bot (optional)"
+            "description": "只顯示這個 bot（選填）"
           },
           "range": {
-            "description": "回顧的時間範圍 (optional,預設:7d)",
+            "description": "回顧的時間範圍（選填，預設：7d）",
             "choices": {
               "24h": "最近 24 小時",
               "7d": "最近 7 天",
@@ -529,7 +529,7 @@
             }
           },
           "visibility": {
-            "description": "誰能看到回覆 (optional,預設:public)",
+            "description": "誰能看到回覆（選填，預設：public）",
             "choices": {
               "ephemeral": "僅你自己",
               "public": "所有人"
@@ -541,14 +541,14 @@
         "description": "顯示此伺服器自訂表情的使用統計",
         "options": {
           "order": {
-            "description": "排行順序 (optional,預設:most)",
+            "description": "排行順序（選填，預設：most）",
             "choices": {
               "most": "由多到少",
               "least": "由少到多"
             }
           },
           "kind": {
-            "description": "靜態或動態表情 (optional,預設:all)",
+            "description": "靜態或動態表情（選填，預設：all）",
             "choices": {
               "all": "全部",
               "static": "靜態",
@@ -556,7 +556,7 @@
             }
           },
           "source": {
-            "description": "統計內文、reaction 或兩者 (optional,預設:all)",
+            "description": "統計內文、reaction 或兩者（選填，預設：all）",
             "choices": {
               "all": "兩者",
               "message": "內文",
@@ -564,7 +564,7 @@
             }
           },
           "range": {
-            "description": "回顧的時間範圍 (optional,預設:30d)",
+            "description": "回顧的時間範圍（選填，預設：30d）",
             "choices": {
               "24h": "最近 24 小時",
               "7d": "最近 7 天",
@@ -574,14 +574,14 @@
             }
           },
           "visibility": {
-            "description": "誰能看到回覆 (optional,預設:public)",
+            "description": "誰能看到回覆（選填，預設：public）",
             "choices": {
               "ephemeral": "僅你自己",
               "public": "所有人"
             }
           },
           "top_n": {
-            "description": "排行顯示幾名 (optional,1-100,預設:20)"
+            "description": "排行顯示幾名（選填，1-100，預設：20）"
           }
         }
       },
@@ -589,14 +589,14 @@
         "description": "顯示此伺服器貼圖的使用統計",
         "options": {
           "order": {
-            "description": "排行順序 (optional,預設:most)",
+            "description": "排行順序（選填，預設：most）",
             "choices": {
               "most": "由多到少",
               "least": "由少到多"
             }
           },
           "range": {
-            "description": "回顧的時間範圍 (optional,預設:30d)",
+            "description": "回顧的時間範圍（選填，預設：30d）",
             "choices": {
               "24h": "最近 24 小時",
               "7d": "最近 7 天",
@@ -606,14 +606,14 @@
             }
           },
           "visibility": {
-            "description": "誰能看到回覆 (optional,預設:public)",
+            "description": "誰能看到回覆（選填，預設：public）",
             "choices": {
               "ephemeral": "僅你自己",
               "public": "所有人"
             }
           },
           "top_n": {
-            "description": "排行顯示幾名 (optional,1-30,預設:12)"
+            "description": "排行顯示幾名（選填，1-30，預設：12）"
           }
         }
       }
@@ -623,10 +623,10 @@
     "description": "領取或管理身分組",
     "subcommands": {
       "panel": {
-        "description": "發送身分組領取面板(需要管理身分組權限)",
+        "description": "發送身分組領取面板（需要管理身分組權限）",
         "options": {
           "role": {
-            "description": "只放這個身分組;不填則在表單中最多選 25 個"
+            "description": "只放這個身分組；不填則在表單中最多選 25 個"
           }
         }
       }
@@ -636,13 +636,13 @@
         "description": "暫時通知身分組",
         "subcommands": {
           "create": {
-            "description": "建立暫時通知身分組,任何人可領取,到期自動刪除",
+            "description": "建立暫時通知身分組，任何人可領取，到期自動刪除",
             "options": {
               "name": {
-                "description": "身分組名稱(會自動加上 🔔)"
+                "description": "身分組名稱（會自動加上 🔔）"
               },
               "days": {
-                "description": "存活天數(1-30,預設 30)"
+                "description": "存活天數（1-30，預設 30）"
               }
             }
           },
@@ -650,7 +650,7 @@
             "description": "列出進行中的暫時通知身分組"
           },
           "cancel": {
-            "description": "提前取消並刪除暫時通知身分組(建立者或管理員)",
+            "description": "提前取消並刪除暫時通知身分組（建立者或管理員）",
             "options": {
               "role": {
                 "description": "要取消的暫時通知身分組"
@@ -723,7 +723,7 @@
     }
   },
   "settings": {
-    "description": "設定此伺服器的機器人功能與偏好",
+    "description": "設定此伺服器的 bot 功能與偏好",
     "options": {
       "feature": {
         "description": "直接開啟某個功能的設定"

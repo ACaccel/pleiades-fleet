@@ -48,9 +48,19 @@ const INTERACTION_FEATURE = /^(cmd|ctx|btn|select|modal):./;
 const SLASH_PATH = /^[a-z0-9_-]+( [a-z0-9_-]+){0,2}$/;
 const INTERACTION_EVENT = 'INTERACTION_CREATE';
 
-/** Context-menu display names in every locale catalog under `localesDir`. */
+/**
+ * Context-menu display names the catalogs no longer carry. Old log lines name a
+ * context menu by the display name registered when they were written, so a
+ * renamed menu keeps its previous name here to stay recognised in old logs.
+ */
+const HISTORIC_CONTEXT_MENU_NAMES: readonly string[] = ['取得用戶頭像連結', '取得表符/貼圖連結'];
+
+/**
+ * Context-menu display names in every locale catalog under `localesDir`, plus
+ * {@link HISTORIC_CONTEXT_MENU_NAMES}.
+ */
 export const loadContextMenuNames = async (localesDir: string): Promise<ReadonlySet<string>> => {
-  const names = new Set<string>();
+  const names = new Set<string>(HISTORIC_CONTEXT_MENU_NAMES);
   for (const entry of await readdir(localesDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const catalog: unknown = JSON.parse(

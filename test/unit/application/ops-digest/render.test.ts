@@ -38,7 +38,7 @@ import {
   troubledNijika,
   quietHealth,
 } from '../../../fixtures/ops-digest';
-import { v2Accent, v2Galleries } from '../../../fixtures/v2-card';
+import { v2Accent, v2Galleries } from '../../../fixtures/discord/v2-card';
 
 let zh: BoundTranslate;
 let en: BoundTranslate;
@@ -84,7 +84,7 @@ const WEEKLY_ZH = [
   '> **nijika**　錯誤 2 次（social-feed 2）',
   '> **nijika**　X 帳號 `@missing_account` 整週讀不到 → 檢查訂閱',
   '> **konata**　Broken DB 的使用量讀不到',
-  '### 運行',
+  '### 健康狀態',
   '[image]',
   '### 使用量',
   '[image]',
@@ -295,7 +295,7 @@ describe('renderDailyDigest', () => {
     expect(text).toContain(
       '⚪ **tomori**　未記錄使用量 · 錯誤 **—**\n⚪ **konata**　未記錄使用量 · 錯誤 **—**',
     );
-    expect(text).toContain('-# tomori、konata 沒有運行資料：未設定 LOG_DIR');
+    expect(text).toContain('-# tomori、konata 沒有健康狀態資料：未設定 LOG_DIR');
   });
 
   it('flags a bot that stopped reporting its presence', () => {
@@ -342,7 +342,7 @@ describe('renderWeeklyDigest', () => {
       [`attachment://${HEALTH_TABLE_FILE}`],
       [`attachment://${USAGE_TABLE_FILE}`],
     ]);
-    expect(galleries[0]?.[0]?.description).toMatch(/^運行 · nijika：可用率 100%/);
+    expect(galleries[0]?.[0]?.description).toMatch(/^健康狀態 · nijika：可用率 100%/);
     expect(galleries[1]?.[0]?.description).toMatch(/^使用量 · nijika 合計：/);
     expect(digestText(message)).not.toContain('可用率 100%、');
   });
@@ -363,7 +363,7 @@ describe('renderWeeklyDigest', () => {
         '## 週報 · 11/30 – 12/06',
         '-# 與前一週比較',
         '🟢 **一切正常** · 可用率 100%',
-        '### 運行',
+        '### 健康狀態',
         '[image]',
         '### 使用量',
         '-# 這段期間沒有使用紀錄',

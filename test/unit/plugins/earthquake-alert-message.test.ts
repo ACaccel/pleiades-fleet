@@ -120,7 +120,7 @@ describe('renderAlertCard', () => {
       '**本地震度** 5強',
       '**本地主震波抵達** <t:1717142400:R> (<t:1717142400:T>)',
       '**震央** [23.85°N, 120.82°E](https://www.google.com/maps/search/?api=1&query=23.8500,120.8200)',
-      expect.stringMatching(/^-# .*地牛Wake Up!.* · <t:\d+:T>$/),
+      expect.stringMatching(/^-# .*地牛 Wake Up!.* · <t:\d+:T>$/),
     ]);
     expect(text).not.toContain('已更新');
     expect(v2TextLength([json])).toBeLessThanOrEqual(V2_MAX_TEXT_LENGTH);
@@ -162,7 +162,7 @@ describe('alert line', () => {
     const zh = await translatorFor('zh-TW');
 
     expect(renderAlertLine(ALERT, zh, undefined, BEFORE_ARRIVAL_MS)).toBe(
-      '**強震即時警報**:本地震度 5強,約 20 秒後抵達;震央 23.85°N, 120.82°E',
+      '**強震即時警報**：本地震度 5強，約 20 秒後抵達；震央 23.85°N, 120.82°E',
     );
   });
 

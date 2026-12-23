@@ -1,6 +1,6 @@
 {
   "command": {
-    "not_found": "找不到指令 /{{name}},請使用 /help 查看可用指令清單。",
+    "not_found": "找不到指令 /{{name}}，請使用 /help 查看可用指令清單。",
     "route_disabled": "這個 bot 未開放 /{{name}}。",
     "guild_only": "此指令只能在伺服器中使用。",
     "guild_not_found": "找不到伺服器",
@@ -8,53 +8,53 @@
     "channel_not_found": "找不到頻道",
     "channel_not_sendable": "頻道不存在或無法傳送訊息",
     "user_not_found": "找不到使用者",
-    "bot_not_found": "找不到機器人",
+    "bot_not_found": "找不到 bot",
     "unsupported_interaction_type": "目前尚不支援此類型的指令",
-    "config_missing": "指令清單尚未設定,請聯絡管理員。",
-    "handler_not_initialised": "指令派發器尚未就緒,請稍後再試。"
+    "config_missing": "指令清單尚未設定，請聯絡管理員。",
+    "handler_not_initialised": "指令派發器尚未就緒，請稍後再試。"
   },
   "permission": {
     "admin_only": "此指令僅限管理員使用。",
     "admin_only_short": "只有管理員可以執行此指令。"
   },
   "ai": {
-    "not_whitelisted": "你不在白名單中,請聯絡管理員。"
+    "not_whitelisted": "你不在白名單中，請聯絡管理員。"
   },
   "db": {
-    "unavailable": "資料庫暫時無法連線,本指令稍後可重試。",
-    "duplicate_key": "這筆資料已經存在,沒辦法重複新增喔,確認一下再試一次吧。",
-    "timeout": "資料庫回應有點慢,連線逾時了,稍等一下再重試看看。",
-    "query_timeout": "查詢時間太長,已經停止。請縮小範圍再試一次。",
-    "network": "連不上資料庫,可能是網路出狀況,等一下再試試看吧。",
-    "validation": "資料格式不太對,沒辦法存進資料庫,檢查一下輸入內容再試一次。",
-    "operation_failed": "資料庫操作失敗,請稍後再試。",
+    "unavailable": "資料庫暫時無法連線，本指令稍後可重試。",
+    "duplicate_key": "這筆資料已經存在，沒辦法重複新增喔，確認一下再試一次吧。",
+    "timeout": "資料庫回應有點慢，連線逾時了，稍等一下再重試看看。",
+    "query_timeout": "查詢時間太長，已經停止。請縮小範圍再試一次。",
+    "network": "連不上資料庫，可能是網路出狀況，等一下再試試看吧。",
+    "validation": "資料格式不太對，沒辦法存進資料庫，檢查一下輸入內容再試一次。",
+    "operation_failed": "資料庫操作失敗，請稍後再試。",
     "not_found": "找不到資料庫",
-    "guild_disabled": "本伺服器的資料庫於啟動時連線失敗,指令暫時無法使用,請聯絡管理員。錯誤編號:{{traceId}}"
+    "guild_disabled": "本伺服器的資料庫於啟動時連線失敗，指令暫時無法使用，請聯絡管理員。錯誤編號：{{traceId}}"
   },
   "llm": {
-    "rate_limited": "AI 服務 `{{provider}}` 目前忙線中(限流),請稍後再試。",
-    "invalid_api_key": "Provider `{{provider}}` 的 API 金鑰未設定或無效,請於 .env 設定後重試。",
-    "context_too_long": "對話內容超過 `{{provider}}` 模型的上下文長度限制,請縮短輸入或重新開始對話。",
-    "upstream_failure": "AI 服務 `{{provider}}` 暫時無法存取(狀態 {{status}}),請稍後再試。",
-    "timeout": "AI 服務 `{{provider}}` 回應逾時,請稍後再試。",
-    "empty_response": "AI 服務 `{{provider}}` 沒有回傳任何文字,請再試一次,或用 /ai settings 改選其他模型。",
-    "unknown": "AI 服務發生未預期的錯誤,請稍後再試。"
+    "rate_limited": "AI 服務 `{{provider}}` 目前忙線中（限流），請稍後再試。",
+    "invalid_api_key": "Provider `{{provider}}` 的 API 金鑰未設定或無效，請於 .env 設定後重試。",
+    "context_too_long": "對話內容超過 `{{provider}}` 模型的上下文長度限制，請縮短輸入或重新開始對話。",
+    "upstream_failure": "AI 服務 `{{provider}}` 暫時無法存取（狀態 {{status}}），請稍後再試。",
+    "timeout": "AI 服務 `{{provider}}` 回應逾時，請稍後再試。",
+    "empty_response": "AI 服務 `{{provider}}` 沒有回傳任何文字，請再試一次，或用 /ai settings 改選其他模型。",
+    "unknown": "AI 服務發生未預期的錯誤，請稍後再試。"
   },
   "link_preview": {
-    "fetch_failed": "無法從 `{{provider}}` 取得連結預覽(狀態 {{status}})。",
-    "timeout": "`{{provider}}` 的連結預覽逾時(狀態 {{status}})。",
-    "upstream_failure": "連結預覽來源 `{{provider}}` 暫時無法存取(狀態 {{status}}),請稍後再試。",
-    "rate_limited": "連結預覽來源 `{{provider}}` 觸發限流(狀態 {{status}}),請稍後再試。",
-    "invalid_response": "連結預覽來源 `{{provider}}` 回傳了非預期的內容(狀態 {{status}})。",
-    "unknown": "建立 `{{provider}}` 連結預覽時發生未預期的錯誤(狀態 {{status}})。"
+    "fetch_failed": "無法從 `{{provider}}` 取得連結預覽（狀態 {{status}}）。",
+    "timeout": "`{{provider}}` 的連結預覽逾時（狀態 {{status}}）。",
+    "upstream_failure": "連結預覽來源 `{{provider}}` 暫時無法存取（狀態 {{status}}），請稍後再試。",
+    "rate_limited": "連結預覽來源 `{{provider}}` 觸發限流（狀態 {{status}}），請稍後再試。",
+    "invalid_response": "連結預覽來源 `{{provider}}` 回傳了非預期的內容（狀態 {{status}}）。",
+    "unknown": "建立 `{{provider}}` 連結預覽時發生未預期的錯誤（狀態 {{status}}）。"
   },
   "feed": {
-    "fetch_failed": "無法讀取 `{{account}}` 在 {{platform}} 的貼文(狀態 {{status}})。",
-    "timeout": "讀取 `{{account}}` 在 {{platform}} 的貼文逾時(狀態 {{status}})。",
-    "upstream_failure": "讀取 `{{account}}` 時 {{platform}} 貼文來源暫時無法存取(狀態 {{status}}),請稍後再試。",
-    "rate_limited": "讀取 `{{account}}` 時 {{platform}} 貼文來源觸發限流(狀態 {{status}}),請稍後再試。",
+    "fetch_failed": "無法讀取 `{{account}}` 在 {{platform}} 的貼文（狀態 {{status}}）。",
+    "timeout": "讀取 `{{account}}` 在 {{platform}} 的貼文逾時（狀態 {{status}}）。",
+    "upstream_failure": "讀取 `{{account}}` 時 {{platform}} 貼文來源暫時無法存取（狀態 {{status}}），請稍後再試。",
+    "rate_limited": "讀取 `{{account}}` 時 {{platform}} 貼文來源觸發限流（狀態 {{status}}），請稍後再試。",
     "not_found": "找不到 {{platform}} 目標 `{{account}}`（狀態 {{status}}）。請確認目標正確且可公開存取。",
-    "invalid_response": "{{platform}} 貼文來源對 `{{account}}` 回傳了非預期的內容(狀態 {{status}})。",
+    "invalid_response": "{{platform}} 貼文來源對 `{{account}}` 回傳了非預期的內容（狀態 {{status}}）。",
     "invalid_account": "`@{{account}}` 不是有效的 {{platform}} 帳號名稱。",
     "platform_not_configured": "尚未設定 `{{platform}}` 這個貼文平台。",
     "bahamut_resolution_required": "目前沒有可用的上游解析器，無法解析這個 Bahamut 樓層連結。請使用清單中的標準目標 ID，或啟用 Bahamut 平台。",
@@ -63,15 +63,15 @@
     "invalid_youtube_target": "{{platform}} 訂閱目標無效。請使用 UC 頻道 ID、@handle 或 HTTPS YouTube 頻道網址。"
   },
   "plugin": {
-    "lifecycle_phase_violation": "Plugin `{{plugin}}` 在階段 `{{phase}}` 呼叫了 registerInstance(`{{token}}`),只有 `init` 階段允許此操作。"
+    "lifecycle_phase_violation": "Plugin `{{plugin}}` 在階段 `{{phase}}` 呼叫了 registerInstance(`{{token}}`)，只有 `init` 階段允許此操作。"
   },
   "bot": {
-    "login_failed": "登入 Discord 失敗({{clientId}})。",
+    "login_failed": "登入 Discord 失敗（{{clientId}}）。",
     "login_no_user": "登入 Discord 後未取得 user({{clientId}})。",
     "inspect_account_invalid": "資料庫檢視帳號設定錯誤：`MONGO_INSPECT_URI` 必須是只能讀取的帳號。",
     "ops_digest_hub_missing": "ops_digest 需要設定 usage.hubGuildId：摘要從該 guild 讀取 bot 清單。"
   },
-  "unexpected": "指令執行時發生未預期的錯誤,管理員已收到通知(錯誤編號:{{traceId}})。",
+  "unexpected": "指令執行時發生未預期的錯誤，管理員已收到通知（錯誤編號：{{traceId}}）。",
   "graphics": {
     "font_missing": "這台主機目前無法產生圖表，請通知管理員。"
   },

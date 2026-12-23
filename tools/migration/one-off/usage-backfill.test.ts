@@ -84,9 +84,15 @@ describe('featureOfLogLine', () => {
 describe('loadContextMenuNames', () => {
   it('reads the context-menu display names of every locale', async () => {
     const names = await loadContextMenuNames(LOCALES);
-    expect(names.has('取得表符/貼圖連結')).toBe(true);
+    expect(names.has('取得表情符號/貼圖連結')).toBe(true);
     expect(names.has('Delete bot message')).toBe(true);
     expect(names.has('talk')).toBe(false);
+  });
+
+  it('keeps the display names old log lines used before a rename', async () => {
+    const names = await loadContextMenuNames(LOCALES);
+    expect(names.has('取得表符/貼圖連結')).toBe(true);
+    expect(names.has('取得用戶頭像連結')).toBe(true);
   });
 });
 
