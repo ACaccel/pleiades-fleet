@@ -428,6 +428,34 @@ describe('loadEnv', () => {
     });
   });
 
+  describe('LOG_DIR', () => {
+    const load = (value: string) =>
+      loadEnv({ exitOnFailure: false, source: { ...validBase, LOG_DIR: value } });
+
+    it('is absent when unset, so the readers keep their `logs` default', () => {
+      expect('LOG_DIR' in loadEnv({ exitOnFailure: false, source: validBase })).toBe(false);
+    });
+
+    it('accepts relative and absolute paths, and empty to turn file logs off', () => {
+      expect(load('logs').LOG_DIR).toBe('logs');
+      expect(load('/var/log/pleiades').LOG_DIR).toBe('/var/log/pleiades');
+      expect(load('').LOG_DIR).toBe('');
+    });
+
+    it('fails startup on a blank-looking or whitespace-padded path', () => {
+      for (const bad of [' ', '\t', ' /var/log/pleiades', 'logs\n']) {
+        let error: unknown;
+        try {
+          load(bad);
+        } catch (caught) {
+          error = caught;
+        }
+        expect(error, JSON.stringify(bad)).toBeInstanceOf(EnvLoadError);
+        expect((error as EnvLoadError).issues[0]?.path).toEqual(['LOG_DIR']);
+      }
+    });
+  });
+
   describe('production + debug warning', () => {
     it('writes a warn NDJSON line when NODE_ENV=production and LOG_LEVEL=debug', () => {
       const env = loadEnv({

@@ -51,12 +51,13 @@ export const createLlmAutoReplyPlugin = (
 ): Plugin => {
   const config = parseLlmAutoReplyConfig(rawConfig);
   const { clientId } = deps;
+  // The schema guarantees an endpoint while enabled; a disabled block may omit
+  // it and then builds no client, so the plugin never dials out.
   const client =
     deps.client ??
-    new SelfHostedLlmClient({
-      endpoint: config.endpoint,
-      timeoutMs: config.timeoutMs,
-    });
+    (config.endpoint === undefined
+      ? undefined
+      : new SelfHostedLlmClient({ endpoint: config.endpoint, timeoutMs: config.timeoutMs }));
   const random = deps.random ?? Math.random;
   const cooldown = new ReplyCooldown(config.cooldownSeconds * 1000);
   // Channels with a reply attempt currently in flight. An automatic reply
@@ -78,7 +79,7 @@ export const createLlmAutoReplyPlugin = (
     events: {
       messageCreate: async (ctx, message): Promise<void> => {
         if (areAutoRepliesSuppressed(message)) return;
-        if (!config.enabled) return;
+        if (!config.enabled || client === undefined) return;
         if (message.author.bot) return; // self-loop + bot-feedback guard
         if (message.guildId === null) return; // guild-only
         if (!message.channel.isSendable()) return;

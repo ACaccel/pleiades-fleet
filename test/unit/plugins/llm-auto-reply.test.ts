@@ -49,6 +49,8 @@ vi.mock('../../../src/infra/http', async (importOriginal) => ({
 
 /** The bot's client id used across the suite. */
 const BOT_ID = 'bot-1';
+/** A configured endpoint; the injected client or the mocked HTTP layer never dials it. */
+const ENDPOINT = 'https://llm.invalid/chat';
 /** A literal mention of the bot, as it appears in message content. */
 const botMention = `<@${BOT_ID}>`;
 
@@ -274,6 +276,25 @@ describe('parseLlmAutoReplyConfig flood limits', () => {
 
   it('allows 0 to disable the per-user cooldown', () => {
     expect(parseLlmAutoReplyConfig({ forcedCooldownSeconds: 0 }).forcedCooldownSeconds).toBe(0);
+  });
+});
+
+describe('parseLlmAutoReplyConfig endpoint', () => {
+  it('accepts a disabled block without an endpoint', () => {
+    expect(parseLlmAutoReplyConfig({}).endpoint).toBeUndefined();
+    expect(parseLlmAutoReplyConfig({ enabled: false }).enabled).toBe(false);
+  });
+
+  it('keeps the endpoint of an enabled block', () => {
+    expect(parseLlmAutoReplyConfig({ enabled: true, endpoint: ENDPOINT }).endpoint).toBe(ENDPOINT);
+  });
+
+  it('rejects an enabled block without an endpoint, naming the field', () => {
+    expect(() => parseLlmAutoReplyConfig({ enabled: true })).toThrow(/endpoint is required/);
+  });
+
+  it('rejects an endpoint that is not a URL', () => {
+    expect(() => parseLlmAutoReplyConfig({ enabled: true, endpoint: 'llm-host' })).toThrow();
   });
 });
 
@@ -566,7 +587,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
   it('rolls the probability gate before any fetch (gate fail -> no fetch)', async () => {
     const { channel, fetch } = makeChannel(burst());
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true },
+      { enabled: true, endpoint: ENDPOINT },
       { clientId: BOT_ID, random: () => 0.9 },
     );
     await dispatch(plugin, makeTriggerMessage(channel));
@@ -580,7 +601,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
     const { channel, fetch, send } = makeChannel(burst().slice(0, 2));
     const reply = vi.fn().mockResolvedValue(ok('x'));
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true },
+      { enabled: true, endpoint: ENDPOINT },
       { clientId: BOT_ID, random: () => 0, client: { reply } },
     );
     await dispatch(plugin, makeTriggerMessage(channel));
@@ -607,7 +628,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
   ])('skips %s', async (_label, overrides) => {
     const { channel, fetch } = makeChannel(burst());
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true },
+      { enabled: true, endpoint: ENDPOINT },
       { clientId: BOT_ID, random: () => 0 },
     );
     await dispatch(plugin, makeTriggerMessage(channel, overrides));
@@ -623,7 +644,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
     const { channel, fetch, send } = makeChannel(burst().slice(0, 2));
     const reply = vi.fn().mockResolvedValue(ok('x'));
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true },
+      { enabled: true, endpoint: ENDPOINT },
       { clientId: BOT_ID, random: () => 0.9, client: { reply } },
     );
     await dispatch(plugin, makeTriggerMessage(channel, { mention: true }));
@@ -639,7 +660,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
     const { channel, send } = makeChannel(burst()); // size === messageCount, within window
     const reply = vi.fn().mockResolvedValue(ok('forced reply'));
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true },
+      { enabled: true, endpoint: ENDPOINT },
       { clientId: BOT_ID, random: () => 0.9, client: { reply } },
     );
     await dispatch(plugin, makeTriggerMessage(channel, { mention: true }));
@@ -655,7 +676,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
 
   it.each([
     ['disabled', { enabled: false }, {}],
-    ['bot author', { enabled: true }, { authorBot: true }],
+    ['bot author', { enabled: true, endpoint: ENDPOINT }, { authorBot: true }],
   ])('does not let an @-mention override the %s guard', async (_label, rawConfig, overrides) => {
     const { channel, fetch } = makeChannel(burst());
     const plugin = createLlmAutoReplyPlugin(rawConfig, {
@@ -670,7 +691,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
   it('blocks a second automatic reply within the per-channel cooldown window', async () => {
     const reply = vi.fn().mockResolvedValue(ok('r'));
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true, cooldownSeconds: 60 },
+      { enabled: true, endpoint: ENDPOINT, cooldownSeconds: 60 },
       { clientId: BOT_ID, random: () => 0, client: { reply } }, // gate always passes
     );
     // First automatic reply at t=0 sends and records the cooldown.
@@ -693,7 +714,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
   it('lets an @-mention reply bypass the cooldown', async () => {
     const reply = vi.fn().mockResolvedValue(ok('r'));
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true, cooldownSeconds: 60 },
+      { enabled: true, endpoint: ENDPOINT, cooldownSeconds: 60 },
       { clientId: BOT_ID, random: () => 0, client: { reply } },
     );
     // Automatic reply at t=0 records the cooldown.
@@ -713,7 +734,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
   it('records the cooldown for an @-mention reply, blocking a later automatic reply', async () => {
     const reply = vi.fn().mockResolvedValue(ok('r'));
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true, cooldownSeconds: 60 },
+      { enabled: true, endpoint: ENDPOINT, cooldownSeconds: 60 },
       { clientId: BOT_ID, random: () => 0, client: { reply } },
     );
     // auto@0 records, but will be long-elapsed by the final check.
@@ -742,7 +763,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
   it('does not start the cooldown when a gated attempt sends nothing', async () => {
     const reply = vi.fn().mockResolvedValue(ok('r'));
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true, cooldownSeconds: 60 },
+      { enabled: true, endpoint: ENDPOINT, cooldownSeconds: 60 },
       { clientId: BOT_ID, random: () => 0, client: { reply } },
     );
     // First automatic message passes the gate but the orchestrator bails at
@@ -761,7 +782,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
   it('blocks a concurrent automatic reply in the same channel while one is in flight', async () => {
     const reply = vi.fn().mockResolvedValue(ok('r'));
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true, cooldownSeconds: 60 },
+      { enabled: true, endpoint: ENDPOINT, cooldownSeconds: 60 },
       { clientId: BOT_ID, random: () => 0, client: { reply } },
     );
     const a = makeChannel(burst());
@@ -781,7 +802,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
   it('rate-limits repeated @-mentions from one user but not other users', async () => {
     const reply = vi.fn().mockResolvedValue(ok('r'));
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true, forcedCooldownSeconds: 10 },
+      { enabled: true, endpoint: ENDPOINT, forcedCooldownSeconds: 10 },
       { clientId: BOT_ID, random: () => 0, client: { reply } },
     );
     const mention = (authorId: string, createdTimestamp: number) => {
@@ -824,7 +845,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
       ),
     );
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true, forcedCooldownSeconds: 10 },
+      { enabled: true, endpoint: ENDPOINT, forcedCooldownSeconds: 10 },
       { clientId: BOT_ID, random: () => 0, client: { reply } },
     );
     const a = makeChannel(burst());
@@ -841,7 +862,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
   it('does not rate-limit @-mentions when forcedCooldownSeconds is 0', async () => {
     const reply = vi.fn().mockResolvedValue(ok('r'));
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true, forcedCooldownSeconds: 0 },
+      { enabled: true, endpoint: ENDPOINT, forcedCooldownSeconds: 0 },
       { clientId: BOT_ID, random: () => 0, client: { reply } },
     );
     for (const t of [0, 1, 2]) {
@@ -860,7 +881,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
         }),
     );
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true, maxConcurrent: 2, forcedCooldownSeconds: 0 },
+      { enabled: true, endpoint: ENDPOINT, maxConcurrent: 2, forcedCooldownSeconds: 0 },
       { clientId: BOT_ID, random: () => 0, client: { reply } },
     );
     const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
@@ -897,7 +918,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
 
   it('releases the concurrency slot when an attempt throws', async () => {
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true, maxConcurrent: 1, forcedCooldownSeconds: 0 },
+      { enabled: true, endpoint: ENDPOINT, maxConcurrent: 1, forcedCooldownSeconds: 0 },
       { clientId: BOT_ID, random: () => 0, client: { reply: vi.fn().mockResolvedValue(ok('r')) } },
     );
     const bad = makeChannel(burst());
@@ -922,7 +943,7 @@ describe('createLlmAutoReplyPlugin messageCreate', () => {
         }),
     );
     const plugin = createLlmAutoReplyPlugin(
-      { enabled: true, cooldownSeconds: 0 },
+      { enabled: true, endpoint: ENDPOINT, cooldownSeconds: 0 },
       { clientId: BOT_ID, random: () => 0, client: { reply } },
     );
     const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));

@@ -13,7 +13,7 @@ import { createLlmAutoReplyPlugin } from '../../../src/plugins/llm-auto-reply';
 import { buildMessage } from '../../fixtures/discord/message-builder';
 import { buildPluginContext, echoTranslator } from '../../fixtures/runtime';
 
-const targetId = '516912789369913371';
+const targetId = '100000000000000001';
 const build = async () => {
   let now = Date.now();
   const punishments = new MemberPunishments(() => now);
@@ -27,7 +27,7 @@ const build = async () => {
   await auto.init?.(ctx);
   const llmReply = vi.fn();
   const llm = createLlmAutoReplyPlugin(
-    { enabled: true, probability: 1 },
+    { enabled: true, probability: 1, endpoint: 'https://llm.invalid/chat' },
     { clientId: 'bot', client: { reply: llmReply } },
   );
   const gate = new PunishmentGate({

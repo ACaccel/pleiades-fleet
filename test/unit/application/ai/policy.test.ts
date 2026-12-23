@@ -8,6 +8,7 @@ import {
   effectiveModel,
   isModelAllowed,
   parseAiPolicy,
+  requireProviderKeys,
 } from '../../../../src/application/ai/policy';
 import type { AiUsageRepo } from '../../../../src/persistence/repositories/ai-usage.repo';
 
@@ -59,6 +60,34 @@ describe('parseAiPolicy', () => {
       allowed: { xai: field === 'allowed' ? ['short', model] : [model] },
     };
     expect(() => parseAiPolicy({ ai: { models } })).toThrow(/100/);
+  });
+});
+
+describe('requireProviderKeys', () => {
+  const policy = parseAiPolicy(config);
+
+  it('accepts a policy whose default and allowed providers all have keys', () => {
+    expect(requireProviderKeys(policy, { xai: 'k1', anthropic: 'k2' })).toBe(policy);
+  });
+
+  it('checks nothing without ai.models, which promises no provider', () => {
+    const open = parseAiPolicy({});
+    expect(requireProviderKeys(open, {})).toBe(open);
+  });
+
+  it('names the default provider and its env var when its key is missing', () => {
+    expect(() => requireProviderKeys(policy, { anthropic: 'k2', xai: '' })).toThrow(
+      /xai \(XAI_API_KEY\)/,
+    );
+  });
+
+  it('rejects every allowed provider without a key, not only the default', () => {
+    expect(() => requireProviderKeys(policy, { xai: 'k1' })).toThrow(
+      /without an API key: anthropic \(ANTHROPIC_API_KEY\);/,
+    );
+    expect(() => requireProviderKeys(policy, {})).toThrow(
+      /xai \(XAI_API_KEY\), anthropic \(ANTHROPIC_API_KEY\)/,
+    );
   });
 });
 

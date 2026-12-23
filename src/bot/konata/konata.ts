@@ -11,7 +11,7 @@ import {
   createNotificationRelayPlugin,
   createOpsDigestPlugin,
 } from '@plugins';
-import { parseAiPolicy } from '../../application/ai/policy';
+import { parseAiPolicy, requireProviderKeys } from '../../application/ai/policy';
 import { parseUsageConfig } from '../../application/usage';
 
 /** `konata`'s `config.json`, validated against its schema at startup. */
@@ -51,8 +51,14 @@ export class Konata extends BaseBot<KonataConfig> {
     this.use(
       createLlmChatPlugin({
         clientId: this.clientId,
-        // Parsed here so a malformed `ai` block stops startup.
-        policy: parseAiPolicy(config),
+        // Parsed here so a malformed `ai` block, or one naming a provider
+        // without its API key, stops startup.
+        policy: requireProviderKeys(parseAiPolicy(config), {
+          xai: env.XAI_API_KEY,
+          openai: env.OPENAI_API_KEY,
+          anthropic: env.ANTHROPIC_API_KEY,
+          gemini: env.GEMINI_API_KEY,
+        }),
         isAdmin: (userId) => this.isAdmin(userId),
         replies: replyWithdrawal.recorder,
       }),

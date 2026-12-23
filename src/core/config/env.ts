@@ -39,7 +39,11 @@ import { DEFAULT_LOG_RETENTION_DAYS, parseLogRetentionDays } from '../logger/log
 const PLACEHOLDER_TOKEN_PATTERN =
   /(your[_-]?(token|client[_-]?id|secret)|xxx{2,}|changeme|placeholder|example|todo)/i;
 
-/** Default for `MONGO_READY_TIMEOUT_SECONDS`, matching the legacy `ExecStartPre` probe. */
+/**
+ * Default for `MONGO_READY_TIMEOUT_SECONDS`: two minutes lets a MongoDB that starts
+ * in the same boot as the bots come up; one still down after that exits 1, so the
+ * supervisor's restart policy takes over instead of a bot running without its data.
+ */
 const DEFAULT_MONGO_READY_TIMEOUT_SECONDS = 120;
 
 const nonPlaceholder = (label: string) =>
@@ -166,6 +170,20 @@ const envShape = {
   MONGO_SOCKET_TIMEOUT_MS: integerSetting(0, 2_147_483_647, 0),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
+  /**
+   * Root of the file logs, relative to the working directory unless absolute;
+   * unset keeps `logs`, empty turns file logs off. The bootstrap logger and
+   * `readLogDirectory` read it before this validation runs, so a value they
+   * would interpret differently (surrounding whitespace, a blank-looking path)
+   * fails startup here instead.
+   */
+  LOG_DIR: z
+    .string()
+    .refine(
+      (v) => v === '' || (v.trim() === v && !v.includes('\0')),
+      'LOG_DIR must be empty (no file logs) or a path without surrounding whitespace',
+    )
+    .optional(),
   /**
    * Days of file logs to keep; `0` disables pruning. Digits only so a
    * blank or malformed value fails startup instead of reading as `0`.

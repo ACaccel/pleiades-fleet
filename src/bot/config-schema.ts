@@ -96,7 +96,7 @@ const baseShape = {
   guilds: z
     .record(z.string(), guildConfigSchema)
     .optional()
-    .describe('Per-guild channels, roles and permission ranks, keyed by guild ID'),
+    .describe('Per-guild channel names and permission ranks, keyed by guild ID'),
 };
 
 /** The base fields alone, for the generated reference. */
@@ -304,6 +304,9 @@ export const botConfigSchema = <B extends BotName>(bot: B): BotSchema<B> => {
     if (!block.bots.includes(bot)) continue;
     shape[key] = block.required === true ? block.schema : block.schema.optional();
   }
+  // The loop adds exactly the blocks whose `bots` list `bot`, optional unless
+  // `required`, which is what `BlockShape<B>` computes; TypeScript cannot follow
+  // a runtime-built shape, so the result is restated as that type.
   return z
     .object(shape)
     .strict()

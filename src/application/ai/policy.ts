@@ -9,9 +9,11 @@
  * Model rules: without `ai.models` every catalog model is allowed. With it,
  * `allowed` maps providers to 1-25 model IDs (a provider left out is
  * unavailable to members) and `default` must be listed in it; an invalid
- * block fails startup. A member's saved choice that is no longer allowed is
- * replaced by the default at request time ({@link effectiveModel}) without
- * rewriting the saved settings, and `/ai status` reports the fallback. Bot
+ * block fails startup, as does one that names a provider (as the default or
+ * in `allowed`) whose API key is unset ({@link requireProviderKeys}). A
+ * member's saved choice that is no longer allowed is replaced by the default
+ * at request time ({@link effectiveModel}) without rewriting the saved
+ * settings, and `/ai status` reports the fallback. Bot
  * admins bypass both the model restriction and the usage limits, but still
  * need an AI whitelist entry; the chat plugin applies that exemption.
  *
@@ -25,6 +27,8 @@ import { z } from 'zod';
 
 import type { DatabaseError } from '../../core/errors/external-service-error';
 import { ok, type Result } from '../../core/result';
+import type { LlmProviderApiKeys } from '../../infra/llm/registry';
+import { PROVIDER_API_KEY_ENV } from '../../infra/llm/types';
 import type { AiUsageRepo } from '../../persistence/repositories/ai-usage.repo';
 
 const PROVIDERS = ['xai', 'openai', 'anthropic', 'gemini'] as const;
@@ -96,6 +100,31 @@ export const parseAiPolicy = (botConfig: unknown): AiPolicy => {
     ...(modelPolicy ? { modelPolicy } : {}),
     rateLimit: ai?.rateLimit ?? DEFAULT_RATE_LIMIT,
   };
+};
+
+/**
+ * Return `policy` unchanged, or throw when `ai.models` names a provider whose
+ * API key is unset. A keyless default would fail every request that falls back
+ * to it, and a keyless provider in `allowed` would be offered to members only to
+ * fail on use; both are operator mistakes, so startup reports every one at once.
+ * Without `ai.models` nothing is checked: no provider is promised to members.
+ */
+export const requireProviderKeys = (policy: AiPolicy, apiKeys: LlmProviderApiKeys): AiPolicy => {
+  const { modelPolicy } = policy;
+  if (modelPolicy === undefined) return policy;
+  const missing = PROVIDERS.filter(
+    (provider) =>
+      (provider === modelPolicy.default.provider || modelPolicy.allowed[provider] !== undefined) &&
+      (apiKeys[provider] ?? '').length === 0,
+  );
+  if (missing.length > 0) {
+    const names = missing.map((provider) => `${provider} (${PROVIDER_API_KEY_ENV[provider]})`);
+    throw new Error(
+      `ai.models names providers without an API key: ${names.join(', ')}; ` +
+        'set the key or remove the provider from ai.models',
+    );
+  }
+  return policy;
 };
 
 /** The models the settings form may offer for `provider`; `undefined` means no restriction. */

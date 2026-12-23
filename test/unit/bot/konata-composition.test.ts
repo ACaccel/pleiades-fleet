@@ -4,13 +4,18 @@
  * `notificationRoutes` block, and fails construction on a malformed block;
  * the operator digest only with an `ops_digest` block and a usage hub.
  */
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import { HealthMonitor } from '../../../src/core/http';
 
 import { buildInertClient } from '../../fixtures/discord/client-builder';
 import type * as NotificationRelayPluginModule from '../../../src/plugins/notification-relay/plugin';
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
+
+import { BaseBot } from '../../../src/bot/index';
+import { Konata } from '../../../src/bot/konata/konata';
+import type { Plugin } from '../../../src/core/plugin';
+import { createNotificationRelayPlugin } from '../../../src/plugins/notification-relay/plugin';
+import { testEnv } from './fixtures';
 
 vi.mock('@cmd', () => barrelStubs.cmd);
 vi.mock('@button', () => barrelStubs.button);
@@ -20,12 +25,6 @@ vi.mock('../../../src/plugins/notification-relay/plugin', async (importOriginal)
   const actual = await importOriginal<typeof NotificationRelayPluginModule>();
   return { createNotificationRelayPlugin: vi.fn(actual.createNotificationRelayPlugin) };
 });
-
-import { BaseBot } from '../../../src/bot/index';
-import { Konata } from '../../../src/bot/konata/konata';
-import type { Plugin } from '../../../src/core/plugin';
-import { createNotificationRelayPlugin } from '../../../src/plugins/notification-relay/plugin';
-import { testEnv } from './fixtures';
 
 const KEY = 'k'.repeat(32);
 const ROUTES = {
@@ -111,6 +110,24 @@ describe('Konata composition', () => {
         ops_digest: { guildId: '123456789012345678', channelId: '223456789012345678' },
       }),
     ).toThrow();
+  });
+
+  it('refuses to start when ai.models names a provider without its API key', () => {
+    const ai = {
+      models: {
+        default: { provider: 'xai' as const, model: 'grok-mini' },
+        allowed: { xai: ['grok-mini'] },
+      },
+    };
+    expect(() => buildKonata({ ai })).toThrow(/xai \(XAI_API_KEY\)/);
+    expect(
+      () =>
+        new Konata(
+          buildInertClient(),
+          testEnv({ TOKEN: 'token', CLIENT_ID: 'konata-client', XAI_API_KEY: 'xai-key' }),
+          { commands: [], ai },
+        ),
+    ).not.toThrow();
   });
 
   it('refuses to start with malformed routes', () => {

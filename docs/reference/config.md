@@ -47,7 +47,7 @@ Accepted by every bot.
 | `timeZone`                                                             | string                                                      |          |         | IANA zone for report calendars and dates; `UTC` when omitted                            |
 | `commands`                                                             | array of string                                             |          |         | Command IDs to expose; grouped roots such as `feed`, never subcommand paths             |
 | `disabled_command_routes`                                              | array of string matching `^[a-z0-9_-]+( [a-z0-9_-]+){1,2}$` |          |         | Grouped-command routes this bot does not offer, such as `fun gay` or `role temp create` |
-| `guilds`                                                               | map of object                                               |          |         | Per-guild channels, roles and permission ranks, keyed by guild ID                       |
+| `guilds`                                                               | map of object                                               |          |         | Per-guild channel names and permission ranks, keyed by guild ID                         |
 | `guilds.<key>.channels`                                                | map of string                                               |          |         | Symbolic channel names (`debug`, `event`, `giveaway`) mapped to channel IDs             |
 | `guilds.<key>.permission_rank`                                         | object                                                      |          |         | Channel privacy ranks, member clearance and per-feature channel ceilings                |
 | `guilds.<key>.permission_rank.channels`                                | map of integer ≥ 0                                          |          | `{}`    |                                                                                         |
@@ -246,17 +246,17 @@ Daily and weekly operator digest: channel, time and weekday. Owner: `src/applica
 
 Self-hosted LLM auto-reply endpoint, channels and limits. Owner: `src/plugins/llm-auto-reply/config.ts`.
 
-| Field                                  | Type            | Required | Default                    | Description |
-| -------------------------------------- | --------------- | -------- | -------------------------- | ----------- |
-| `llm_auto_reply.enabled`               | boolean         |          | `false`                    |             |
-| `llm_auto_reply.probability`           | number 0–1      |          | `0.05`                     |             |
-| `llm_auto_reply.messageCount`          | integer 0–100   |          | `5`                        |             |
-| `llm_auto_reply.windowSeconds`         | number ≥ 0      |          | `30`                       |             |
-| `llm_auto_reply.cooldownSeconds`       | number ≥ 0      |          | `30`                       |             |
-| `llm_auto_reply.forcedCooldownSeconds` | number ≥ 0      |          | `10`                       |             |
-| `llm_auto_reply.maxConcurrent`         | integer 0–64    |          | `2`                        |             |
-| `llm_auto_reply.endpoint`              | string          |          | `"https://localhost/chat"` |             |
-| `llm_auto_reply.timeoutMs`             | integer 0–60000 |          | `10000`                    |             |
+| Field                                  | Type            | Required | Default | Description                                                    |
+| -------------------------------------- | --------------- | -------- | ------- | -------------------------------------------------------------- |
+| `llm_auto_reply.enabled`               | boolean         |          | `false` |                                                                |
+| `llm_auto_reply.probability`           | number 0–1      |          | `0.05`  |                                                                |
+| `llm_auto_reply.messageCount`          | integer 0–100   |          | `5`     |                                                                |
+| `llm_auto_reply.windowSeconds`         | number ≥ 0      |          | `30`    |                                                                |
+| `llm_auto_reply.cooldownSeconds`       | number ≥ 0      |          | `30`    |                                                                |
+| `llm_auto_reply.forcedCooldownSeconds` | number ≥ 0      |          | `10`    |                                                                |
+| `llm_auto_reply.maxConcurrent`         | integer 0–64    |          | `2`     |                                                                |
+| `llm_auto_reply.endpoint`              | string          |          |         | Self-hosted chat endpoint URL; required when `enabled` is true |
+| `llm_auto_reply.timeoutMs`             | integer 0–60000 |          | `10000` |                                                                |
 
 ## `identity_sync`
 

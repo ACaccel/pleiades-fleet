@@ -55,7 +55,7 @@ const dayKey = (date: Date): string =>
 
 describe('createBootstrapLogger', () => {
   it('with fileRouter:false yields a console-only logger that needs no `bot` binding', () => {
-    // Regression for the `npm run register` crash: the file-router sink throws
+    // The `npm run register` CLI must not crash: the file-router sink throws
     // on any record missing a `bot` binding. The register CLI has none, so
     // it must opt out of the file router. With fileRouter:false the sink
     // is never attached, so logging a `bot`-less record is safe.

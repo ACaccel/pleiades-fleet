@@ -31,6 +31,7 @@ const FULL_SOURCE: NodeJS.ProcessEnv = {
   MONGO_SOCKET_TIMEOUT_MS: '60000',
   NODE_ENV: 'test',
   LOG_LEVEL: 'warn',
+  LOG_DIR: '/var/log/pleiades-test',
   LOG_RETENTION_DAYS: '30',
   PLEIADES_FONT_DIR: '/opt/pleiades-fleet/fonts',
   PLEIADES_DATA_DIR: '/var/lib/pleiades-test',
