@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import FeedPanelSelect from '../../../../src/handlers/select-menus/feed_panel';
 import FeedPanelButton from '../../../../src/handlers/buttons/feed_panel';
-import { feedPanelId } from '../../../../src/handlers/feed-panel/session';
+import { feedPanelId } from '../../../../src/handlers/feed-shared/panel/session';
 import { err, ok } from '../../../../src/core/result';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
 import {
@@ -16,7 +16,7 @@ import {
   panelContent,
   panelMessage,
   storedSubscription,
-} from '../feed-panel/helpers';
+} from '../feed-shared/panel/helpers';
 
 const select = async (
   fixture: ReturnType<typeof buildPanel>,

@@ -6,15 +6,8 @@
  * are private, success is public, and the server cooldown holds per bot and
  * server.
  */
-/* eslint-disable import-x/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DiscordAPIError, MessageFlags } from 'discord.js';
-
-const { swapColorRole } = vi.hoisted(() => ({ swapColorRole: vi.fn() }));
-vi.mock('../../../../src/handlers/commands/change_avatar/persona', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  swapColorRole,
-}));
 
 import ChangeAvatar from '../../../../src/handlers/commands/change_avatar';
 import { resetAvatarCooldown } from '../../../../src/handlers/commands/change_avatar/cooldown';
@@ -26,6 +19,12 @@ import {
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
+
+const { swapColorRole } = vi.hoisted(() => ({ swapColorRole: vi.fn() }));
+vi.mock('../../../../src/handlers/commands/change_avatar/persona', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  swapColorRole,
+}));
 
 const PERSONAS: Persona[] = [
   { name: 'Tomori', colorRoleId: '300000000000000001', avatarFile: `${'a'.repeat(64)}.png` },

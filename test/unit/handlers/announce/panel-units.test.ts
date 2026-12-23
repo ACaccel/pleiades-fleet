@@ -2,21 +2,21 @@ import { ComponentType } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 import { fitsMessageLimits } from '../../../../src/application/announcement/render';
 import { I18NextTranslator } from '../../../../src/core/i18n/i18next-translator';
-import { announceId, parseAnnounceId } from '../../../../src/handlers/announce-panel/custom-id';
-import { validateUpload } from '../../../../src/handlers/announce-panel/image-option';
-import { renderPreview } from '../../../../src/handlers/announce-panel/preview-view';
+import { announceId, parseAnnounceId } from '../../../../src/handlers/announce-shared/custom-id';
+import { validateUpload } from '../../../../src/handlers/announce-shared/image-option';
+import { renderPreview } from '../../../../src/handlers/announce-shared/preview-view';
 import {
   contentProblem,
   readContent,
   readMoreOptions,
   type ModalFields,
-} from '../../../../src/handlers/announce-panel/read-modal';
+} from '../../../../src/handlers/announce-shared/read-modal';
 import {
   AnnounceNotice,
   AnnounceSessions,
   type AnnounceDraft,
-} from '../../../../src/handlers/announce-panel/session';
-import { StoredNonces } from '../../../../src/handlers/announce-panel/stored-nonces';
+} from '../../../../src/handlers/announce-shared/session';
+import { StoredNonces } from '../../../../src/handlers/announce-shared/stored-nonces';
 import enCommands from '../../../../src/i18n/locales/en/commands.json';
 import enErrors from '../../../../src/i18n/locales/en/errors.json';
 import enReplies from '../../../../src/i18n/locales/en/replies.json';

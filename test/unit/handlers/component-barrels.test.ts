@@ -112,7 +112,6 @@ describe('select-menu barrel', () => {
     expect([...bot.ssmHandlers.keys()].sort()).toEqual([
       'announce',
       'bug_ticket_pick',
-      'delete_reply',
       'feed_panel',
       'giveaway_delete',
       'help_category',

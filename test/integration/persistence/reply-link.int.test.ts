@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { asGuildId } from '../../../src/core/ids';
-import { unwrap } from '../../../src/core/result';
+import { DatabaseError } from '../../../src/core/errors';
+import { isErr, unwrap } from '../../../src/core/result';
 import { MongoReplyLinkRepo } from '../../../src/persistence/repositories/reply-link.repo';
 import { StaticConnectionManager } from '../../helpers/static-connection-manager';
-import { withFreshConnection } from '../helpers/mongo';
+import { withClosedConnection, withFreshConnection } from '../helpers/mongo';
 
 const fixture = async (
   run: (
@@ -109,5 +110,41 @@ describe('reply link persistence (integration)', () => {
       const [link] = unwrap(await repo.take('bot', ['message'], NOW));
       expect([...(link?.replyIds ?? [])].sort()).toEqual(ids);
     });
+  });
+});
+
+describe('reply link driver failures (integration)', () => {
+  const closedRepo = (): Promise<MongoReplyLinkRepo> =>
+    withClosedConnection(
+      async (connection) =>
+        new MongoReplyLinkRepo(
+          await new StaticConnectionManager(connection).getConnection(
+            asGuildId('999999999999999999'),
+          ),
+        ),
+    );
+
+  it('record resolves to err(DatabaseError) when the connection is closed', async () => {
+    const result = await (await closedRepo()).record('bot', 'channel', 'message', 'reply', LATER);
+
+    expect(isErr(result)).toBe(true);
+    if (isErr(result)) {
+      expect(result.error).toBeInstanceOf(DatabaseError);
+      expect(result.error.context.operation).toBe('MongoReplyLinkRepo.record');
+    }
+  });
+
+  it('take resolves to err(DatabaseError) when the connection is closed', async () => {
+    const result = await (await closedRepo()).take('bot', ['message'], NOW);
+
+    expect(isErr(result)).toBe(true);
+    if (isErr(result)) {
+      expect(result.error).toBeInstanceOf(DatabaseError);
+      expect(result.error.context.operation).toBe('MongoReplyLinkRepo.take');
+    }
+  });
+
+  it('take answers an empty list for no ids without touching the database', async () => {
+    expect(unwrap(await (await closedRepo()).take('bot', [], NOW))).toEqual([]);
   });
 });

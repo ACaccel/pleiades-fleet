@@ -8,9 +8,9 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { FEED_FILTER_SEPARATOR } from '../../../../src/handlers/feed-shared/filter-labels';
-import type { FeedPanelTarget } from '../../../../src/handlers/feed-panel/session';
-import { formatSubscriptionLine } from '../../../../src/handlers/feed-panel/subscription-line';
+import { FEED_FILTER_SEPARATOR } from '../../../../../src/handlers/feed-shared/filter-labels';
+import type { FeedPanelTarget } from '../../../../../src/handlers/feed-shared/panel/session';
+import { formatSubscriptionLine } from '../../../../../src/handlers/feed-shared/panel/subscription-line';
 
 /** Echoes the key, so an assertion names the catalog entry it expects. */
 const t = (key: string, params?: Record<string, string | number>): string =>

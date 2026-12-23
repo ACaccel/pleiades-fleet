@@ -7,10 +7,17 @@
  * layers that may not import each other, so the shared rule lives in
  * infra, next to the platform it consults.
  */
-import { MAX_FEED_SNAPSHOT_POSTS, type FeedPlatform, type FeedPost } from './types';
+import {
+  MAX_FEED_SNAPSHOT_POSTS,
+  type FeedPost,
+  type OrderedFeedPlatform,
+  type SnapshotFeedPlatform,
+} from './types';
 
 /** The slice of a platform the baseline rule actually consults. */
-type BaselinePlatform = Pick<FeedPlatform, 'compareIds' | 'baselineIdAt' | 'trackingMode'>;
+type BaselinePlatform =
+  | Pick<OrderedFeedPlatform, 'compareIds' | 'baselineIdAt' | 'trackingMode'>
+  | Pick<SnapshotFeedPlatform, 'trackingMode'>;
 
 const MS_PER_SECOND = 1000;
 
@@ -50,7 +57,7 @@ export interface FeedBaselineCursor {
  * and makes the result independent of page order.
  */
 export const newestPostForBaseline = (
-  platform: BaselinePlatform,
+  platform: Pick<OrderedFeedPlatform, 'compareIds'>,
   posts: readonly FeedPost[],
 ): FeedPost | undefined => {
   const newest = posts.reduce<FeedPost | undefined>(

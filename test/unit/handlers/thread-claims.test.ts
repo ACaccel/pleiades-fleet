@@ -11,7 +11,7 @@ import ClaimButton from '../../../src/handlers/buttons/thread_claim';
 import { buildThreadClaimCard } from '../../../src/handlers/thread-shared/claim-view';
 import { MAX_CLAIM_RECIPIENTS } from '../../../src/handlers/thread-shared/claim-reviewers';
 import { V2_MAX_TEXT_LENGTH, v2Message } from '../../../src/infra/discord/v2';
-import { v2Accent, v2Buttons, v2Text } from '../../fixtures/v2-card';
+import { v2Accent, v2Buttons, v2Text } from '../../fixtures/discord/v2-card';
 import type { ThreadClaim } from '../../../src/persistence/repositories/thread-moderation.repo';
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';

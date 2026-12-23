@@ -351,8 +351,8 @@ describe('downloadToFile', () => {
   };
 
   it('keeps a slow but progressing transfer alive past the stall window', async () => {
-    // Four chunks 20 s apart run 80 s, well over the old fixed 30 s
-    // budget that abandoned an ordinary image on a shared link.
+    // Four chunks 20 s apart run 80 s, well over a fixed 30 s budget that
+    // would abandon an ordinary image on a shared link.
     serveBody((signal) => trickle(signal, ['a', 'b', 'c', 'd'], 20_000));
 
     const result = downloadToFile('https://cdn.invalid/slow.bin', target);

@@ -12,7 +12,7 @@ import {
   buildUserContextMenuInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
-import { expectV2Payload, ofType, texts } from '../../../helpers/v2-message';
+import { expectV2Payload, ofType, texts } from '../../../fixtures/discord/v2-card';
 
 const GLOBAL = 'https://cdn.example/global.png';
 const SERVER = 'https://cdn.example/server.png';

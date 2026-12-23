@@ -408,7 +408,6 @@
     "notice_gone": "That auto-reply was already deleted.",
     "notice_forbidden": "You can only delete auto-replies you added; deleting others' needs Manage Messages.",
     "notice_filter_gone": "That keyword has no auto-replies any more.",
-    "stale": "This menu is from an older version. Run /reply list again.",
     "not_yours": "Only the member who opened this panel can use it.",
     "unavailable": "The auto-reply store is unavailable right now. Try again later.",
     "failed": "Could not show the auto-replies. (error code: {{traceId}})"

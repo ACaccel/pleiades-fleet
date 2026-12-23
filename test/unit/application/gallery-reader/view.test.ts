@@ -22,7 +22,7 @@ import {
 } from '../../../../src/application/gallery-reader/view';
 import type { Gallery } from '../../../../src/infra/link-preview';
 import { expectV2Edit } from '../../../helpers/v2-edit';
-import { expectV2Payload, ofType, texts, topLevel } from '../../../helpers/v2-message';
+import { expectV2Payload, ofType, texts, topLevel } from '../../../fixtures/discord/v2-card';
 
 const t = (key: string, params?: Record<string, unknown>): string =>
   params === undefined ? key : `${key} ${JSON.stringify(params)}`;

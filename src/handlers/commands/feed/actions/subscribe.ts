@@ -9,7 +9,10 @@ import {
   feedAccountRefusal,
   parseFeedAccounts,
 } from '../../../../infra/social-feed';
-import { openFeedSubscriptionPanel, reportFeedPanelError } from '../../../feed-panel/interaction';
+import {
+  openFeedSubscriptionPanel,
+  reportFeedPanelError,
+} from '../../../feed-shared/panel/interaction';
 
 export default class FeedSubscribeAction implements CommandAction {
   public readonly options: CommandOptions = {

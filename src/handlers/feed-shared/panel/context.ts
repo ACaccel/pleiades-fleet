@@ -6,11 +6,11 @@ import {
   type StringSelectMenuInteraction,
 } from 'discord.js';
 import type { BaseBot } from '@bot';
-import { type TranslationParams } from '../../core/i18n';
-import { logSystem, ops } from '../../core/logger';
-import { replyForError } from '../../infra/discord/reply-for-error';
-import { sendFailureText, type FailureTarget } from '../../infra/discord/v2';
-import { gateFeedChannel } from '../feed-shared/channel-gate';
+import { type TranslationParams } from '../../../core/i18n';
+import { logSystem, ops } from '../../../core/logger';
+import { replyForError } from '../../../infra/discord/reply-for-error';
+import { sendFailureText } from '../../../infra/discord/v2';
+import { gateFeedChannel } from '../channel-gate';
 import { PERMISSION_LABEL_KEYS, missingFeedPermissions } from './permission-requirements';
 import { FeedPanelError, type FeedPanelActor } from './session';
 
@@ -85,7 +85,7 @@ export const reportFeedPanelError = async (
   // Component errors leave the draft intact, including when another actor clicks it.
   if (interaction.isChatInputCommand()) {
     // The reply may already be a V2 panel, which rejects `content`; the helper falls back to a follow-up.
-    await sendFailureText(interaction as unknown as FailureTarget, content);
+    await sendFailureText(interaction, content);
   } else if (interaction.deferred || interaction.replied) {
     await interaction.followUp({
       content,

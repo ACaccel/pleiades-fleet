@@ -1,5 +1,5 @@
 /**
- * `XPlatform` — the X (Twitter) implementation of {@link FeedPlatform}.
+ * `XPlatform` — the X (Twitter) implementation of {@link OrderedFeedPlatform}.
  *
  * Everything X-specific that the feed needs lives here: how an account
  * name is spelled, how two snowflake ids order, what a "now" cursor
@@ -28,10 +28,10 @@ import {
 } from './x-types';
 import type {
   FeedFailure,
-  FeedPlatform,
   FeedPost,
   FeedPreview,
   FeedTimelineFetchOptions,
+  OrderedFeedPlatform,
 } from '../types';
 
 /**
@@ -110,7 +110,7 @@ interface XPlatformOptions {
   readonly ogClient?: OgClient;
 }
 
-export class XPlatform implements FeedPlatform {
+export class XPlatform implements OrderedFeedPlatform {
   public readonly id = X_PLATFORM_ID;
   public readonly displayName = X_PLATFORM_DISPLAY_NAME;
   public readonly defaultMediaFilter = 'any';
@@ -186,7 +186,7 @@ export class XPlatform implements FeedPlatform {
    *
    * The `try` is not redundant even though `FxTwitterTimelineSource`
    * already returns a `Result`: `source` is a public injection seam, and
-   * {@link FeedPlatform} promises callers that every failure arrives on
+   * {@link OrderedFeedPlatform} promises callers that every failure arrives on
    * the Err rail. Without this, a source that rejects would surface as
    * an unhandled rejection inside a background poll loop. The `await` is
    * load-bearing — returning the promise directly would leave the

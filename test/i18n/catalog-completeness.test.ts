@@ -14,8 +14,9 @@ import { describe, expect, it } from 'vitest';
  *   `<a:name:id>`): it renders as plain text wherever the bot lacks the
  *   Use External Emojis permission or is not in the emoji's server.
  *
- * Parity checks run across whichever locales are present, locking in the
- * schema and catching a malformed JSON file or an empty/missing namespace.
+ * Parity checks run across every locale directory (`en` and `zh-TW` must
+ * both exist), locking in the schema and catching a malformed JSON file or
+ * an empty/missing namespace.
  */
 const LOCALES_DIR = path.resolve(__dirname, '../../src/i18n/locales');
 
@@ -95,8 +96,9 @@ describe('locale catalog completeness', () => {
     .map((d) => d.name)
     .sort();
 
-  it('finds at least one locale directory', () => {
-    expect(locales.length).toBeGreaterThan(0);
+  it('ships both the en and zh-TW locale directories', () => {
+    // A lost directory would otherwise leave nothing to compare and pass silently.
+    expect(locales).toEqual(expect.arrayContaining(['en', 'zh-TW']));
   });
 
   it("parses every locale's JSON files without error", () => {
@@ -106,7 +108,6 @@ describe('locale catalog completeness', () => {
   });
 
   it('every locale exposes the same namespace set', () => {
-    if (locales.length < 2) return;
     const reference = readLocale(locales[0] as string);
     const refNs = [...reference.namespaces.keys()].sort();
     for (const locale of locales.slice(1)) {
@@ -128,11 +129,6 @@ describe('locale catalog completeness', () => {
   });
 
   describe('parity across locales', () => {
-    if (locales.length < 2) {
-      it.skip('parity check skipped while only one locale is present', () => undefined);
-      return;
-    }
-
     const reference = readLocale(locales[0] as string);
     const others = locales.slice(1).map(readLocale);
 

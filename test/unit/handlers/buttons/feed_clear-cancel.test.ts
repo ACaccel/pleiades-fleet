@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { MessageFlags } from 'discord.js';
 
 import { expectV2Edit } from '../../../helpers/v2-edit';
-import { texts } from '../../../helpers/v2-message';
+import { texts } from '../../../fixtures/discord/v2-card';
 
 import FeedClear from '../../../../src/handlers/buttons/feed_clear';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';

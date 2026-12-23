@@ -131,7 +131,7 @@ describe('scrubForLog URL credentials', () => {
     // `buildGuildMongoUri` produces exactly this shape and mongoose
     // embeds it verbatim in MongoServerSelectionError messages.
     const out = scrubForLog(
-      'MongoServerSelectionError: mongodb://acaccel:hunter2@127.0.0.1:27017/12345?authSource=admin failed', // gitleaks:allow
+      'MongoServerSelectionError: mongodb://app-user:hunter2@127.0.0.1:27017/12345?authSource=admin failed', // gitleaks:allow
     ) as string;
     expect(out).not.toContain('hunter2');
     expect(out).toContain('mongodb://');

@@ -1,18 +1,17 @@
-/* eslint-disable import-x/first */
 /**
  * Entry-point sequencing: the MongoDB wait precedes the personality's
  * construction and Discord login, and its failure exits for the supervisor.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { bootstrapPersonality } from '../../../src/bot/bootstrap';
+import { waitForMongoReady } from '../../../src/infra/mongo/ready';
+
 vi.mock('../../../src/infra/mongo/ready', () => ({ waitForMongoReady: vi.fn() }));
 vi.mock('../../../src/bot/bot-files', () => ({
   loadBotEnvFile: vi.fn(),
   loadBotConfig: vi.fn(() => ({})),
 }));
-
-import { bootstrapPersonality } from '../../../src/bot/bootstrap';
-import { waitForMongoReady } from '../../../src/infra/mongo/ready';
 
 const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 

@@ -1,12 +1,15 @@
 /**
- * A misspelled or retired name in `config.commands` used to be skipped
- * silently, leaving members with "command not found". Construction now
- * refuses it before the bot logs in.
+ * A misspelled or retired name in `config.commands` must not be skipped
+ * silently, which would leave members with "command not found".
+ * Construction refuses it before the bot logs in.
  */
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
+
+import { BaseBot, type Config } from '../../../src/bot/index';
+import { buildInertClient } from '../../fixtures/discord/client-builder';
+import { testEnv } from './fixtures';
 
 vi.mock('@cmd', () => ({
   ...barrelStubs.cmd,
@@ -16,10 +19,6 @@ vi.mock('@cmd', () => ({
 vi.mock('@button', () => barrelStubs.button);
 vi.mock('@modal', () => barrelStubs.modal);
 vi.mock('@select-menu', () => barrelStubs.selectMenu);
-
-import { BaseBot, type Config } from '../../../src/bot/index';
-import { buildInertClient } from '../../fixtures/discord/client-builder';
-import { testEnv } from './fixtures';
 
 class MinimalBot extends BaseBot<Config> {}
 

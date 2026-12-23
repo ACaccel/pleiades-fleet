@@ -33,7 +33,7 @@ import {
   panelHeading,
   panelText,
 } from '../../../helpers/archive-panel';
-import { ofType, texts, topLevel } from '../../../helpers/v2-message';
+import { ofType, texts, topLevel } from '../../../fixtures/discord/v2-card';
 
 const translator = (locale: 'en' | 'zh-TW'): Promise<Translator> =>
   createDefaultTranslator({

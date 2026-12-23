@@ -11,8 +11,8 @@ import {
   ContainerBuilder,
   StringSelectMenuBuilder,
 } from 'discord.js';
-import type { BoundTranslate } from '../../core/i18n';
-import { EMBED_COLORS } from '../../infra/discord/presentation-colors';
+import type { BoundTranslate } from '../../../core/i18n';
+import { EMBED_COLORS } from '../../../infra/discord/presentation-colors';
 import {
   actionButton,
   buttonRow,
@@ -22,9 +22,9 @@ import {
   sectionWithButton,
   textBlock,
   type V2TopLevelComponent,
-} from '../../infra/discord/v2';
-import { feedPlatformDisplayName } from '../feed-shared/platform-name';
-import { formatFeedTarget } from '../feed-shared/target-label';
+} from '../../../infra/discord/v2';
+import { feedPlatformDisplayName } from '../platform-name';
+import { formatFeedTarget } from '../target-label';
 import { feedPanelId, type FeedListDraft, type FeedPanelSession } from './session';
 import { formatSubscriptionLine } from './subscription-line';
 

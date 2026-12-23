@@ -15,8 +15,7 @@ import type { AttachmentCache } from '../../../infra/discord';
  * than appearing there unexplained.
  *
  * Only runs while the attachment cache is enabled — with it off there is
- * nothing local to rescue and a bulk purge leaves no archive, exactly as
- * before this path existed.
+ * nothing local to rescue and a bulk purge leaves no archive.
  */
 export const handleMessageDeleteBulk = async (
   cache: AttachmentCache | undefined,

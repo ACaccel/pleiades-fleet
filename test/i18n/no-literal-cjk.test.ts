@@ -34,8 +34,8 @@ const ROOT = path.resolve(__dirname, '..', '..');
 /**
  * Directories the scanner walks. Each entry is a path relative to
  * the repo root. Adding a directory here without a corresponding
- * catalog sweep WILL fail in strict mode — coordinate with the
- * migration PR.
+ * catalog sweep WILL fail in strict mode — a new scoped directory
+ * must be free of CJK literals first.
  */
 const SCOPED_DIRECTORIES: readonly string[] = [
   'src/handlers',

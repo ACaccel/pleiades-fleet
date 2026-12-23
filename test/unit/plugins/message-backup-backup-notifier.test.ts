@@ -16,7 +16,7 @@ import type {
   ArchiveScheduleNotice,
 } from '../../../src/core/archive/schedule';
 import type { ArchiveScheduleRepo } from '../../../src/persistence/repositories/archive-schedule.repo';
-import { expectV2Payload, texts, topLevel } from '../../helpers/v2-message';
+import { expectV2Payload, texts, topLevel } from '../../fixtures/discord/v2-card';
 import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 const translator = { t: (key: string) => key } as Translator;
@@ -197,7 +197,7 @@ describe('full-backup panel publisher', () => {
     const { notifiers, patch, jobs } = publisher(backup({ status: 'complete' }));
     expect(await notifiers.publish(JOB, snapshot)).toBe('delivered');
     expect(patch).toHaveBeenCalledOnce();
-    // The edit converts a panel posted as an embed before the V2 redesign.
+    // The edit converts a panel that was posted as an embed rather than a V2 card.
     const { body } = patch.mock.calls[0]?.[1] as {
       body: { content: string; embeds: unknown[]; flags: number; allowed_mentions: unknown };
     };

@@ -20,7 +20,7 @@ import { I18NextTranslator } from '../../../../src/core/i18n/i18next-translator'
 import type { Translator } from '../../../../src/core/i18n';
 import MenuGetSticker from '../../../../src/handlers/commands/menu_get_sticker';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
-import { expectV2Payload, ofType, texts } from '../../../helpers/v2-message';
+import { expectV2Payload, ofType, texts } from '../../../fixtures/discord/v2-card';
 
 const sticker = (id: string, format = StickerFormatType.PNG) =>
   ({ id, name: `s_${id}`, url: `https://media.example/${id}.png`, format }) as Sticker;

@@ -23,7 +23,7 @@ import { V2_MAX_TEXT_LENGTH, v2Edit } from '../../../../src/infra/discord/v2';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 import { echoTranslator } from '../../../fixtures/runtime';
 import { expectV2Edit } from '../../../helpers/v2-edit';
-import { ofType, texts } from '../../../helpers/v2-message';
+import { ofType, texts } from '../../../fixtures/discord/v2-card';
 import en from '../../../../src/i18n/locales/en/replies.json';
 import zh from '../../../../src/i18n/locales/zh-TW/replies.json';
 

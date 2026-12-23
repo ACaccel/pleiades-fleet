@@ -4,9 +4,9 @@ import { fetchText } from '../../http';
 import {
   FEED_PLATFORM_DISPLAY_NAMES,
   type FeedFailure,
-  type FeedPlatform,
   type FeedPost,
   type FeedTimelineFetchOptions,
+  type OrderedFeedPlatform,
 } from '../types';
 import {
   parseBahamutBoardPage,
@@ -50,7 +50,7 @@ interface BahamutPlatformOptions {
  * head. Desktop and mobile B/C URLs canonicalise to one key, and a `Co.php`
  * floor link resolves to its parent thread through a public metadata read.
  */
-export class BahamutPlatform implements FeedPlatform {
+export class BahamutPlatform implements OrderedFeedPlatform {
   public readonly id = 'bahamut';
   public readonly displayName = FEED_PLATFORM_DISPLAY_NAMES.bahamut;
   public readonly subscriptionScope = 'source';

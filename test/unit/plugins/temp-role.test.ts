@@ -31,7 +31,7 @@ import type { GuildRegistry } from '../../../src/bot/guild-registry';
 import { buildPluginContext, echoTranslator, silentLogger } from '../../fixtures/runtime';
 import { buildTempRoleRepos } from '../../fixtures/temp-role-repo';
 import { buildFakeJob } from '../../helpers/fake-job';
-import { expectV2Payload, texts, topLevel } from '../../helpers/v2-message';
+import { expectV2Payload, texts, topLevel } from '../../fixtures/discord/v2-card';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 // A fixed point well in the real future so node-schedule (which runs on

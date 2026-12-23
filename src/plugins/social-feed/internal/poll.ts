@@ -31,6 +31,7 @@ import {
   type FeedPlatformRegistry,
   type FeedPost,
   type FeedPreview,
+  type OrderedFeedPlatform,
 } from '../../../infra/social-feed';
 import { MAX_FEED_SNAPSHOT_POSTS } from '../../../infra/social-feed/types';
 import { MAX_FEED_SEEN_IDS } from '../../../persistence/schemas/feed-subscription.schema';
@@ -215,11 +216,14 @@ const sinceTimestampFor = (group: AccountGroup, fullSweep: boolean): number | un
 };
 
 /** Cursor sources keep the oldest seeded member's position, including on full sweeps. */
-const afterIdFor = (group: AccountGroup): string | undefined => {
+const afterIdFor = (
+  platform: OrderedFeedPlatform,
+  members: readonly SubscriptionRef[],
+): string | undefined => {
   let minimum: string | undefined;
-  for (const { sub } of group.members) {
+  for (const { sub } of members) {
     if (sub.last_seen_id === undefined) continue;
-    if (minimum === undefined || group.platform.compareIds(sub.last_seen_id, minimum) < 0) {
+    if (minimum === undefined || platform.compareIds(sub.last_seen_id, minimum) < 0) {
       minimum = sub.last_seen_id;
     }
   }
@@ -531,7 +535,7 @@ export const runFeedPass = async (deps: FeedPassDeps, fullSweep: boolean): Promi
       const snapshot = group.platform.trackingMode === 'snapshot';
       const afterId =
         !snapshot && group.platform.supportsCursorPagination === true
-          ? afterIdFor(group)
+          ? afterIdFor(group.platform, group.members)
           : undefined;
       const fetched = await group.platform.fetchTimeline(
         group.account,

@@ -16,6 +16,8 @@
 export type {
   FeedPlatform,
   FeedPlatformId,
+  OrderedFeedPlatform,
+  SnapshotFeedPlatform,
   FeedPost,
   FeedPreview,
   FeedPostMedia,

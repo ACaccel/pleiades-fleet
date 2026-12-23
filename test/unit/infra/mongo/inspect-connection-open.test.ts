@@ -3,9 +3,11 @@
  * and closes it otherwise. The driver client is replaced, since the memory
  * server used by integration tests has no authentication.
  */
-/* eslint-disable import-x/first */
 import type * as MongooseModule from 'mongoose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ConfigurationError } from '../../../../src/core/errors';
+import { openInspectConnection } from '../../../../src/infra/mongo/inspect-connection';
 
 const state = vi.hoisted(() => ({
   status: {} as unknown,
@@ -47,9 +49,6 @@ vi.mock('mongoose', async (importOriginal) => {
     },
   };
 });
-
-import { ConfigurationError } from '../../../../src/core/errors';
-import { openInspectConnection } from '../../../../src/infra/mongo/inspect-connection';
 
 const authenticated = (actions: readonly string[]) => ({
   authInfo: {

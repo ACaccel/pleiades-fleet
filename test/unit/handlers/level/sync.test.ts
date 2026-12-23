@@ -4,14 +4,8 @@
  * once per guild every ten minutes. Any member may run it, and only the
  * summary is public.
  */
-/* eslint-disable import-x/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageFlags, PermissionFlagsBits, type GuildMember, type Role } from 'discord.js';
-
-const { fetchMee6Leaderboard } = vi.hoisted(() => ({ fetchMee6Leaderboard: vi.fn() }));
-vi.mock('../../../../src/handlers/commands/level/shared/leaderboard', () => ({
-  fetchMee6Leaderboard: (...args: unknown[]) => fetchMee6Leaderboard(...args),
-}));
 
 import LevelRoleSync from '../../../../src/handlers/commands/level/actions/sync';
 import {
@@ -26,6 +20,11 @@ import {
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
 import { buildGuildMember, buildMemberRoles } from '../../../fixtures/discord/member-builder';
+
+const { fetchMee6Leaderboard } = vi.hoisted(() => ({ fetchMee6Leaderboard: vi.fn() }));
+vi.mock('../../../../src/handlers/commands/level/shared/leaderboard', () => ({
+  fetchMee6Leaderboard: (...args: unknown[]) => fetchMee6Leaderboard(...args),
+}));
 
 const roleManager = buildGuildRoles({
   roles: [

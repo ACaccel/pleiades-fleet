@@ -4,7 +4,13 @@
 import { ComponentType, MessageFlags } from 'discord.js';
 import { expect } from 'vitest';
 import { archivePanelMessage, type ArchivePanel } from '../../src/application/archive/panel';
-import { expectV2Payload, ofType, texts, topLevel, type ComponentJson } from './v2-message';
+import {
+  expectV2Payload,
+  ofType,
+  texts,
+  topLevel,
+  type ComponentJson,
+} from '../fixtures/discord/v2-card';
 
 type ButtonJson = ComponentJson & { readonly custom_id?: string; readonly disabled?: boolean };
 

@@ -19,16 +19,22 @@ export interface YouTubeFeedPost extends FeedPost {
 const children = (node: YouTubeXmlNode, namespace: string, name: string): YouTubeXmlNode[] =>
   node.children.filter((child) => child.namespace === namespace && child.name === name);
 
-const one = (
+/** The element's single child `name`, or `undefined` when it has none; a duplicate is invalid. */
+const optionalOne = (
   node: YouTubeXmlNode,
   namespace: string,
   name: string,
-  required = true,
 ): YouTubeXmlNode | undefined => {
-  const matches = children(node, namespace, name);
-  if (matches.length > 1 || (required && matches.length !== 1))
-    throw new Error(`Missing or duplicate ${name}`);
-  return matches[0];
+  const [first, ...rest] = children(node, namespace, name);
+  if (rest.length > 0) throw new Error(`Missing or duplicate ${name}`);
+  return first;
+};
+
+/** The element's single child `name`; a missing or duplicate one is invalid. */
+const one = (node: YouTubeXmlNode, namespace: string, name: string): YouTubeXmlNode => {
+  const match = optionalOne(node, namespace, name);
+  if (match === undefined) throw new Error(`Missing or duplicate ${name}`);
+  return match;
 };
 
 const text = (node: YouTubeXmlNode | undefined, allowEmpty = false): string => {
@@ -115,7 +121,7 @@ export const parseYouTubeAtom = (body: string, channelId: string): readonly YouT
     ids.add(id);
     const title = text(one(entry, ATOM, 'title'));
     const published = publishedTimestamp(text(one(entry, ATOM, 'published')));
-    const author = one(entry, ATOM, 'author')!;
+    const author = one(entry, ATOM, 'author');
     const authorName = text(one(author, ATOM, 'name'));
     const authorUri = text(one(author, ATOM, 'uri'));
     if (
@@ -125,11 +131,11 @@ export const parseYouTubeAtom = (body: string, channelId: string): readonly YouT
       ].includes(authorUri)
     )
       throw new Error('Mismatched YouTube author');
-    const group = one(entry, MEDIA, 'group', false);
+    const group = optionalOne(entry, MEDIA, 'group');
     const description =
-      group === undefined ? '' : text(one(group, MEDIA, 'description', false), true);
+      group === undefined ? '' : text(optionalOne(group, MEDIA, 'description'), true);
     const thumbnail =
-      group === undefined ? undefined : thumbnailUrl(one(group, MEDIA, 'thumbnail', false), id);
+      group === undefined ? undefined : thumbnailUrl(optionalOne(group, MEDIA, 'thumbnail'), id);
     const url = `https://www.youtube.com/watch?v=${id}`;
     return {
       id,

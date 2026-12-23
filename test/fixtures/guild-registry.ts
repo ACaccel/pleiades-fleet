@@ -3,9 +3,9 @@
  *
  * The registry answers three questions: which repos a guild has, which
  * channel is configured under a symbolic name, and which guilds exist.
- * Tests used to rebuild that three-method object (or cast a partial one)
- * in every file. The single cast to `Repos` lives here, so a test passes
- * only the repos its code reads.
+ * The single cast to `Repos` lives here, so a test does not rebuild the
+ * three-method object (or cast a partial one) and passes only the repos
+ * its code reads.
  */
 import type { Channel } from 'discord.js';
 

@@ -148,8 +148,9 @@ describe('JobManager', () => {
   });
 
   it('routes a rejected async callback to the logger instead of dropping it', async () => {
-    // node-schedule discards its callback's return value, so a rejected
-    // job used to surface only as a detached unhandledRejection.
+    // node-schedule discards its callback's return value, so without the
+    // wrapper a rejected job would surface only as a detached
+    // unhandledRejection.
     let fire: () => void = () => {};
     scheduleJobMock.mockImplementation((_when: unknown, cb: () => void) => {
       fire = cb;

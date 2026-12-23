@@ -19,7 +19,7 @@ import {
   roleUpdateView,
   type EventPayload,
 } from '../../../src/plugins/guild-events/views';
-import { expectV2Payload, ofType, texts } from '../../helpers/v2-message';
+import { expectV2Payload, ofType, texts } from '../../fixtures/discord/v2-card';
 
 const t = (key: string, params?: Record<string, unknown>): string =>
   params === undefined ? key : `${key}${JSON.stringify(params)}`;

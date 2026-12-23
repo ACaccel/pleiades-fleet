@@ -29,7 +29,7 @@ import { systemClock } from '../../../src/core/time';
 import { ok } from '../../../src/core/result';
 import type { GuildOnboardingPort, InteractionRouter, PluginHost } from '../../../src/core/plugin';
 import { echoTranslator, silentLogger, spyLogger } from '../../fixtures/runtime';
-import { expectV2Payload, texts } from '../../helpers/v2-message';
+import { expectV2Payload, texts } from '../../fixtures/discord/v2-card';
 import { EMBED_COLORS } from '../../../src/infra/discord/presentation-colors';
 
 const silent = silentLogger();

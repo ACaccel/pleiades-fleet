@@ -42,7 +42,11 @@ export class GuildLocaleContext {
   }
 }
 
-/** Optional on test/legacy translators so existing personalities need no new collaborator. */
+/**
+ * Run `callback` in the guild's locale scope. Only the translator a bot builds
+ * through {@link GuildLocaleContext.translator} carries `withGuildContext`; a bare
+ * catalog translator (one-shot CLIs, test fakes) runs the callback unscoped.
+ */
 export const withGuildContext = <T>(
   translator: Translator | undefined,
   guildId: string | undefined,

@@ -11,7 +11,7 @@ import {
   parseYouTubeTarget,
   YOUTUBE_CHANNEL_ID,
 } from '../../../../infra/social-feed/platforms/youtube-target';
-import { platformNotConfiguredError } from '../../../feed-panel/platform-not-configured';
+import { platformNotConfiguredError } from '../../../feed-shared/panel/platform-not-configured';
 import { err, ok, type Result } from '../../../../core/result';
 import {
   normalizeBahamutTargetOffline,

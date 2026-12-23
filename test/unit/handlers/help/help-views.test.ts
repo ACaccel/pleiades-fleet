@@ -12,7 +12,7 @@ import { buildHelpOverview } from '../../../../src/handlers/commands/help/help-o
 import { decodeHelpTarget, encodeHelpTarget } from '../../../../src/handlers/commands/help/help-id';
 import { echoTranslator } from '../../../fixtures/runtime';
 import { expectV2Edit } from '../../../helpers/v2-edit';
-import { ofType, texts, topLevel, type ComponentJson } from '../../../helpers/v2-message';
+import { ofType, texts, topLevel, type ComponentJson } from '../../../fixtures/discord/v2-card';
 import { V2_MAX_TEXT_LENGTH, v2Edit } from '../../../../src/infra/discord/v2';
 
 /** Echoes keys, so assertions read which catalog entry each part used. */

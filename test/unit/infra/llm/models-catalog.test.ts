@@ -190,9 +190,9 @@ describe('ModelCatalog background fetch resilience', () => {
   });
 
   it('releases the in-flight marker when a fetch never settles, so a later call retries', async () => {
-    // A provider that hangs forever used to wedge the catalog: the
-    // in-flight flag was never cleared and every later `list` call
-    // returned an empty array without re-fetching.
+    // A provider that hangs forever must not wedge the catalog: if the
+    // in-flight flag were never cleared, every later `list` call would
+    // return an empty array without re-fetching.
     let calls = 0;
     vi.stubGlobal(
       'fetch',

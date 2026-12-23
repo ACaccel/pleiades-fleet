@@ -2,21 +2,9 @@
  * `buildOpsDigest`: daily and weekly cards from sources, both table images
  * on the weekly card, and the alt text in place of a table that cannot be drawn.
  */
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 
-let drawFails = false;
-vi.mock('../../../../src/application/ops-digest/table-image', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('../../../../src/application/ops-digest/table-image')>();
-  return {
-    ...actual,
-    drawUsageTable: (...args: Parameters<typeof actual.drawUsageTable>) => {
-      if (drawFails) throw new Error('font missing');
-      return actual.drawUsageTable(...args);
-    },
-  };
-});
+import type * as TableImage from '../../../../src/application/ops-digest/table-image';
 
 import {
   buildOpsDigest,
@@ -27,6 +15,18 @@ import { createDefaultTranslator } from '../../../../src/core/i18n';
 import { ok } from '../../../../src/core/result';
 import { quietHealth } from '../../../fixtures/ops-digest';
 import { spyLogger } from '../../../fixtures/runtime';
+
+let drawFails = false;
+vi.mock('../../../../src/application/ops-digest/table-image', async (importOriginal) => {
+  const actual = await importOriginal<typeof TableImage>();
+  return {
+    ...actual,
+    drawUsageTable: (...args: Parameters<typeof actual.drawUsageTable>) => {
+      if (drawFails) throw new Error('font missing');
+      return actual.drawUsageTable(...args);
+    },
+  };
+});
 
 const sources: DigestSources = {
   presence: async () =>

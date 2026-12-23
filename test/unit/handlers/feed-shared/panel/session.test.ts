@@ -5,7 +5,7 @@ import {
   feedPanelId,
   feedPanelSessions,
   parseFeedPanelId,
-} from '../../../../src/handlers/feed-panel/session';
+} from '../../../../../src/handlers/feed-shared/panel/session';
 import { actor } from './helpers';
 
 const draft = () => ({

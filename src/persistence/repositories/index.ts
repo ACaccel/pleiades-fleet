@@ -8,6 +8,12 @@ import { MongoGuildSettingsRepo, type GuildSettingsRepo } from './guild-settings
  *
  * Adding a new repo means: write the file, append to the exports
  * below, add a key to `Repos`, and add one line to `buildRepos`.
+ *
+ * `buildRepos` binds to the guild being served, so repositories bound to another
+ * database are built by their owner instead: `BugTicketRepo`, `BotPresenceRepo`
+ * and `OpsDigestRunRepo` always use the hub guild's database, `UsageReportRepo`
+ * reads any guild through a read-only driver handle, and the `/db` inspection
+ * repo runs on its own read-only client.
  */
 import type { GuildConnection } from '../connection';
 

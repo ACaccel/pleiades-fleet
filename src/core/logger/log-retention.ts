@@ -56,7 +56,8 @@ const localDayKey = (d: Date): string =>
 const dayKeyOf = (name: string): string | undefined => {
   const m = SINK_FILE.exec(name) ?? BACKUP_FILE.exec(name);
   if (m === null) return undefined;
-  const [, y, mo, d] = m as unknown as [string, string, string, string];
+  const [, y, mo, d] = m;
+  if (y === undefined || mo === undefined || d === undefined) return undefined;
   const probe = new Date(Number(y), Number(mo) - 1, Number(d));
   const key = `${y}-${mo}-${d}`;
   return localDayKey(probe) === key ? key : undefined;

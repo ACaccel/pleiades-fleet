@@ -7,11 +7,11 @@
  * `/feed subscribe` also reports through, so both surfaces spell a filter
  * identically.
  */
-import type { BoundTranslate } from '../../core/i18n';
-import type { FeedSubscriptionDoc } from '../../persistence/schemas/feed-subscription.schema';
-import { FEED_FILTER_SEPARATOR, describeFeedFilter } from '../feed-shared/filter-labels';
-import { feedPlatformDisplayName } from '../feed-shared/platform-name';
-import { formatFeedTarget } from '../feed-shared/target-label';
+import type { BoundTranslate } from '../../../core/i18n';
+import type { FeedSubscriptionDoc } from '../../../persistence/schemas/feed-subscription.schema';
+import { FEED_FILTER_SEPARATOR, describeFeedFilter } from '../filter-labels';
+import { feedPlatformDisplayName } from '../platform-name';
+import { formatFeedTarget } from '../target-label';
 import type { FeedPanelTarget } from './session';
 
 /** Source cursors describe inspected records; account cursors describe forwarded posts. */

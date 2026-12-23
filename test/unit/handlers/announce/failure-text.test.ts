@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { BoundTranslate } from '../../../../src/core/i18n';
 import { I18NextTranslator } from '../../../../src/core/i18n/i18next-translator';
-import { failureText } from '../../../../src/handlers/announce-panel/failure-text';
+import { failureText } from '../../../../src/handlers/announce-shared/failure-text';
 import enCommands from '../../../../src/i18n/locales/en/commands.json';
 import enErrors from '../../../../src/i18n/locales/en/errors.json';
 import enReplies from '../../../../src/i18n/locales/en/replies.json';

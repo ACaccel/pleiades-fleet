@@ -21,9 +21,8 @@ import {
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
-import { cardButtonIds } from '../../fixtures/discord/v2-card';
+import { cardButtonIds, expectV2Payload, texts } from '../../fixtures/discord/v2-card';
 import { buildTempRoleRepos } from '../../fixtures/temp-role-repo';
-import { expectV2Payload, texts } from '../../helpers/v2-message';
 
 const GUILD_ID = 'guild-1';
 const MS_PER_DAY = 24 * 60 * 60 * 1000;

@@ -38,8 +38,9 @@ const DEFAULT_ERROR_HEADLINE = 'errorLogger';
  * Error, or any thrown value — pino's serialiser preserves stack + cause
  * for Error subclasses; non-Error throws are emitted under the `raw` key.
  *
- * `context` names the failing component and operation; without it the
- * line keeps the legacy `errorLogger` headline.
+ * `context` names the failing component and operation, and the headline
+ * reads `<component>: <message>`; without it the headline is the generic
+ * `errorLogger`.
  *
  * `logger === undefined` is a defensive no-op for the pre-`run()` window;
  * any handler-context callsite is guaranteed to receive a defined logger.

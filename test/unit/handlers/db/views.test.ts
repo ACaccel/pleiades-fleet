@@ -16,7 +16,12 @@ import { buildStatsReply } from '../../../../src/handlers/commands/db/shared/sta
 import type { DbReply } from '../../../../src/handlers/commands/db/shared/text';
 import { echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
 import { EMBED_COLORS } from '../../../../src/infra/discord/presentation-colors';
-import { expectV2Payload, ofType, texts, type ComponentJson } from '../../../helpers/v2-message';
+import {
+  expectV2Payload,
+  ofType,
+  texts,
+  type ComponentJson,
+} from '../../../fixtures/discord/v2-card';
 import { description, documentView, field, queryPage } from './fixtures';
 
 const t = bindTranslator(echoTranslatorWithParams());

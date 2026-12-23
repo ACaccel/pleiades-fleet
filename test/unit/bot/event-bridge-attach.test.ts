@@ -8,21 +8,20 @@
  * the live client — so one real Discord event fired at the client must
  * come out of the interaction router.
  */
-/* eslint-disable import-x/first */
 import { Events } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from 'discord.js';
 
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
 
+import { BaseBot, type Config } from '../../../src/bot/index';
+import { testEnv } from './fixtures';
+import { buildFakeClient } from '../../fixtures/discord/client-builder';
+
 vi.mock('@cmd', () => barrelStubs.cmd);
 vi.mock('@button', () => barrelStubs.button);
 vi.mock('@modal', () => barrelStubs.modal);
 vi.mock('@select-menu', () => barrelStubs.selectMenu);
-
-import { BaseBot, type Config } from '../../../src/bot/index';
-import { testEnv } from './fixtures';
-import { buildFakeClient } from '../../fixtures/discord/client-builder';
 
 interface BridgeFakeClient {
   readonly client: Client;

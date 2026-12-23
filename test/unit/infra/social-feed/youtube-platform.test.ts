@@ -322,6 +322,26 @@ describe('YouTube Atom snapshots', () => {
     expect(() => parseYouTubeAtom(input, CHANNEL)).toThrow();
   });
 
+  it.each([
+    [
+      'a missing author',
+      feed().replace(/<author>.*?<\/author>/, ''),
+      'Missing or duplicate author',
+    ],
+    [
+      'a duplicate author',
+      feed().replace('</author>', '</author><author><name>Other</name></author>'),
+      'Missing or duplicate author',
+    ],
+    [
+      'an author without a name',
+      feed().replace('<name>Test &amp; Team</name>', ''),
+      'Missing or duplicate name',
+    ],
+  ])('rejects %s with the parser error, not a TypeError', (_label, input, message) => {
+    expect(() => parseYouTubeAtom(input, CHANNEL)).toThrow(new Error(message));
+  });
+
   it('limits XML body size, depth and node count before exposing an incomplete snapshot', () => {
     expect(() => parseYouTubeXml('<root>' + 'x'.repeat(1024 * 1024) + '</root>')).toThrow(
       'XML body too large',
@@ -365,6 +385,9 @@ describe('YouTube bounded HTTP and failure semantics', () => {
       }),
     );
     expect(platform.trackingMode).toBe('snapshot');
+    // Video IDs carry no order, so the platform offers no ID cursor to misuse.
+    expect('compareIds' in platform).toBe(false);
+    expect('baselineIdAt' in platform).toBe(false);
     expect(platform.subscriptionScope).toBe('source');
     expect(platform.defaultMediaFilter).toBe('any');
     expect(platform.displayName).toBe('YouTube');

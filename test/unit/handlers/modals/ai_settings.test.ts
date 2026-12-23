@@ -18,7 +18,7 @@ import { databaseErrorFrom } from '../../../../src/persistence/error-translator'
 import type { Repos } from '../../../../src/persistence/repositories';
 import { buildFakeBot } from '../../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../../fixtures/discord/guild-builder';
-import { ofType, texts, topLevel } from '../../../helpers/v2-message';
+import { ofType, texts, topLevel } from '../../../fixtures/discord/v2-card';
 import {
   buildModalSubmitInteraction,
   newInteractionSink,

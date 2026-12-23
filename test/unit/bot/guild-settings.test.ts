@@ -1,13 +1,6 @@
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import { Collection, ChannelType } from 'discord.js';
 import type { GuildSettingsServiceOptions } from '../../../src/application/guild-settings/service';
-const hooks = vi.hoisted(() => ({ options: vi.fn() }));
-vi.mock('../../../src/application/guild-settings/service', () => ({
-  GuildSettingsService: vi.fn(function (options: GuildSettingsServiceOptions) {
-    hooks.options(options);
-  }),
-}));
 import { createGuildSettings } from '../../../src/bot/guild-settings';
 import {
   defaultGuildSettings,
@@ -15,6 +8,13 @@ import {
   type GuildSettingsActor,
 } from '../../../src/core/guild-settings';
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
+
+const hooks = vi.hoisted(() => ({ options: vi.fn() }));
+vi.mock('../../../src/application/guild-settings/service', () => ({
+  GuildSettingsService: vi.fn(function (options: GuildSettingsServiceOptions) {
+    hooks.options(options);
+  }),
+}));
 
 const identity = {
   botId: '100000000000000001',

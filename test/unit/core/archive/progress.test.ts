@@ -397,8 +397,8 @@ describe('decoupled progress publication', () => {
         (snapshot) => 'lastCheckpointAt' in snapshot,
         false,
       ],
-      // Pinned since the schema rewrite: non-string values are no longer accepted
-      // because their text form happens to name a valid value.
+      // Non-string values are rejected even when their text form happens to
+      // name a valid value.
       [
         'reads a non-string work as periodic',
         { work: ['full-backup'] },

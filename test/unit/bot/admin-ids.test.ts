@@ -7,7 +7,6 @@
  * `Tomori` personality with the handler barrels mocked, matching
  * `tomori-composition.test.ts`.
  */
-/* eslint-disable import-x/first */
 import { describe, expect, it } from 'vitest';
 
 import { vi } from 'vitest';
@@ -15,14 +14,14 @@ import { vi } from 'vitest';
 import { buildInertClient } from '../../fixtures/discord/client-builder';
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
 
+import type { Config } from '../../../src/bot/index';
+import { Tomori } from '../../../src/bot/tomori/tomori';
+import { testEnv } from './fixtures';
+
 vi.mock('@cmd', () => barrelStubs.cmd);
 vi.mock('@button', () => barrelStubs.button);
 vi.mock('@modal', () => barrelStubs.modal);
 vi.mock('@select-menu', () => barrelStubs.selectMenu);
-
-import type { Config } from '../../../src/bot/index';
-import { Tomori } from '../../../src/bot/tomori/tomori';
-import { testEnv } from './fixtures';
 
 const buildBot = (config: Config): Tomori =>
   new Tomori(buildInertClient(), testEnv({ TOKEN: 'token', CLIENT_ID: 'bot-client' }), config);

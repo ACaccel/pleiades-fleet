@@ -91,7 +91,8 @@ type EventGate = Pick<ThreadModeration, 'allowMessage' | 'allowInteraction'>;
 /** Captured (event, listener) pair so {@link detach} can `off()` cleanly. */
 interface Subscription {
   readonly event: keyof ClientEvents;
-  readonly listener: (...args: unknown[]) => unknown;
+  /** Any listener; it is only handed back to `client.off` for its own `event`. */
+  readonly listener: (...args: never) => unknown;
 }
 
 export class ClientEventBridge {
@@ -320,10 +321,7 @@ export class ClientEventBridge {
       );
     };
     this.client.on(event, installed);
-    this.subscriptions.push({
-      event,
-      listener: installed as unknown as (...args: unknown[]) => unknown,
-    });
+    this.subscriptions.push({ event, listener: installed });
   }
 
   /** Tell the user to retry an interaction that startup could not serve in time. */

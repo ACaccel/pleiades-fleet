@@ -43,8 +43,9 @@ describe('buildSettingsModal', () => {
   });
 
   it('resolves every label through the translator', () => {
-    // The four labels and the temperature placeholder were hardcoded
-    // English, which the CJK scanner cannot see because they are Latin.
+    // The four labels and the temperature placeholder must not be
+    // hardcoded English, which the CJK scanner cannot see because it is
+    // Latin.
     const modal = buildSettingsModal('openai', doc, ['gpt-4'], stubTranslator);
     expect(labelsOf(modal)).toEqual([
       'label_model',

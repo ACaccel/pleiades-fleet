@@ -14,7 +14,7 @@ import {
   buildButtonInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
-import { expectV2Payload, ofType, texts, topLevel } from '../../helpers/v2-message';
+import { expectV2Payload, ofType, texts, topLevel } from '../../fixtures/discord/v2-card';
 
 const ADMIN = '100000000000000001';
 const BOT = '100000000000000003';

@@ -22,7 +22,7 @@ import { Types } from 'mongoose';
 import { localizeCommandConfig } from '../../../../src/handlers/commands/command';
 import { buildCommandJsonBody } from '../../../../src/handlers/commands/command-builder';
 import FeedSubscribe from '../../../../src/handlers/commands/feed/actions/subscribe';
-import { FEED_BATCH_BUDGET_MS } from '../../../../src/handlers/feed-panel/batch-policy';
+import { FEED_BATCH_BUDGET_MS } from '../../../../src/handlers/feed-shared/panel/batch-policy';
 import { FeedError } from '../../../../src/core/errors';
 import { err, ok } from '../../../../src/core/result';
 import {
@@ -48,7 +48,7 @@ import {
 import FeedPanelButton from '../../../../src/handlers/buttons/feed_panel';
 import FeedPanelModal from '../../../../src/handlers/modals/feed_panel';
 import FeedPanelSelect from '../../../../src/handlers/select-menus/feed_panel';
-import { panelComponents, panelTexts } from '../feed-panel/helpers';
+import { panelComponents, panelTexts } from '../feed-shared/panel/helpers';
 import { buildFakeFeedPlatform, buildFeedPost } from '../../../fixtures/social-feed/fake-platform';
 
 const GUILD_ID = 'g-1';

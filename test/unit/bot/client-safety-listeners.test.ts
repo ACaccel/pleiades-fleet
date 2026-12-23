@@ -97,7 +97,7 @@ describe('installClientSafetyListeners', () => {
 
     client.emit('error', new Error('socket hang up'));
 
-    // A repeated install used to double every connection-error line and
+    // A repeated install must not double every connection-error line or
     // walk the emitter towards Node's max-listeners warning.
     expect(warn).toHaveBeenCalledTimes(1);
     expect(client.listenerCount('error')).toBe(1);

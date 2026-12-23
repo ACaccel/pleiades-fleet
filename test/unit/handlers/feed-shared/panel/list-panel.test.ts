@@ -6,21 +6,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ComponentType, MessageFlags } from 'discord.js';
 
-import FeedPanelButton from '../../../../src/handlers/buttons/feed_panel';
-import FeedPanelSelect from '../../../../src/handlers/select-menus/feed_panel';
-import { feedPanelId } from '../../../../src/handlers/feed-panel/session';
-import { toFeedPanelTarget } from '../../../../src/handlers/feed-panel/subscription-line';
-import { err, ok } from '../../../../src/core/result';
-import { bindTranslator } from '../../../../src/core/i18n';
-import { renderFeedPanel } from '../../../../src/handlers/feed-panel/view';
-import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
+import FeedPanelButton from '../../../../../src/handlers/buttons/feed_panel';
+import FeedPanelSelect from '../../../../../src/handlers/select-menus/feed_panel';
+import { feedPanelId } from '../../../../../src/handlers/feed-shared/panel/session';
+import { toFeedPanelTarget } from '../../../../../src/handlers/feed-shared/panel/subscription-line';
+import { err, ok } from '../../../../../src/core/result';
+import { bindTranslator } from '../../../../../src/core/i18n';
+import { renderFeedPanel } from '../../../../../src/handlers/feed-shared/panel/view';
+import { databaseErrorFrom } from '../../../../../src/persistence/error-translator';
 import {
   buildButtonInteraction,
   buildStringSelectInteraction,
   newInteractionSink,
-} from '../../../fixtures/discord/interaction-builder';
-import { expectV2Edit, rejectLegacyEdits } from '../../../helpers/v2-edit';
-import { ofType } from '../../../helpers/v2-message';
+} from '../../../../fixtures/discord/interaction-builder';
+import { expectV2Edit, rejectLegacyEdits } from '../../../../helpers/v2-edit';
+import { ofType } from '../../../../fixtures/discord/v2-card';
 import { buildPanel, message, panelComponents, panelContent, storedSubscription } from './helpers';
 
 const openList = (count: number, longNames = false) => {

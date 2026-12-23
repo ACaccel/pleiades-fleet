@@ -1,15 +1,15 @@
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import { buildInertClient } from '../../fixtures/discord/client-builder';
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
-vi.mock('@cmd', () => barrelStubs.cmd);
-vi.mock('@button', () => barrelStubs.button);
-vi.mock('@modal', () => barrelStubs.modal);
-vi.mock('@select-menu', () => barrelStubs.selectMenu);
 import { BaseBot } from '../../../src/bot/index';
 import { TOKENS } from '../../../src/bot/tokens';
 import type { GuildSettingsService } from '../../../src/application/guild-settings/service';
 import { testEnv } from './fixtures';
+
+vi.mock('@cmd', () => barrelStubs.cmd);
+vi.mock('@button', () => barrelStubs.button);
+vi.mock('@modal', () => barrelStubs.modal);
+vi.mock('@select-menu', () => barrelStubs.selectMenu);
 
 class LocaleBot extends BaseBot {}
 describe('BaseBot scoped language and time zone', () => {

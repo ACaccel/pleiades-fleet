@@ -12,7 +12,7 @@ import { EMBED_COLORS } from '../../../../src/infra/discord/presentation-colors'
 import { resetStatusMarks, syncStatusMarks } from '../../../../src/infra/discord/status-marks';
 import { spyLogger } from '../../../fixtures/runtime';
 import { echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
-import { expectV2Payload, texts } from '../../../helpers/v2-message';
+import { expectV2Payload, texts } from '../../../fixtures/discord/v2-card';
 
 afterEach(() => resetStatusMarks());
 

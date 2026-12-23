@@ -1,11 +1,11 @@
 /** Validate editor input with the same keyword grammar the poller uses. */
-import { feedKeywordRefusal, parseFeedKeyword } from '../../infra/social-feed';
-import type { FeedSubscriptionFilterInput } from '../../persistence/repositories';
+import { feedKeywordRefusal, parseFeedKeyword } from '../../../infra/social-feed';
+import type { FeedSubscriptionFilterInput } from '../../../persistence/repositories';
 import {
   DEFAULT_FEED_MEDIA_FILTER,
   isFeedMediaFilter,
   type FeedMediaFilter,
-} from '../../persistence/schemas/feed-subscription.schema';
+} from '../../../persistence/schemas/feed-subscription.schema';
 
 /**
  * The filter to store, or the reply arguments refusing a keyword that

@@ -10,10 +10,9 @@
  *   - Tolerance for `model.init()` failures: when an index build
  *     rejects (legacy duplicate data, missing `createIndex`
  *     permission, etc.) the manager logs the rejection but still
- *     returns a usable cached connection. Regression for the
- *     phase-7 hotfix that converted `Promise.all` -> `allSettled`
- *     after every DB command failed with "找不到資料庫" once a single
- *     model's init rejected.
+ *     returns a usable cached connection. One model's init rejection
+ *     must not fail every other DB command with "找不到資料庫", so the
+ *     init results are settled independently (`allSettled`).
  */
 import mongoose from 'mongoose';
 import { describe, expect, it } from 'vitest';
@@ -166,8 +165,8 @@ describe('MongoConnectionManager (integration)', () => {
 
         // Operator MUST see WHICH model failed: a bare "model.init() failed"
         // line would force them to grep the codebase to learn whether it
-        // was Message, UserApiSetting, or something else. The phase-7
-        // hotfix bakes the model name into the line.
+        // was Message, UserApiSetting, or something else, so the model
+        // name is part of the line.
         const failureLine = captured.find((line) => line.includes('model.init() failed'));
         expect(failureLine).toBeDefined();
         expect(failureLine).toMatch(/model\.init\(\) failed for UserApiSetting on guild /);

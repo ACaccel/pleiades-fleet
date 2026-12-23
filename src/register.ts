@@ -1,6 +1,6 @@
 /**
  * Slash-command registration CLI. Usage: `REGISTER_USAGE` in
- * `register-args.ts` and `docs/ops/local-setup.md`; options follow npm's `--`.
+ * `register-args.ts` and `docs/operations.md`; options follow npm's `--`.
  *
  * Registration is global by default, because one
  * `Routes.applicationCommands` PUT covers every current and future guild.

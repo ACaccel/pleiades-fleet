@@ -287,4 +287,8 @@ export const guildSettingsSchema = new Schema<GuildSettingsDoc>(
   },
   { strict: 'throw', versionKey: false },
 );
+/**
+ * One record per application (`botId`) and guild: a concurrent first `seed`
+ * hits the duplicate key and reads the winner's record instead.
+ */
 guildSettingsSchema.index({ botId: 1, guildId: 1 }, { unique: true });

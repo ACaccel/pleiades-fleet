@@ -17,7 +17,7 @@ import type { CommandAction } from '../../command';
 
 import { replyForError } from '../../../../infra/discord/reply-for-error';
 import { requireGuildRepos } from '../../../require-guild-repos';
-import { openFeedList } from '../../../feed-panel/interaction';
+import { openFeedList } from '../../../feed-shared/panel/interaction';
 
 export default class FeedListAction implements CommandAction {
   public async execute(interaction: ChatInputCommandInteraction, bot: BaseBot): Promise<void> {

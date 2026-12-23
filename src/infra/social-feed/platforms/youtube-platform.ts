@@ -4,9 +4,9 @@ import { fetchText } from '../../http';
 import {
   FEED_PLATFORM_DISPLAY_NAMES,
   type FeedFailure,
-  type FeedPlatform,
   type FeedPost,
   type FeedTimelineFetchOptions,
+  type SnapshotFeedPlatform,
 } from '../types';
 import { invalidResponseError, translateFeedError } from './error-translator';
 import { parseYouTubeAtom } from './youtube-atom';
@@ -35,7 +35,7 @@ export interface YouTubePlatformOptions {
  * seen-ID ledger at `MAX_FEED_SEEN_IDS`; IDs outside that retained window
  * cannot be recovered.
  */
-export class YouTubePlatform implements FeedPlatform {
+export class YouTubePlatform implements SnapshotFeedPlatform {
   public readonly id = 'youtube';
   public readonly displayName = FEED_PLATFORM_DISPLAY_NAMES.youtube;
   public readonly subscriptionScope = 'source';
@@ -115,16 +115,6 @@ export class YouTubePlatform implements FeedPlatform {
       },
     });
     return response.body;
-  }
-
-  /** Legacy interface shim; snapshot consumers must never infer chronology from video IDs. */
-  public compareIds(a: string, b: string): number {
-    return a === b ? 0 : a < b ? -1 : 1;
-  }
-
-  /** Legacy interface shim; an empty snapshot is represented by its persistent seen-ID set. */
-  public baselineIdAt(_nowMs: number): string {
-    return '';
   }
 
   public toEmbedUrl(post: FeedPost): string {

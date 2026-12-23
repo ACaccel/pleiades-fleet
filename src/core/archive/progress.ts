@@ -462,7 +462,7 @@ export function archiveJobProgress(job: ArchiveJob, now = Date.now()): ArchivePr
   const elapsedMs = Math.max(0, (job.finishedAt ?? now) - startedAt);
   const cutoff = archiveJobCutoff(job);
   const phases = Object.fromEntries(
-    archivePhases.map((key) => [
+    archivePhases.map((key): [ArchivePhase, ArchivePhaseProgress] => [
       key,
       {
         committed: 0,
@@ -473,7 +473,7 @@ export function archiveJobProgress(job: ArchiveJob, now = Date.now()): ArchivePr
         unit: key === 'history' ? 'messages' : 'checks',
       },
     ]),
-  ) as unknown as Record<ArchivePhase, ArchivePhaseProgress>;
+  ) as Record<ArchivePhase, ArchivePhaseProgress>;
   return {
     ...(saved ?? {
       version: ARCHIVE_PROGRESS_VERSION,

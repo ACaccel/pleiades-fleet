@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scheduled } from '../../../helpers/fake-node-schedule';
 
 import announce from '../../../../src/handlers/commands/announce';
-import { handleAnnounceInteraction } from '../../../../src/handlers/announce-panel/interaction';
-import { parseAnnounceId } from '../../../../src/handlers/announce-panel/custom-id';
+import { handleAnnounceInteraction } from '../../../../src/handlers/announce-shared/interaction';
+import { parseAnnounceId } from '../../../../src/handlers/announce-shared/custom-id';
 import { CHANNEL_ID, ROLE_ID } from '../../../fixtures/announcement';
 import { componentsOf, handlerHarness, json } from './harness';
 

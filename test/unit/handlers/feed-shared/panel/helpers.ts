@@ -2,19 +2,22 @@ import { vi } from 'vitest';
 import { PermissionFlagsBits, type Message } from 'discord.js';
 import { Types } from 'mongoose';
 
-import { ok } from '../../../../src/core/result';
-import { FeedPlatformRegistry, type FeedPlatform } from '../../../../src/infra/social-feed';
-import type { FeedSubscriptionRepo } from '../../../../src/persistence/repositories';
-import type { FeedSubscriptionDoc } from '../../../../src/persistence/schemas/feed-subscription.schema';
+import { ok } from '../../../../../src/core/result';
+import { FeedPlatformRegistry, type FeedPlatform } from '../../../../../src/infra/social-feed';
+import type { FeedSubscriptionRepo } from '../../../../../src/persistence/repositories';
+import type { FeedSubscriptionDoc } from '../../../../../src/persistence/schemas/feed-subscription.schema';
 import {
   feedPanelSessions,
   type FeedPanelSession,
-} from '../../../../src/handlers/feed-panel/session';
-import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
-import { buildTextChannel } from '../../../fixtures/discord/channel-builder';
-import { buildGuild } from '../../../fixtures/discord/guild-builder';
-import { buildFakeFeedPlatform, buildFeedPost } from '../../../fixtures/social-feed/fake-platform';
-import type { newInteractionSink } from '../../../fixtures/discord/interaction-builder';
+} from '../../../../../src/handlers/feed-shared/panel/session';
+import { buildFakeBot, echoTranslatorWithParams } from '../../../../fixtures/discord/bot-fake';
+import { buildTextChannel } from '../../../../fixtures/discord/channel-builder';
+import { buildGuild } from '../../../../fixtures/discord/guild-builder';
+import {
+  buildFakeFeedPlatform,
+  buildFeedPost,
+} from '../../../../fixtures/social-feed/fake-platform';
+import type { newInteractionSink } from '../../../../fixtures/discord/interaction-builder';
 
 type FeedFilterDraft = Extract<FeedPanelSession['draft'], { kind: 'filter' }>;
 

@@ -50,7 +50,7 @@ export const joinLines = (lines: readonly string[], limit = REPLY_TEXT_LIMIT): s
 
 /**
  * A reply of one container that mentions nobody. Clearing content and embeds
- * converts a panel sent as an embed before the V2 redesign.
+ * converts a panel that was posted as an embed.
  */
 export const dbReply = (
   container: ContainerBuilder,

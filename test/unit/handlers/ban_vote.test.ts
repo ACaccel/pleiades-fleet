@@ -1,15 +1,8 @@
-/* eslint-disable import-x/first */
 import { MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('node-schedule', () => ({
-  default: { scheduleJob: () => ({ cancel: vi.fn() }) },
-}));
-
 import BanVoteButton from '../../../src/handlers/buttons/ban_vote';
 import type { ModerationVote } from '../../../src/persistence/repositories/moderation-vote.repo';
-
-type TimeoutVote = Extract<ModerationVote, { readonly kind: 'timeout' }>;
 import { buildFakeBot } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
 import {
@@ -17,8 +10,14 @@ import {
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
 import { FakeModerationVoteRepo } from '../../fixtures/moderation-vote-repo';
-import { v2Buttons, v2Text } from '../../fixtures/v2-card';
+import { v2Buttons, v2Text } from '../../fixtures/discord/v2-card';
 import { CardRefreshCoalescer } from '../../../src/core/scheduling';
+
+vi.mock('node-schedule', () => ({
+  default: { scheduleJob: () => ({ cancel: vi.fn() }) },
+}));
+
+type TimeoutVote = Extract<ModerationVote, { readonly kind: 'timeout' }>;
 
 const GUILD = '100000000000000001';
 const CHANNEL = '100000000000000002';

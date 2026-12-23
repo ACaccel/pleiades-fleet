@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { HotMessages } from '../../../../src/handlers/commands/traffic/shared/hot-messages';
 import { dashboardReply } from '../../../../src/handlers/commands/traffic/shared/reply';
-import { expectV2Payload, ofType, texts } from '../../../helpers/v2-message';
+import { expectV2Payload, ofType, texts } from '../../../fixtures/discord/v2-card';
 
 const t = (key: string, params?: Record<string, string | number>): string =>
   params === undefined ? key : `${key}${JSON.stringify(params)}`;

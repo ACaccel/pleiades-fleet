@@ -1,4 +1,3 @@
-/* eslint-disable import-x/first */
 /**
  * The guild-events plugin driven against a REAL attachment cache.
  *
@@ -14,6 +13,20 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { Collection, type Message } from 'discord.js';
+import { Readable } from 'node:stream';
+
+import { archiveDeletedAttachments, createAttachmentCache } from '../../../src/infra/discord';
+import { fetchStream } from '../../../src/infra/http';
+import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
+import { buildMessage } from '../../fixtures/discord/message-builder';
+import { buildGuildEventsContext, GUILD_EVENTS_BOT_ID } from '../../fixtures/guild-events-context';
+import type { buildPluginContext } from '../../fixtures/runtime';
+import { silentLogger } from '../../fixtures/runtime';
+
 vi.mock('@core/logger', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   logGuildEvent: vi.fn(),
@@ -28,20 +41,6 @@ vi.mock('../../../src/infra/discord', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   archiveDeletedAttachments: vi.fn(async () => undefined),
 }));
-
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import { Collection, type Message } from 'discord.js';
-import { Readable } from 'node:stream';
-
-import { archiveDeletedAttachments, createAttachmentCache } from '../../../src/infra/discord';
-import { fetchStream } from '../../../src/infra/http';
-import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
-import { buildMessage } from '../../fixtures/discord/message-builder';
-import { buildGuildEventsContext, GUILD_EVENTS_BOT_ID } from '../../fixtures/guild-events-context';
-import type { buildPluginContext } from '../../fixtures/runtime';
-import { silentLogger } from '../../fixtures/runtime';
 
 const silent = silentLogger();
 

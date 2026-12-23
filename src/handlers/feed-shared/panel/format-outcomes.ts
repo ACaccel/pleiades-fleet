@@ -1,9 +1,9 @@
 /** Report every batch outcome without exposing unsafe target URLs. */
-import { DomainError, type AnyDomainError } from '../../core/errors';
-import type { BoundTranslate } from '../../core/i18n';
-import { paginateLines } from '../../infra/discord/paginate';
-import { formatFeedFilter, type DescribableFeedFilter } from '../feed-shared/filter-labels';
-import { formatFeedTarget } from '../feed-shared/target-label';
+import { DomainError, type AnyDomainError } from '../../../core/errors';
+import type { BoundTranslate } from '../../../core/i18n';
+import { paginateLines } from '../../../infra/discord/paginate';
+import { formatFeedFilter, type DescribableFeedFilter } from '../filter-labels';
+import { formatFeedTarget } from '../target-label';
 import type { FeedSubscribeOutcome } from './subscribe-accounts';
 
 /** Copy used when a failure carries no renderable catalog key. */

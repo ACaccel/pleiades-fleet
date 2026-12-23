@@ -13,7 +13,7 @@ import {
   PERMISSION_LABEL_KEYS,
   missingFeedPermissions,
   requiredFeedPermissions,
-} from '../../../../src/handlers/feed-panel/permission-requirements';
+} from '../../../../src/handlers/feed-shared/panel/permission-requirements';
 
 /** A permission set granting exactly `granted`. */
 const has =
@@ -55,8 +55,8 @@ describe('missingFeedPermissions', () => {
   });
 
   it('rejects a thread where the bot may only post in the parent', () => {
-    // The exact configuration that used to pass the gate and then 403
-    // on every delivery.
+    // This configuration must not pass the gate: every delivery would
+    // then fail with a 403.
     const granted = [
       PermissionFlagsBits.ViewChannel,
       PermissionFlagsBits.EmbedLinks,

@@ -15,7 +15,6 @@
  *     no plugin owning the event — this spec has no plugins).
  *   - The optional `run(callback)` parameter runs inside `ClientReady`.
  */
-/* eslint-disable import-x/first */
 import { Events } from 'discord.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -30,11 +29,6 @@ import type { Client } from 'discord.js';
 // in place before BaseBot resolves these aliases.
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
 
-vi.mock('@cmd', () => barrelStubs.cmd);
-vi.mock('@button', () => barrelStubs.button);
-vi.mock('@modal', () => barrelStubs.modal);
-vi.mock('@select-menu', () => barrelStubs.selectMenu);
-
 import { ClientEventBridge } from '../../../src/bot/client-event-bridge';
 import { GuildDbConnector } from '../../../src/bot/guild-db-connector';
 import { BaseBot, type Config } from '../../../src/bot/index';
@@ -43,6 +37,11 @@ import type { Repos } from '../../../src/persistence/repositories';
 import { ServiceReadiness } from '../../../src/bot/service-readiness';
 import { testEnv } from './fixtures';
 import { buildFakeClient } from '../../fixtures/discord/client-builder';
+
+vi.mock('@cmd', () => barrelStubs.cmd);
+vi.mock('@button', () => barrelStubs.button);
+vi.mock('@modal', () => barrelStubs.modal);
+vi.mock('@select-menu', () => barrelStubs.selectMenu);
 
 /** Build a minimal Discord.js Client fake usable by BaseBot.run(). */
 interface RunFakeClient {

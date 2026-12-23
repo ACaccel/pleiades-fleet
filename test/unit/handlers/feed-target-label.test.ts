@@ -11,11 +11,11 @@ import { createCommand } from '../../../src/handlers/commands';
 import {
   formatOutcomePages,
   formatOutcomesForLog,
-} from '../../../src/handlers/feed-panel/format-outcomes';
+} from '../../../src/handlers/feed-shared/panel/format-outcomes';
 import {
   formatSubscriptionLine,
   toFeedPanelTarget,
-} from '../../../src/handlers/feed-panel/subscription-line';
+} from '../../../src/handlers/feed-shared/panel/subscription-line';
 import { buildAccountSuggestions } from '../../../src/handlers/commands/feed/shared/account-suggestions';
 import {
   formatRemovedForLog,

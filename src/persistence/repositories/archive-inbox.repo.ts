@@ -152,8 +152,10 @@ export class MongoArchiveInboxRepo implements ArchiveInboxRepo {
     };
     const events: ArchiveInboxEntry[] = [];
     let bytes = 0;
+    // The driver does not validate documents; `parseInboxEntry` checks the
+    // kind, identity and payload of each one before it becomes an entry.
     const cursor = this.conn.models.ArchiveInbox.collection
-      .find(eligible)
+      .find<RawInboxDocument>(eligible)
       .sort({ observedAt: 1, eventId: 1 })
       .limit(limit)
       .batchSize(Math.min(limit, 10));
@@ -162,10 +164,10 @@ export class MongoArchiveInboxRepo implements ArchiveInboxRepo {
         const size = mongo.BSON.calculateObjectSize(event);
         if (events.length > 0 && bytes + size > ARCHIVE_LIMITS.batchBytes) break;
         if (size > ARCHIVE_LIMITS.pipelineBytes)
-          throw new ArchiveInboxOversizedError(String(event['eventId']));
+          throw new ArchiveInboxOversizedError(String(event.eventId));
         let entry: ArchiveInboxEntry;
         try {
-          entry = parseInboxEntry(event as unknown as RawInboxDocument);
+          entry = parseInboxEntry(event);
         } catch (error) {
           // Claim the valid events ahead of it first; the invalid one is reported as the head.
           if (events.length > 0 && error instanceof ArchiveInboxInvalidError) break;

@@ -14,7 +14,7 @@ import { loadCatalogResources } from '../../src/core/i18n/catalog-loader';
 import { I18NextTranslator } from '../../src/core/i18n/i18next-translator';
 import Traffic from '../../src/handlers/commands/traffic';
 import { fakeBot, fakeInteraction, fakeStatsRepo } from '../unit/handlers/traffic/report-fixtures';
-import { ofType, texts, topLevel } from '../helpers/v2-message';
+import { ofType, texts, topLevel } from '../fixtures/discord/v2-card';
 
 vi.mock('../../src/infra/graphics/image-loader', () => ({
   createImageLoader: () => ({ load: vi.fn(async () => null) }),

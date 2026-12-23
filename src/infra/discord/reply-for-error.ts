@@ -28,7 +28,7 @@ import { logError, logSystem, ops, type Logger } from '../../core/logger';
 
 import { isExpiredInteractionError } from './expired-interaction';
 import { describeInteraction } from './interaction-feature';
-import { sendFailureText, type FailureTarget } from './v2/failure';
+import { sendFailureText } from './v2/failure';
 
 /**
  * Same widening rationale as `reply-translated.ts`: `executeCommand`
@@ -97,7 +97,7 @@ const sendUserChannel = async (
       await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
       return;
     }
-    await sendFailureText(interaction as unknown as FailureTarget, content);
+    await sendFailureText(interaction, content);
   } catch (err) {
     if (isExpiredInteractionError(err)) {
       logSystem(bot.logger, ops.router.replySkipped(err.code));

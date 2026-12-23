@@ -1,21 +1,4 @@
-/* eslint-disable import-x/first */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-// Mock logGuildEvent so tests can assert the local audit line independently of
-// the embed — it now fires unconditionally, even when rank suppresses the
-// mirror. importOriginal keeps logError / logSystem real.
-vi.mock('@core/logger', async (importOriginal) => ({
-  ...((await importOriginal()) as Record<string, unknown>),
-  logGuildEvent: vi.fn(),
-}));
-
-// Mock archiveDeletedAttachments so the unconditional-archival test can assert
-// it fires even when the embed is rank-suppressed; importOriginal keeps
-// ancestorChannelIdsOf (the real ancestry walk) intact for the suppression tests.
-vi.mock('../../../src/infra/discord', async (importOriginal) => ({
-  ...((await importOriginal()) as Record<string, unknown>),
-  archiveDeletedAttachments: vi.fn(async () => undefined),
-}));
 
 import {
   Collection,
@@ -43,7 +26,23 @@ import { buildGuildEventsContext, GUILD_EVENTS_BOT_ID } from '../../fixtures/gui
 import { buildGuildRegistry } from '../../fixtures/guild-registry';
 import { buildPluginContext } from '../../fixtures/runtime';
 import { messageUpdateView, type EventPayload } from '../../../src/plugins/guild-events/views';
-import { ofType, texts, topLevel } from '../../helpers/v2-message';
+import { ofType, texts, topLevel } from '../../fixtures/discord/v2-card';
+
+// Mock logGuildEvent so tests can assert the local audit line independently of
+// the embed — it now fires unconditionally, even when rank suppresses the
+// mirror. importOriginal keeps logError / logSystem real.
+vi.mock('@core/logger', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  logGuildEvent: vi.fn(),
+}));
+
+// Mock archiveDeletedAttachments so the unconditional-archival test can assert
+// it fires even when the embed is rank-suppressed; importOriginal keeps
+// ancestorChannelIdsOf (the real ancestry walk) intact for the suppression tests.
+vi.mock('../../../src/infra/discord', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  archiveDeletedAttachments: vi.fn(async () => undefined),
+}));
 
 describe('createGuildEventsPlugin', () => {
   it('declares its event subscriptions (config block optional)', () => {

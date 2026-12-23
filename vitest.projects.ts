@@ -8,21 +8,17 @@ import path from 'path';
  * corresponding npm run script (`test:unit`, `test:int`, `test:contract`,
  * `test:i18n`, `test:tools`) selects via `--project <name>`.
  *
- * CI records per-project test counts during the coverage run
- * (`scripts/vitest-project-counts.ts`) and fails unless every project
- * has at least one test, catching a broken project glob that would
- * otherwise pass silently (see `.github/workflows/ci.yml`).
+ * The coverage run of `npm run verify` (and so the pre-push hook) and of CI
+ * records per-project test counts (`scripts/vitest-project-counts.ts`) and
+ * fails unless every project has at least one test, catching a broken
+ * project glob that would otherwise pass silently (see
+ * `scripts/run-gates.mjs` and `.github/workflows/ci.yml`).
  *
  * `globalSetup` for the `integration` project owns the
  * mongodb-memory-server lifecycle. `integration-nodb` holds the
  * integration suites that bind a real TCP port but touch no database:
  * they get their own project so a memory-server failure cannot fail
  * tests that never needed a database.
- */
-/**
- * Path aliases mirrored from `tsconfig.json` so handler-layer unit
- * tests can import the handler barrels (which carry `@bot` / `@cmd`
- * imports).
  */
 /**
  * Environment for every test process, read by `createBootstrapLogger`
@@ -38,6 +34,27 @@ import path from 'path';
  */
 const testEnv = { LOG_DIR: '', LOG_LEVEL: 'fatal' } as const;
 
+/**
+ * Options every project shares.
+ *
+ * - `allowOnly: false` makes a stray `.only` fail the run locally as it
+ *   does in CI (Vitest defaults it to `!isCI`).
+ * - `network-guard` refuses outbound connections to anything but
+ *   loopback (see the file for why that is the right layer), so a test
+ *   that forgets to mock its HTTP client cannot reach the network.
+ */
+const sharedTestOptions = {
+  environment: 'node',
+  env: testEnv,
+  allowOnly: false,
+  setupFiles: './test/support/network-guard.ts',
+} as const;
+
+/**
+ * Path aliases mirrored from `tsconfig.json` so handler-layer unit
+ * tests can import the handler barrels (which carry `@bot` / `@cmd`
+ * imports).
+ */
 const aliases = {
   '@core': path.resolve(__dirname, 'src/core'),
   '@bot': path.resolve(__dirname, 'src/bot/index'),
@@ -65,8 +82,7 @@ export const projects: TestProjectConfiguration[] = [
     test: {
       name: 'unit',
       include: ['test/unit/**/*.test.ts'],
-      environment: 'node',
-      env: testEnv,
+      ...sharedTestOptions,
     },
     resolve: { alias: aliases },
   },
@@ -74,8 +90,7 @@ export const projects: TestProjectConfiguration[] = [
     test: {
       name: 'integration-nodb',
       include: NO_DB_INTEGRATION,
-      environment: 'node',
-      env: testEnv,
+      ...sharedTestOptions,
     },
     resolve: { alias: aliases },
   },
@@ -84,8 +99,7 @@ export const projects: TestProjectConfiguration[] = [
       name: 'integration',
       include: ['test/integration/**/*.test.ts'],
       exclude: NO_DB_INTEGRATION,
-      environment: 'node',
-      env: testEnv,
+      ...sharedTestOptions,
       globalSetup: ['./test/integration/setup.ts'],
       // Test files run in parallel forks against the one
       // mongodb-memory-server started by globalSetup. **Contract**:
@@ -109,8 +123,7 @@ export const projects: TestProjectConfiguration[] = [
     test: {
       name: 'contract',
       include: ['test/contract/**/*.test.ts'],
-      environment: 'node',
-      env: testEnv,
+      ...sharedTestOptions,
     },
     resolve: { alias: aliases },
   },
@@ -118,8 +131,7 @@ export const projects: TestProjectConfiguration[] = [
     test: {
       name: 'i18n',
       include: ['test/i18n/**/*.test.ts'],
-      environment: 'node',
-      env: testEnv,
+      ...sharedTestOptions,
     },
     resolve: { alias: aliases },
   },
@@ -130,8 +142,7 @@ export const projects: TestProjectConfiguration[] = [
     test: {
       name: 'tools',
       include: ['tools/**/*.test.ts'],
-      environment: 'node',
-      env: testEnv,
+      ...sharedTestOptions,
     },
     resolve: { alias: aliases },
   },

@@ -1,5 +1,5 @@
-import type { BoundTranslate } from '../../core/i18n';
-import { noticeContainer, v2Edit } from '../../infra/discord/v2';
+import type { BoundTranslate } from '../../../core/i18n';
+import { noticeContainer, v2Edit } from '../../../infra/discord/v2';
 import { renderFeedEditor } from './editor-view';
 import { renderFeedList } from './list-view';
 import type { FeedPanelSession } from './session';

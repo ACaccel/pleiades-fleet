@@ -5,7 +5,7 @@ import { ok } from '../../../src/core/result';
 import type { ThreadModerationRepo } from '../../../src/persistence/repositories/thread-moderation.repo';
 import { buildFakeBot, echoTranslatorWithParams } from '../../fixtures/discord/bot-fake';
 import { buildGuild } from '../../fixtures/discord/guild-builder';
-import { ofType, texts, topLevel } from '../../helpers/v2-message';
+import { ofType, texts, topLevel } from '../../fixtures/discord/v2-card';
 import {
   buildChatInputInteraction,
   newInteractionSink,

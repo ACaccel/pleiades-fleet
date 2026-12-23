@@ -3,10 +3,8 @@
  * from `crypto.randomUUID()` so the format and entropy are well-defined.
  *
  * The bridge mints `randomUUID().slice(0, 8)`. We exercise the same
- * primitive directly: any drift between this test and the bridge would
- * be either a same-PR rename (caught in code review) or a regression
- * back to `Math.random().toString(36)` (caught by the format
- * assertion below).
+ * primitive directly: the format assertion below catches a regression
+ * to a weaker source such as `Math.random().toString(36)`.
  */
 import { randomUUID } from 'node:crypto';
 

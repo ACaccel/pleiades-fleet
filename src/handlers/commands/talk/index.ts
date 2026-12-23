@@ -101,6 +101,7 @@ export default class talk extends Command {
           ...(files.length === 0
             ? {}
             : { files: files.map((file) => ({ attachment: file.url, name: file.name })) }),
+          // Members and roles may be pinged; omitting 'everyone' keeps @everyone and @here silent.
           allowedMentions: { parse: ['users', 'roles'] },
         });
         if (anonymous) {

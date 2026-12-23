@@ -8,7 +8,7 @@ import {
   buildUserContextMenuInteraction,
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
-import { ofType, topLevel } from '../../helpers/v2-message';
+import { ofType, topLevel } from '../../fixtures/discord/v2-card';
 
 describe('embed presentation', () => {
   it('uses the information accent for the avatar context menu', async () => {

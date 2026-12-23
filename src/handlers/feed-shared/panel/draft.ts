@@ -1,7 +1,7 @@
 import type { BaseBot } from '@bot';
-import { feedFilterCapabilities } from '../../infra/social-feed/filter-capabilities';
-import { isFeedMediaFilter } from '../../persistence/schemas/feed-subscription.schema';
-import { requireGuildRepos } from '../require-guild-repos';
+import { feedFilterCapabilities } from '../../../infra/social-feed/filter-capabilities';
+import { isFeedMediaFilter } from '../../../persistence/schemas/feed-subscription.schema';
+import { requireGuildRepos } from '../../require-guild-repos';
 import { removeListedSubscription } from './remove-subscription';
 import { platformNotConfiguredError } from './platform-not-configured';
 import { buildSubscriptionFilter } from './build-filter';

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageFlags, PermissionFlagsBits } from 'discord.js';
 import FeedPanel from '../../../../src/handlers/buttons/feed_panel';
-import { feedPanelId } from '../../../../src/handlers/feed-panel/session';
+import { feedPanelId } from '../../../../src/handlers/feed-shared/panel/session';
 import { err, ok } from '../../../../src/core/result';
 import { FeedError } from '../../../../src/core/errors';
 import { databaseErrorFrom } from '../../../../src/persistence/error-translator';
@@ -15,7 +15,7 @@ import {
   panelMessage,
   panelContent,
   storedSubscription,
-} from '../feed-panel/helpers';
+} from '../feed-shared/panel/helpers';
 
 const click = async (
   fixture: ReturnType<typeof buildPanel>,

@@ -1,5 +1,6 @@
-/* eslint-disable import-x/first */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { waitForMongoReady } from '../../../../src/infra/mongo/ready';
 
 const attempts = vi.hoisted(() => ({ failures: 0, calls: 0 }));
 
@@ -17,8 +18,6 @@ vi.mock('mongoose', () => ({
     },
   },
 }));
-
-import { waitForMongoReady } from '../../../../src/infra/mongo/ready';
 
 describe('waitForMongoReady', () => {
   beforeEach(() => {

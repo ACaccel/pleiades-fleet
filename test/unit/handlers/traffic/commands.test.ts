@@ -41,7 +41,7 @@ import {
   INVOKER_ID,
   type Reply,
 } from './report-fixtures';
-import { expectV2Payload, ofType, texts, topLevel } from '../../../helpers/v2-message';
+import { expectV2Payload, ofType, texts, topLevel } from '../../../fixtures/discord/v2-card';
 
 vi.mock('../../../../src/infra/graphics/image-loader', () => ({
   createImageLoader: () => ({ load: vi.fn(async () => null) }),

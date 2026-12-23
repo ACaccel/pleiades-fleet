@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { Types } from 'mongoose';
 
-import { panelComponents, panelTexts } from '../feed-panel/helpers';
+import { panelComponents, panelTexts } from '../feed-shared/panel/helpers';
 import FeedList from '../../../../src/handlers/commands/feed/actions/list';
 import { expectV2Edit } from '../../../helpers/v2-edit';
 import { err, ok } from '../../../../src/core/result';

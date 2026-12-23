@@ -6,7 +6,7 @@
 import { DiscordAPIError } from 'discord.js';
 import { expect } from 'vitest';
 
-import { expectV2Payload, type ComponentJson } from './v2-message';
+import { expectV2Payload, type ComponentJson } from '../fixtures/discord/v2-card';
 
 interface EditPayload {
   readonly components?: readonly unknown[];

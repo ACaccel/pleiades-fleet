@@ -19,7 +19,6 @@
  * `BaseBot.feedPlatformRegistry` and which must therefore exist before
  * any plugin lifecycle hook has run.
  */
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import { HealthMonitor } from '../../../src/core/http';
 import { ActivityType, Events } from 'discord.js';
@@ -30,6 +29,17 @@ import type * as AutoReplyPluginModule from '../../../src/plugins/auto-reply/plu
 import type * as GuildEventsPluginModule from '../../../src/plugins/guild-events/plugin';
 import type * as SocialLinkPreviewPluginModule from '../../../src/plugins/social-link-preview/plugin';
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
+
+import { BaseBot } from '../../../src/bot/index';
+import { Nijika } from '../../../src/bot/nijika/nijika';
+import type { Plugin } from '../../../src/core/plugin';
+import { createEarthquakePlugin } from '../../../src/plugins/earthquake/plugin';
+import { createAutoReplyPlugin } from '../../../src/plugins/auto-reply/plugin';
+import { createGuildEventsPlugin } from '../../../src/plugins/guild-events/plugin';
+import { createSocialLinkPreviewPlugin } from '../../../src/plugins/social-link-preview/plugin';
+import { Tomori } from '../../../src/bot/tomori/tomori';
+import { echoTranslator } from '../../fixtures/runtime';
+import { testEnv } from './fixtures';
 
 vi.mock('@cmd', () => barrelStubs.cmd);
 vi.mock('@button', () => barrelStubs.button);
@@ -53,17 +63,6 @@ vi.mock('../../../src/plugins/social-link-preview/plugin', async (importOriginal
   const actual = await importOriginal<typeof SocialLinkPreviewPluginModule>();
   return { ...actual, createSocialLinkPreviewPlugin: vi.fn(actual.createSocialLinkPreviewPlugin) };
 });
-
-import { BaseBot } from '../../../src/bot/index';
-import { Nijika } from '../../../src/bot/nijika/nijika';
-import type { Plugin } from '../../../src/core/plugin';
-import { createEarthquakePlugin } from '../../../src/plugins/earthquake/plugin';
-import { createAutoReplyPlugin } from '../../../src/plugins/auto-reply/plugin';
-import { createGuildEventsPlugin } from '../../../src/plugins/guild-events/plugin';
-import { createSocialLinkPreviewPlugin } from '../../../src/plugins/social-link-preview/plugin';
-import { Tomori } from '../../../src/bot/tomori/tomori';
-import { echoTranslator } from '../../fixtures/runtime';
-import { testEnv } from './fixtures';
 
 /** Build nijika with the minimum config its constructor requires. */
 const buildNijika = (

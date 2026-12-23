@@ -14,7 +14,7 @@ import type {
 import { echoTranslator } from '../../../fixtures/runtime';
 import type { Translator } from '../../../../src/core/i18n';
 import type { InspectField } from '../../../../src/persistence/inspect/catalog';
-import { ofType, texts, topLevel } from '../../../helpers/v2-message';
+import { ofType, texts, topLevel } from '../../../fixtures/discord/v2-card';
 import { buildFakeClient } from '../../../fixtures/discord/client-builder';
 
 export const ADMIN_ID = 'admin-1';

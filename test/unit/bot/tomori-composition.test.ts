@@ -10,7 +10,6 @@
  * test pins the contract by spying on `BaseBot.prototype.use` and
  * asserting the registered plugin ids.
  */
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from 'discord.js';
 import { ActivityType, Events } from 'discord.js';
@@ -18,16 +17,16 @@ import { ActivityType, Events } from 'discord.js';
 import { buildInertClient } from '../../fixtures/discord/client-builder';
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
 
-vi.mock('@cmd', () => barrelStubs.cmd);
-vi.mock('@button', () => barrelStubs.button);
-vi.mock('@modal', () => barrelStubs.modal);
-vi.mock('@select-menu', () => barrelStubs.selectMenu);
-
 import { BaseBot, type Config } from '../../../src/bot/index';
 import { echoTranslator } from '../../fixtures/runtime';
 import { Tomori } from '../../../src/bot/tomori/tomori';
 import type { Plugin } from '../../../src/core/plugin';
 import { testEnv } from './fixtures';
+
+vi.mock('@cmd', () => barrelStubs.cmd);
+vi.mock('@button', () => barrelStubs.button);
+vi.mock('@modal', () => barrelStubs.modal);
+vi.mock('@select-menu', () => barrelStubs.selectMenu);
 
 const collectRegisteredPluginIds = (): string[] => {
   const ids: string[] = [];
@@ -81,8 +80,8 @@ describe('Tomori composition', () => {
   });
 
   it('registers guild-events so message edit/delete events are logged', () => {
-    // The reported bug: without this plugin the bot never subscribes to
-    // messageUpdate / messageDelete, so no audit log is produced.
+    // Without this plugin the bot never subscribes to messageUpdate /
+    // messageDelete, so no audit log is produced.
     expect(collectRegisteredPluginIds()).toContain('guild-events');
   });
   it('shares configured feed platforms with commands and keeps earthquake capabilities operator-controlled', () => {

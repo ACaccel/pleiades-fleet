@@ -19,7 +19,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Types } from 'mongoose';
 
-import { subscribeAccounts } from '../../../../src/handlers/feed-panel/subscribe-accounts';
+import { subscribeAccounts } from '../../../../src/handlers/feed-shared/panel/subscribe-accounts';
 import { DomainError, FeedError } from '../../../../src/core/errors';
 import { err, ok } from '../../../../src/core/result';
 import type { FeedSubscriptionRepo } from '../../../../src/persistence/repositories';

@@ -206,8 +206,8 @@ describe('archiveDeletedAttachment', () => {
       }),
     }));
 
-    // The old `pipe` + `finish` listener never observed a source error, so
-    // this promise stayed pending forever. It must settle.
+    // A `pipe` + `finish` listener never observes a source error, which
+    // would leave this promise pending forever. It must settle.
     await archiveDeletedAttachment(logger, 'g-1', 'm-1', attachmentNamed('truncated.bin'));
 
     expect((logger.error as ReturnType<typeof vi.fn>).mock.calls.length).toBe(1);
@@ -367,7 +367,7 @@ describe('archiveDeletedAttachments', () => {
     await archived;
 
     expect(vi.mocked(fetchStream).mock.calls.length).toBe(20);
-    // A bulk delete of 100 messages used to open every download at once.
+    // A bulk delete of 100 messages must not open every download at once.
     expect(peak).toBeLessThanOrEqual(4);
   });
 });

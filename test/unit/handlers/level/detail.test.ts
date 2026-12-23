@@ -3,14 +3,8 @@
  * page one, `rank` jumps to its page, `member` shows a card, and an
  * unreadable board or a rank past the end each get their own answer.
  */
-/* eslint-disable import-x/first */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ComponentType, MessageFlags } from 'discord.js';
-
-const { fetchMee6Leaderboard } = vi.hoisted(() => ({ fetchMee6Leaderboard: vi.fn() }));
-vi.mock('../../../../src/handlers/commands/level/shared/leaderboard', () => ({
-  fetchMee6Leaderboard: (...args: unknown[]) => fetchMee6Leaderboard(...args),
-}));
 
 import LevelDetail from '../../../../src/handlers/commands/level/actions/detail';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
@@ -19,8 +13,13 @@ import {
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
 import { expectV2Edit } from '../../../helpers/v2-edit';
-import { ofType, texts } from '../../../helpers/v2-message';
+import { ofType, texts } from '../../../fixtures/discord/v2-card';
 import { board } from './fixtures';
+
+const { fetchMee6Leaderboard } = vi.hoisted(() => ({ fetchMee6Leaderboard: vi.fn() }));
+vi.mock('../../../../src/handlers/commands/level/shared/leaderboard', () => ({
+  fetchMee6Leaderboard: (...args: unknown[]) => fetchMee6Leaderboard(...args),
+}));
 
 interface MemberOption {
   readonly id: string;

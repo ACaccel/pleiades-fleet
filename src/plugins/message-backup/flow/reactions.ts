@@ -149,7 +149,7 @@ export async function fetchReactionMemberships(
             const fresh =
               after === undefined ? ids : ids.filter((id) => BigInt(id) > BigInt(after!));
             if (pageLength > 0 && fresh.length === 0) throw new Error('reaction-cursor-stalled');
-            // User profiles are no longer retained, so staging holds only bounded ID arrays.
+            // Staging keeps only reactor IDs, never user profiles, so its size is a bounded ID array.
             release.shrink(
               Math.min(reserved, Math.max(1, Buffer.byteLength(JSON.stringify(fresh), 'utf8') * 2)),
             );

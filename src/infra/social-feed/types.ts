@@ -92,7 +92,7 @@ export interface FeedPostMedia {
  * 64-bit and already exceed `Number.MAX_SAFE_INTEGER` (a live sample
  * reads `2092744659667673582`), while another platform's may not be
  * numeric at all. Ordered sources therefore use
- * {@link FeedPlatform.compareIds}, never `Number`; snapshot sources use ID membership.
+ * {@link OrderedFeedPlatform.compareIds}, never `Number`; snapshot sources use ID membership.
  */
 export interface FeedPost {
   /** Stable native ID; snapshot sources never order it. */
@@ -139,11 +139,8 @@ export interface FeedTimelineFetchOptions {
   readonly sinceTimestamp?: number;
 }
 
-/**
- * One social platform the feed can follow (Strategy). Ordered sources use
- * `compareIds`; snapshots use timestamp ordering and persistent ID membership.
- */
-export interface FeedPlatform {
+/** What every social platform the feed can follow provides (Strategy). */
+interface FeedPlatformBase {
   /**
    * Registry key, e.g. `'x'`.
    *
@@ -159,8 +156,6 @@ export interface FeedPlatform {
   readonly displayName: string;
   /** Source feeds follow forum events by any author; absent means own original posts. */
   readonly subscriptionScope?: 'account' | 'source';
-  /** Absent uses ordered IDs; snapshots deduplicate opaque native IDs persistently. */
-  readonly trackingMode?: 'snapshot';
   /**
    * Cursor sources return the current head without afterId, and the oldest
    * next batch with afterId. The poller can pass intentionally filtered records.
@@ -182,22 +177,6 @@ export interface FeedPlatform {
     options?: FeedTimelineFetchOptions,
   ): Promise<Result<readonly FeedPost[], FeedFailure>>;
   /**
-   * Ascending comparison for ordered sources; snapshot consumers ignore it.
-   *
-   * Returns `0` when either id is unparseable, so an upstream id-format
-   * change degrades to "leave the order alone" instead of throwing
-   * inside a background loop.
-   */
-  compareIds(a: string, b: string): number;
-  /**
-   * The lowest id a post created at `nowMs` could carry, used to anchor
-   * an ordered cursor when a first read returns an empty timeline. Ignored
-   * for snapshots. For ordered sources it must sort
-   * above everything already published and below everything published
-   * afterwards — that is what makes a fresh subscription non-backfilling.
-   */
-  baselineIdAt(nowMs: number): string;
-  /**
    * The URL to actually post to Discord. Platforms whose canonical links
    * do not unfurl substitute an embed-proxy host here, so the plugin
    * never has to know which platform needs one.
@@ -209,3 +188,34 @@ export interface FeedPlatform {
     logger?: Logger,
   ): Promise<Result<FeedPreview | null, LinkPreviewFailure>>;
 }
+
+/** A source whose native IDs are time-ordered: the cursor is the newest ID seen. */
+export interface OrderedFeedPlatform extends FeedPlatformBase {
+  readonly trackingMode?: undefined;
+  /**
+   * Ascending comparison of native IDs.
+   *
+   * Returns `0` when either id is unparseable, so an upstream id-format
+   * change degrades to "leave the order alone" instead of throwing
+   * inside a background loop.
+   */
+  compareIds(a: string, b: string): number;
+  /**
+   * The lowest id a post created at `nowMs` could carry, used to anchor
+   * the cursor when a first read returns an empty timeline. It must sort
+   * above everything already published and below everything published
+   * afterwards — that is what makes a fresh subscription non-backfilling.
+   */
+  baselineIdAt(nowMs: number): string;
+}
+
+/**
+ * A source whose native IDs carry no order: new posts are found by diffing each
+ * bounded snapshot against the persisted seen-ID set, ordered by timestamp.
+ */
+export interface SnapshotFeedPlatform extends FeedPlatformBase {
+  readonly trackingMode: 'snapshot';
+}
+
+/** One social platform the feed can follow; `trackingMode` tells the two kinds apart. */
+export type FeedPlatform = OrderedFeedPlatform | SnapshotFeedPlatform;

@@ -372,11 +372,11 @@ describe('createSocialLinkPreviewPlugin guards', () => {
     expect(findProvider).not.toHaveBeenCalled();
   });
 
-  it('previews a ranked channel under the DEFAULT (unbounded) ceiling — the intentional change from blocked_channels', async () => {
+  it('previews a ranked channel under the DEFAULT (unbounded) ceiling', async () => {
     const { registry, findProvider } = makeRegistry();
-    // A channel that would have been in nijika's old `blocked_channels` (rank
-    // 1 here) now receives a preview, because social_preview defaults to no
-    // ceiling. Suppressing it again requires an explicit finite ceiling.
+    // A ranked channel (rank 1 here) still receives a preview, because
+    // social_preview defaults to no ceiling. Suppressing it requires an
+    // explicit finite ceiling.
     const policy = createPermissionRankPolicy({ g1: { channels: { 'c-secret': 1 } } });
     await fire(enabledConfig(), makeMessage({ channelId: 'c-secret' }), { registry }, policy);
     expect(findProvider).toHaveBeenCalledTimes(1);

@@ -11,7 +11,7 @@ import {
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
 import { expectV2Edit } from '../../../helpers/v2-edit';
-import { texts } from '../../../helpers/v2-message';
+import { texts } from '../../../fixtures/discord/v2-card';
 
 let translator: Translator;
 

@@ -2,12 +2,17 @@
  * Composition test for usage recording: which recorder `BaseBot` binds and
  * what the usage plugin receives, per personality and `usage` block.
  */
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildInertClient } from '../../fixtures/discord/client-builder';
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
 import type * as UsagePluginModule from '../../../src/plugins/usage/plugin';
+
+import { BufferedUsageRecorder, NOOP_USAGE_RECORDER } from '../../../src/application/usage';
+import { Gopher } from '../../../src/bot/gopher/gopher';
+import { Konata } from '../../../src/bot/konata/konata';
+import { createUsagePlugin } from '../../../src/plugins/usage/plugin';
+import { testEnv } from './fixtures';
 
 vi.mock('@cmd', () => barrelStubs.cmd);
 vi.mock('@button', () => barrelStubs.button);
@@ -17,12 +22,6 @@ vi.mock('../../../src/plugins/usage/plugin', async (importOriginal) => {
   const actual = await importOriginal<typeof UsagePluginModule>();
   return { createUsagePlugin: vi.fn(actual.createUsagePlugin) };
 });
-
-import { BufferedUsageRecorder, NOOP_USAGE_RECORDER } from '../../../src/application/usage';
-import { Gopher } from '../../../src/bot/gopher/gopher';
-import { Konata } from '../../../src/bot/konata/konata';
-import { createUsagePlugin } from '../../../src/plugins/usage/plugin';
-import { testEnv } from './fixtures';
 
 const MONGO = { MONGO_URI: 'mongodb://127.0.0.1:1/test' };
 

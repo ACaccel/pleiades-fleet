@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bindTranslator } from '../../../../src/core/i18n';
-import { buildFeedKeywordModal, renderFeedPanel } from '../../../../src/handlers/feed-panel/view';
-import { expectV2Edit } from '../../../helpers/v2-edit';
+import { bindTranslator } from '../../../../../src/core/i18n';
+import {
+  buildFeedKeywordModal,
+  renderFeedPanel,
+} from '../../../../../src/handlers/feed-shared/panel/view';
+import { expectV2Edit } from '../../../../helpers/v2-edit';
 import { buildPanel, panelComponents, panelTexts } from './helpers';
 
 describe('platform-specific feed editor', () => {

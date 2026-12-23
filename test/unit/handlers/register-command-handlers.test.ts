@@ -1,17 +1,20 @@
 /**
  * `registerCommands` failure isolation.
  *
- * The whole loop used to sit inside one `try`, so the first handler that
- * threw aborted registration for every command after it — and the
- * failure was reported through `logSystem` (info level, message only),
- * which hid both the severity and the cause.
+ * One handler that throws must not abort registration for the commands
+ * after it, and the failure is reported at error level with its cause
+ * (not through `logSystem`, which logs the message only at info level and
+ * hides both the severity and the cause).
  *
  * The generated registry is replaced with three purpose-built handlers
  * so the test drives the real `registerCommands` control flow without
  * loading every command module.
  */
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
+
+import type { Command } from '../../../src/handlers/commands';
+import { registerCommands } from '../../../src/handlers/commands';
+import { buildFakeBot } from '../../fixtures/discord/bot-fake';
 
 vi.mock('../../../src/handlers/commands/registry.generated', async () => {
   const { Command } = await import('../../../src/handlers/commands/command');
@@ -66,10 +69,6 @@ vi.mock('../../../src/handlers/commands/registry.generated', async () => {
   };
 });
 
-import type { Command } from '../../../src/handlers/commands';
-import { registerCommands } from '../../../src/handlers/commands';
-import { buildFakeBot } from '../../fixtures/discord/bot-fake';
-
 const buildBot = (commands: readonly string[] | undefined) => {
   const { bot, logger } = buildFakeBot({
     config: commands === undefined ? {} : { commands: [...commands] },
@@ -84,9 +83,9 @@ describe('registerCommands', () => {
 
     await registerCommands(bot);
 
-    // A single bad block used to abort the whole registration loop.
+    // A single bad block must not abort the whole registration loop.
     expect([...bot.commandHandlers.keys()].sort()).toEqual(['good_one', 'good_two']);
-    // Error level, not the previous info-level system line.
+    // Error level, not an info-level system line.
     expect(error).toHaveBeenCalledTimes(1);
   });
 

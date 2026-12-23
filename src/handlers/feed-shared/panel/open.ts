@@ -1,8 +1,8 @@
 import type { ChatInputCommandInteraction } from 'discord.js';
 import type { BaseBot } from '@bot';
-import type { FeedSubscriptionFilterInput } from '../../persistence/repositories';
-import type { FeedSubscriptionDoc } from '../../persistence/schemas/feed-subscription.schema';
-import { requireGuildRepos } from '../require-guild-repos';
+import type { FeedSubscriptionFilterInput } from '../../../persistence/repositories';
+import type { FeedSubscriptionDoc } from '../../../persistence/schemas/feed-subscription.schema';
+import { requireGuildRepos } from '../../require-guild-repos';
 import { platformNotConfiguredError } from './platform-not-configured';
 import { actorFor, writableFeedChannel } from './context';
 import { feedPanelSessions } from './session';

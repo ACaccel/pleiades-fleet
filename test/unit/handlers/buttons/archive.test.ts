@@ -17,7 +17,7 @@ import {
   archiveGuild,
   resolvingTranslator,
 } from '../archive/fixtures';
-import { ofType, texts, topLevel } from '../../../helpers/v2-message';
+import { ofType, texts, topLevel } from '../../../fixtures/discord/v2-card';
 
 // The control service reaches the handler through the injected factory.
 const control = {

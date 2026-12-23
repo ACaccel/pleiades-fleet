@@ -1,4 +1,3 @@
-/* eslint-disable import-x/first */
 /**
  * The guild-events plugin's pre-delete attachment cache wiring.
  *
@@ -9,6 +8,16 @@
  * sweep stops on shutdown instead of outliving the plugin.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+
+import { Collection, type Message, type PartialMessage } from 'discord.js';
+
+import { logGuildEvent } from '@core/logger';
+import { archiveDeletedAttachments, createAttachmentCache } from '../../../src/infra/discord';
+import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
+import { createFakeClock, systemClock, type Clock } from '../../../src/core/time';
+import { buildMessage } from '../../fixtures/discord/message-builder';
+import { buildGuildEventsContext, GUILD_EVENTS_BOT_ID } from '../../fixtures/guild-events-context';
+import type { buildPluginContext } from '../../fixtures/runtime';
 
 const mocks = vi.hoisted(() => ({
   cache: {
@@ -31,16 +40,6 @@ vi.mock('../../../src/infra/discord', async (importOriginal) => ({
   archiveDeletedAttachments: vi.fn(async () => undefined),
   createAttachmentCache: vi.fn(() => mocks.cache),
 }));
-
-import { Collection, type Message, type PartialMessage } from 'discord.js';
-
-import { logGuildEvent } from '@core/logger';
-import { archiveDeletedAttachments, createAttachmentCache } from '../../../src/infra/discord';
-import { createGuildEventsPlugin } from '../../../src/plugins/guild-events';
-import { createFakeClock, systemClock, type Clock } from '../../../src/core/time';
-import { buildMessage } from '../../fixtures/discord/message-builder';
-import { buildGuildEventsContext, GUILD_EVENTS_BOT_ID } from '../../fixtures/guild-events-context';
-import type { buildPluginContext } from '../../fixtures/runtime';
 
 /** The host resolves dependencies in `init` before attaching subscriptions. */
 const initedPlugin = async (

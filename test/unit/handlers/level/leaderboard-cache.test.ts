@@ -1,11 +1,10 @@
 /** One MEE6 read per guild per five minutes, shared by concurrent callers. */
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
+
+import { fetchMee6Leaderboard } from '../../../../src/handlers/commands/level/shared/leaderboard';
 
 const { getLeaderboardPage } = vi.hoisted(() => ({ getLeaderboardPage: vi.fn() }));
 vi.mock('mee6-levels-api', () => ({ default: { getLeaderboardPage } }));
-
-import { fetchMee6Leaderboard } from '../../../../src/handlers/commands/level/shared/leaderboard';
 
 describe('fetchMee6Leaderboard', () => {
   it('reuses a read for five minutes, then fetches again', async () => {

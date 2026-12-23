@@ -1,5 +1,5 @@
 /**
- * A {@link FeedPlatform} that reads no network.
+ * A {@link OrderedFeedPlatform} that reads no network.
  *
  * This fixture is the executable evidence that the feed framework is
  * genuinely platform-neutral: the registry, the baseline rule, the
@@ -16,7 +16,7 @@ import { vi, type Mock } from 'vitest';
 
 import { err, ok, type Result } from '../../../src/core/result';
 import { FeedError } from '../../../src/core/errors';
-import type { FeedFailure, FeedPlatform, FeedPost } from '../../../src/infra/social-feed';
+import type { FeedFailure, FeedPost, OrderedFeedPlatform } from '../../../src/infra/social-feed';
 
 interface FakeFeedPlatformOptions {
   /** Registry id; defaults to `'fake'`, deliberately outside the shipped union. */
@@ -31,7 +31,7 @@ interface FakeFeedPlatformOptions {
 }
 
 interface FakeFeedPlatformHandle {
-  readonly platform: FeedPlatform;
+  readonly platform: OrderedFeedPlatform;
   /** The same function object as `platform.fetchTimeline`, for assertions. */
   readonly fetchTimeline: Mock;
 }
@@ -44,7 +44,7 @@ const DEFAULT_DISPLAY_NAME = 'Fake';
  * ordering is both sufficient and obviously correct at a glance —
  * unlike X's snowflakes, which need `BigInt`.
  *
- * The `NaN` guard is not decoration: {@link FeedPlatform.compareIds}
+ * The `NaN` guard is not decoration: {@link OrderedFeedPlatform.compareIds}
  * promises `0` for an id it cannot parse, and a fake that returned `NaN`
  * instead would be unable to exercise the degradation path the real
  * platforms take.
@@ -64,7 +64,7 @@ export const buildFakeFeedPlatform = (
     options.failWith === undefined ? ok(options.posts ?? []) : err(options.failWith),
   );
 
-  const platform: FeedPlatform = {
+  const platform: OrderedFeedPlatform = {
     id: options.id ?? DEFAULT_ID,
     displayName,
     normalizeAccount: (raw: string): Result<string, FeedFailure> => {

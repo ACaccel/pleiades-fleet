@@ -18,7 +18,7 @@ import {
   newInteractionSink,
 } from '../../fixtures/discord/interaction-builder';
 import { expectV2Edit } from '../../helpers/v2-edit';
-import { ofType, texts } from '../../helpers/v2-message';
+import { ofType, texts } from '../../fixtures/discord/v2-card';
 
 const gallery: Gallery = {
   source: 'nhentai',

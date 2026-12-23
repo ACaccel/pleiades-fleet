@@ -26,10 +26,8 @@ export default defineConfig({
       reporter: ['text', 'lcov'],
       include: ['src/**/*.ts'],
       // Only pure re-export barrels and generated files are outside the
-      // denominator. A blanket `src/**/index.ts` also removed every
-      // handler entry point — thousands of lines of real branching —
-      // from the measurement, which is exactly the code the floors are
-      // supposed to hold.
+      // denominator. Handler entry points are `index.ts` files, so only
+      // barrels are excluded.
       exclude: [
         'src/**/*.d.ts',
         'src/**/*.generated.ts',

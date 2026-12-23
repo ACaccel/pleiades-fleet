@@ -7,11 +7,11 @@
  * different subscription than the one on the button.
  */
 import type { BaseBot } from '@bot';
-import { logSystem, ops } from '../../core/logger';
-import { gateFeedChannel } from '../feed-shared/channel-gate';
-import { formatRemovedForLog } from '../feed-shared/removed-list';
-import { formatFeedTarget } from '../feed-shared/target-label';
-import { requireGuildRepos } from '../require-guild-repos';
+import { logSystem, ops } from '../../../core/logger';
+import { gateFeedChannel } from '../channel-gate';
+import { formatRemovedForLog } from '../removed-list';
+import { formatFeedTarget } from '../target-label';
+import { requireGuildRepos } from '../../require-guild-repos';
 import { FeedPanelError, type FeedListDraft } from './session';
 import { FeedPanelNotice, type PanelInteraction } from './context';
 

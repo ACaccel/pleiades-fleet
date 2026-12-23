@@ -1,11 +1,11 @@
 /** Isolate target failures and preserve progress when filters are edited. */
 import type { Types } from 'mongoose';
-import { ok } from '../../core/result';
-import { prepareFeedSubscription, type FeedPlatform } from '../../infra/social-feed';
+import { ok } from '../../../core/result';
+import { prepareFeedSubscription, type FeedPlatform } from '../../../infra/social-feed';
 import type {
   FeedSubscriptionFilterInput,
   FeedSubscriptionRepo,
-} from '../../persistence/repositories';
+} from '../../../persistence/repositories';
 import { isSystemicFailure } from './batch-policy';
 
 interface FeedSubscribeSuccess {

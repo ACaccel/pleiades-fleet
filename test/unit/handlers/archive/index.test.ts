@@ -14,7 +14,7 @@ import {
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
 import { ADMIN_ID, DEBUG_ID, archiveBot, archiveGuild, resolvingTranslator } from './fixtures';
-import { texts, topLevel } from '../../../helpers/v2-message';
+import { texts, topLevel } from '../../../fixtures/discord/v2-card';
 
 const SCHEDULE = {
   enabled: false,

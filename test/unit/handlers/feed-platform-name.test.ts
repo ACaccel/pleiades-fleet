@@ -15,8 +15,8 @@ import {
 } from '../../../src/infra/social-feed';
 
 describe('feedPlatformDisplayName', () => {
-  it('ships at least one platform, so the sweep below is not vacuous', () => {
-    expect(SUPPORTED_FEED_PLATFORMS.length).toBeGreaterThan(0);
+  it('ships exactly the known platforms, so the sweep below covers each of them', () => {
+    expect([...SUPPORTED_FEED_PLATFORMS]).toEqual(['x', 'bahamut', 'youtube']);
   });
 
   it.each(SUPPORTED_FEED_PLATFORMS)('spells %s the way every other message does', (id) => {

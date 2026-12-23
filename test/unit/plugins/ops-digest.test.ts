@@ -4,9 +4,15 @@
  * ready and on hub recovery, and failures that post nothing, release the
  * claim and retry.
  */
-/* eslint-disable import-x/first */
 import { ContainerBuilder } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type * as OpsDigestModule from '../../../src/application/ops-digest';
+import type * as RepositoriesModule from '../../../src/persistence/repositories';
+
+import { TOKENS } from '../../../src/bot/tokens';
+import { createFakeClock } from '../../../src/core/time';
+import { createOpsDigestPlugin } from '../../../src/plugins/ops-digest';
+import { buildPluginContext, spyLogger } from '../../fixtures/runtime';
 
 const scheduleJob = vi.fn((spec: unknown, run: () => void) => ({ spec, run, cancel: vi.fn() }));
 vi.mock('node-schedule', () => ({
@@ -15,7 +21,7 @@ vi.mock('node-schedule', () => ({
 
 const buildOpsDigest = vi.fn();
 vi.mock('../../../src/application/ops-digest', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/application/ops-digest')>()),
+  ...(await importOriginal<typeof OpsDigestModule>()),
   buildOpsDigest: (...args: unknown[]) => buildOpsDigest(...args),
 }));
 
@@ -51,15 +57,10 @@ vi.mock('../../../src/persistence/repositories', async (importOriginal) => {
     }
   }
   return {
-    ...(await importOriginal<typeof import('../../../src/persistence/repositories')>()),
+    ...(await importOriginal<typeof RepositoriesModule>()),
     MongoOpsDigestRunRepo: FakeRunRepo,
   };
 });
-
-import { TOKENS } from '../../../src/bot/tokens';
-import { createFakeClock } from '../../../src/core/time';
-import { createOpsDigestPlugin } from '../../../src/plugins/ops-digest';
-import { buildPluginContext, spyLogger } from '../../fixtures/runtime';
 
 const HUB = '100000000000000042';
 const CHANNEL = '200000000000000042';

@@ -8,7 +8,6 @@
  * write contract from the consumer side without reaching into BaseBot
  * internals.
  */
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import type { Guild } from 'discord.js';
 
@@ -18,17 +17,17 @@ import { buildGuild } from '../../fixtures/discord/guild-builder';
 import { buildFakeJob } from '../../helpers/fake-job';
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
 
-vi.mock('@cmd', () => barrelStubs.cmd);
-vi.mock('@button', () => barrelStubs.button);
-vi.mock('@modal', () => barrelStubs.modal);
-vi.mock('@select-menu', () => barrelStubs.selectMenu);
-
 import { BaseBot, type Config, type GuildInfo } from '../../../src/bot/index';
 import type { Repos } from '../../../src/persistence/repositories';
 import { TOKENS } from '../../../src/bot/tokens';
 import { archiveControlFactory } from '../../../src/application/archive/control';
 import { buildArchiveRepos } from '../../../src/persistence/repositories/archive-repos';
 import { testEnv } from './fixtures';
+
+vi.mock('@cmd', () => barrelStubs.cmd);
+vi.mock('@button', () => barrelStubs.button);
+vi.mock('@modal', () => barrelStubs.modal);
+vi.mock('@select-menu', () => barrelStubs.selectMenu);
 
 const fakeGuild = (id: string): Guild => buildGuild({ id, name: `Guild ${id}` });
 

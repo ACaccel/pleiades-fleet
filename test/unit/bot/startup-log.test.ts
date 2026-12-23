@@ -5,11 +5,16 @@
  * fires right after the post-login `client.user` null-check, so it is
  * observable without driving the full `ClientReady` flow.
  */
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from 'discord.js';
 
 import type * as ConfigModule from '../../../src/core/config';
+
+import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
+
+import { BaseBot, type Config } from '../../../src/bot/index';
+import { buildInertClient } from '../../fixtures/discord/client-builder';
+import { testEnv } from './fixtures';
 
 const { infoSpy } = vi.hoisted(() => ({ infoSpy: vi.fn() }));
 
@@ -29,16 +34,10 @@ vi.mock('../../../src/core/config', async (importOriginal) => {
   return { ...actual, createBootstrapLogger: () => make() };
 });
 
-import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
-
 vi.mock('@cmd', () => barrelStubs.cmd);
 vi.mock('@button', () => barrelStubs.button);
 vi.mock('@modal', () => barrelStubs.modal);
 vi.mock('@select-menu', () => barrelStubs.selectMenu);
-
-import { BaseBot, type Config } from '../../../src/bot/index';
-import { buildInertClient } from '../../fixtures/discord/client-builder';
-import { testEnv } from './fixtures';
 
 class MinimalBot extends BaseBot<Config> {}
 

@@ -15,10 +15,10 @@ import {
 
 describe('level page customId', () => {
   it('round-trips the invoker and page', () => {
-    const target = { invokerId: '1047744170070118400', page: 37 };
+    const target = { invokerId: '100000000000000001', page: 37 };
     const encoded = encodeLevelPageCustomId(target);
 
-    expect(encoded).toBe('level_page|1047744170070118400|37');
+    expect(encoded).toBe('level_page|100000000000000001|37');
     expect(encoded.length).toBeLessThanOrEqual(100);
     expect(decodeLevelPageCustomId(encoded)).toEqual(target);
   });

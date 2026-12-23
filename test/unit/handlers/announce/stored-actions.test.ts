@@ -2,8 +2,8 @@ import { PermissionFlagsBits, type ModalBuilder } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scheduled } from '../../../helpers/fake-node-schedule';
 
-import { handleAnnounceInteraction } from '../../../../src/handlers/announce-panel/interaction';
-import { announceId } from '../../../../src/handlers/announce-panel/custom-id';
+import { handleAnnounceInteraction } from '../../../../src/handlers/announce-shared/interaction';
+import { announceId } from '../../../../src/handlers/announce-shared/custom-id';
 import { ok } from '../../../../src/core/result';
 import { ANNOUNCEMENT_BODY_MAX } from '../../../../src/persistence/schemas/announcement.schema';
 import { announcementFixture, CHANNEL_ID, ROLE_ID } from '../../../fixtures/announcement';

@@ -19,7 +19,7 @@ import {
   buildChatInputInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
-import { expectV2Payload, ofType, texts, topLevel } from '../../../helpers/v2-message';
+import { expectV2Payload, ofType, texts, topLevel } from '../../../fixtures/discord/v2-card';
 
 const GUILD_ID = 'g-1';
 

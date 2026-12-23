@@ -52,7 +52,7 @@ describe('import cycle detection', () => {
     'src/handlers/buttons/index.ts',
     'src/handlers/buttons/giveaway/index.ts',
     'src/handlers/modals/index.ts',
-    'src/handlers/select-menus/delete_reply/index.ts',
+    'src/handlers/select-menus/help_category/index.ts',
   ])('is off only for the registry-barrel pattern in %s', async (file) => {
     const { rules } = await configFor(file);
 

@@ -1,17 +1,19 @@
 /**
  * Integration coverage for `MongoActivityRepo`: joins respect the status
- * and capacity even under concurrent clicks, and finishing schedules the
- * purge only from the expected states.
+ * and capacity even under concurrent clicks, finishing schedules the
+ * purge only from the expected states, and an unreachable database comes
+ * back as a `DatabaseError` result from every method.
  */
 import { describe, expect, it } from 'vitest';
+import { DatabaseError } from '../../../src/core/errors';
 import { asGuildId } from '../../../src/core/ids';
-import { unwrap } from '../../../src/core/result';
+import { isErr, unwrap, type Result } from '../../../src/core/result';
 import { StaticConnectionManager } from '../../helpers/static-connection-manager';
 import {
   MongoActivityRepo,
   type ActivityInput,
 } from '../../../src/persistence/repositories/activity.repo';
-import { withFreshConnection } from '../helpers/mongo';
+import { withClosedConnection, withFreshConnection } from '../helpers/mongo';
 
 const guildId = asGuildId('999999999999999997');
 
@@ -78,4 +80,36 @@ describe('MongoActivityRepo (integration)', () => {
       expect(unwrap(await repo.listAll())).toHaveLength(1);
     });
   });
+});
+
+describe('MongoActivityRepo driver failures (integration)', () => {
+  const purge = new Date(Date.now() + 1_000_000);
+  const calls: readonly [
+    string,
+    (repo: MongoActivityRepo) => Promise<Result<unknown, DatabaseError>>,
+  ][] = [
+    ['listAll', (repo) => repo.listAll()],
+    ['findByActivityId', (repo) => repo.findByActivityId('a1')],
+    ['create', (repo) => repo.create(input())],
+    ['join', (repo) => repo.join('a1', 'u1')],
+    ['leave', (repo) => repo.leave('a1', 'u1')],
+    ['finish', (repo) => repo.finish('a1', ['open'], 'closed', purge)],
+    ['markStartNotified', (repo) => repo.markStartNotified('a1')],
+    ['addAttendance', (repo) => repo.addAttendance('a1', { at: 1, present: ['u1'], total: 3 })],
+  ];
+
+  it.each(calls)(
+    '%s resolves to err(DatabaseError) when the connection is closed',
+    async (name, call) => {
+      const repo = await withClosedConnection(repoFor);
+
+      const result = await call(repo);
+
+      expect(isErr(result)).toBe(true);
+      if (isErr(result)) {
+        expect(result.error).toBeInstanceOf(DatabaseError);
+        expect(result.error.context.operation).toBe(`MongoActivityRepo.${name}`);
+      }
+    },
+  );
 });

@@ -1,9 +1,13 @@
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import type * as Bootstrap from '../../../src/bot/bootstrap';
 
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
 import { buildInertClient } from '../../fixtures/discord/client-builder';
+
+import { bootstrapPersonality } from '../../../src/bot/bootstrap';
+import { loadEnv } from '../../../src/core/config/env';
+import { Gopher } from '../../../src/bot/gopher/gopher';
+import '../../../src/bot/gopher/index';
 
 vi.mock('@cmd', () => barrelStubs.cmd);
 vi.mock('@button', () => barrelStubs.button);
@@ -13,11 +17,6 @@ vi.mock('../../../src/bot/bootstrap', async (original) => ({
   ...(await original<typeof Bootstrap>()),
   bootstrapPersonality: vi.fn(),
 }));
-
-import { bootstrapPersonality } from '../../../src/bot/bootstrap';
-import { loadEnv } from '../../../src/core/config/env';
-import { Gopher } from '../../../src/bot/gopher/gopher';
-import '../../../src/bot/gopher/index';
 
 // The entry point calls bootstrapPersonality on import; capture it before
 // Vitest clears mock history ahead of the first test.

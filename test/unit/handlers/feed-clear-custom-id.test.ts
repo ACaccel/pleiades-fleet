@@ -63,7 +63,7 @@ describe('feed clear customId', () => {
   });
 
   it('stays inside the customId limit with real snowflake ids', () => {
-    const snowflakes = { channelId: '1047744170070118400', invokerId: '9999999999999999999' };
+    const snowflakes = { channelId: '1000000000000000001', invokerId: '9999999999999999999' };
     expect(encodeFeedClearCustomId('confirm', snowflakes).length).toBeLessThanOrEqual(100);
   });
 });

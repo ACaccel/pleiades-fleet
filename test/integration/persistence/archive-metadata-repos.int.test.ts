@@ -4,7 +4,11 @@ import type { ArchiveFullBackupJob, ArchiveJob } from '../../../src/core/archive
 import { MongoArchiveControlRepo } from '../../../src/persistence/repositories/archive-control.repo';
 import { MongoArchivePeriodicRunRepo } from '../../../src/persistence/repositories/archive-periodic-run.repo';
 import { MongoArchiveStorageUsageRepo } from '../../../src/persistence/repositories/archive-storage-usage.repo';
-import { withFreshConnection, withIsolatedConnection } from '../helpers/mongo';
+import {
+  withClosedConnection,
+  withFreshConnection,
+  withIsolatedConnection,
+} from '../helpers/mongo';
 
 const jobs = (connection: Connection) =>
   connection.collection<ArchiveJob & { _id: string }>('archive_jobs');
@@ -103,6 +107,18 @@ describe('archive periodic run repository', () => {
         blockedPasses: 1,
       });
     }));
+
+  it('lets driver errors reach the worker, which classifies them, when the database is closed', async () => {
+    const repo = await withClosedConnection(
+      async (connection) => new MongoArchivePeriodicRunRepo(connection),
+    );
+    const run = { _id: 'current', runId: 'r', cutoff: 1, full: false, status: 'running' };
+
+    await expect(repo.current()).rejects.toThrow();
+    await expect(repo.currentOrigin()).rejects.toThrow();
+    await expect(repo.replace(run as never)).rejects.toThrow();
+    await expect(repo.update('r', { status: 'complete' })).rejects.toThrow();
+  });
 });
 
 describe('archive storage usage repository', () => {

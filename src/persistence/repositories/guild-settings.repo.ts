@@ -12,6 +12,9 @@ import type { Result } from '../../core/result';
 import type { GuildConnection } from '../connection';
 import { dbResult } from '../error-translator';
 
+/** Audit entries kept per guild; each save drops the oldest beyond this. */
+const AUDIT_TRAIL_ENTRIES = 50;
+
 export interface GuildSettingsRepo {
   find(
     botId: string,
@@ -129,7 +132,7 @@ export class MongoGuildSettingsRepo implements GuildSettingsRepo {
             updatedBy: audit.userId,
           },
           $inc: { revision: 1 },
-          $push: { audit: { $each: [audit], $slice: -50 } },
+          $push: { audit: { $each: [audit], $slice: -AUDIT_TRAIL_ENTRIES } },
         },
         { returnDocument: 'after', runValidators: true },
       )

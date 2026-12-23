@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import FeedPanelModal from '../../../../src/handlers/modals/feed_panel';
 import FeedPanelButton from '../../../../src/handlers/buttons/feed_panel';
-import { feedPanelId } from '../../../../src/handlers/feed-panel/session';
+import { feedPanelId } from '../../../../src/handlers/feed-shared/panel/session';
 import {
   buildButtonInteraction,
   buildModalSubmitInteraction,
   newInteractionSink,
 } from '../../../fixtures/discord/interaction-builder';
-import { buildPanel, message, panelMessage, panelContent } from '../feed-panel/helpers';
+import { buildPanel, message, panelMessage, panelContent } from '../feed-shared/panel/helpers';
 
 const openModal = async (fixture: ReturnType<typeof buildPanel>): Promise<string> => {
   const sink = newInteractionSink();

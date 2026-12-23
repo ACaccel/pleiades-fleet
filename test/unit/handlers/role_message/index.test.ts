@@ -21,7 +21,7 @@ import {
 } from '../../../fixtures/discord/interaction-builder';
 import { buildGuildMember } from '../../../fixtures/discord/member-builder';
 import { rejectLegacyEdits } from '../../../helpers/v2-edit';
-import { expectV2Payload, ofType, texts } from '../../../helpers/v2-message';
+import { expectV2Payload, ofType, texts } from '../../../fixtures/discord/v2-card';
 
 const ROLE_A = '111111111111111111';
 const ROLE_B = '222222222222222222';

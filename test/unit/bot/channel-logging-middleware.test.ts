@@ -8,7 +8,6 @@
  * (`logGuildEvent`) ALWAYS fires — even for a suppressed channel and even
  * when the dispatched handler threw (the try/finally invariant).
  */
-/* eslint-disable import-x/first */
 import * as path from 'node:path';
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +17,15 @@ import { Colors } from 'discord.js';
 // barrels transitively load the generated handler registry. Stub them so the
 // test does not boot the entire command surface just to exercise logging.
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
+
+import { logGuildEvent } from '@core/logger';
+import { sendChannelLog } from '../../../src/infra/discord';
+import { createChannelLoggingMiddleware } from '../../../src/bot/middlewares';
+import { createPermissionRankPolicy } from '../../../src/core/plugin';
+import { createDefaultTranslator, type Translator } from '../../../src/core/i18n';
+import type { InteractionContext } from '../../../src/core/plugin';
+import { buildFakeBot } from '../../fixtures/discord/bot-fake';
+import { expectV2Payload, texts, topLevel } from '../../fixtures/discord/v2-card';
 
 vi.mock('@cmd', () => barrelStubs.cmd);
 vi.mock('@button', () => barrelStubs.button);
@@ -34,15 +42,6 @@ vi.mock('../../../src/infra/discord', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   sendChannelLog: vi.fn(),
 }));
-
-import { logGuildEvent } from '@core/logger';
-import { sendChannelLog } from '../../../src/infra/discord';
-import { createChannelLoggingMiddleware } from '../../../src/bot/middlewares';
-import { createPermissionRankPolicy } from '../../../src/core/plugin';
-import { createDefaultTranslator, type Translator } from '../../../src/core/i18n';
-import type { InteractionContext } from '../../../src/core/plugin';
-import { buildFakeBot } from '../../fixtures/discord/bot-fake';
-import { expectV2Payload, texts, topLevel } from '../../helpers/v2-message';
 
 const createdTimestamp = Date.UTC(2026, 9, 13, 6, 0, 0);
 let translator: Translator;

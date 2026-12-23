@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scheduled } from '../../../helpers/fake-node-schedule';
 
 import announce from '../../../../src/handlers/commands/announce';
-import { handleAnnounceInteraction } from '../../../../src/handlers/announce-panel/interaction';
+import { handleAnnounceInteraction } from '../../../../src/handlers/announce-shared/interaction';
 import {
   componentCountOf,
   MESSAGE_COMPONENT_LIMIT,
@@ -11,7 +11,7 @@ import {
   textLengthOf,
   type TopLevelComponent,
 } from '../../../../src/application/announcement/render';
-import { announceId } from '../../../../src/handlers/announce-panel/custom-id';
+import { announceId } from '../../../../src/handlers/announce-shared/custom-id';
 import { announcementFixture, CHANNEL_ID } from '../../../fixtures/announcement';
 import { I18NextTranslator } from '../../../../src/core/i18n/i18next-translator';
 import enCommands from '../../../../src/i18n/locales/en/commands.json';

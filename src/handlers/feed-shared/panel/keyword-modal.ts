@@ -1,5 +1,5 @@
 import { LabelBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
-import type { BoundTranslate } from '../../core/i18n';
+import type { BoundTranslate } from '../../../core/i18n';
 import { feedPanelId, type FeedPanelSession } from './session';
 
 export const buildFeedKeywordModal = (

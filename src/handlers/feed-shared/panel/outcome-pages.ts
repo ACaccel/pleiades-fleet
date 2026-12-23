@@ -7,8 +7,8 @@
  * text onto the V2 message.
  */
 import { MessageFlags } from 'discord.js';
-import { logError, logSystem, ops, type Logger } from '../../core/logger';
-import { noticeContainer, v2Edit, v2Message } from '../../infra/discord/v2';
+import { logError, logSystem, ops, type Logger } from '../../../core/logger';
+import { noticeContainer, v2Edit, v2Message } from '../../../infra/discord/v2';
 import type { PanelInteraction } from './context';
 
 interface OutcomeDelivery {

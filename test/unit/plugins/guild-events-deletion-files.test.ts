@@ -1,4 +1,3 @@
-/* eslint-disable import-x/first */
 /**
  * Deletion cards upload the bot's archived copies instead of linking CDN URLs
  * that Discord purges. Covers the pure planning (limits, names) and the
@@ -7,25 +6,6 @@
  * retry without files when the upload is rejected.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const mocks = vi.hoisted(() => ({
-  cache: {
-    store: vi.fn(async () => undefined),
-    archiveCached: vi.fn(async (_guildId: string, _messageId: string): Promise<unknown[]> => []),
-    sweepExpired: vi.fn(async () => 0),
-  },
-}));
-
-vi.mock('@core/logger', async (importOriginal) => ({
-  ...((await importOriginal()) as Record<string, unknown>),
-  logGuildEvent: vi.fn(),
-}));
-
-vi.mock('../../../src/infra/discord', async (importOriginal) => ({
-  ...((await importOriginal()) as Record<string, unknown>),
-  archiveDeletedAttachments: vi.fn(async () => undefined),
-  createAttachmentCache: vi.fn(() => mocks.cache),
-}));
 
 import {
   AttachmentBuilder,
@@ -53,7 +33,26 @@ import { buildSendableChannel } from '../../fixtures/discord/channel-builder';
 import { buildMessage } from '../../fixtures/discord/message-builder';
 import { GUILD_EVENTS_BOT_ID } from '../../fixtures/guild-events-context';
 import { buildPluginContext, silentLogger } from '../../fixtures/runtime';
-import { ofType, texts, topLevel } from '../../helpers/v2-message';
+import { ofType, texts, topLevel } from '../../fixtures/discord/v2-card';
+
+const mocks = vi.hoisted(() => ({
+  cache: {
+    store: vi.fn(async () => undefined),
+    archiveCached: vi.fn(async (_guildId: string, _messageId: string): Promise<unknown[]> => []),
+    sweepExpired: vi.fn(async () => 0),
+  },
+}));
+
+vi.mock('@core/logger', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  logGuildEvent: vi.fn(),
+}));
+
+vi.mock('../../../src/infra/discord', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  archiveDeletedAttachments: vi.fn(async () => undefined),
+  createAttachmentCache: vi.fn(() => mocks.cache),
+}));
 
 const MIB = 1024 * 1024;
 

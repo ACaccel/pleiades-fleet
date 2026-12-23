@@ -46,7 +46,7 @@ import {
 } from '../../../fixtures/discord/interaction-builder';
 import { echoTranslator } from '../../../fixtures/runtime';
 import { expectV2Edit } from '../../../helpers/v2-edit';
-import { ofType, texts, topLevel } from '../../../helpers/v2-message';
+import { ofType, texts, topLevel } from '../../../fixtures/discord/v2-card';
 import { buildFakeFeedPlatform } from '../../../fixtures/social-feed/fake-platform';
 
 const GUILD_ID = 'g-1';

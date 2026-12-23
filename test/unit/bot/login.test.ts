@@ -5,21 +5,20 @@
  * but no `user` was produced) rather than continuing into
  * `host.startAll()` / guild Mongo fan-out with a half-attached client.
  */
-/* eslint-disable import-x/first */
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from 'discord.js';
 
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
 
-vi.mock('@cmd', () => barrelStubs.cmd);
-vi.mock('@button', () => barrelStubs.button);
-vi.mock('@modal', () => barrelStubs.modal);
-vi.mock('@select-menu', () => barrelStubs.selectMenu);
-
 import { BaseBot, type Config } from '../../../src/bot/index';
 import { buildInertClient } from '../../fixtures/discord/client-builder';
 import { ConfigurationError } from '../../../src/core/errors';
 import { testEnv } from './fixtures';
+
+vi.mock('@cmd', () => barrelStubs.cmd);
+vi.mock('@button', () => barrelStubs.button);
+vi.mock('@modal', () => barrelStubs.modal);
+vi.mock('@select-menu', () => barrelStubs.selectMenu);
 
 interface FakeBits {
   readonly client: Client;

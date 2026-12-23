@@ -33,6 +33,8 @@ import {
   type FeedPlatform,
   type FeedPost,
   type FeedTimelineFetchOptions,
+  type OrderedFeedPlatform,
+  type SnapshotFeedPlatform,
 } from '../../../../src/infra/social-feed';
 import type { GuildRegistry } from '../../../../src/bot/guild-registry';
 import type { Translator } from '../../../../src/core/i18n';
@@ -566,9 +568,9 @@ describe('runFeedPass — seeding a new subscription', () => {
   });
 
   it('does not backfill pre-existing posts on the full sweep after an empty first page', async () => {
-    // The historical bug: a zero baseline sits below every post ever
-    // published, so the next sweep — which drops `since` and returns the
-    // whole page — drained the account's back catalogue into the channel.
+    // A zero baseline sits below every post ever published, so the next
+    // sweep — which drops `since` and returns the whole page — would drain
+    // the account's back catalogue into the channel.
     const send = makeSend();
     const { repos } = makeRepos([subscription()]);
     const channels = new Map([[CHANNEL, makeChannel(send)]]);
@@ -1406,7 +1408,10 @@ describe('runFeedPass — cursor-aware forum sources', () => {
 });
 
 describe('runFeedPass — persistent snapshot tracking', () => {
-  const platformOverrides: Partial<FeedPlatform> = {
+  // The harness spreads these over the ordered fake, so its ID methods are replaced
+  // with throwing ones to prove the snapshot path never reaches them.
+  const platformOverrides: Partial<SnapshotFeedPlatform> &
+    Pick<OrderedFeedPlatform, 'compareIds' | 'baselineIdAt'> = {
     trackingMode: 'snapshot',
     compareIds: () => {
       throw new Error('Opaque IDs must not be compared');

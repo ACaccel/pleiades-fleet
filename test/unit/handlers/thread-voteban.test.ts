@@ -1,16 +1,5 @@
-/* eslint-disable import-x/first */
 import { ChannelType, Collection, MessageFlags } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const scheduled: Array<{ when: Date }> = [];
-vi.mock('node-schedule', () => ({
-  default: {
-    scheduleJob: (when: Date) => {
-      scheduled.push({ when });
-      return { cancel: vi.fn() };
-    },
-  },
-}));
 
 import ThreadCommand from '../../../src/handlers/commands/thread';
 import VoteBanAction from '../../../src/handlers/commands/thread/actions/voteban';
@@ -34,7 +23,17 @@ import {
 import { FakeModerationVoteRepo } from '../../fixtures/moderation-vote-repo';
 import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 import { batchAwareMemberFetch } from '../../fixtures/discord/member-builder';
-import { v2Buttons } from '../../fixtures/v2-card';
+import { v2Buttons } from '../../fixtures/discord/v2-card';
+
+const scheduled: Array<{ when: Date }> = [];
+vi.mock('node-schedule', () => ({
+  default: {
+    scheduleJob: (when: Date) => {
+      scheduled.push({ when });
+      return { cancel: vi.fn() };
+    },
+  },
+}));
 
 const GUILD = '100000000000000001';
 const THREAD = '100000000000000002';

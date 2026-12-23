@@ -58,7 +58,7 @@ describe('history checkpoints', () => {
   const hooks = { runId: 'run', cutoff: 1_700_000_000_000, full: false, overlapMinutes: 60 };
 
   it('starts a source at the cutoff, bounded below by its watermark when incremental', () => {
-    const watermark = '1180591620717411303';
+    const watermark = '100000000000000001';
     const first = initialHistoryCheckpoint(hooks, false, watermark, 5);
     expect(first).toMatchObject({
       runId: 'run',

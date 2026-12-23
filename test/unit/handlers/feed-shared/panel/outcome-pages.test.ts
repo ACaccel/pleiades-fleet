@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MessageFlags } from 'discord.js';
 
-import { sendFeedOutcomePages } from '../../../../src/handlers/feed-panel/outcome-pages';
-import type { PanelInteraction } from '../../../../src/handlers/feed-panel/context';
-import { spyLogger } from '../../../fixtures/runtime';
-import { expectV2Edit } from '../../../helpers/v2-edit';
-import { expectV2Payload, texts } from '../../../helpers/v2-message';
+import { sendFeedOutcomePages } from '../../../../../src/handlers/feed-shared/panel/outcome-pages';
+import type { PanelInteraction } from '../../../../../src/handlers/feed-shared/panel/context';
+import { spyLogger } from '../../../../fixtures/runtime';
+import { expectV2Edit } from '../../../../helpers/v2-edit';
+import { expectV2Payload, texts } from '../../../../fixtures/discord/v2-card';
 
 const build = (failures: readonly ('edit' | number)[] = []) => {
   const editReply = vi.fn(async (payload: unknown) => {

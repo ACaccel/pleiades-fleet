@@ -11,13 +11,23 @@
  * which one was picked and that `next()` still ran, so the
  * observability stages behind dispatch keep firing.
  */
-/* eslint-disable import-x/first */
 import { MessageFlags } from 'discord.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The handler barrels pull in the generated registry, and with it every
 // handler in the tree. Stub them; this suite is about the switch.
 import { barrelStubs } from '../../fixtures/handler-barrel-stubs';
+
+import { createDispatchMiddleware } from '../../../src/bot/middlewares';
+import type { InteractionContext } from '../../../src/core/plugin';
+import { buildFakeBot } from '../../fixtures/discord/bot-fake';
+import {
+  buildAutocompleteInteraction,
+  buildButtonInteraction,
+  buildChatInputInteraction,
+  buildModalSubmitInteraction,
+  buildStringSelectInteraction,
+} from '../../fixtures/discord/interaction-builder';
 
 // `vi.hoisted` so the spies exist before the hoisted `vi.mock` factory
 // closes over them.
@@ -37,17 +47,6 @@ vi.mock('@cmd', () => ({
 vi.mock('@button', () => ({ ...barrelStubs.button, executeButton: dispatchers.executeButton }));
 vi.mock('@modal', () => ({ ...barrelStubs.modal, executeModal: dispatchers.executeModal }));
 vi.mock('@select-menu', () => ({ ...barrelStubs.selectMenu, executeSSM: dispatchers.executeSSM }));
-
-import { createDispatchMiddleware } from '../../../src/bot/middlewares';
-import type { InteractionContext } from '../../../src/core/plugin';
-import { buildFakeBot } from '../../fixtures/discord/bot-fake';
-import {
-  buildAutocompleteInteraction,
-  buildButtonInteraction,
-  buildChatInputInteraction,
-  buildModalSubmitInteraction,
-  buildStringSelectInteraction,
-} from '../../fixtures/discord/interaction-builder';
 
 /** An interaction that is only a select menu of the given kind, as the router sees it. */
 const selectMenuOf = (kind: 'channel' | 'role'): Record<string, unknown> => ({

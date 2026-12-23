@@ -20,7 +20,12 @@ import { avatarReply } from '../../../../src/handlers/commands/avatar-shared/rep
 import MenuAuthorAvatar from '../../../../src/handlers/commands/menu_author_avatar';
 import MenuGetAvatar from '../../../../src/handlers/commands/menu_get_avatar';
 import { buildFakeBot, echoTranslatorWithParams } from '../../../fixtures/discord/bot-fake';
-import { expectV2Payload, ofType, texts, type ComponentJson } from '../../../helpers/v2-message';
+import {
+  expectV2Payload,
+  ofType,
+  texts,
+  type ComponentJson,
+} from '../../../fixtures/discord/v2-card';
 
 const GLOBAL = 'https://cdn.example/global.png';
 const SERVER = 'https://cdn.example/server.png';

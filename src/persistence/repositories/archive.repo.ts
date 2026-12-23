@@ -258,6 +258,9 @@ export class MongoArchiveRepo implements ArchiveRepo {
     if (mutations.some((mutation) => mutation.collection !== 'messages'))
       throw new Error('Snapshot preparation writes only messages');
     const target = this.messages();
+    // `writeSnapshot` hands its interceptor complete message images as untyped
+    // records; only `messages` mutations reach this point (checked above), so each
+    // `after` is an `ArchiveMessageDocument` and is restated as one for the driver.
     const writes: mongo.AnyBulkWriteOperation<ArchiveMessageDocument>[] = mutations.map(
       ({ before, after }) => {
         if (!after) throw new Error('Snapshot preparation cannot delete documents');

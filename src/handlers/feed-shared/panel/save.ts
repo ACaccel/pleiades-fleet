@@ -1,7 +1,7 @@
 import type { BaseBot } from '@bot';
-import { logError, logSystem, ops } from '../../core/logger';
-import type { FeedSubscriptionDoc } from '../../persistence/schemas/feed-subscription.schema';
-import { requireGuildRepos } from '../require-guild-repos';
+import { logError, logSystem, ops } from '../../../core/logger';
+import type { FeedSubscriptionDoc } from '../../../persistence/schemas/feed-subscription.schema';
+import { requireGuildRepos } from '../../require-guild-repos';
 import { platformNotConfiguredError } from './platform-not-configured';
 import { writableFeedChannel, type PanelInteraction } from './context';
 import { FEED_BATCH_BUDGET_MS } from './batch-policy';
