@@ -104,8 +104,9 @@ Periodic scans are off by default for every guild.
 
 - Each pass rereads messages since the previous pass, plus `overlap_minutes`, and
   posts one progress card in the debug channel that replaces the previous pass's card.
-- A pass ends **complete** (known gaps allowed) or **partial**; a partial pass is
-  resumed by the next one. Failed passes retry sooner, backing off up to the interval.
+- A pass's card is titled **Periodic backup complete** (known gaps allowed) or
+  **Periodic backup incomplete**; an incomplete pass is resumed by the next one.
+  Failed passes retry sooner, backing off up to the interval.
 - After three consecutive failed passes the debug channel gets one notice that
   mentions msg-archive's admins, and one recovered notice once a pass completes.
 - After a restart or a lost Gateway connection the next pass also rescans the
