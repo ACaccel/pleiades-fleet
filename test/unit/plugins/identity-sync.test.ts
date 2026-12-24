@@ -76,7 +76,6 @@ describe('parseIdentitySyncConfig', () => {
       syncAvatar: true,
       syncNickname: true,
       fallbackNickname: '',
-      fallbackAvatarPath: 'assets/gopher.png',
     });
   });
 
@@ -147,7 +146,7 @@ describe('runIdentitySync (fallback mode)', () => {
     enabled: true,
     syncWithSource: false,
     fallbackNickname: 'Mouse',
-    fallbackAvatarPath: 'assets/gopher.png',
+    fallbackAvatarPath: 'avatars/fallback.png',
   });
 
   it('applies the fallback nickname + avatar and never fetches a user', async () => {
@@ -158,8 +157,18 @@ describe('runIdentitySync (fallback mode)', () => {
     expect(fetchUser).not.toHaveBeenCalled();
     expect(fetchMember).not.toHaveBeenCalled();
     expect(setNickname).toHaveBeenCalledWith('Mouse');
-    expect(setAvatar).toHaveBeenCalledWith('assets/gopher.png');
+    expect(setAvatar).toHaveBeenCalledWith('avatars/fallback.png');
     expect(state.fallbackApplied).toBe(true);
+  });
+
+  it('leaves the avatar alone when no fallback avatar is configured', async () => {
+    const { client, setAvatar, setNickname } = makeClient();
+    const state = freshState();
+    const config = parseIdentitySyncConfig({ enabled: true, fallbackNickname: 'Mouse' });
+    await runIdentitySync({ client, config, logger: silent }, state);
+    expect(setNickname).toHaveBeenCalledWith('Mouse');
+    expect(setAvatar).not.toHaveBeenCalled();
+    expect(state.fallbackApplied).toBe(false);
   });
 
   it('does not re-upload the fallback avatar once applied', async () => {
@@ -273,6 +282,7 @@ describe('runIdentitySync (resilience + toggles)', () => {
       enabled: true,
       syncWithSource: false,
       fallbackNickname: 'Mouse',
+      fallbackAvatarPath: 'avatars/fallback.png',
     });
     const { client } = makeClient();
     const state: IdentitySyncState = { lastSourceAvatarHash: 'stale', fallbackApplied: false };

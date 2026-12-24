@@ -262,16 +262,16 @@ Self-hosted LLM auto-reply endpoint, channels and limits. Owner: `src/plugins/ll
 
 Daily avatar and nickname sync with a source user. Owner: `src/plugins/identity-sync/config.ts`.
 
-| Field                              | Type    | Required | Default               | Description |
-| ---------------------------------- | ------- | -------- | --------------------- | ----------- |
-| `identity_sync.enabled`            | boolean |          | `false`               |             |
-| `identity_sync.syncWithSource`     | boolean |          | `false`               |             |
-| `identity_sync.sourceUserId`       | string  |          | `""`                  |             |
-| `identity_sync.schedule`           | string  |          | `"0 4 * * *"`         |             |
-| `identity_sync.syncAvatar`         | boolean |          | `true`                |             |
-| `identity_sync.syncNickname`       | boolean |          | `true`                |             |
-| `identity_sync.fallbackNickname`   | string  |          | `""`                  |             |
-| `identity_sync.fallbackAvatarPath` | string  |          | `"assets/gopher.png"` |             |
+| Field                              | Type    | Required | Default       | Description                                                                  |
+| ---------------------------------- | ------- | -------- | ------------- | ---------------------------------------------------------------------------- |
+| `identity_sync.enabled`            | boolean |          | `false`       |                                                                              |
+| `identity_sync.syncWithSource`     | boolean |          | `false`       |                                                                              |
+| `identity_sync.sourceUserId`       | string  |          | `""`          |                                                                              |
+| `identity_sync.schedule`           | string  |          | `"0 4 * * *"` |                                                                              |
+| `identity_sync.syncAvatar`         | boolean |          | `true`        |                                                                              |
+| `identity_sync.syncNickname`       | boolean |          | `true`        |                                                                              |
+| `identity_sync.fallbackNickname`   | string  |          | `""`          |                                                                              |
+| `identity_sync.fallbackAvatarPath` | string  |          |               | Fallback-mode avatar file path or URL; the avatar is left alone when omitted |
 
 ## `backup_server`
 

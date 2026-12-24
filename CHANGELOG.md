@@ -26,9 +26,12 @@ footers.
 
 - A giveaway whose draw keeps failing is dropped a day after its end time instead of
   being retried forever.
+- `identity_sync.fallbackAvatarPath` has no default: fallback mode leaves the avatar
+  alone unless the operator names an image.
 
 ### Removed
 
+- The bundled `assets/gopher.png` and the `assets/` directory of a release.
 - The `CLAUDE.md` pointer files; coding agents read `AGENTS.md`.
 
 ### Fixed

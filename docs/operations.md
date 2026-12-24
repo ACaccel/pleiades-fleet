@@ -26,7 +26,6 @@ The build writes `.release/`:
 | --------------- | ---------------------------------------------------------------------------- |
 | `bin/start.cjs` | The [launcher](#launcher)                                                    |
 | `dist/`         | JavaScript and source maps compiled from `src/`, and the locales             |
-| `assets/`       | Static files, without symlinks                                               |
 | `package*.json` | Dependency lock, with production-only `node_modules/`                        |
 | `fonts/`        | `NotoSansCJKtc-VF.ttf`, `NotoColorEmoji.ttf` and their license `OFL-1.1.txt` |
 

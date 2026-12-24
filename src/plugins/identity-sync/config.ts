@@ -38,9 +38,14 @@ const ConfigSchema = z
     /**
      * Avatar image used in fallback mode. A local file path (resolved from
      * the process working directory) or a URL; discord.js `setAvatar`
-     * accepts both.
+     * accepts both. Omitted means "leave the avatar untouched": the
+     * repository ships no image.
      */
-    fallbackAvatarPath: z.string().min(1).default('assets/gopher.png'),
+    fallbackAvatarPath: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('Fallback-mode avatar file path or URL; the avatar is left alone when omitted'),
   })
   .strict()
   .superRefine((value, ctx) => {

@@ -37,7 +37,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = join(root, '.release');
 const BOTS = bots.listBots(root);
 const FILES = ['package.json', 'package-lock.json'];
-const DIRECTORIES = ['bin', 'assets'];
+const DIRECTORIES = ['bin'];
 const FONT_FILES = ['NotoSansCJKtc-VF.ttf', 'NotoColorEmoji.ttf'];
 const FONT_LICENSE = 'OFL-1.1.txt';
 /** Operator-owned files that live beside the sources in a local checkout. */

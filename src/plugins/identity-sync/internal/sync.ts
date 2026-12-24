@@ -111,7 +111,7 @@ export const runIdentitySync = async (
   if (config.syncNickname) {
     await applyNicknames(client, async () => config.fallbackNickname, logger);
   }
-  if (config.syncAvatar && !state.fallbackApplied) {
+  if (config.syncAvatar && config.fallbackAvatarPath !== undefined && !state.fallbackApplied) {
     try {
       await self.setAvatar(config.fallbackAvatarPath);
       state.fallbackApplied = true;

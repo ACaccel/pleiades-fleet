@@ -20,7 +20,6 @@ npm run build:release   # Node 24 and npm on PATH, network access; no Conda, no 
 | --------------- | --------------------------------------------------------------------- |
 | `bin/start.cjs` | [launcher](#launcher)                                                 |
 | `dist/`         | 由 `src/` 編譯出的 JavaScript 與 source map，以及語系檔               |
-| `assets/`       | 靜態檔案，不含 symlink                                                |
 | `package*.json` | 相依套件 lock，以及只含正式環境相依套件的 `node_modules/`             |
 | `fonts/`        | `NotoSansCJKtc-VF.ttf`、`NotoColorEmoji.ttf` 與其授權檔 `OFL-1.1.txt` |
 

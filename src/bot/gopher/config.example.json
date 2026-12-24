@@ -35,7 +35,6 @@
     "schedule": "0 4 * * *",
     "syncAvatar": true,
     "syncNickname": true,
-    "fallbackNickname": "老鼠人",
-    "fallbackAvatarPath": "assets/gopher.png"
+    "fallbackNickname": "老鼠人"
   }
 }
