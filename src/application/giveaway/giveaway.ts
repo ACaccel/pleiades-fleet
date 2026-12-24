@@ -41,12 +41,12 @@ const giveawayCardKey = (message_id: string): string => `${GIVEAWAY_CARD_PREFIX}
 type ScheduleGiveawayOutcome =
   | { readonly status: 'completed' }
   /** Discord could not confirm who is still a member; nothing was drawn. */
-  | { readonly status: 'entrants_unavailable' }
+  | { readonly status: 'entrants_unavailable'; readonly endTime: number }
   /**
    * Discord failed to return the channel or the card for a reason other than
    * its deletion (outage, rate limit, lost access); nothing was drawn.
    */
-  | { readonly status: 'discord_unavailable'; readonly error: unknown }
+  | { readonly status: 'discord_unavailable'; readonly error: unknown; readonly endTime: number }
   | { readonly status: 'guild_not_found' }
   | { readonly status: 'no_db' }
   | { readonly status: 'giveaway_not_found' }
@@ -174,7 +174,9 @@ export const scheduleGiveaway = async (
     try {
       giveawayChannel = await deps.client.channels.fetch(giveaway.channel_id);
     } catch (error) {
-      if (!isUnknownChannelError(error)) return { status: 'discord_unavailable', error };
+      if (!isUnknownChannelError(error)) {
+        return { status: 'discord_unavailable', error, endTime: giveaway.end_time };
+      }
       giveawayChannel = null;
     }
   }
@@ -186,11 +188,11 @@ export const scheduleGiveaway = async (
   } catch (error) {
     if (isUnknownMessageError(error)) return { status: 'message_not_found' };
     if (isUnknownChannelError(error)) return { status: 'channel_not_found' };
-    return { status: 'discord_unavailable', error };
+    return { status: 'discord_unavailable', error, endTime: giveaway.end_time };
   }
 
   const participants = await eligibleMembers(guild, [...new Set(giveaway.participants ?? [])]);
-  if (participants === null) return { status: 'entrants_unavailable' };
+  if (participants === null) return { status: 'entrants_unavailable', endTime: giveaway.end_time };
   const winners = drawWinners(participants, giveaway.winner_num);
 
   const t = bindTranslator(deps.translator);
@@ -397,6 +399,9 @@ export const drawWinners = <T>(entrants: readonly T[], count: number): T[] => {
 /** How long a draw waits after Discord could not confirm its entrants, channel or card. */
 export const GIVEAWAY_DRAW_POSTPONE_MS = 5 * 60 * 1000;
 
+/** How long after its end time a draw keeps being retried before the giveaway is dropped. */
+export const GIVEAWAY_DRAW_GIVE_UP_MS = 24 * 60 * 60 * 1000;
+
 const postponeDraw = (deps: GiveawayDeps, guildId: string, messageId: string): Date => {
   const retryAt = new Date(Date.now() + GIVEAWAY_DRAW_POSTPONE_MS);
   new JobManager(deps.jobMap, deps.logger).schedule(giveawayJobKey(messageId), retryAt, () =>
@@ -409,8 +414,9 @@ const postponeDraw = (deps: GiveawayDeps, guildId: string, messageId: string): D
  * Run a deferred draw, recording a non-success outcome on the operator
  * channel. The job callback has no user to answer, so a silent return
  * would make a missing channel or message indistinguishable from a
- * completed draw. Only a deleted channel or card drops the record; a draw
- * Discord failed to serve is retried later.
+ * completed draw. A deleted channel or card drops the record; a draw
+ * Discord failed to serve is retried until {@link GIVEAWAY_DRAW_GIVE_UP_MS}
+ * after its end time, then dropped too, so lost access cannot retry forever.
  */
 export const runGiveawayDraw = async (
   deps: GiveawayDeps,
@@ -419,6 +425,24 @@ export const runGiveawayDraw = async (
 ): Promise<void> => {
   const outcome = await scheduleGiveaway(deps, guildId, messageId);
   if (outcome.status === 'completed') return;
+  if (
+    (outcome.status === 'entrants_unavailable' || outcome.status === 'discord_unavailable') &&
+    Date.now() - outcome.endTime >= GIVEAWAY_DRAW_GIVE_UP_MS
+  ) {
+    const removed = await deps.registry.getRepos(guildId)?.giveaway.deleteByMessageId(messageId);
+    if (removed !== undefined && !removed.ok) throw removed.error;
+    logError(
+      deps.logger,
+      guildId,
+      outcome.status === 'discord_unavailable' ? outcome.error : null,
+      {
+        component: 'giveaway',
+        message: 'giveaway dropped: its draw kept failing for a day after the end time',
+        fields: { messageId, outcome: outcome.status },
+      },
+    );
+    return;
+  }
   if (outcome.status === 'entrants_unavailable') {
     const retryAt = postponeDraw(deps, guildId, messageId);
     deps.logger.warn(

@@ -113,7 +113,7 @@ describe('scheduleGiveaway channel resolution (thread / uncached channel)', () =
 
     const result = await scheduleGiveaway(makeDeps(repos, channelsFetch), GUILD_ID, MESSAGE_ID);
 
-    expect(result).toEqual({ status: 'discord_unavailable', error: outage });
+    expect(result).toEqual({ status: 'discord_unavailable', error: outage, endTime: 0 });
     expect(repos.giveaway.deleteByMessageId).not.toHaveBeenCalled();
   });
 });

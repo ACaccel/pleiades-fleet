@@ -24,6 +24,9 @@ footers.
 - `npm run docs:check` also checks `docs/` and `bin/` paths, the exact language
   switcher of bilingual docs, and that agent docs are English only.
 
+- A giveaway whose draw keeps failing is dropped a day after its end time instead of
+  being retried forever.
+
 ### Removed
 
 - The `CLAUDE.md` pointer files; coding agents read `AGENTS.md`.

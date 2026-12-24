@@ -10,6 +10,7 @@ import { CardRefreshCoalescer } from '../../../src/core/scheduling';
 import {
   deleteGiveaway,
   findGiveaway,
+  GIVEAWAY_DRAW_GIVE_UP_MS,
   GIVEAWAY_DRAW_POSTPONE_MS,
   giveawayAnnouncement,
   giveawayJobKey,
@@ -389,6 +390,22 @@ describe('runGiveawayDraw when Discord fails to answer', () => {
     expect(await scheduleGiveaway(built.deps, GUILD, MESSAGE)).toMatchObject({
       status: 'discord_unavailable',
     });
+    await runGiveawayDraw(built.deps, GUILD, MESSAGE);
+    expectPostponed(built);
+  });
+
+  it('drops the giveaway once the draw has failed for a day past its end time', async () => {
+    const built = build({ record: stored({ end_time: NOW - GIVEAWAY_DRAW_GIVE_UP_MS }) });
+    built.channel.messages.fetch.mockRejectedValue(serverError());
+    await runGiveawayDraw(built.deps, GUILD, MESSAGE);
+    expect(built.giveaway.deleteByMessageId).toHaveBeenCalledWith(MESSAGE);
+    expect(built.deps.jobMap.has(giveawayJobKey(MESSAGE))).toBe(false);
+    expect(built.logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('still retries just before the give-up limit', async () => {
+    const built = build({ record: stored({ end_time: NOW - GIVEAWAY_DRAW_GIVE_UP_MS + 1 }) });
+    built.channel.messages.fetch.mockRejectedValue(serverError());
     await runGiveawayDraw(built.deps, GUILD, MESSAGE);
     expectPostponed(built);
   });
