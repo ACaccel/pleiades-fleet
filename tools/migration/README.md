@@ -5,7 +5,7 @@ English | [繁體中文](../../docs/zh-TW/tools/migration/README.md)
 Git clone supplies the application code. This tool moves **all application MongoDB
 databases** and **gitignored files** such as `.env`, `config.json`, `logs/`, `data/`
 and tool backups. At any depth it skips `.git`, `.plan`, `.conda`, `.runtime`,
-`.conda-fonts`, `.deploy`, `node_modules`, `dist` and `coverage`. It also skips the
+`.conda-fonts`, `.fonts`, `.release`, `.deploy`, `node_modules`, `dist` and `coverage`. It also skips the
 root `deployment.json` and this tool's own settings, state and backups
 (`tools/migration/config*.json`, `.state`, `runs`, `dump`, `tmp`, `temp`, `.local`,
 `backups`, `*.tar.gz`, `*.archive.gz`, `*.local.*`). MongoDB `admin`, `config` and

@@ -129,6 +129,8 @@ export function excludeCode(relative) {
         '.conda',
         '.runtime',
         '.conda-fonts',
+        '.fonts',
+        '.release',
         '.deploy',
         'node_modules',
         'dist',

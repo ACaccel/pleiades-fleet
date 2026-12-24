@@ -2,7 +2,7 @@
 
 # 遷移資料庫與本機檔案
 
-應用程式碼由 Git clone 提供。本工具搬移**所有應用程式的 MongoDB 資料庫**，以及 `.env`、`config.json`、`logs/`、`data/` 與工具備份等**被 gitignore 的檔案**。在任何深度的路徑上，它都會略過 `.git`、`.plan`、`.conda`、`.runtime`、`.conda-fonts`、`.deploy`、`node_modules`、`dist` 與 `coverage`；也會略過根目錄的 `deployment.json`，以及本工具自己的設定、狀態與備份（`tools/migration/config*.json`、`.state`、`runs`、`dump`、`tmp`、`temp`、`.local`、`backups`、`*.tar.gz`、`*.archive.gz`、`*.local.*`）。MongoDB 的 `admin`、`config` 與 `local` 內部資料庫不會匯出；共用的應用程式使用者會重新建立。
+應用程式碼由 Git clone 提供。本工具搬移**所有應用程式的 MongoDB 資料庫**，以及 `.env`、`config.json`、`logs/`、`data/` 與工具備份等**被 gitignore 的檔案**。在任何深度的路徑上，它都會略過 `.git`、`.plan`、`.conda`、`.runtime`、`.conda-fonts`、`.fonts`、`.release`、`.deploy`、`node_modules`、`dist` 與 `coverage`；也會略過根目錄的 `deployment.json`，以及本工具自己的設定、狀態與備份（`tools/migration/config*.json`、`.state`、`runs`、`dump`、`tmp`、`temp`、`.local`、`backups`、`*.tar.gz`、`*.archive.gz`、`*.local.*`）。MongoDB 的 `admin`、`config` 與 `local` 內部資料庫不會匯出；共用的應用程式使用者會重新建立。
 
 ## 名詞
 

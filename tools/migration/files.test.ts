@@ -34,7 +34,7 @@ describe('ignored runtime inventory', () => {
   it('includes ignored runtime data and backups, excluding source and regenerated artifacts', async () => {
     await file(
       '.gitignore',
-      '.env\nconfig.json\nlogs/\ndata/\nbackups/\nnode_modules/\ndist/\ncoverage/\n.plan/\n.conda/\n.runtime/\n.conda-fonts/\n.deploy/\ndeployment.json\ntools/migration/\n',
+      '.env\nconfig.json\nlogs/\ndata/\nbackups/\nnode_modules/\ndist/\ncoverage/\n.plan/\n.conda/\n.runtime/\n.conda-fonts/\n.fonts/\n.release/\n.deploy/\ndeployment.json\ntools/migration/\n',
     );
     const included = [
       '.env',
@@ -49,6 +49,8 @@ describe('ignored runtime inventory', () => {
       '.runtime/node-v22.23.4-linux-x64/bin/node',
       '.runtime/node-v22.23.4-linux-x64/.pleiades-runtime.json',
       '.conda-fonts/fonts/NotoColorEmoji.ttf',
+      '.fonts/NotoColorEmoji.ttf',
+      '.release/dist/bot/index.js',
       '.deploy/releases/old/src/bot/tomori/.env',
       'deployment.json',
       'index.ts',
