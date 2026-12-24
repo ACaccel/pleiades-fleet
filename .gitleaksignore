@@ -187,3 +187,8 @@ f42a969e7aadc58a4e1ca34eac1d7bf2afb5bba9:tools/msg_backup/msg_backup.test.ts:mon
 
 # A doc comment showing the `user:pass@host` shape the masker handles.
 f42a969e7aadc58a4e1ca34eac1d7bf2afb5bba9:tools/msg_backup/text-logger.ts:mongodb-connection-uri:87
+
+# An AccuWeather API key in a request URL, revoked by the maintainer on
+# 2026-12-24; both commits stay in history.
+209b8aa47d579363a13f54a1b05a1c26cc5e936b:src/handlers/commands/weather_forecast/index.ts:url-query-api-key:21
+498d3181fbcef9c3a2d41e3fbfbb8ed932521e13:src/commands/slash_command.ts:url-query-api-key:406
