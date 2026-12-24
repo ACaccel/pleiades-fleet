@@ -19,5 +19,13 @@
   "low": false,
   "report-type": "full",
   "package-manager": "npm",
+  // Accepted below the gate threshold, so not listed (audit-ci warns about
+  // an allowlist entry it never needs):
+  //   - GHSA-r9w7-75q6-r884, cron-parser 4.9.0 via node-schedule 2.1.2
+  //     (moderate): a crafted cron expression exhausts the heap. Cron
+  //     expressions come only from constants and the operator's config.json,
+  //     never from Discord members. node-schedule pins cron-parser ^4.2.0 and
+  //     the fix is 5.10.1; upgrade when node-schedule accepts 5.x, and
+  //     re-evaluate before a member can supply a cron expression.
   "allowlist": [],
 }
