@@ -23,7 +23,7 @@ import type {
   RenderablePreviewResult,
 } from '../../../../src/infra/link-preview';
 import { buildMessage } from '../../../fixtures/discord/message-builder';
-import { echoTranslator } from '../../../fixtures/runtime';
+import { echoTranslator, spyLogger } from '../../../fixtures/runtime';
 
 const makeTranslator = (): Translator => ({
   ...echoTranslator(),
@@ -239,6 +239,80 @@ describe('renderPreview', () => {
       else expect(downloadVideo).toHaveBeenCalledWith('https://cdn.example/video.mp4', 1234, 500);
     },
   );
+
+  describe('fallback logging', () => {
+    const threadsVideo: RenderablePreviewResult = {
+      kind: 'card',
+      card: {
+        url: 'https://www.threads.com/@user/post/Cabc',
+        title: 'Author',
+        siteName: 'Threads',
+      },
+      media: {
+        url: 'https://cdn.example/video.mp4?token=secret',
+        fallbackUrl: 'https://viewthreads.com/@user/post/Cabc',
+      },
+      sourceUrl: 'https://www.threads.com/@user/post/Cabc',
+    };
+
+    it('logs the download failure reason and host, never the signed URL', async () => {
+      const { message, replies } = makeMessage();
+      const logger = spyLogger();
+      const downloadVideo = vi.fn(
+        async (
+          _url: string,
+          _maxBytes: number,
+          _timeoutMs: number,
+          onFailure?: (reason: string) => void,
+        ) => {
+          onFailure?.('busy');
+          return null;
+        },
+      );
+
+      await renderPreview(message, threadsVideo, makeTranslator(), { downloadVideo, logger });
+
+      expect(replies).toHaveLength(1);
+      expect(logger.info).toHaveBeenCalledExactlyOnceWith(
+        { host: 'cdn.example', reason: 'busy' },
+        'social-preview: video download failed, card falls back',
+      );
+    });
+
+    it('logs the Discord code of a rejected upload', async () => {
+      const { message, replies } = makeMessage();
+      const logger = spyLogger();
+      vi.mocked(message.reply).mockRejectedValueOnce(
+        new DiscordAPIError(
+          { code: 50013, message: 'Missing Permissions' },
+          50013,
+          403,
+          'POST',
+          'https://discord.test/channels/1/messages',
+          {},
+        ),
+      );
+      const downloadVideo = vi.fn().mockResolvedValue({ data: Buffer.from('v'), name: 'p.mp4' });
+
+      await renderPreview(message, threadsVideo, makeTranslator(), { downloadVideo, logger });
+
+      expect(replies).toHaveLength(1);
+      expect(logger.info).toHaveBeenCalledExactlyOnceWith(
+        { code: 50013, status: 403 },
+        'social-preview: video upload rejected, card falls back',
+      );
+    });
+
+    it('logs nothing when the video is attached', async () => {
+      const { message } = makeMessage();
+      const logger = spyLogger();
+      const downloadVideo = vi.fn().mockResolvedValue({ data: Buffer.from('v'), name: 'p.mp4' });
+
+      await renderPreview(message, threadsVideo, makeTranslator(), { downloadVideo, logger });
+
+      expect(logger.info).not.toHaveBeenCalled();
+    });
+  });
 
   it('keeps the source link above the video when card text is missing', async () => {
     const { message, replies } = makeMessage();

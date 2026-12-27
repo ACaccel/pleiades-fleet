@@ -103,6 +103,39 @@ describe('bounded preview video download', () => {
     expect(await downloadPreviewVideo(HOST + '/four', 100, 1000)).not.toBeNull();
   });
 
+  it('reports why a download yielded no video', async () => {
+    const reasonOf = async (url: string, maxBytes: number): Promise<string[]> => {
+      const reasons: string[] = [];
+      expect(
+        await downloadPreviewVideo(url, maxBytes, 1000, (reason) => reasons.push(reason)),
+      ).toBeNull();
+      return reasons;
+    };
+    nock(HOST).get('/html').reply(200, VIDEO, { 'Content-Type': 'text/html' });
+    nock(HOST).get('/big').reply(200, VIDEO, { 'Content-Type': 'video/mp4' });
+    nock(HOST).get('/gone').reply(403, '');
+    nock(HOST).get('/empty').reply(200, '', { 'Content-Type': 'video/mp4' });
+
+    expect(await reasonOf(HOST + '/html', 100)).toEqual(['unsupported-type']);
+    expect(await reasonOf(HOST + '/big', 5)).toEqual(['ERR_BODY_TOO_LARGE']);
+    expect(await reasonOf(HOST + '/gone', 100)).toEqual(['ERR_HTTP_STATUS']);
+    expect(await reasonOf(HOST + '/empty', 100)).toEqual(['empty']);
+    expect(await reasonOf('http://media.example.com/x', 100)).toEqual(['invalid-url']);
+    expect(await reasonOf(HOST + '/x', 0)).toEqual(['invalid-limits']);
+  });
+
+  it('reports a saturated downloader as busy and stays silent on success', async () => {
+    nock(HOST).get('/one').delay(60).reply(200, VIDEO, { 'Content-Type': 'video/mp4' });
+    nock(HOST).get('/two').delay(60).reply(200, VIDEO, { 'Content-Type': 'video/mp4' });
+    const reasons: string[] = [];
+    const report = (reason: string): void => void reasons.push(reason);
+    const one = downloadPreviewVideo(HOST + '/one', 100, 1000, report);
+    const two = downloadPreviewVideo(HOST + '/two', 100, 1000, report);
+    expect(await downloadPreviewVideo(HOST + '/three', 100, 1000, report)).toBeNull();
+    await Promise.all([one, two]);
+    expect(reasons).toEqual(['busy']);
+  });
+
   it('blocks private DNS answers at the socket lookup boundary', async () => {
     const lookup = createPublicAddressLookup({
       resolve4: async () => ['127.0.0.1'],

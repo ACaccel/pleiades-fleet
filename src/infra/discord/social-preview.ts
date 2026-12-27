@@ -34,12 +34,14 @@ import {
 } from 'discord.js';
 
 import type { Translator } from '../../core/i18n';
+import type { Logger } from '../../core/logger';
 import type {
   PostClip,
   PostMedia,
   PreviewCard,
   RenderablePreviewResult,
   SocialPost,
+  VideoDownloadFailure,
 } from '../link-preview';
 import { downloadPreviewVideo } from '../link-preview';
 import { buildPostContainer, isStillClip, mediaImageUrl, pickVideoVariants } from './social-post';
@@ -165,8 +167,54 @@ export interface PreviewRenderOptions {
     url: string,
     maxBytes: number,
     timeoutMs: number,
+    onFailure?: (reason: VideoDownloadFailure) => void,
   ) => Promise<{ data: Buffer; name: string } | null>;
+  /** Records why a video was left out of a card; nothing is logged without it. */
+  readonly logger?: Logger;
 }
+
+const LOG_VIDEO_UNAVAILABLE = 'social-preview: video download failed, card falls back';
+const LOG_UPLOAD_REJECTED = 'social-preview: video upload rejected, card falls back';
+
+/** Host of a media URL for a log line; the query may carry a signed token. */
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return 'invalid';
+  }
+};
+
+/**
+ * Download one video within `maxBytes`, logging the reason when none comes
+ * back: the fallback card looks the same for a busy downloader, a refused
+ * host and a timeout, so the log is the only place they differ.
+ */
+const fetchVideo = async (
+  options: PreviewRenderOptions,
+  url: string,
+  maxBytes: number,
+): Promise<{ data: Buffer; name: string } | null> => {
+  const download = options.downloadVideo ?? downloadPreviewVideo;
+  const timeoutMs = options.videoTimeoutMs ?? DEFAULT_VIDEO_TIMEOUT_MS;
+  const { logger } = options;
+  if (logger === undefined) return download(url, maxBytes, timeoutMs).catch(() => null);
+  let reason: VideoDownloadFailure = 'unknown';
+  const video = await download(url, maxBytes, timeoutMs, (failure) => {
+    reason = failure;
+  }).catch(() => null);
+  if (video === null) logger.info({ host: hostOf(url), reason }, LOG_VIDEO_UNAVAILABLE);
+  return video;
+};
+
+/** Log the Discord error that made an upload fall back to a link. */
+const logUploadRejection = (logger: Logger | undefined, error: unknown): void => {
+  if (logger === undefined) return;
+  const code = error instanceof DiscordAPIError ? error.code : undefined;
+  const status =
+    error instanceof DiscordAPIError || error instanceof HTTPError ? error.status : undefined;
+  logger.info({ code, status }, LOG_UPLOAD_REJECTED);
+};
 
 /** The announcement as message text above `card`, both in one Components V2 message. */
 const withAnnouncement = (
@@ -229,7 +277,6 @@ const downloadPostMedia = async (
   attempt: number,
   options: PreviewRenderOptions,
 ): Promise<{ urls: string[]; files: AttachmentBuilder[]; tried: boolean; still: boolean }> => {
-  const download = options.downloadVideo ?? downloadPreviewVideo;
   let remaining = options.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES;
   const urls: string[] = [];
   const files: AttachmentBuilder[] = [];
@@ -238,14 +285,7 @@ const downloadPostMedia = async (
   for (const [index, item] of post.media.entries()) {
     const variant = needsUpload(item) ? pickVideoVariants(item, remaining)[attempt] : undefined;
     tried ||= variant !== undefined;
-    const video =
-      variant === undefined
-        ? null
-        : await download(
-            variant.url,
-            remaining,
-            options.videoTimeoutMs ?? DEFAULT_VIDEO_TIMEOUT_MS,
-          ).catch(() => null);
+    const video = variant === undefined ? null : await fetchVideo(options, variant.url, remaining);
     if (video === null) {
       const image = mediaImageUrl(item);
       if (image !== undefined && isHttps(image)) urls.push(image);
@@ -292,6 +332,7 @@ const renderPost = async (
         return;
       } catch (error) {
         if (!isUploadRejection(error)) throw error;
+        logUploadRejection(options.logger, error);
       }
     }
   }
@@ -318,12 +359,7 @@ export const renderPreviewTo = async (
   }
   if (result.media !== undefined) {
     const maxBytes = options.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES;
-    const download = options.downloadVideo ?? downloadPreviewVideo;
-    const video = await download(
-      result.media.url,
-      maxBytes,
-      options.videoTimeoutMs ?? DEFAULT_VIDEO_TIMEOUT_MS,
-    ).catch(() => null);
+    const video = await fetchVideo(options, result.media.url, maxBytes);
     if (video !== null) {
       // A carousel keeps its images ahead of the video; a lone image is the
       // video's poster frame and is dropped.
@@ -341,6 +377,7 @@ export const renderPreviewTo = async (
         return;
       } catch (error) {
         if (!isUploadRejection(error)) throw error;
+        logUploadRejection(options.logger, error);
       }
     }
     await replyWithCard(

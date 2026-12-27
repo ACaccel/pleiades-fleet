@@ -316,7 +316,9 @@ const forwardPosts = async (
       await sendFeedPost(
         channel,
         buildFeedMessage(deps.translator, input.platform, post, url),
-        preview === undefined ? undefined : { result: preview, translator: deps.translator },
+        preview === undefined
+          ? undefined
+          : { result: preview, translator: deps.translator, options: { logger: deps.logger } },
       );
       deps.usage?.record(guildId, `feed:post:${input.platform.id}`);
       delivered = post;
@@ -445,7 +447,9 @@ const pollSnapshotSubscription = async (
       await sendFeedPost(
         channel,
         buildFeedMessage(deps.translator, input.platform, post, url),
-        preview === undefined ? undefined : { result: preview, translator: deps.translator },
+        preview === undefined
+          ? undefined
+          : { result: preview, translator: deps.translator, options: { logger: deps.logger } },
       );
       deps.usage?.record(input.member.guildId, `feed:post:${input.platform.id}`);
       processed.add(post.id);

@@ -150,6 +150,7 @@ export const runSocialLinkPreview = async (
           maxVideoBytes: deps.config.maxVideoBytes,
           videoTimeoutMs: deps.config.videoTimeoutMs,
           videoEnabled: deps.videoEnabled,
+          logger: deps.logger,
           onReply,
         });
       }
