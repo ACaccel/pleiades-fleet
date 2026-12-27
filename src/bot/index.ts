@@ -44,6 +44,7 @@ import {
   GuildLocaleContext,
   type Locale,
 } from '../core/i18n';
+import { applyConnectAttemptTimeout } from '../core/connect-attempts';
 import type { asGuildId } from '../core/ids';
 import { createContainer, type ServiceContainer } from '../core/ioc';
 import { rebootChecks, type OpsCheck } from '../application/ops/status-notice';
@@ -986,6 +987,8 @@ export abstract class BaseBot<TConfig extends Config = Config> {
   private setupContainer(): Logger {
     const rootLogger = this.container.resolve<Logger>(TOKENS.Logger);
     this.logger = rootLogger;
+    // Before any outbound socket: see connect-attempts for why Node's default fails.
+    applyConnectAttemptTimeout();
     installProcessHandlers({
       logger: rootLogger,
       gracefulShutdown: () => this.shutdown(),
