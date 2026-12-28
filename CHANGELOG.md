@@ -28,6 +28,11 @@ footers.
   being retried forever.
 - `identity_sync.fallbackAvatarPath` has no default: fallback mode leaves the avatar
   alone unless the operator names an image.
+- Link previews ask all of a source's embed proxies at once and still take the first in
+  list order, so a slow or dead proxy no longer delays the ones after it and a longer
+  list costs no time. A proxy that fails three times in a row (timeout, 5xx, dropped
+  connection) is left out for 10 minutes; a warning names it and an info line reports
+  its return.
 
 ### Removed
 

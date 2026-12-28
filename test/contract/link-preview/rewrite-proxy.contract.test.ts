@@ -67,9 +67,9 @@ describe('rewrite-provider proxy validation contract', () => {
     nock.restore();
   });
 
-  it('short-circuits on the first host that serves og:video (second host never probed)', async () => {
-    // Only the first host is stubbed; if the loop probed the second, nock
-    // would throw "no match" — so this also proves the short-circuit.
+  it('takes the first host that serves og:video without waiting for the second', async () => {
+    // Only the first host is stubbed. The second is asked concurrently and
+    // nock refuses it, but its answer is never read: the video settles it.
     nock('https://fxtwitter.com').get(PATH).reply(200, ogHtml(VIDEO_HEAD));
     expect(await build()).toBe(fxUrl);
   });
@@ -662,7 +662,7 @@ describe('threads weak-image host selection contract', () => {
   it('lets a later host with og:video win over an earlier host that served an image', async () => {
     // Video short-circuits from any position, which is why listing the
     // real-asset proxy first costs a video post nothing. The third host is
-    // never probed — a leftover interceptor would fail the afterEach check.
+    // left unstubbed: its answer is never read.
     serves('viewthreads.com', cardHead(POST_IMAGE));
     serves('fzthreads.com', VIDEO_HEAD);
 

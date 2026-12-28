@@ -137,15 +137,15 @@ const commonShape = {
   providers: z.array(z.enum(LINK_PREVIEW_PROVIDER_NAMES)).optional(),
   /**
    * Per-host OpenGraph probe / scrape timeout, in milliseconds. A rewrite
-   * provider walks its whole host list and asks hosts that timed out or
-   * answered 5xx once more, so twice this times the list length is the
-   * worst case for one URL.
+   * provider probes its host list concurrently and asks hosts that timed
+   * out or answered 5xx once more, so twice this is the worst case for one
+   * URL, plus once more for a short link that is expanded first.
    */
   timeoutMs: z.number().int().positive().max(MAX_TIMEOUT_MS).default(4_000),
   /**
-   * Maximum number of previews to post for a single message. Probing is
-   * sequential, so worst-case per-message latency scales as
-   * `maxUrlsPerMessage × hosts per list × timeoutMs`; keep this small.
+   * Maximum number of previews to post for a single message. Links are
+   * handled one after another, so worst-case per-message latency scales
+   * as `maxUrlsPerMessage × timeoutMs`; keep this small.
    */
   maxUrlsPerMessage: z.number().int().positive().max(MAX_URLS_PER_MESSAGE).default(1),
   gallery: GallerySchema,

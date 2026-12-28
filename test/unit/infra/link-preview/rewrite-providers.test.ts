@@ -266,12 +266,13 @@ describe('rewrite-provider validation loop', () => {
   const vx = 'https://vxtwitter.com/jack/status/20';
   const tweet = 'https://x.com/jack/status/20';
 
-  it('short-circuits on the first host that yields a video (no debug log on the clean path)', async () => {
+  it('takes the first host that yields a video without reading later hosts (no debug log on the clean path)', async () => {
     const { client, fetch } = makeOgClient({ [fx]: ok(meta({ video: 'v.mp4' })) });
     const provider = createTwitterProvider({ proxyHosts: HOSTS, ogClient: client });
     const logger = makeLogger();
     expect(await buildUrl(provider, tweet, { timeoutMs: 1000, logger })).toBe(fx);
-    expect(fetch).toHaveBeenCalledTimes(1); // never probed vxtwitter
+    // Both hosts are asked at once; vxtwitter's answer is simply never read.
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch).toHaveBeenCalledWith(fx, 'twitter', 1000);
     expect(logger.debug).not.toHaveBeenCalled();
   });
@@ -360,6 +361,136 @@ describe('rewrite-provider validation loop', () => {
     const provider = createTwitterProvider({ proxyHosts: hosts, ogClient: client });
     expect(await buildUrl(provider, 'https://x.com/jack/status/20')).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Concurrent probing and benching of hosts that keep failing
+// ---------------------------------------------------------------------------
+
+describe('rewrite-provider concurrent probing and host health', () => {
+  const HOSTS = ['mbdinstagram.com', 'kkinstagram.com'];
+  const reel = (id: string): string => `https://www.instagram.com/reel/${id}/`;
+  const mbd = (id: string): string => `https://mbdinstagram.com/reel/${id}/`;
+  const kk = (id: string): string => `https://kkinstagram.com/reel/${id}/`;
+  const timedOut: MetaResult = err(translateLinkPreviewError('instagram', { code: 'ETIMEDOUT' }));
+
+  it('asks every host before the first one answers, and still honours list order', async () => {
+    let releaseFirst: (value: MetaResult) => void = () => undefined;
+    const first = new Promise<MetaResult>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const fetch = vi.fn((url: string): Promise<MetaResult> =>
+      url === mbd('a') ? first : Promise.resolve(ok(meta({ video: 'kk.mp4' }))),
+    );
+    const provider = createInstagramProvider({
+      proxyHosts: HOSTS,
+      ogClient: { fetch } as unknown as OgClient,
+    });
+    const building = buildUrl(provider, reel('a'));
+    // The slow first host has not answered, yet the second was already asked.
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual([mbd('a'), kk('a')]);
+    releaseFirst(ok(meta({ video: 'mbd.mp4' })));
+    // The earlier host wins although the later one answered first.
+    expect(await building).toBe(mbd('a'));
+  });
+
+  it('survives a later host rejecting after an earlier video settled the choice', async () => {
+    const fetch = vi.fn((url: string): Promise<MetaResult> =>
+      url === mbd('a')
+        ? Promise.resolve(ok(meta({ video: 'v.mp4' })))
+        : Promise.reject(new Error('socket hang up')),
+    );
+    const provider = createInstagramProvider({
+      proxyHosts: HOSTS,
+      ogClient: { fetch } as unknown as OgClient,
+    });
+    expect(await buildUrl(provider, reel('a'))).toBe(mbd('a'));
+  });
+
+  it('benches a host after three straight transient failures and warns once', async () => {
+    const fetch = vi.fn(async (url: string): Promise<MetaResult> =>
+      url.startsWith('https://mbdinstagram.com') ? timedOut : ok(meta({ images: ['i.jpg'] })),
+    );
+    const provider = createInstagramProvider({
+      proxyHosts: HOSTS,
+      ogClient: { fetch } as unknown as OgClient,
+    });
+    const logger = makeLogger();
+    const ctx = { timeoutMs: 1000, logger };
+    for (const id of ['a', 'b', 'c']) expect(await buildUrl(provider, reel(id), ctx)).toBe(kk(id));
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+      { provider: 'instagram', host: 'mbdinstagram.com' },
+      'social-link-preview: proxy host keeps failing; leaving it out of probes for now',
+    );
+
+    fetch.mockClear();
+    expect(await buildUrl(provider, reel('d'), ctx)).toBe(kk('d'));
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual([kk('d')]);
+  });
+
+  it('asks a benched host again after ten minutes and reports its recovery', async () => {
+    vi.useFakeTimers();
+    try {
+      let down = true;
+      const fetch = vi.fn(async (url: string): Promise<MetaResult> => {
+        if (!url.startsWith('https://mbdinstagram.com')) return ok(meta({ images: ['i.jpg'] }));
+        return down ? timedOut : ok(meta({ video: 'v.mp4' }));
+      });
+      const provider = createInstagramProvider({
+        proxyHosts: HOSTS,
+        ogClient: { fetch } as unknown as OgClient,
+      });
+      const logger = makeLogger();
+      const ctx = { timeoutMs: 1000, logger };
+      for (const id of ['a', 'b', 'c']) await buildUrl(provider, reel(id), ctx);
+
+      vi.advanceTimersByTime(10 * 60 * 1000 - 1);
+      expect(await buildUrl(provider, reel('d'), ctx)).toBe(kk('d'));
+      vi.advanceTimersByTime(1);
+      down = false;
+      expect(await buildUrl(provider, reel('e'), ctx)).toBe(mbd('e'));
+      expect(logger.info).toHaveBeenCalledExactlyOnceWith(
+        { provider: 'instagram', host: 'mbdinstagram.com' },
+        'social-link-preview: proxy host answers again',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks every host when all of them are benched, and names the benched ones in a skip', async () => {
+    const fetch = vi.fn(async (): Promise<MetaResult> => timedOut);
+    const provider = createInstagramProvider({
+      proxyHosts: ['mbdinstagram.com'],
+      ogClient: { fetch } as unknown as OgClient,
+    });
+    // Each skipped link asks twice (the retry), so two links bench the host.
+    await buildUrl(provider, reel('a'));
+    await buildUrl(provider, reel('b'));
+    fetch.mockClear();
+    expect(await buildUrl(provider, reel('c'))).toBeNull();
+    expect(fetch).toHaveBeenCalled();
+
+    const two = createInstagramProvider({
+      proxyHosts: HOSTS,
+      ogClient: {
+        fetch: vi.fn(async (url: string): Promise<MetaResult> =>
+          url.startsWith('https://mbdinstagram.com') ? timedOut : ok(meta()),
+        ),
+      } as unknown as OgClient,
+    });
+    const logger = makeLogger();
+    for (const id of ['a', 'b', 'c']) await buildUrl(two, reel(id), { timeoutMs: 1000, logger });
+    expect(logger.info).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        hosts: [
+          { host: 'mbdinstagram.com', result: 'benched' },
+          { host: 'kkinstagram.com', result: 'none' },
+        ],
+      }),
+      'social-link-preview: no proxy offered a usable preview',
+    );
   });
 });
 
@@ -805,7 +936,8 @@ describe('threads host selection per post type', () => {
         fallbackUrl: at('fzthreads.com'),
       },
     });
-    expect(fetch.mock.calls.map((c) => c[0])).toEqual([at('viewthreads.com'), at('fzthreads.com')]);
+    // Every host is asked at once; the third answer is never read.
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual(THREADS_HOSTS.map(at));
   });
 
   it('picks the real-image host for an ordinary post whose video hosts serve an avatar', async () => {

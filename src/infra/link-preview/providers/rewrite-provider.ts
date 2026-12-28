@@ -5,7 +5,7 @@
  * validates first, probing its priority-ordered `proxyHosts` via
  * {@link OgClient} with the Discord crawler UA, and picks:
  *
- *   - the first host with a video — returned immediately;
+ *   - the first host with a video — returned without reading later hosts;
  *   - else the first with a post image;
  *   - else the first whose only images are low-value stand-ins (an author
  *     avatar some proxies serve when they cannot resolve the post's media),
@@ -19,17 +19,22 @@
  * serves this host (typically a login wall) says nothing about what Discord's
  * crawler gets.
  *
- * Per-host failures are logged at debug and never end the walk, so a dead
- * host costs only its `ctx.timeoutMs`. A provider that ends the walk with
- * nothing asks the hosts that failed transiently (timeout, 5xx, dropped
+ * The hosts are probed concurrently and their answers read in list order, so
+ * the list is a priority order and not a queue: a post waits for its slowest
+ * host, at most `ctx.timeoutMs`, however long the list is. Per-host failures
+ * are logged at debug and never end the walk. A provider that ends the walk
+ * with nothing asks the hosts that failed transiently (timeout, 5xx, dropped
  * connection) once more, then logs one info line naming what every host
  * answered: production keeps info and above, and a skip is otherwise
- * invisible. Worst-case latency is therefore twice the list length times the
- * timeout, so operators keep the lists short. Results stay neutral; this
- * boundary must not import discord.js.
+ * invisible. Worst-case latency is therefore twice the timeout. A post
+ * without video still waits for every host, because any of them may hold the
+ * video, so a host that is slow to answer delays those posts and does not
+ * belong in a list; one that keeps failing is benched (see `host-health.ts`).
+ * Results stay neutral; this boundary must not import discord.js.
  */
 import { ok, type Result } from '../../../core/result';
 
+import { createHostHealth, type HostHealth } from '../host-health';
 import type { OgClient, OpenGraphMeta } from '../og-client';
 import type {
   LinkPreviewBuildContext,
@@ -255,8 +260,31 @@ const failureLabel = (error: LinkPreviewFailure): string => {
   return status === undefined || status === '' ? error.code : `${error.code} ${status}`;
 };
 
+/** Record one probe's health and log a host being benched or coming back. */
+const noteHealth = (
+  spec: RewriteSpec,
+  health: HostHealth,
+  ctx: LinkPreviewBuildContext,
+  host: string,
+  transientFailure: boolean,
+): void => {
+  const change = health.record(host, transientFailure);
+  if (change === 'benched') {
+    ctx.logger?.warn(
+      { provider: spec.name, host },
+      'social-link-preview: proxy host keeps failing; leaving it out of probes for now',
+    );
+  } else if (change === 'recovered') {
+    ctx.logger?.info(
+      { provider: spec.name, host },
+      'social-link-preview: proxy host answers again',
+    );
+  }
+};
+
 const walk = async (
   spec: RewriteSpec,
+  health: HostHealth,
   url: URL,
   ctx: LinkPreviewBuildContext,
   hosts: readonly string[],
@@ -266,21 +294,35 @@ const walk = async (
   let bestText: LinkPreviewResult | undefined;
   const outcomes: HostOutcome[] = [];
 
+  // Every host is asked at once and the answers are read in list order, so
+  // the choice is the one a host-by-host walk would make while a slow or
+  // dead host no longer delays the hosts listed after it.
+  const asked = health.available(hosts);
   for (const host of hosts) {
+    if (!asked.includes(host)) outcomes.push({ host, result: 'benched', transient: false });
+  }
+  const probes = asked.map((host) => {
     const candidate = spec.toProxyUrl(url, host);
-    const res = await spec.ogClient.fetch(candidate, spec.name, ctx.timeoutMs);
+    const answer = spec.ogClient.fetch(candidate, spec.name, ctx.timeoutMs);
+    // A video short-circuit leaves later answers unread; one that rejects
+    // must not surface as an unhandled rejection.
+    answer.catch(() => undefined);
+    return { host, candidate, answer };
+  });
+
+  for (const { host, candidate, answer } of probes) {
+    const res = await answer;
     if (!res.ok) {
       ctx.logger?.debug(
         { provider: spec.name, host, code: res.error.code },
         'social-link-preview: proxy probe failed, trying next host',
       );
-      outcomes.push({
-        host,
-        result: failureLabel(res.error),
-        transient: isTransientFailure(res.error),
-      });
+      const transient = isTransientFailure(res.error);
+      noteHealth(spec, health, ctx, host, transient);
+      outcomes.push({ host, result: failureLabel(res.error), transient });
       continue;
     }
+    noteHealth(spec, health, ctx, host, false);
     if (res.value.finalUrl !== undefined && landsOnSource(res.value.finalUrl, spec.sourceDomains)) {
       // The proxy redirected back to the source: the metadata read there is
       // what the source serves to THIS host, not what Discord's crawler will
@@ -333,14 +375,15 @@ const walk = async (
  */
 const probeWithRetry = async (
   spec: RewriteSpec,
+  health: HostHealth,
   url: URL,
   ctx: LinkPreviewBuildContext,
 ): Promise<RewriteProbeResult | null> => {
-  const first = await walk(spec, url, ctx, spec.proxyHosts);
+  const first = await walk(spec, health, url, ctx, spec.proxyHosts);
   if (first.chosen !== null) return first.chosen;
 
   const retryHosts = first.outcomes.filter((o) => o.transient).map((o) => o.host);
-  const second = retryHosts.length > 0 ? await walk(spec, url, ctx, retryHosts) : undefined;
+  const second = retryHosts.length > 0 ? await walk(spec, health, url, ctx, retryHosts) : undefined;
   if (second !== undefined && second.chosen !== null) return second.chosen;
 
   const retried = new Map(second?.outcomes.map((o) => [o.host, o.result]));
@@ -361,14 +404,20 @@ const probeWithRetry = async (
  * source that decides between the proxy and its own rendering by what the
  * proxy can offer (X: a playable video or nothing).
  */
-export const createRewriteProbe =
-  (spec: RewriteSpec) =>
-  (url: URL, ctx: LinkPreviewBuildContext): Promise<RewriteProbeResult | null> =>
-    walk(spec, url, ctx, spec.proxyHosts).then((result) => result.chosen);
+export const createRewriteProbe = (
+  spec: RewriteSpec,
+): ((url: URL, ctx: LinkPreviewBuildContext) => Promise<RewriteProbeResult | null>) => {
+  const health = createHostHealth();
+  return (url, ctx) =>
+    walk(spec, health, url, ctx, spec.proxyHosts).then((result) => result.chosen);
+};
 
-export const createRewriteProvider = (spec: RewriteSpec): LinkPreviewProvider => ({
-  name: spec.name,
-  canHandle: (url) => spec.matches(url),
-  build: async (url, ctx): Promise<Result<LinkPreviewResult | null, LinkPreviewFailure>> =>
-    ok((await probeWithRetry(spec, url, ctx))?.preview ?? null),
-});
+export const createRewriteProvider = (spec: RewriteSpec): LinkPreviewProvider => {
+  const health = createHostHealth();
+  return {
+    name: spec.name,
+    canHandle: (url) => spec.matches(url),
+    build: async (url, ctx): Promise<Result<LinkPreviewResult | null, LinkPreviewFailure>> =>
+      ok((await probeWithRetry(spec, health, url, ctx))?.preview ?? null),
+  };
+};
