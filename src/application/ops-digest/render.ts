@@ -35,7 +35,15 @@ import {
 import type { HandlerErrorRef } from './log-health';
 import { minutesOfDay, weekdayOf } from './period';
 import { usageChange } from './stats';
-import { activeGuilds, botAvailability, healthTable, usageTable, type ActiveGuild } from './tables';
+import {
+  activeGuilds,
+  botAvailability,
+  healthTable,
+  previewSourceLabel,
+  sourcesTable,
+  usageTable,
+  type ActiveGuild,
+} from './tables';
 
 /** A digest ready to send: one container and its attachments. */
 export interface OpsDigestMessage {
@@ -47,8 +55,10 @@ export interface OpsDigestMessage {
 export interface WeeklyImages {
   readonly health?: Buffer | undefined;
   readonly usage?: Buffer | undefined;
+  readonly sources?: Buffer | undefined;
 }
 
+export const SOURCES_TABLE_FILE = 'ops-digest-sources.png';
 export const HEALTH_TABLE_FILE = 'ops-digest-health.png';
 export const USAGE_TABLE_FILE = 'ops-digest-usage.png';
 
@@ -156,6 +166,18 @@ const attentionText = (tr: Translate, data: DigestData, item: AttentionItem): st
         what:
           item.source === 'feed' ? feedAccounts(tr, item.accounts) : tr(`source.${item.source}`),
       });
+    case 'preview_source_failing':
+      return tr('attention.preview_source_failing', {
+        source: previewSourceLabel(tr, item.provider),
+        hosts: list(
+          tr,
+          item.hosts.map((host) => `\`${host.replaceAll('`', '')}\``),
+        ),
+      });
+    case 'preview_platform_down':
+      return tr(`attention.preview_platform_down.${kind}`, {
+        source: previewSourceLabel(tr, item.provider),
+      });
     case 'stale_presence':
       return tr('attention.stale_presence', { hours: item.hours });
     case 'usage_unreadable':
@@ -176,6 +198,9 @@ const hintKey = (item: AttentionItem): string | undefined => {
       return 'hint.plugin';
     case 'failing_all_day':
       return item.source === 'feed' ? 'hint.feed' : undefined;
+    case 'preview_source_failing':
+    case 'preview_platform_down':
+      return 'hint.preview_source';
     default:
       return undefined;
   }
@@ -562,6 +587,18 @@ export const renderWeeklyDigest = (
     card.addMediaGalleryComponents(gallery(HEALTH_TABLE_FILE, health.alt));
     files.push({ name: HEALTH_TABLE_FILE, data: images.health });
     if (notes.length > 0) card.addTextDisplayComponents(textBlock(notes.join('\n')));
+  }
+
+  // Shown only when a bot reported proxy answers: older logs carry none.
+  const sources = sourcesTable(data, t);
+  if (sources !== undefined) {
+    card.addTextDisplayComponents(textBlock(tr('section.sources')));
+    if (images.sources === undefined) {
+      card.addTextDisplayComponents(textBlock(`-# ${escapeMarkdown(sources.alt)}`));
+    } else {
+      card.addMediaGalleryComponents(gallery(SOURCES_TABLE_FILE, sources.alt));
+      files.push({ name: SOURCES_TABLE_FILE, data: images.sources });
+    }
   }
 
   const usage = usageTable(data, t);

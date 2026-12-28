@@ -2018,12 +2018,18 @@
       },
       "stale_presence": "no report for {{hours}} h",
       "usage_unreadable": "usage in {{guild}} unreadable",
-      "more": "{{count}} more"
+      "more": "{{count}} more",
+      "preview_source_failing": "{{source}} preview source {{hosts}} barely usable",
+      "preview_platform_down": {
+        "daily": "every {{source}} preview source failed; links get no preview",
+        "weekly": "every {{source}} preview source failed all week; links get no preview"
+      }
     },
     "hint": {
       "restart": "check the journal",
       "plugin": "check the log",
-      "feed": "check the subscription"
+      "feed": "check the subscription",
+      "preview_source": "replace the proxy in the config"
     },
     "feed_accounts": "{{platform}} account {{accounts}}",
     "accounts_more": "{{list}} and {{count}} in all",
@@ -2050,7 +2056,8 @@
     "section": {
       "health": "### Health",
       "usage": "### Usage",
-      "highlights": "### Highlights"
+      "highlights": "### Highlights",
+      "sources": "### Preview sources"
     },
     "usage": {
       "none": "-# No usage in this period"
@@ -2104,7 +2111,16 @@
       },
       "peak": "max {{count}}",
       "other": "{{count}} other guilds",
-      "caption": "Reach = users ÷ active members | Retention = last week's users who came back this week | Per day: bot totals share one vertical axis, guilds another (count per day)"
+      "caption": "Reach = users ÷ active members | Retention = last week's users who came back this week | Per day: bot totals share one vertical axis, guilds another (count per day)",
+      "sources": {
+        "host": "Bot · platform / source",
+        "asked": "Asked",
+        "video": "Video",
+        "usable": "Usable",
+        "failed": "No answer",
+        "speed": "Avg answer"
+      },
+      "sources_section": "{{bot}} · {{source}}"
     },
     "alt": {
       "health": "Health · {{rows}}",
@@ -2112,9 +2128,20 @@
       "usage": "Usage · {{rows}}",
       "usage_row": "{{name}}: active {{active}}, users {{users}}, reach {{reach}}, retention {{retention}}, interactions {{uses}} {{change}}, per day {{daily}}",
       "bot_total": "{{bot}} total",
-      "row_separator": "; "
+      "row_separator": "; ",
+      "sources": "Preview sources · {{rows}}",
+      "sources_row": "{{bot}} {{source}} {{host}}: asked {{asked}}, video {{video}}, usable {{usable}}, no answer {{failed}}, avg answer {{speed}}"
     },
     "none": "—",
-    "separator": ", "
+    "separator": ", ",
+    "preview_source": {
+      "twitter": "X",
+      "instagram": "Instagram",
+      "threads": "Threads",
+      "facebook": "Facebook",
+      "reddit": "Reddit",
+      "bilibili": "Bilibili",
+      "pixiv": "Pixiv"
+    }
   }
 }

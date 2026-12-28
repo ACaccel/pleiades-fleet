@@ -4,7 +4,7 @@
  * and unreadable cases. Weekly counts are spread unevenly over the days.
  */
 import type { BotDigest, DigestData, GuildDigest } from '../../src/application/ops-digest/collect';
-import type { LogHealth } from '../../src/application/ops-digest/log-health';
+import type { LogHealth, PreviewSourceHealth } from '../../src/application/ops-digest/log-health';
 import { digestPeriod } from '../../src/application/ops-digest/period';
 import { computeUsageStats } from '../../src/application/ops-digest/stats';
 import type { OpsDigestKind } from '../../src/persistence/schemas';
@@ -26,6 +26,24 @@ export const quietHealth = (overrides: Partial<LogHealth> = {}): LogHealth => ({
   handlerErrors: [],
   previewSources: [],
   truncated: false,
+  ...overrides,
+});
+
+/** One proxy host's weekly counters; a healthy Threads host unless overridden. */
+export const previewSource = (
+  overrides: Partial<PreviewSourceHealth> = {},
+): PreviewSourceHealth => ({
+  provider: 'threads',
+  host: 'a.example',
+  asked: 10,
+  video: 6,
+  image: 2,
+  weakImage: 0,
+  text: 1,
+  unusable: 1,
+  failed: 0,
+  benched: 0,
+  answerMs: 15_000,
   ...overrides,
 });
 

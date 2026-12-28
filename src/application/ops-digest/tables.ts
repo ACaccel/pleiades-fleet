@@ -1,5 +1,5 @@
 /**
- * The weekly card's two tables as data: translated, formatted rows for the
+ * The weekly card's tables as data: translated, formatted rows for the
  * images and the same content as alt text, so the numbers stay readable
  * and searchable without a text copy on the card.
  *
@@ -10,10 +10,12 @@
  *   most interactions first; beyond {@link GUILD_ROWS_PER_BOT} rows the rest
  *   fold into one summed row. A bot without a readable guild has no section.
  *   Member measures read `—` when the period has no member data, never 0.
+ * - Preview sources: per bot and link source, one row per proxy host in the
+ *   order the bot's configuration lists them.
  */
 import type { BoundTranslate } from '../../core/i18n';
 import type { StatusMark } from '../../infra/discord/status-marks';
-import { botStatus } from './attention';
+import { botStatus, isFailingPreviewSource, usableAnswers } from './attention';
 import type { BotDigest, DigestData, GuildDigest } from './collect';
 import {
   availabilityText,
@@ -25,9 +27,11 @@ import {
   type Translate,
 } from './format';
 import { usageChange, type UsageStats } from './stats';
+import type { PreviewSourceHealth } from './log-health';
 import type {
   CellTone,
   HealthTableRow,
+  SourcesTableRow,
   TableCell,
   TableLabels,
   UsageTableLabels,
@@ -145,6 +149,103 @@ export const healthTable = (data: DigestData, t: BoundTranslate): HealthTable =>
       .join(tr('alt.row_separator')),
   });
   return { rows, labels: { columns }, alt: capAlt(alt) };
+};
+
+export interface SourcesTable {
+  readonly rows: readonly SourcesTableRow[];
+  readonly labels: TableLabels;
+  readonly alt: string;
+}
+
+/** Link sources the digest names; any other id is shown as stored. */
+const PREVIEW_SOURCES: ReadonlySet<string> = new Set([
+  'twitter',
+  'instagram',
+  'threads',
+  'facebook',
+  'reddit',
+  'bilibili',
+  'pixiv',
+]);
+
+/** The display name of a link-preview source id. */
+export const previewSourceLabel = (tr: Translate, provider: string): string =>
+  PREVIEW_SOURCES.has(provider) ? tr(`preview_source.${provider}`) : provider;
+
+/** Seconds with one decimal: an average over answers, not a measurement. */
+const secondsText = (ms: number): string => `${(ms / 1000).toFixed(1)}s`;
+
+const sourceCells = (tr: Translate, host: PreviewSourceHealth): TableCell[] => {
+  const none = tr('none');
+  // Only benched in the period: there is nothing to take a share of.
+  if (host.asked === 0) {
+    return [cell('0', 'muted'), ...Array.from({ length: 4 }, () => cell(none, 'muted'))];
+  }
+  const failing = isFailingPreviewSource(host);
+  const usable = usableAnswers(host);
+  const answered = host.asked - host.failed;
+  return [
+    cell(String(host.asked)),
+    cell(percent(host.video / host.asked), host.video === 0 ? 'muted' : 'normal'),
+    cell(percent(usable / host.asked), failing && usable === 0 ? 'failed' : 'normal'),
+    cell(
+      percent(host.failed / host.asked),
+      host.failed === 0 ? 'muted' : failing ? 'failed' : 'warning',
+    ),
+    answered === 0 ? cell(none, 'muted') : cell(secondsText(host.answerMs / answered)),
+  ];
+};
+
+/**
+ * The link-preview proxy table: per bot and link source, each proxy host with
+ * how often it was asked, its share of video, usable and unanswered probes,
+ * and its average answer time. `undefined` when no bot reported any host.
+ */
+export const sourcesTable = (data: DigestData, t: BoundTranslate): SourcesTable | undefined => {
+  const tr = translate(t);
+  const rows: SourcesTableRow[] = [];
+  const altRows: string[] = [];
+  for (const bot of data.bots) {
+    if (bot.health.status !== 'available') continue;
+    let provider: string | undefined;
+    for (const host of bot.health.health.previewSources) {
+      if (host.provider !== provider) {
+        provider = host.provider;
+        rows.push({
+          kind: 'section',
+          name: tr('table.sources_section', {
+            bot: bot.name,
+            source: previewSourceLabel(tr, provider),
+          }),
+          cells: [],
+        });
+      }
+      const cells = sourceCells(tr, host);
+      rows.push({ kind: 'host', name: host.host, cells });
+      const [asked, video, usable, failed, speed] = cells.map((entry) => entry.text);
+      altRows.push(
+        tr('alt.sources_row', {
+          bot: bot.name,
+          source: previewSourceLabel(tr, provider),
+          host: host.host,
+          asked: asked ?? '',
+          video: video ?? '',
+          usable: usable ?? '',
+          failed: failed ?? '',
+          speed: speed ?? '',
+        }),
+      );
+    }
+  }
+  if (rows.length === 0) return undefined;
+  const columns = ['host', 'asked', 'video', 'usable', 'failed', 'speed'].map((key) =>
+    tr(`table.sources.${key}`),
+  );
+  return {
+    rows,
+    labels: { columns },
+    alt: capAlt(tr('alt.sources', { rows: altRows.join(tr('alt.row_separator')) })),
+  };
 };
 
 /** One usage row before formatting; member measures are `undefined` when unknown. */

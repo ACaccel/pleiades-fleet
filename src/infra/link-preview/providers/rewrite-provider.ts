@@ -354,6 +354,7 @@ const walk = async (
   // Every host is asked at once and the answers are read in list order, so
   // the choice is the one a host-by-host walk would make while a slow or
   // dead host no longer delays the hosts listed after it.
+  ctx.hostStats?.declare(spec.name, spec.proxyHosts);
   const asked = health.available(hosts);
   for (const host of hosts) {
     if (asked.includes(host)) continue;

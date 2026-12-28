@@ -39,6 +39,11 @@ export interface HostStatsReport {
 }
 
 export interface HostStats {
+  /**
+   * Name a source's hosts in configured order before their answers arrive, so
+   * a report lists them that way and not in the order they happened to answer.
+   */
+  declare(provider: string, hosts: readonly string[]): void;
   record(provider: string, host: string, answer: HostAnswer, elapsedMs: number): void;
   /** The counters since the last drain, then reset; empty without traffic. */
   drain(): readonly HostStatsReport[];
@@ -59,29 +64,38 @@ const FIELD: Readonly<Record<HostAnswer, Exclude<keyof HostStatsRow, 'host'>>> =
 export const createHostStats = (): HostStats => {
   let providers = new Map<string, Map<string, MutableRow>>();
 
+  const rowOf = (provider: string, host: string): MutableRow => {
+    let rows = providers.get(provider);
+    if (rows === undefined) {
+      rows = new Map();
+      providers.set(provider, rows);
+    }
+    let row = rows.get(host);
+    if (row === undefined) {
+      row = {
+        host,
+        asked: 0,
+        video: 0,
+        image: 0,
+        weakImage: 0,
+        text: 0,
+        unusable: 0,
+        failed: 0,
+        benched: 0,
+        answerMs: 0,
+      };
+      rows.set(host, row);
+    }
+    return row;
+  };
+
   return {
+    declare(provider, hosts): void {
+      for (const host of hosts) rowOf(provider, host);
+    },
+
     record(provider, host, answer, elapsedMs): void {
-      let rows = providers.get(provider);
-      if (rows === undefined) {
-        rows = new Map();
-        providers.set(provider, rows);
-      }
-      let row = rows.get(host);
-      if (row === undefined) {
-        row = {
-          host,
-          asked: 0,
-          video: 0,
-          image: 0,
-          weakImage: 0,
-          text: 0,
-          unusable: 0,
-          failed: 0,
-          benched: 0,
-          answerMs: 0,
-        };
-        rows.set(host, row);
-      }
+      const row = rowOf(provider, host);
       row[FIELD[answer]] += 1;
       if (answer === 'benched') return;
       row.asked += 1;

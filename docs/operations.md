@@ -179,6 +179,11 @@ needs action plus one line per bot, and a weekly card with availability and usag
 on every covered bot, `LOG_DIR` for the health block, and view, post and attach
 rights in the channel.
 
+Bots with link previews log each embed proxy's results hourly. The daily card names a
+proxy asked at least 5 times that gave nothing usable or left half its probes
+unanswered, and marks the bot failed when a platform has no working proxy; the weekly
+card tabulates every proxy. Replace a named proxy in `social_link_preview`.
+
 To check it on demand, load konata's environment and `config.json` as for the
 [one-off tools](../tools/migration/one-off/README.md#running-a-tool), as a user that
 can read the log tree: `npm run ops-digest -- [--weekly] [--today <YYYY-MM-DD>]`

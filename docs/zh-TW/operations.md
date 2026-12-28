@@ -129,6 +129,8 @@ npm run register nijika                              # global
 
 konata 會在 `time` 發出維運摘要（[設定](configuration.md#功能區塊)中的 `ops_digest`）：每天一張日報，列出需要處理的事與每個 bot 一行狀態；`weeklyOn` 當天另發一張含可用率與使用量的週報。同一期只會發一次，重新啟動也不會重複。所有涵蓋的 bot 都要設定 `usage.hubGuildId`，健康區塊需要 `LOG_DIR`，konata 在該頻道需要檢視、發文與附加檔案的權限。
 
+啟用連結預覽的 bot 每小時會在 log 記錄各個 embed proxy 的結果。日報會點名被詢問至少 5 次、卻完全沒給出可用結果或有一半詢問沒回應的 proxy；某個平台沒有任何 proxy 可用時，該 bot 會標成失敗。週報則列出每個 proxy 的統計表。被點名的 proxy 請在 `social_link_preview` 中更換。
+
 要立即檢查時，依[一次性工具](tools/migration/one-off/README.md#執行工具)的方式載入 konata 的環境與 `config.json`，並以能讀取 log 目錄的使用者執行：`npm run ops-digest -- [--weekly] [--today <YYYY-MM-DD>]` 會印出 `--today` 前一天（或前一週）的摘要卡，加上 `--post` 會同時發送。手動執行不會留下紀錄，排程的摘要照常發送。
 
 ## 選用服務

@@ -15,6 +15,7 @@ import {
   HEALTH_TABLE_FILE,
   renderDailyDigest,
   renderWeeklyDigest,
+  SOURCES_TABLE_FILE,
   USAGE_TABLE_FILE,
 } from '../../../../src/application/ops-digest/render';
 import {
@@ -35,6 +36,7 @@ import {
   digestFixture,
   guild,
   NOW_MS,
+  previewSource,
   troubledNijika,
   quietHealth,
 } from '../../../fixtures/ops-digest';
@@ -515,5 +517,81 @@ describe('render helpers', () => {
     };
     expect(availability({ ...data, bots: [down, calmKonata, off] })).toBeCloseTo(0.95);
     expect(availability({ ...data, bots: [off] })).toBeUndefined();
+  });
+});
+
+describe('preview sources', () => {
+  const dead = { video: 0, image: 0, weakImage: 0, text: 0 };
+  const withSources = (kind: 'daily' | 'weekly', ...hosts: ReturnType<typeof previewSource>[]) => ({
+    ...digestFixture(kind),
+    bots: [
+      {
+        ...calmKonata,
+        health: { status: 'available' as const, health: quietHealth({ previewSources: hosts }) },
+      },
+    ],
+    guilds: [],
+  });
+  const failing = [
+    previewSource({ host: 'good.example' }),
+    previewSource({ host: 'bad`.example', ...dead, unusable: 10 }),
+  ];
+  const down = [previewSource({ provider: 'twitter', ...dead, unusable: 0, failed: 10 })];
+
+  it('names failing proxy hosts, with the hint in the weekly card only', () => {
+    const daily = digestText(renderDailyDigest(withSources('daily', ...failing), zh));
+    expect(daily).toContain('> **konata**　Threads 預覽來源 `bad.example` 幾乎無法使用');
+    expect(daily).not.toContain('→');
+    expect(v2Accent(renderDailyDigest(withSources('daily', ...failing), zh))).toBe(
+      EMBED_COLORS.warning,
+    );
+    expect(digestText(renderWeeklyDigest(withSources('weekly', ...failing), en, PNG))).toContain(
+      '> **konata** — Threads preview source `bad.example` barely usable → replace the proxy in the config',
+    );
+  });
+
+  it('reports a link source without any working proxy as failed', () => {
+    const daily = renderDailyDigest(withSources('daily', ...down), zh);
+    expect(digestText(daily)).toContain('> **konata**　X 預覽來源全部失效，連結沒有預覽');
+    expect(v2Accent(daily)).toBe(EMBED_COLORS.error);
+    expect(digestText(renderDailyDigest(withSources('daily', ...down), en))).toContain(
+      '> **konata** — every X preview source failed; links get no preview',
+    );
+    expect(digestText(renderWeeklyDigest(withSources('weekly', ...down), zh, PNG))).toContain(
+      '> **konata**　X 預覽來源整週全部失效，連結沒有預覽 → 更換設定中的 proxy',
+    );
+  });
+
+  it('adds the sources table between health and usage on the weekly card', () => {
+    const sources = Buffer.from('sources');
+    const message = renderWeeklyDigest(withSources('weekly', previewSource()), zh, {
+      ...PNG,
+      sources,
+    });
+    expect(digestText(message)).toContain(
+      '### 健康狀態\n[image]\n### 預覽來源\n[image]\n### 使用量',
+    );
+    // This fixture has no guild, so the usage table has no image to attach.
+    expect(message.files).toEqual([
+      { name: HEALTH_TABLE_FILE, data: PNG.health },
+      { name: SOURCES_TABLE_FILE, data: sources },
+    ]);
+    expect(v2Galleries(message)[1]?.[0]?.description).toBe(
+      '預覽來源 · konata Threads a.example：詢問 10、有影片 60%、可用 90%、無回應 0%、平均回應 1.5s',
+    );
+  });
+
+  it('posts the alt text when the sources image could not be drawn', () => {
+    const message = renderWeeklyDigest(withSources('weekly', previewSource()), zh, PNG);
+    expect(digestText(message)).toContain(
+      '### 預覽來源\n-# 預覽來源 · konata Threads a.example：詢問 10、',
+    );
+    expect(message.files.map((file) => file.name)).not.toContain(SOURCES_TABLE_FILE);
+  });
+
+  it('leaves the section out when no bot reported proxy hosts', () => {
+    expect(digestText(renderWeeklyDigest(digestFixture('weekly'), zh, PNG))).not.toContain(
+      '預覽來源',
+    );
   });
 });

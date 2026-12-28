@@ -4,10 +4,21 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { attentionItems, botStatus } from '../../../../src/application/ops-digest/attention';
+import {
+  attentionItems,
+  botStatus,
+  isFailingPreviewSource,
+  PREVIEW_SOURCE_MIN_ASKED,
+} from '../../../../src/application/ops-digest/attention';
 import type { BotDigest, DigestData } from '../../../../src/application/ops-digest/collect';
 import type { LogHealth } from '../../../../src/application/ops-digest/log-health';
-import { calmKonata, digestFixture, NOW_MS, quietHealth } from '../../../fixtures/ops-digest';
+import {
+  calmKonata,
+  digestFixture,
+  NOW_MS,
+  previewSource,
+  quietHealth,
+} from '../../../fixtures/ops-digest';
 
 const withHealth = (health: Partial<LogHealth>, name = 'konata'): BotDigest => ({
   ...calmKonata,
@@ -100,5 +111,57 @@ describe('botStatus', () => {
     });
     expect(botStatus(crashed, NOW_MS)).toBe('failed');
     expect(botStatus(withHealth({ warnings: 9 }), NOW_MS)).toBe('ok');
+  });
+});
+
+describe('preview source items', () => {
+  const dead = { video: 0, image: 0, weakImage: 0, text: 0 };
+
+  it('names the hosts of a source that gave nothing usable or mostly failed', () => {
+    const bot = withHealth({
+      previewSources: [
+        previewSource({ host: 'good.example' }),
+        previewSource({ host: 'empty.example', ...dead, unusable: 10 }),
+        previewSource({ host: 'slow.example', asked: 10, video: 5, image: 0, text: 0, failed: 5 }),
+        previewSource({ provider: 'instagram', host: 'ig.example' }),
+      ],
+    });
+    expect(itemsOf(bot)).toEqual([
+      {
+        kind: 'preview_source_failing',
+        bot: 'konata',
+        provider: 'threads',
+        hosts: ['empty.example', 'slow.example'],
+      },
+    ]);
+    expect(botStatus(bot, NOW_MS)).toBe('warning');
+  });
+
+  it('reports a source as down, once, when no host gave a usable answer', () => {
+    const bot = withHealth({
+      previewSources: [
+        previewSource({ host: 'a.example', ...dead, failed: 10 }),
+        previewSource({ host: 'b.example', asked: 0, ...dead, unusable: 0, benched: 7 }),
+        previewSource({ provider: 'twitter', host: 'x.example' }),
+      ],
+    });
+    expect(itemsOf(bot)).toEqual([
+      { kind: 'preview_platform_down', bot: 'konata', provider: 'threads' },
+    ]);
+    expect(botStatus(bot, NOW_MS)).toBe('failed');
+  });
+
+  it('judges nothing below the minimum number of probes', () => {
+    const few = PREVIEW_SOURCE_MIN_ASKED - 1;
+    const bot = withHealth({
+      previewSources: [previewSource({ asked: few, ...dead, unusable: 0, failed: few })],
+    });
+    expect(itemsOf(bot)).toEqual([]);
+    expect(botStatus(bot, NOW_MS)).toBe('ok');
+  });
+
+  it('keeps a host with fewer than half its probes unanswered', () => {
+    expect(isFailingPreviewSource(previewSource({ asked: 10, failed: 4 }))).toBe(false);
+    expect(isFailingPreviewSource(previewSource({ asked: 10, failed: 5 }))).toBe(true);
   });
 });

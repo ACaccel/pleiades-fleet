@@ -13,7 +13,7 @@ import {
 } from '../../../../src/application/ops-digest';
 import { createDefaultTranslator } from '../../../../src/core/i18n';
 import { ok } from '../../../../src/core/result';
-import { quietHealth } from '../../../fixtures/ops-digest';
+import { previewSource, quietHealth } from '../../../fixtures/ops-digest';
 import { spyLogger } from '../../../fixtures/runtime';
 
 let drawFails = false;
@@ -51,9 +51,9 @@ const sources: DigestSources = {
   readHealth: async () => quietHealth(),
 };
 
-const build = async (kind: 'daily' | 'weekly') => {
+const build = async (kind: 'daily' | 'weekly', from: DigestSources = sources) => {
   const logger = spyLogger();
-  const message = await buildOpsDigest(sources, {
+  const message = await buildOpsDigest(from, {
     kind,
     today: '2026-12-07',
     timeZone: 'Asia/Taipei',
@@ -84,6 +84,20 @@ describe('buildOpsDigest', () => {
     ]);
     for (const file of message.files) expect(file.data.subarray(1, 4).toString()).toBe('PNG');
     expect(digestText(message).match(/\[image\]/g)).toHaveLength(2);
+  });
+
+  it('attaches the preview sources table when a bot reported proxy hosts', async () => {
+    drawFails = false;
+    const { message } = await build('weekly', {
+      ...sources,
+      readHealth: async () => quietHealth({ previewSources: [previewSource()] }),
+    });
+    expect(message.files.map((file) => file.name)).toEqual([
+      'ops-digest-health.png',
+      'ops-digest-sources.png',
+      'ops-digest-usage.png',
+    ]);
+    for (const file of message.files) expect(file.data.subarray(1, 4).toString()).toBe('PNG');
   });
 
   it('posts the alt text of a table that cannot be drawn', async () => {

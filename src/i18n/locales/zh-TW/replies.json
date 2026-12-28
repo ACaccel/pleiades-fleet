@@ -2018,12 +2018,18 @@
       },
       "stale_presence": "已 {{hours}} 小時未回報狀態",
       "usage_unreadable": "{{guild}} 的使用量讀不到",
-      "more": "還有 {{count}} 件"
+      "more": "還有 {{count}} 件",
+      "preview_source_failing": "{{source}} 預覽來源 {{hosts}} 幾乎無法使用",
+      "preview_platform_down": {
+        "daily": "{{source}} 預覽來源全部失效，連結沒有預覽",
+        "weekly": "{{source}} 預覽來源整週全部失效，連結沒有預覽"
+      }
     },
     "hint": {
       "restart": "查看 journal",
       "plugin": "查看 log",
-      "feed": "檢查訂閱"
+      "feed": "檢查訂閱",
+      "preview_source": "更換設定中的 proxy"
     },
     "feed_accounts": "{{platform}} 帳號 {{accounts}}",
     "accounts_more": "{{list}} 等 {{count}} 個",
@@ -2050,7 +2056,8 @@
     "section": {
       "health": "### 健康狀態",
       "usage": "### 使用量",
-      "highlights": "### 重點"
+      "highlights": "### 重點",
+      "sources": "### 預覽來源"
     },
     "usage": {
       "none": "-# 這段期間沒有使用紀錄"
@@ -2104,7 +2111,16 @@
       },
       "peak": "最高 {{count}}",
       "other": "其他 {{count}} 個 guild",
-      "caption": "觸及率＝使用者 ÷ 活躍成員 ｜ 留存＝上週使用者本週回來的比例 ｜ 每日互動：bot 合計列共用一條縱軸，guild 列共用另一條（次／日）"
+      "caption": "觸及率＝使用者 ÷ 活躍成員 ｜ 留存＝上週使用者本週回來的比例 ｜ 每日互動：bot 合計列共用一條縱軸，guild 列共用另一條（次／日）",
+      "sources": {
+        "host": "Bot · 平台／來源",
+        "asked": "詢問",
+        "video": "有影片",
+        "usable": "可用",
+        "failed": "無回應",
+        "speed": "平均回應"
+      },
+      "sources_section": "{{bot}} · {{source}}"
     },
     "alt": {
       "health": "健康狀態 · {{rows}}",
@@ -2112,9 +2128,20 @@
       "usage": "使用量 · {{rows}}",
       "usage_row": "{{name}}：活躍成員 {{active}}、使用者 {{users}}、觸及率 {{reach}}、留存 {{retention}}、互動 {{uses}} {{change}}、每日 {{daily}}",
       "bot_total": "{{bot}} 合計",
-      "row_separator": "；"
+      "row_separator": "；",
+      "sources": "預覽來源 · {{rows}}",
+      "sources_row": "{{bot}} {{source}} {{host}}：詢問 {{asked}}、有影片 {{video}}、可用 {{usable}}、無回應 {{failed}}、平均回應 {{speed}}"
     },
     "none": "—",
-    "separator": "、"
+    "separator": "、",
+    "preview_source": {
+      "twitter": "X",
+      "instagram": "Instagram",
+      "threads": "Threads",
+      "facebook": "Facebook",
+      "reddit": "Reddit",
+      "bilibili": "Bilibili",
+      "pixiv": "Pixiv"
+    }
   }
 }

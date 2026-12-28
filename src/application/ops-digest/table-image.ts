@@ -52,6 +52,15 @@ export interface UsageTableRow {
   readonly peak: string;
 }
 
+export interface SourcesTableRow {
+  /** A `bot · link source` row opens a section; its proxy hosts follow. */
+  readonly kind: 'section' | 'host';
+  /** The section's label, or the host name. */
+  readonly name: string;
+  /** One cell per column after the name; empty on a section row. */
+  readonly cells: readonly TableCell[];
+}
+
 export interface TableLabels {
   /** Header of every column, in order. */
   readonly columns: readonly string[];
@@ -91,6 +100,9 @@ const CAPTION_LINE = 20;
 
 const HEALTH_ROW = 40;
 const HEALTH_COLUMNS = [PAD, 200, 320, 470, 560, 650] as const;
+
+const SOURCES_ROW = 32;
+const SOURCES_COLUMNS = [PAD, 380, 500, 620, 740, 860] as const;
 
 const USAGE_ROW = 54;
 const USAGE_COLUMNS = [PAD, 280, 370, 450, 600, 680, 830] as const;
@@ -210,6 +222,41 @@ export const drawHealthTable = (rows: readonly HealthTableRow[], labels: TableLa
     row.cells.forEach((cell, cellIndex) => {
       const x = HEALTH_COLUMNS[cellIndex + 1] ?? WIDTH - PAD;
       const next = HEALTH_COLUMNS[cellIndex + 2] ?? WIDTH - PAD;
+      ctx.fillStyle = TONE[cell.tone];
+      ctx.fillText(clip(ctx, cell.text, next - x - 8), x, middle);
+    });
+  });
+  return toPng();
+};
+
+/**
+ * Draw the link-preview proxy table: a shaded row per bot and link source,
+ * then its hosts indented beneath.
+ *
+ * @throws {ConfigurationError} when the Canvas font is unavailable.
+ */
+export const drawSourcesTable = (rows: readonly SourcesTableRow[], labels: TableLabels): Buffer => {
+  ensureCanvasFont();
+  const height = PAD + HEADER + rows.length * SOURCES_ROW + PAD;
+  const { ctx, toPng } = startCanvas(height);
+  drawHeader(ctx, labels.columns, SOURCES_COLUMNS);
+  rows.forEach((row, index) => {
+    const top = PAD + HEADER + index * SOURCES_ROW;
+    const middle = top + SOURCES_ROW / 2;
+    const isSection = row.kind === 'section';
+    if (isSection) {
+      ctx.fillStyle = THEME.section;
+      ctx.fillRect(PAD, top, WIDTH - PAD * 2, SOURCES_ROW);
+    }
+    drawRule(ctx, top);
+    const nameX = isSection ? PAD + 8 : PAD + 8 + GUILD_INDENT;
+    ctx.font = canvasFont(15, isSection);
+    ctx.fillStyle = THEME.text;
+    ctx.fillText(clip(ctx, row.name, SOURCES_COLUMNS[1] - nameX - 8), nameX, middle);
+    ctx.font = canvasFont(15);
+    row.cells.forEach((cell, cellIndex) => {
+      const x = SOURCES_COLUMNS[cellIndex + 1] ?? WIDTH - PAD;
+      const next = SOURCES_COLUMNS[cellIndex + 2] ?? WIDTH - PAD;
       ctx.fillStyle = TONE[cell.tone];
       ctx.fillText(clip(ctx, cell.text, next - x - 8), x, middle);
     });

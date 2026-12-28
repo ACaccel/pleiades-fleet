@@ -5,6 +5,7 @@ import {
   DAILY_BAR_MAX,
   dailyBarHeights,
   drawHealthTable,
+  drawSourcesTable,
   drawUsageTable,
   usageBarHeights,
   type UsageTableRow,
@@ -117,5 +118,31 @@ describe('drawHealthTable', () => {
     const two = drawHealthTable([row('nijika'), row('tomori')], labels);
     expect(one.subarray(1, 4).toString()).toBe('PNG');
     expect(height(two) - height(one)).toBe(2 * 40);
+  });
+});
+
+describe('drawSourcesTable', () => {
+  it('draws one row per section and host', () => {
+    const cells = ['10', '60%', '90%', '0%', '1.5s'].map((text) => ({
+      text,
+      tone: 'normal' as const,
+    }));
+    const section = { kind: 'section' as const, name: 'nijika · Threads', cells: [] };
+    const host = (name: string) => ({ kind: 'host' as const, name, cells });
+    const labels = {
+      columns: ['Bot · 平台／來源', '詢問', '有影片', '可用', '無回應', '平均回應'],
+    };
+    const two = drawSourcesTable([section, host('fzthreads.com')], labels);
+    const three = drawSourcesTable(
+      [
+        section,
+        host('fzthreads.com'),
+        host('a-very-long-proxy-host-name.that.does.not.fit.example'),
+      ],
+      labels,
+    );
+    expect(two.subarray(1, 4).toString()).toBe('PNG');
+    expect(width(two)).toBe(2080);
+    expect(height(three) - height(two)).toBe(2 * 32);
   });
 });

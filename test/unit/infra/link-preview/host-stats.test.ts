@@ -49,6 +49,17 @@ describe('createHostStats', () => {
     expect(report[0]?.hosts.map((h) => h.host)).toEqual(['b.example', 'a.example']);
   });
 
+  it('lists declared hosts in declared order, whichever answers first', () => {
+    const stats = createHostStats();
+    stats.declare('threads', ['a.example', 'b.example', 'c.example']);
+    stats.record('threads', 'c.example', 'video', 1);
+    stats.record('threads', 'a.example', 'failed', 1);
+
+    const hosts = stats.drain()[0]?.hosts;
+    expect(hosts?.map((h) => h.host)).toEqual(['a.example', 'b.example', 'c.example']);
+    expect(hosts?.[1]).toMatchObject({ asked: 0, benched: 0 });
+  });
+
   it('drains deltas: a second drain without traffic is empty', () => {
     const stats = createHostStats();
     stats.record('threads', 'a.example', 'video', 1);

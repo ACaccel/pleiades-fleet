@@ -4,11 +4,16 @@
  * stay in the summary line and the weekly health table.
  */
 import type { StatusMark } from '../../infra/discord/status-marks';
-import type { HandlerErrorRef, LogHealth, UpstreamSource } from './log-health';
+import type { HandlerErrorRef, LogHealth, PreviewSourceHealth, UpstreamSource } from './log-health';
 import type { BotDigest, DigestData } from './collect';
 
 /** A bot that has not refreshed its registry entry for this long is reported. */
 const STALE_PRESENCE_MS = 48 * 60 * 60 * 1000;
+
+/** Probes a proxy host needs in the period before it is judged; fewer is noise. */
+export const PREVIEW_SOURCE_MIN_ASKED = 5;
+/** Share of probes without an answer (timeout, 5xx, dropped) that reports a host. */
+const PREVIEW_SOURCE_FAILED_SHARE = 0.5;
 
 export type AttentionItem =
   | {
@@ -36,6 +41,19 @@ export type AttentionItem =
       readonly source: UpstreamSource;
       readonly accounts: readonly string[];
     }
+  | {
+      /** Proxy hosts of one link source that gave nothing usable or mostly failed. */
+      readonly kind: 'preview_source_failing';
+      readonly bot: string;
+      readonly provider: string;
+      readonly hosts: readonly string[];
+    }
+  | {
+      /** No proxy host of a link source gave a usable answer: its links get no preview. */
+      readonly kind: 'preview_platform_down';
+      readonly bot: string;
+      readonly provider: string;
+    }
   | { readonly kind: 'stale_presence'; readonly bot: string; readonly hours: number }
   | { readonly kind: 'usage_unreadable'; readonly bot: string; readonly guild: string };
 
@@ -61,6 +79,42 @@ const logErrors = (
     .filter((entry) => entry.count > 0)
     .sort((a, b) => b.count - a.count || a.source.localeCompare(b.source));
   return { count, sources: sources.slice(0, ERROR_SOURCES_SHOWN) };
+};
+
+/** Answers a preview can be built from. */
+export const usableAnswers = (host: PreviewSourceHealth): number =>
+  host.video + host.image + host.weakImage + host.text;
+
+/**
+ * Whether a proxy host needs replacing: asked often enough to judge, and
+ * either nothing it said was usable or half its probes went unanswered.
+ */
+export const isFailingPreviewSource = (host: PreviewSourceHealth): boolean =>
+  host.asked >= PREVIEW_SOURCE_MIN_ASKED &&
+  (usableAnswers(host) === 0 || host.failed / host.asked >= PREVIEW_SOURCE_FAILED_SHARE);
+
+/**
+ * One item per link source with a problem. A source none of whose hosts gave
+ * a usable answer is reported as down, without also naming each host.
+ */
+const previewSourceItems = (bot: string, health: LogHealth): AttentionItem[] => {
+  const byProvider = new Map<string, PreviewSourceHealth[]>();
+  for (const host of health.previewSources) {
+    byProvider.set(host.provider, [...(byProvider.get(host.provider) ?? []), host]);
+  }
+  const items: AttentionItem[] = [];
+  for (const [provider, hosts] of byProvider) {
+    const judged = hosts.some((host) => host.asked >= PREVIEW_SOURCE_MIN_ASKED);
+    if (judged && hosts.every((host) => usableAnswers(host) === 0)) {
+      items.push({ kind: 'preview_platform_down', bot, provider });
+      continue;
+    }
+    const failing = hosts.filter(isFailingPreviewSource).map((host) => host.host);
+    if (failing.length > 0) {
+      items.push({ kind: 'preview_source_failing', bot, provider, hosts: failing });
+    }
+  }
+  return items;
 };
 
 const botItems = (bot: BotDigest, nowMs: number): AttentionItem[] => {
@@ -96,6 +150,7 @@ const botItems = (bot: BotDigest, nowMs: number): AttentionItem[] => {
       accounts: upstream.failingAllDay,
     });
   }
+  items.push(...previewSourceItems(bot.name, health));
   return items;
 };
 
@@ -111,15 +166,19 @@ export const attentionItems = (data: DigestData): readonly AttentionItem[] => [
     })),
 ];
 
+const FAILED_KINDS: ReadonlySet<AttentionItem['kind']> = new Set([
+  'unexpected_restart',
+  'disabled_plugin',
+  'preview_platform_down',
+]);
+
 /**
- * A failed mark for restarts and disabled plugins, a warning for the rest,
- * including error-level log lines.
+ * A failed mark for restarts, disabled plugins and a link source without any
+ * working proxy; a warning for the rest, including error-level log lines.
  */
 export const botStatus = (bot: BotDigest, nowMs: number): StatusMark => {
   const items = botItems(bot, nowMs);
-  if (items.some((item) => item.kind === 'unexpected_restart' || item.kind === 'disabled_plugin')) {
-    return 'failed';
-  }
+  if (items.some((item) => FAILED_KINDS.has(item.kind))) return 'failed';
   if (items.length > 0) return 'warning';
   return bot.health.status === 'available' ? 'ok' : 'off';
 };

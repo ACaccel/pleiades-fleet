@@ -10,6 +10,7 @@ import {
   ALT_MAX_LENGTH,
   GUILD_ROWS_PER_BOT,
   healthTable,
+  sourcesTable,
   usageRowData,
   usageTable,
 } from '../../../../src/application/ops-digest/tables';
@@ -23,6 +24,7 @@ import {
   calmTomori,
   digestFixture,
   guild,
+  previewSource,
   quietHealth,
   troubledNijika,
 } from '../../../fixtures/ops-digest';
@@ -293,5 +295,87 @@ describe('usageRowData', () => {
       retention: undefined,
     });
     expect(rows[0]).toMatchObject({ kind: 'bot', users: undefined, reach: undefined });
+  });
+});
+
+describe('sourcesTable', () => {
+  const withSources = (...hosts: ReturnType<typeof previewSource>[]): DigestData => ({
+    ...weekly(),
+    bots: [
+      {
+        ...calmKonata,
+        health: { status: 'available', health: quietHealth({ previewSources: hosts }) },
+      },
+      { ...calmTomori, health: { status: 'unavailable', reason: 'logs_off' } },
+    ],
+  });
+
+  it('is absent when no bot reported a proxy host', () => {
+    expect(sourcesTable(weekly(), zh)).toBeUndefined();
+  });
+
+  it('opens a section per bot and link source and lists its hosts in stored order', () => {
+    const table = sourcesTable(
+      withSources(
+        previewSource({ host: 'b.example' }),
+        previewSource({ host: 'a.example', video: 0, image: 0, text: 0, unusable: 4, failed: 6 }),
+        previewSource({ provider: 'twitter', host: 'x.example', asked: 0, benched: 3 }),
+        previewSource({ provider: 'mastodon', host: 'm.example', asked: 10, failed: 2 }),
+      ),
+      zh,
+    );
+    expect(table?.labels.columns).toEqual([
+      'Bot · 平台／來源',
+      '詢問',
+      '有影片',
+      '可用',
+      '無回應',
+      '平均回應',
+    ]);
+    expect(table?.rows.map((row) => [row.kind, row.name])).toEqual([
+      ['section', 'konata · Threads'],
+      ['host', 'b.example'],
+      ['host', 'a.example'],
+      ['section', 'konata · X'],
+      ['host', 'x.example'],
+      ['section', 'konata · mastodon'],
+      ['host', 'm.example'],
+    ]);
+    expect(table?.rows[1]?.cells).toEqual([
+      { text: '10', tone: 'normal' },
+      { text: '60%', tone: 'normal' },
+      { text: '90%', tone: 'normal' },
+      { text: '0%', tone: 'muted' },
+      { text: '1.5s', tone: 'normal' },
+    ]);
+    // Nothing usable and most probes unanswered: both shares are marked.
+    expect(table?.rows[2]?.cells).toEqual([
+      { text: '10', tone: 'normal' },
+      { text: '0%', tone: 'muted' },
+      { text: '0%', tone: 'failed' },
+      { text: '60%', tone: 'failed' },
+      { text: '3.8s', tone: 'normal' },
+    ]);
+    // Benched all period: no probe to take a share of.
+    expect(table?.rows[4]?.cells.map((entry) => entry.text)).toEqual(['0', '—', '—', '—', '—']);
+    expect(table?.rows[6]?.cells[3]).toEqual({ text: '20%', tone: 'warning' });
+  });
+
+  it('carries the same numbers as alt text in both languages', () => {
+    const data = withSources(previewSource());
+    expect(sourcesTable(data, zh)?.alt).toBe(
+      '預覽來源 · konata Threads a.example：詢問 10、有影片 60%、可用 90%、無回應 0%、平均回應 1.5s',
+    );
+    expect(sourcesTable(data, en)?.alt).toBe(
+      'Preview sources · konata Threads a.example: asked 10, video 60%, usable 90%, no answer 0%, avg answer 1.5s',
+    );
+  });
+
+  it('shows a dash for the answer time of a host that never answered', () => {
+    const table = sourcesTable(
+      withSources(previewSource({ video: 0, image: 0, text: 0, unusable: 0, failed: 10 })),
+      zh,
+    );
+    expect(table?.rows[1]?.cells.at(-1)).toEqual({ text: '—', tone: 'muted' });
   });
 });

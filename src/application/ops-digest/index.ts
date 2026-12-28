@@ -13,8 +13,8 @@ import type { OpsDigestKind } from '../../persistence/schemas';
 import { collectDigest, type DigestSources } from './collect';
 import { digestPeriod } from './period';
 import { renderDailyDigest, renderWeeklyDigest, type OpsDigestMessage } from './render';
-import { drawHealthTable, drawUsageTable } from './table-image';
-import { healthTable, usageTable } from './tables';
+import { drawHealthTable, drawSourcesTable, drawUsageTable } from './table-image';
+import { healthTable, sourcesTable, usageTable } from './tables';
 
 export { parseOpsDigestConfig, WEEKDAYS } from './config';
 export type { DigestSources } from './collect';
@@ -58,7 +58,12 @@ export const buildOpsDigest = async (
   };
   const health = healthTable(data, t);
   const usage = usageTable(data, t);
+  const proxies = sourcesTable(data, t);
   return renderWeeklyDigest(data, t, {
+    sources:
+      proxies === undefined
+        ? undefined
+        : draw('sources', () => drawSourcesTable(proxies.rows, proxies.labels)),
     health: draw('health', () => drawHealthTable(health.rows, health.labels)),
     usage:
       usage === undefined
