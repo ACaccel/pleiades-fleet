@@ -137,8 +137,9 @@ const commonShape = {
   providers: z.array(z.enum(LINK_PREVIEW_PROVIDER_NAMES)).optional(),
   /**
    * Per-host OpenGraph probe / scrape timeout, in milliseconds. A rewrite
-   * provider walks its whole host list, so this times the list length is
-   * the worst case for one URL.
+   * provider walks its whole host list and asks hosts that timed out or
+   * answered 5xx once more, so twice this times the list length is the
+   * worst case for one URL.
    */
   timeoutMs: z.number().int().positive().max(MAX_TIMEOUT_MS).default(4_000),
   /**

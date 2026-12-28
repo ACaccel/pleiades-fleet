@@ -20,9 +20,13 @@
  * crawler gets.
  *
  * Per-host failures are logged at debug and never end the walk, so a dead
- * host costs only its `ctx.timeoutMs`; worst-case latency is list length
- * times that timeout, so operators keep the lists short. Results stay
- * neutral; this boundary must not import discord.js.
+ * host costs only its `ctx.timeoutMs`. A provider that ends the walk with
+ * nothing asks the hosts that failed transiently (timeout, 5xx, dropped
+ * connection) once more, then logs one info line naming what every host
+ * answered: production keeps info and above, and a skip is otherwise
+ * invisible. Worst-case latency is therefore twice the list length times the
+ * timeout, so operators keep the lists short. Results stay neutral; this
+ * boundary must not import discord.js.
  */
 import { ok, type Result } from '../../../core/result';
 
@@ -219,16 +223,50 @@ export interface RewriteProbeResult {
   readonly quality: Exclude<CandidateQuality, 'none'>;
 }
 
-const probe = async (
+/** What one host answered, as the skip line reports it. */
+interface HostOutcome {
+  readonly host: string;
+  /** A failure code with its status, a rejection reason, or the tier scored. */
+  readonly result: string;
+  /** The probe failed in a way a second request may not. */
+  readonly transient: boolean;
+}
+
+interface WalkResult {
+  readonly chosen: RewriteProbeResult | null;
+  readonly outcomes: readonly HostOutcome[];
+}
+
+/**
+ * True for a probe failure worth one more request: a deadline, an upstream
+ * 5xx, or a transport error (reset, DNS), which carries no HTTP status. A
+ * 4xx or a page without OpenGraph tags is the host's considered answer.
+ */
+const isTransientFailure = (error: LinkPreviewFailure): boolean => {
+  if (error.code === 'LINK_PREVIEW_TIMEOUT' || error.code === 'LINK_PREVIEW_UPSTREAM_5XX') {
+    return true;
+  }
+  if (error.code !== 'LINK_PREVIEW_FETCH_FAILED') return false;
+  return !/^\d+$/.test(error.messageParams?.status ?? '');
+};
+
+const failureLabel = (error: LinkPreviewFailure): string => {
+  const status = error.messageParams?.status;
+  return status === undefined || status === '' ? error.code : `${error.code} ${status}`;
+};
+
+const walk = async (
   spec: RewriteSpec,
   url: URL,
   ctx: LinkPreviewBuildContext,
-): Promise<RewriteProbeResult | null> => {
+  hosts: readonly string[],
+): Promise<WalkResult> => {
   let bestImage: LinkPreviewResult | undefined;
   let bestWeakImage: LinkPreviewResult | undefined;
   let bestText: LinkPreviewResult | undefined;
+  const outcomes: HostOutcome[] = [];
 
-  for (const host of spec.proxyHosts) {
+  for (const host of hosts) {
     const candidate = spec.toProxyUrl(url, host);
     const res = await spec.ogClient.fetch(candidate, spec.name, ctx.timeoutMs);
     if (!res.ok) {
@@ -236,6 +274,11 @@ const probe = async (
         { provider: spec.name, host, code: res.error.code },
         'social-link-preview: proxy probe failed, trying next host',
       );
+      outcomes.push({
+        host,
+        result: failureLabel(res.error),
+        transient: isTransientFailure(res.error),
+      });
       continue;
     }
     if (res.value.finalUrl !== undefined && landsOnSource(res.value.finalUrl, spec.sourceDomains)) {
@@ -246,10 +289,15 @@ const probe = async (
         { provider: spec.name, host, finalUrl: res.value.finalUrl },
         'social-link-preview: proxy redirected back to the source site, trying next host',
       );
+      outcomes.push({ host, result: 'redirected to source', transient: false });
       continue;
     }
-    if (spec.isPlaceholder?.(res.value) === true) continue;
+    if (spec.isPlaceholder?.(res.value) === true) {
+      outcomes.push({ host, result: 'placeholder', transient: false });
+      continue;
+    }
     const quality = scoreMeta(res.value, spec.lowValueImagePatterns);
+    outcomes.push({ host, result: quality, transient: false });
     const preview = spec.toResult?.(url, candidate, res.value) ?? {
       kind: 'rewritten-url' as const,
       url: candidate,
@@ -257,7 +305,7 @@ const probe = async (
     };
     if (quality === 'video') {
       // Best possible — playable video. Short-circuit.
-      return { preview, quality };
+      return { chosen: { preview, quality }, outcomes };
     }
     // Neither image tier short-circuits: a later host may still hold the video.
     if (quality === 'image' && bestImage === undefined) {
@@ -269,9 +317,42 @@ const probe = async (
     }
   }
 
-  if (bestImage !== undefined) return { preview: bestImage, quality: 'image' };
-  if (bestWeakImage !== undefined) return { preview: bestWeakImage, quality: 'weak-image' };
-  if (bestText !== undefined) return { preview: bestText, quality: 'text' };
+  if (bestImage !== undefined)
+    return { chosen: { preview: bestImage, quality: 'image' }, outcomes };
+  if (bestWeakImage !== undefined) {
+    return { chosen: { preview: bestWeakImage, quality: 'weak-image' }, outcomes };
+  }
+  if (bestText !== undefined) return { chosen: { preview: bestText, quality: 'text' }, outcomes };
+  return { chosen: null, outcomes };
+};
+
+/**
+ * The walk a provider's `build` runs: every host once, then, when nothing was
+ * usable, the transiently failed hosts once more. A final miss is logged at
+ * info with each host's last answer.
+ */
+const probeWithRetry = async (
+  spec: RewriteSpec,
+  url: URL,
+  ctx: LinkPreviewBuildContext,
+): Promise<RewriteProbeResult | null> => {
+  const first = await walk(spec, url, ctx, spec.proxyHosts);
+  if (first.chosen !== null) return first.chosen;
+
+  const retryHosts = first.outcomes.filter((o) => o.transient).map((o) => o.host);
+  const second = retryHosts.length > 0 ? await walk(spec, url, ctx, retryHosts) : undefined;
+  if (second !== undefined && second.chosen !== null) return second.chosen;
+
+  const retried = new Map(second?.outcomes.map((o) => [o.host, o.result]));
+  ctx.logger?.info(
+    {
+      provider: spec.name,
+      url: url.href,
+      hosts: first.outcomes.map((o) => ({ host: o.host, result: retried.get(o.host) ?? o.result })),
+      retried: retryHosts.length,
+    },
+    'social-link-preview: no proxy offered a usable preview',
+  );
   return null;
 };
 
@@ -283,11 +364,11 @@ const probe = async (
 export const createRewriteProbe =
   (spec: RewriteSpec) =>
   (url: URL, ctx: LinkPreviewBuildContext): Promise<RewriteProbeResult | null> =>
-    probe(spec, url, ctx);
+    walk(spec, url, ctx, spec.proxyHosts).then((result) => result.chosen);
 
 export const createRewriteProvider = (spec: RewriteSpec): LinkPreviewProvider => ({
   name: spec.name,
   canHandle: (url) => spec.matches(url),
   build: async (url, ctx): Promise<Result<LinkPreviewResult | null, LinkPreviewFailure>> =>
-    ok((await probe(spec, url, ctx))?.preview ?? null),
+    ok((await probeWithRetry(spec, url, ctx))?.preview ?? null),
 });

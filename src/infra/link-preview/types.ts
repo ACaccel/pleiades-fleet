@@ -232,11 +232,12 @@ export type RenderablePreviewResult = Exclude<LinkPreviewResult, { readonly kind
 export interface LinkPreviewBuildContext {
   /**
    * Per-host hard timeout for any network the provider performs, in
-   * milliseconds. A rewrite provider probes its whole host list, so this
-   * times the list length is the worst case for one URL.
+   * milliseconds. A rewrite provider probes its whole host list and retries
+   * transient failures once, so twice this times the list length is the
+   * worst case for one URL.
    */
   readonly timeoutMs: number;
-  /** Optional scoped logger for provider-internal diagnostics. */
+  /** Optional logger bound to the message; a provider logs a skip's reason at info. */
   readonly logger?: Logger;
 }
 

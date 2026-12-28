@@ -39,6 +39,10 @@ footers.
 - Requests to hosts slower than 250 ms to connect (Facebook and Threads video CDNs on
   another continent) no longer time out at once on a host without an IPv6 route, so
   their preview videos are attached again.
+- A link whose embed proxies time out, answer 5xx or drop the connection is probed once
+  more instead of being left without a preview, and a Threads share link is resolved
+  twice before it is given up. A link that still ends without a preview logs the reason
+  at info with its message ID: each proxy's answer, or why the share link did not resolve.
 - A giveaway draw that Discord cannot serve is retried every 5 minutes instead of
   removing the giveaway; only a deleted channel or giveaway message removes it.
 - A moderation vote whose guild or channel Discord cannot return stays open and is

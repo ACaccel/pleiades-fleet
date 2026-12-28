@@ -99,38 +99,12 @@ const threadsPreview = (url: URL, fallbackUrl: string, meta: OpenGraphMeta): Lin
   ...(meta.video ? { media: { url: meta.video, fallbackUrl } } : {}),
 });
 
-/**
- * Expand a Threads share short link to its canonical post permalink so the
- * proxy probe runs against a previewable URL. Returns `undefined` when the
- * chase fails or never passes through a post permalink.
- *
- * Every hop is inspected rather than just the chain's landing URL: the
- * share URL's single-use `xmt` token is rejected on the follow-up request,
- * so Threads bounces the chase onward to `threads.com/?error=invalid_post`
- * and the permalink survives only as an intermediate hop. Scanning in order
- * also covers the legacy `threads.net` host, whose share link needs an
- * extra 301 onto `threads.com` before the permalink appears.
- */
-const resolveShareLink = async (
-  url: URL,
-  ctx: LinkPreviewBuildContext,
-  ogClient: OgClient,
-): Promise<URL | undefined> => {
-  const chain = await ogClient.resolveRedirectChain(
-    url.href,
-    ctx.timeoutMs,
-    PROVIDER_NAME,
-    SHARE_RESOLVE_USER_AGENT,
-  );
-  if (!chain.ok) {
-    ctx.logger?.debug(
-      { provider: PROVIDER_NAME, code: chain.error.code },
-      'social-link-preview: threads share-link resolution failed, skipping',
-    );
-    return undefined;
-  }
+/** Requests one share link may cost: the first and one more after a miss. */
+const SHARE_RESOLVE_ATTEMPTS = 2;
 
-  for (const hop of chain.value) {
+/** The first post permalink among `hops`, without its single-use share query. */
+const permalinkAmong = (hops: readonly string[]): URL | undefined => {
+  for (const hop of hops) {
     let candidate: URL;
     try {
       candidate = new URL(hop);
@@ -145,6 +119,51 @@ const resolveShareLink = async (
     candidate.search = '';
     return candidate;
   }
+  return undefined;
+};
+
+/**
+ * Expand a Threads share short link to its canonical post permalink so the
+ * proxy probe runs against a previewable URL. Returns `undefined` when the
+ * chase fails or never passes through a post permalink.
+ *
+ * Every hop is inspected rather than just the chain's landing URL: the
+ * share URL's single-use `xmt` token is rejected on the follow-up request,
+ * so Threads bounces the chase onward to `threads.com/?error=invalid_post`
+ * and the permalink survives only as an intermediate hop. Scanning in order
+ * also covers the legacy `threads.net` host, whose share link needs an
+ * extra 301 onto `threads.com` before the permalink appears.
+ *
+ * A miss is tried once more: the chase is a single cheap request, and both a
+ * transport failure and an answer without the redirect can be momentary. The
+ * final miss is logged at info, the lowest level production keeps, because
+ * the link is then skipped with nothing shown in the channel.
+ */
+const resolveShareLink = async (
+  url: URL,
+  ctx: LinkPreviewBuildContext,
+  ogClient: OgClient,
+): Promise<URL | undefined> => {
+  let reason = '';
+  for (let attempt = 1; attempt <= SHARE_RESOLVE_ATTEMPTS; attempt += 1) {
+    const chain = await ogClient.resolveRedirectChain(
+      url.href,
+      ctx.timeoutMs,
+      PROVIDER_NAME,
+      SHARE_RESOLVE_USER_AGENT,
+    );
+    if (chain.ok) {
+      const permalink = permalinkAmong(chain.value);
+      if (permalink !== undefined) return permalink;
+      reason = 'no post permalink in the redirect chain';
+    } else {
+      reason = chain.error.code;
+    }
+  }
+  ctx.logger?.info(
+    { provider: PROVIDER_NAME, url: url.href, reason, attempts: SHARE_RESOLVE_ATTEMPTS },
+    'social-link-preview: threads share link did not resolve to a post',
+  );
   return undefined;
 };
 

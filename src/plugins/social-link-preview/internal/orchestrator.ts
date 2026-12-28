@@ -6,7 +6,8 @@
  * build the preview -> render the reply -> apply the original-message
  * strategy. Bounded by `maxUrlsPerMessage` previews. Every failure mode
  * is silent to the channel: a provider `Err` is logged and skipped, a
- * `null` result (matched but not previewable) is skipped cleanly, a
+ * `null` result (matched but not previewable) is skipped cleanly (the
+ * provider logs the reason against the message), a
  * message withdrawn while its preview was being built ends the pass at
  * debug level, and suppression failures are swallowed inside
  * {@link applyOriginalMessageStrategy}.
@@ -132,7 +133,13 @@ export const runSocialLinkPreview = async (
 
     const result = await provider.build(url, {
       timeoutMs: deps.config.timeoutMs,
-      logger: deps.logger,
+      // A provider logs why it skipped a link; the message is what an
+      // operator looks the skip up by.
+      logger: deps.logger.child({
+        guildId: message.guildId,
+        channelId: message.channelId,
+        messageId: message.id,
+      }),
     });
     if (!result.ok) {
       logError(deps.logger, message.guildId, result.error);

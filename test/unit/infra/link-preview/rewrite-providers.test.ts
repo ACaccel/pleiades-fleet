@@ -31,6 +31,7 @@ import {
   createFacebookProvider,
   createRedditProvider,
   invalidResponseError,
+  translateLinkPreviewError,
 } from '../../../../src/infra/link-preview';
 import {
   scoreMeta,
@@ -359,6 +360,131 @@ describe('rewrite-provider validation loop', () => {
     const provider = createTwitterProvider({ proxyHosts: hosts, ogClient: client });
     expect(await buildUrl(provider, 'https://x.com/jack/status/20')).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Skipped links: one retry of transient failures, then one info line
+// ---------------------------------------------------------------------------
+
+describe('rewrite-provider skip reporting and retry', () => {
+  const HOSTS = ['mbdinstagram.com', 'kkinstagram.com'];
+  const reel = 'https://www.instagram.com/reel/Dc2tQQNs7RF/';
+  const mbd = 'https://mbdinstagram.com/reel/Dc2tQQNs7RF/';
+  const kk = 'https://kkinstagram.com/reel/Dc2tQQNs7RF/';
+  const timedOut = err(translateLinkPreviewError('instagram', { code: 'ETIMEDOUT' }));
+  const reset = err(translateLinkPreviewError('instagram', { code: 'ECONNRESET' }));
+  const badGateway = err(translateLinkPreviewError('instagram', { status: 502 }));
+  const notFound = err(translateLinkPreviewError('instagram', { status: 404 }));
+
+  /** Fake OgClient answering each URL's calls in order; the last answer repeats. */
+  const sequencedClient = (
+    byUrl: Readonly<Record<string, readonly MetaResult[]>>,
+  ): { client: OgClient; fetch: ReturnType<typeof vi.fn> } => {
+    const seen = new Map<string, number>();
+    const fetch = vi.fn(async (url: string): Promise<MetaResult> => {
+      const answers = byUrl[url] ?? [];
+      const n = seen.get(url) ?? 0;
+      seen.set(url, n + 1);
+      return answers[Math.min(n, answers.length - 1)] ?? ok(meta());
+    });
+    return { client: { fetch } as unknown as OgClient, fetch };
+  };
+
+  it('asks a host that timed out once more and uses its second answer', async () => {
+    const { client, fetch } = sequencedClient({
+      [mbd]: [timedOut, ok(meta({ video: 'v.mp4' }))],
+      [kk]: [notFound],
+    });
+    const provider = createInstagramProvider({ proxyHosts: HOSTS, ogClient: client });
+    const logger = makeLogger();
+    expect(await buildUrl(provider, reel, { timeoutMs: 1000, logger })).toBe(mbd);
+    // mbd, kk, then mbd again: the 404 host is not asked twice.
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual([mbd, kk, mbd]);
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  it('retries 5xx and transport failures as well', async () => {
+    const { client, fetch } = sequencedClient({
+      [mbd]: [badGateway, badGateway],
+      [kk]: [reset, ok(meta({ images: ['k.jpg'] }))],
+    });
+    const provider = createInstagramProvider({ proxyHosts: HOSTS, ogClient: client });
+    expect(await buildUrl(provider, reel)).toBe(kk);
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual([mbd, kk, mbd, kk]);
+  });
+
+  it('does not retry when a first-pass host already offered a preview', async () => {
+    const { client, fetch } = sequencedClient({
+      [mbd]: [timedOut],
+      [kk]: [ok(meta({ title: 'text only' }))],
+    });
+    const provider = createInstagramProvider({ proxyHosts: HOSTS, ogClient: client });
+    expect(await buildUrl(provider, reel)).toBe(kk);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("logs one info line with every host's last answer when the retry fails too", async () => {
+    const { client, fetch } = sequencedClient({
+      [mbd]: [timedOut, badGateway],
+      [kk]: [ok(meta())],
+    });
+    const provider = createInstagramProvider({ proxyHosts: HOSTS, ogClient: client });
+    const logger = makeLogger();
+    expect(await buildUrl(provider, reel, { timeoutMs: 1000, logger })).toBeNull();
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual([mbd, kk, mbd]);
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith(
+      {
+        provider: 'instagram',
+        url: reel,
+        hosts: [
+          { host: 'mbdinstagram.com', result: 'LINK_PREVIEW_UPSTREAM_5XX 502' },
+          { host: 'kkinstagram.com', result: 'none' },
+        ],
+        retried: 1,
+      },
+      'social-link-preview: no proxy offered a usable preview',
+    );
+  });
+
+  it('skips without a retry when no failure was transient, naming each rejection', async () => {
+    const { client, fetch } = sequencedClient({
+      [mbd]: [notFound],
+      [kk]: [ok(meta({ images: ['i.jpg'], finalUrl: reel }))],
+    });
+    const provider = createInstagramProvider({ proxyHosts: HOSTS, ogClient: client });
+    const logger = makeLogger();
+    expect(await buildUrl(provider, reel, { timeoutMs: 1000, logger })).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        hosts: [
+          { host: 'mbdinstagram.com', result: 'LINK_PREVIEW_FETCH_FAILED 404' },
+          { host: 'kkinstagram.com', result: 'redirected to source' },
+        ],
+        retried: 0,
+      }),
+      'social-link-preview: no proxy offered a usable preview',
+    );
+  });
+
+  it('leaves the X probe single-pass: its miss falls through to the status card', async () => {
+    const fx = 'https://fxtwitter.com/jack/status/20';
+    const vx = 'https://vxtwitter.com/jack/status/20';
+    const { client, fetch } = sequencedClient({
+      [fx]: [err(translateLinkPreviewError('twitter', { code: 'ETIMEDOUT' }))],
+      [vx]: [err(translateLinkPreviewError('twitter', { code: 'ETIMEDOUT' }))],
+    });
+    const provider = createTwitterProvider({
+      proxyHosts: ['fxtwitter.com', 'vxtwitter.com'],
+      ogClient: client,
+    });
+    const logger = makeLogger();
+    expect(
+      await buildUrl(provider, 'https://x.com/jack/status/20', { timeoutMs: 1000, logger }),
+    ).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(logger.info).not.toHaveBeenCalled();
   });
 });
 
@@ -1037,12 +1163,50 @@ describe('threads share-link resolution', () => {
     expect(fetch.mock.calls.map((c) => c[0])).toEqual([proxyPermalink]);
   });
 
-  it('returns null and never probes when the redirect chase fails', async () => {
-    const { client, fetch } = makeThreadsClient({
-      chain: { [share]: err(invalidResponseError('threads')) },
+  it('returns null and never probes when the redirect chase fails twice, logging why', async () => {
+    const { client, fetch, resolveRedirectChain } = makeThreadsClient({
+      chain: { [share]: err(translateLinkPreviewError('threads', { code: 'ETIMEDOUT' })) },
     });
-    expect(await build(providerWith(client), share)).toBeNull();
+    const logger = makeLogger();
+    const result = await providerWith(client).build(u(share), { timeoutMs: 1000, logger });
+    expect(result).toEqual(ok(null));
+    expect(resolveRedirectChain).toHaveBeenCalledTimes(2);
     expect(fetch).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith(
+      { provider: 'threads', url: share, reason: 'LINK_PREVIEW_TIMEOUT', attempts: 2 },
+      'social-link-preview: threads share link did not resolve to a post',
+    );
+  });
+
+  it('chases a share link once more after a failed or redirect-less first answer', async () => {
+    const firstAnswers: readonly ChainResult[] = [
+      err(translateLinkPreviewError('threads', { code: 'ETIMEDOUT' })),
+      ok([]),
+    ];
+    for (const first of firstAnswers) {
+      const { client, fetch, resolveRedirectChain } = makeThreadsClient({
+        fetchByUrl: { [proxyPermalink]: ok(meta({ video: 'v.mp4' })) },
+      });
+      resolveRedirectChain.mockResolvedValueOnce(first).mockResolvedValueOnce(ok([permalink]));
+      const logger = makeLogger();
+      const result = await providerWith(client).build(u(share), { timeoutMs: 1000, logger });
+      expect(result).toMatchObject({ ok: true, value: { kind: 'card', sourceUrl: share } });
+      expect(resolveRedirectChain).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls.map((c) => c[0])).toEqual([proxyPermalink]);
+      expect(logger.info).not.toHaveBeenCalled();
+    }
+  });
+
+  it('names a chain without a post permalink as the reason for the skip', async () => {
+    const { client } = makeThreadsClient({
+      chain: { [share]: ok(['https://www.threads.com/?error=invalid_post']) },
+    });
+    const logger = makeLogger();
+    await providerWith(client).build(u(share), { timeoutMs: 1000, logger });
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ reason: 'no post permalink in the redirect chain' }),
+      'social-link-preview: threads share link did not resolve to a post',
+    );
   });
 
   it('returns null and never probes when the chain is empty (desktop-UA no-redirect case)', async () => {

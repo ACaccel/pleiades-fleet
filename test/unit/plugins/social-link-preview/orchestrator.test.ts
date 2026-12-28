@@ -97,6 +97,27 @@ describe('runSocialLinkPreview', () => {
     expect(onPosted).toHaveBeenCalledExactlyOnceWith('preview:twitter');
   });
 
+  it('hands the provider a logger bound to the message, so a skip can be looked up', async () => {
+    const { message } = makeMessage('see https://x.com/a/status/1');
+    const provider = stubProvider(ok(null));
+    const scoped = spyLogger();
+    const logger = { ...spyLogger(), child: vi.fn(() => scoped) };
+    await runSocialLinkPreview(
+      { registry: registryReturning(provider), config, translator, logger },
+      message,
+    );
+
+    expect(logger.child).toHaveBeenCalledExactlyOnceWith({
+      guildId: message.guildId,
+      channelId: message.channelId,
+      messageId: message.id,
+    });
+    expect(provider.build).toHaveBeenCalledExactlyOnceWith(expect.any(URL), {
+      timeoutMs: config.timeoutMs,
+      logger: scoped,
+    });
+  });
+
   it('does nothing when no provider matches', async () => {
     const { message, replies, calls } = makeMessage('see https://x.com/a/status/1');
     const registry = registryReturning(undefined);
