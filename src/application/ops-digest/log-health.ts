@@ -18,6 +18,9 @@
  * - Upstream failure episodes from the social-feed and CWA failing/recovered
  *   pairs; a restart ends the episodes it interrupted.
  * - Disabled plugins and handler-boundary errors with their trace ids.
+ * - Link-preview proxy answers: the hourly `proxy host report` lines, summed
+ *   per source and host. Each line holds the counts since the previous one,
+ *   so a restart neither loses nor repeats what was already written.
  */
 import { createReadStream } from 'node:fs';
 import { readdir } from 'node:fs/promises';
@@ -37,6 +40,8 @@ const FEED_RECOVERED = 'social-feed: timeline fetch recovered';
 const CWA_FAILING = 'CWA earthquake report poll failed; retrying every interval';
 const CWA_RECOVERED = 'CWA earthquake report poll recovered';
 const PLUGIN_DISABLED = 'plugin lifecycle hook threw; plugin disabled';
+/** Written by `plugins/social-link-preview/internal/host-report.ts`. */
+const PROXY_HOST_REPORT = 'social-link-preview: proxy host report';
 
 const LEVEL_WARN = 40;
 const LEVEL_ERROR = 50;
@@ -51,6 +56,7 @@ const WANTED = [
   'discord shard',
   'fetch recovered',
   'poll recovered',
+  'proxy host report',
 ];
 
 export type UpstreamSource = 'cwa' | 'feed';
@@ -71,6 +77,28 @@ export interface HandlerErrorRef {
   readonly traceId: string;
 }
 
+/** The counters of one proxy host, as the report line carries them. */
+const PROXY_COUNTERS = [
+  'asked',
+  'video',
+  'image',
+  'weakImage',
+  'text',
+  'unusable',
+  'failed',
+  'benched',
+  'answerMs',
+] as const;
+
+type ProxyCounter = (typeof PROXY_COUNTERS)[number];
+
+/** What one link-preview proxy host answered over the period. */
+export type PreviewSourceHealth = {
+  /** The link source the host serves: `threads`, `instagram`, ... */
+  readonly provider: string;
+  readonly host: string;
+} & { readonly [K in ProxyCounter]: number };
+
 export interface LogHealth {
   readonly restarts: { readonly deploy: number; readonly unexpected: number };
   /** When each unexpected restart came online, oldest first. */
@@ -85,6 +113,8 @@ export interface LogHealth {
   readonly upstream: readonly UpstreamSummary[];
   readonly disabledPlugins: readonly string[];
   readonly handlerErrors: readonly HandlerErrorRef[];
+  /** Proxy hosts in the order the bot reported them, grouped by source. */
+  readonly previewSources: readonly PreviewSourceHealth[];
   /** A file exceeded the byte cap and was read only in part. */
   readonly truncated: boolean;
 }
@@ -123,6 +153,8 @@ export class LogHealthCollector {
   private readonly errorSources = new Map<string, number>();
   private readonly disabled = new Set<string>();
   private readonly handlerErrors: HandlerErrorRef[] = [];
+  /** Keyed by source, then host; both keep first-seen order. */
+  private readonly previewSources = new Map<string, Map<string, Record<ProxyCounter, number>>>();
   private errors = 0;
   private warnings = 0;
   private reconnects = 0;
@@ -147,6 +179,7 @@ export class LogHealthCollector {
     const msg = text(record['msg']) ?? '';
     this.addLifecycle(at, msg);
     this.addUpstream(at, msg, record);
+    if (msg === PROXY_HOST_REPORT) this.addProxyReport(at, record);
     if (at < this.window.startMs || at >= this.window.endMs) return;
     const level = typeof record['level'] === 'number' ? record['level'] : 0;
     if (level >= LEVEL_ERROR) this.addError(record, msg);
@@ -171,6 +204,9 @@ export class LogHealthCollector {
       upstream: this.upstreamSummaries(),
       disabledPlugins: [...this.disabled].sort(),
       handlerErrors: [...this.handlerErrors],
+      previewSources: [...this.previewSources].flatMap(([provider, hosts]) =>
+        [...hosts].map(([host, counters]) => ({ provider, host, ...counters })),
+      ),
       truncated: this.truncated,
     };
   }
@@ -200,6 +236,45 @@ export class LogHealthCollector {
     if (type === undefined) return;
     const label = `${text(record['platform']) ?? '?'}/${text(record['account']) ?? '?'}`;
     this.upstream.push({ at, source: 'feed', key: label, label, type, ...withDuration });
+  }
+
+  /**
+   * Sum one report line; a row without a host or with a malformed count is
+   * skipped. A line is written after the probes it counts, so it belongs to
+   * the period its interval started in (`since`), which keeps the hour before
+   * midnight in its own day.
+   */
+  private addProxyReport(at: number, record: Readonly<Record<string, unknown>>): void {
+    const since = typeof record['since'] === 'string' ? Date.parse(record['since']) : Number.NaN;
+    const startedAt = Number.isNaN(since) || since > at ? at : since;
+    if (startedAt < this.window.startMs || startedAt >= this.window.endMs) return;
+    const provider = text(record['provider']);
+    const rows = record['hosts'];
+    if (provider === undefined || !Array.isArray(rows)) return;
+    for (const row of rows as readonly unknown[]) {
+      if (typeof row !== 'object' || row === null) continue;
+      const fields = row as Readonly<Record<string, unknown>>;
+      const host = text(fields['host']);
+      if (host === undefined) continue;
+      const counts = PROXY_COUNTERS.map((key) => fields[key]);
+      if (
+        !counts.every((n): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0)
+      ) {
+        continue;
+      }
+      let hosts = this.previewSources.get(provider);
+      if (hosts === undefined) {
+        hosts = new Map();
+        this.previewSources.set(provider, hosts);
+      }
+      const total =
+        hosts.get(host) ??
+        (Object.fromEntries(PROXY_COUNTERS.map((key) => [key, 0])) as Record<ProxyCounter, number>);
+      PROXY_COUNTERS.forEach((key, i) => {
+        total[key] += counts[i] ?? 0;
+      });
+      hosts.set(host, total);
+    }
   }
 
   private addError(record: Readonly<Record<string, unknown>>, msg: string): void {

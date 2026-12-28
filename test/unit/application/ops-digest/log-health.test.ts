@@ -14,6 +14,9 @@ import {
   readBotLogHealth,
 } from '../../../../src/application/ops-digest/log-health';
 import { digestPeriod } from '../../../../src/application/ops-digest/period';
+import { createHostStats } from '../../../../src/infra/link-preview';
+import { HostReporter } from '../../../../src/plugins/social-link-preview/internal/host-report';
+import { spyLogger } from '../../../fixtures/runtime';
 
 const period = digestPeriod('daily', '2026-12-07', 'Asia/Taipei');
 /** 2026-12-06 local starts at 2026-12-05T16:00Z. */
@@ -188,6 +191,140 @@ describe('LogHealthCollector', () => {
     ]);
     expect(health.errors).toBe(0);
     expect(health.restarts).toEqual({ deploy: 0, unexpected: 0 });
+  });
+
+  describe('link-preview proxy reports', () => {
+    const REPORT = 'social-link-preview: proxy host report';
+    const row = (host: string, counts: Line = {}): Line => ({
+      host,
+      asked: 0,
+      video: 0,
+      image: 0,
+      weakImage: 0,
+      text: 0,
+      unusable: 0,
+      failed: 0,
+      benched: 0,
+      answerMs: 0,
+      ...counts,
+    });
+
+    it('sums the hourly lines per source and host, in reported order', () => {
+      const health = collect([
+        line(30, at('09:00'), REPORT, {
+          provider: 'threads',
+          hosts: [
+            row('fzthreads.com', { asked: 4, video: 3, image: 1, answerMs: 4000 }),
+            row('viewthreads.com', { asked: 4, image: 4, answerMs: 1200 }),
+          ],
+        }),
+        line(30, at('09:00'), REPORT, {
+          provider: 'instagram',
+          hosts: [row('oginstagram.com', { asked: 2, video: 2, answerMs: 600 })],
+        }),
+        // After a restart the bot starts from zero; lines are deltas.
+        line(30, at('10:00'), REPORT, {
+          provider: 'threads',
+          hosts: [row('fzthreads.com', { asked: 1, failed: 1, benched: 2 })],
+        }),
+      ]);
+      expect(health.previewSources).toEqual([
+        {
+          provider: 'threads',
+          ...row('fzthreads.com', {
+            asked: 5,
+            video: 3,
+            image: 1,
+            failed: 1,
+            benched: 2,
+            answerMs: 4000,
+          }),
+        },
+        { provider: 'threads', ...row('viewthreads.com', { asked: 4, image: 4, answerMs: 1200 }) },
+        { provider: 'instagram', ...row('oginstagram.com', { asked: 2, video: 2, answerMs: 600 }) },
+      ]);
+    });
+
+    it('leaves out reports written outside the period', () => {
+      const health = collect([
+        line(30, at('23:59', '2026-12-05'), REPORT, {
+          provider: 'threads',
+          hosts: [row('fzthreads.com', { asked: 9 })],
+        }),
+        line(30, at('00:00', '2026-12-07'), REPORT, {
+          provider: 'threads',
+          hosts: [row('fzthreads.com', { asked: 9 })],
+        }),
+      ]);
+      expect(health.previewSources).toEqual([]);
+    });
+
+    it('files a report under the start of its interval, not the time it was written', () => {
+      const report = (time: string, since: unknown, asked: number): Line =>
+        line(30, time, REPORT, {
+          provider: 'threads',
+          since,
+          hosts: [row('fzthreads.com', { asked })],
+        });
+      const health = collect([
+        // The last hour of the day before, written at midnight: not this period.
+        report(at('00:00'), at('23:00', '2026-12-05'), 100),
+        // The last hour of this day, written as the next one starts: this period.
+        report(at('00:00', '2026-12-07'), at('23:00'), 1),
+        // An unreadable or later `since` falls back to the time of the line.
+        report(at('09:00'), 'soon', 2),
+        report(at('09:00'), at('10:00'), 4),
+      ]);
+      expect(health.previewSources).toEqual([
+        { provider: 'threads', ...row('fzthreads.com', { asked: 7 }) },
+      ]);
+    });
+
+    it('skips malformed lines and rows without failing the rest', () => {
+      const health = collect([
+        line(30, at('09:00'), REPORT, { provider: 'threads' }),
+        line(30, at('09:00'), REPORT, { hosts: [row('a.example', { asked: 1 })] }),
+        line(30, at('09:00'), REPORT, {
+          provider: 'threads',
+          hosts: [
+            'nonsense',
+            row('', { asked: 1 }),
+            row('b.example', { asked: -1 }),
+            row('c.example', { asked: 'many' }),
+            row('ok.example', { asked: 2, text: 2 }),
+          ],
+        }),
+      ]);
+      expect(health.previewSources).toEqual([
+        { provider: 'threads', ...row('ok.example', { asked: 2, text: 2 }) },
+      ]);
+    });
+
+    it('reads the line the link-preview plugin actually writes', () => {
+      const stats = createHostStats();
+      stats.record('threads', 'fzthreads.com', 'video', 800);
+      stats.record('threads', 'fzthreads.com', 'failed', 6000);
+      stats.record('threads', 'viewthreads.com', 'benched', 0);
+      const written: Line[] = [];
+      const logger = spyLogger();
+      logger.info.mockImplementation((fields: Line, msg: string) => {
+        written.push(line(30, at('09:00'), msg, fields));
+      });
+      new HostReporter(stats, logger).stop();
+
+      expect(written.every((w) => LogHealthCollector.wanted(JSON.stringify(w)))).toBe(true);
+      expect(collect(written).previewSources).toEqual([
+        {
+          provider: 'threads',
+          ...row('fzthreads.com', { asked: 2, video: 1, failed: 1, answerMs: 800 }),
+        },
+        { provider: 'threads', ...row('viewthreads.com', { benched: 1 }) },
+      ]);
+    });
+
+    it('is a line the bounded reader keeps', () => {
+      expect(LogHealthCollector.wanted(JSON.stringify(line(30, at('09:00'), REPORT)))).toBe(true);
+    });
   });
 
   it('only parses lines that can matter', () => {

@@ -24,6 +24,7 @@ export const quietHealth = (overrides: Partial<LogHealth> = {}): LogHealth => ({
   upstream: [],
   disabledPlugins: [],
   handlerErrors: [],
+  previewSources: [],
   truncated: false,
   ...overrides,
 });
