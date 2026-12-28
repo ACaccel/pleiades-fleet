@@ -106,7 +106,7 @@
       "wnacg",
       "ehentai"
     ],
-    "timeoutMs": 4000,
+    "timeoutMs": 6000,
     "maxVideoBytes": 8388608,
     "videoTimeoutMs": 15000,
     "maxUrlsPerMessage": 1,
@@ -117,12 +117,18 @@
       "imageTimeoutMs": 15000,
       "stagingChannelId": null
     },
-    "twitterProxyHosts": ["vxtwitter.com", "fixvx.com", "fxtwitter.com", "fixupx.com"],
+    "twitterProxyHosts": [
+      "vxtwitter.com",
+      "fixvx.com",
+      "twitterez.com",
+      "fxtwitter.com",
+      "fixupx.com"
+    ],
     "twitterApiBaseUrls": ["https://api.fxtwitter.com"],
     "twitterGifBaseUrls": ["https://gif.fxtwitter.com"],
-    "instagramProxyHosts": ["oginstagram.com", "zzinstagram.com", "fxig.seria.moe"],
+    "instagramProxyHosts": ["oginstagram.com", "zzinstagram.com", "kkinstagram.com"],
     "pixivProxyHosts": ["phixiv.net", "ppxiv.net"],
-    "threadsProxyHosts": ["fzthreads.com", "viewthreads.com"],
+    "threadsProxyHosts": ["fzthreads.com", "fixthreads.seria.moe", "viewthreads.com"],
     "facebookProxyHosts": ["facebed.seria.moe", "facebed.com"],
     "redditProxyHosts": ["vxreddit.com", "fxreddit.seria.moe", "redditez.com"],
     "bilibiliProxyHosts": [

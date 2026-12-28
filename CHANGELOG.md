@@ -32,7 +32,8 @@ footers.
   list order, so a slow or dead proxy no longer delays the ones after it and a longer
   list costs no time. A proxy that fails three times in a row (timeout, 5xx, dropped
   connection) is left out for 10 minutes; a warning names it and an info line reports
-  its return.
+  its return. The example configs add a third Threads proxy and an independent X video
+  proxy, replace the Instagram proxy that hangs on reels, and use a 6 s probe timeout.
 
 ### Removed
 
