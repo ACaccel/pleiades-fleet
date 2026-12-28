@@ -30,6 +30,8 @@ import type { Logger } from '../../core/logger';
 import type { LinkPreviewError } from '../../core/errors';
 import type { Result } from '../../core/result';
 
+import type { HostStats } from './host-stats';
+
 /**
  * Every supported source, as a single source of truth. The config zod
  * enum and the registry both derive from this tuple, so adding a provider
@@ -239,6 +241,8 @@ export interface LinkPreviewBuildContext {
   readonly timeoutMs: number;
   /** Optional logger bound to the message; a provider logs a skip's reason at info. */
   readonly logger?: Logger;
+  /** Optional counters a rewrite provider reports every proxy answer to. */
+  readonly hostStats?: HostStats;
 }
 
 /**

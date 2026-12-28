@@ -282,6 +282,65 @@ const noteHealth = (
   }
 };
 
+/** One host's answer, judged: what to report and what it offers. */
+interface Verdict {
+  readonly outcome: HostOutcome;
+  /** Absent when the host offered nothing usable. */
+  readonly offer?: RewriteProbeResult;
+}
+
+/**
+ * Judge one host's answer. Runs for every answer as it arrives, read or not,
+ * so the health memory and the per-host statistics see all of them.
+ */
+const judge = (
+  spec: RewriteSpec,
+  health: HostHealth,
+  url: URL,
+  ctx: LinkPreviewBuildContext,
+  probe: { readonly host: string; readonly candidate: string; readonly startedMs: number },
+  res: Result<OpenGraphMeta, LinkPreviewFailure>,
+): Verdict => {
+  const { host, candidate } = probe;
+  const elapsedMs = Date.now() - probe.startedMs;
+  if (!res.ok) {
+    ctx.logger?.debug(
+      { provider: spec.name, host, code: res.error.code },
+      'social-link-preview: proxy probe failed, trying next host',
+    );
+    const transient = isTransientFailure(res.error);
+    noteHealth(spec, health, ctx, host, transient);
+    ctx.hostStats?.record(spec.name, host, transient ? 'failed' : 'unusable', elapsedMs);
+    return { outcome: { host, result: failureLabel(res.error), transient } };
+  }
+  noteHealth(spec, health, ctx, host, false);
+  if (res.value.finalUrl !== undefined && landsOnSource(res.value.finalUrl, spec.sourceDomains)) {
+    // The proxy redirected back to the source: the metadata read there is
+    // what the source serves to THIS host, not what Discord's crawler will
+    // get (a login wall), so the candidate is unusable whatever it scored.
+    ctx.logger?.debug(
+      { provider: spec.name, host, finalUrl: res.value.finalUrl },
+      'social-link-preview: proxy redirected back to the source site, trying next host',
+    );
+    ctx.hostStats?.record(spec.name, host, 'unusable', elapsedMs);
+    return { outcome: { host, result: 'redirected to source', transient: false } };
+  }
+  if (spec.isPlaceholder?.(res.value) === true) {
+    ctx.hostStats?.record(spec.name, host, 'unusable', elapsedMs);
+    return { outcome: { host, result: 'placeholder', transient: false } };
+  }
+  const quality = scoreMeta(res.value, spec.lowValueImagePatterns);
+  ctx.hostStats?.record(spec.name, host, quality === 'none' ? 'unusable' : quality, elapsedMs);
+  const outcome = { host, result: quality, transient: false };
+  if (quality === 'none') return { outcome };
+  const preview = spec.toResult?.(url, candidate, res.value) ?? {
+    kind: 'rewritten-url' as const,
+    url: candidate,
+    sourceUrl: url.href,
+  };
+  return { outcome, offer: { preview, quality } };
+};
+
 const walk = async (
   spec: RewriteSpec,
   health: HostHealth,
@@ -289,9 +348,7 @@ const walk = async (
   ctx: LinkPreviewBuildContext,
   hosts: readonly string[],
 ): Promise<WalkResult> => {
-  let bestImage: LinkPreviewResult | undefined;
-  let bestWeakImage: LinkPreviewResult | undefined;
-  let bestText: LinkPreviewResult | undefined;
+  const best: Partial<Record<RewriteProbeResult['quality'], LinkPreviewResult>> = {};
   const outcomes: HostOutcome[] = [];
 
   // Every host is asked at once and the answers are read in list order, so
@@ -299,72 +356,35 @@ const walk = async (
   // dead host no longer delays the hosts listed after it.
   const asked = health.available(hosts);
   for (const host of hosts) {
-    if (!asked.includes(host)) outcomes.push({ host, result: 'benched', transient: false });
+    if (asked.includes(host)) continue;
+    outcomes.push({ host, result: 'benched', transient: false });
+    ctx.hostStats?.record(spec.name, host, 'benched', 0);
   }
-  const probes = asked.map((host) => {
-    const candidate = spec.toProxyUrl(url, host);
-    const answer = spec.ogClient.fetch(candidate, spec.name, ctx.timeoutMs);
-    // A video short-circuit leaves later answers unread; one that rejects
+  const verdicts = asked.map((host) => {
+    const probe = { host, candidate: spec.toProxyUrl(url, host), startedMs: Date.now() };
+    const verdict = spec.ogClient
+      .fetch(probe.candidate, spec.name, ctx.timeoutMs)
+      .then((res) => judge(spec, health, url, ctx, probe, res));
+    // A video short-circuit leaves later verdicts unread; one that rejects
     // must not surface as an unhandled rejection.
-    answer.catch(() => undefined);
-    return { host, candidate, answer };
+    verdict.catch(() => undefined);
+    return verdict;
   });
 
-  for (const { host, candidate, answer } of probes) {
-    const res = await answer;
-    if (!res.ok) {
-      ctx.logger?.debug(
-        { provider: spec.name, host, code: res.error.code },
-        'social-link-preview: proxy probe failed, trying next host',
-      );
-      const transient = isTransientFailure(res.error);
-      noteHealth(spec, health, ctx, host, transient);
-      outcomes.push({ host, result: failureLabel(res.error), transient });
-      continue;
-    }
-    noteHealth(spec, health, ctx, host, false);
-    if (res.value.finalUrl !== undefined && landsOnSource(res.value.finalUrl, spec.sourceDomains)) {
-      // The proxy redirected back to the source: the metadata read there is
-      // what the source serves to THIS host, not what Discord's crawler will
-      // get (a login wall), so the candidate is unusable whatever it scored.
-      ctx.logger?.debug(
-        { provider: spec.name, host, finalUrl: res.value.finalUrl },
-        'social-link-preview: proxy redirected back to the source site, trying next host',
-      );
-      outcomes.push({ host, result: 'redirected to source', transient: false });
-      continue;
-    }
-    if (spec.isPlaceholder?.(res.value) === true) {
-      outcomes.push({ host, result: 'placeholder', transient: false });
-      continue;
-    }
-    const quality = scoreMeta(res.value, spec.lowValueImagePatterns);
-    outcomes.push({ host, result: quality, transient: false });
-    const preview = spec.toResult?.(url, candidate, res.value) ?? {
-      kind: 'rewritten-url' as const,
-      url: candidate,
-      sourceUrl: url.href,
-    };
-    if (quality === 'video') {
-      // Best possible — playable video. Short-circuit.
-      return { chosen: { preview, quality }, outcomes };
-    }
+  for (const pending of verdicts) {
+    const { outcome, offer } = await pending;
+    outcomes.push(outcome);
+    if (offer === undefined) continue;
+    // Best possible — playable video. Short-circuit.
+    if (offer.quality === 'video') return { chosen: offer, outcomes };
     // Neither image tier short-circuits: a later host may still hold the video.
-    if (quality === 'image' && bestImage === undefined) {
-      bestImage = preview;
-    } else if (quality === 'weak-image' && bestWeakImage === undefined) {
-      bestWeakImage = preview;
-    } else if (quality === 'text' && bestText === undefined) {
-      bestText = preview;
-    }
+    best[offer.quality] ??= offer.preview;
   }
 
-  if (bestImage !== undefined)
-    return { chosen: { preview: bestImage, quality: 'image' }, outcomes };
-  if (bestWeakImage !== undefined) {
-    return { chosen: { preview: bestWeakImage, quality: 'weak-image' }, outcomes };
+  for (const quality of ['image', 'weak-image', 'text'] as const) {
+    const preview = best[quality];
+    if (preview !== undefined) return { chosen: { preview, quality }, outcomes };
   }
-  if (bestText !== undefined) return { chosen: { preview: bestText, quality: 'text' }, outcomes };
   return { chosen: null, outcomes };
 };
 

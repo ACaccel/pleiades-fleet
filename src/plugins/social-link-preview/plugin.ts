@@ -34,6 +34,7 @@ import type { ReplyRecorder } from '../../application/reply-withdrawal/reply-wit
 import type { UsageRecorder } from '../../application/usage';
 import { DiscordGalleryStaging } from '../../infra/discord/gallery-staging';
 import {
+  createHostStats,
   createDefaultGallerySources,
   createDefaultLinkPreviewRegistry,
   createGalleryHttp,
@@ -43,6 +44,7 @@ import {
   type LinkPreviewProviderRegistry,
 } from '../../infra/link-preview';
 import { parseSocialLinkPreviewConfig } from './config';
+import { HostReporter } from './internal/host-report';
 import { handleSocialPreviewMessage } from './internal/message-create';
 import { LateEmbedGuard } from './internal/late-embed-guard';
 import type { GuildSettingsRuntime } from '../../core/guild-settings';
@@ -78,6 +80,8 @@ export const createSocialLinkPreviewPlugin = (
   const withdrawal = config.enabled ? deps.replies : undefined;
   let lateEmbeds: LateEmbedGuard | undefined;
   let usage: UsageRecorder | undefined;
+  const hostStats = config.enabled ? createHostStats() : undefined;
+  let hostReporter: HostReporter | undefined;
   const registry =
     deps.registry ??
     (config.enabled
@@ -124,6 +128,7 @@ export const createSocialLinkPreviewPlugin = (
       if (config.enabled) {
         lateEmbeds = new LateEmbedGuard({ clock: ctx.clock, logger: ctx.logger });
       }
+      if (hostStats !== undefined) hostReporter = new HostReporter(hostStats, ctx.logger);
       if (galleryHttp !== undefined) {
         const stagingChannelId = config.gallery.stagingChannelId;
         galleryStaging =
@@ -152,10 +157,12 @@ export const createSocialLinkPreviewPlugin = (
 
     async onReady(): Promise<void> {
       galleryStaging?.start();
+      hostReporter?.start();
     },
 
     async onShutdown(): Promise<void> {
       galleryStaging?.stop();
+      hostReporter?.stop();
     },
 
     events: {
@@ -171,6 +178,7 @@ export const createSocialLinkPreviewPlugin = (
             ...(withdrawal === undefined ? {} : { withdrawal }),
             ...(lateEmbeds === undefined ? {} : { lateEmbeds }),
             ...(usage === undefined ? {} : { usage }),
+            ...(hostStats === undefined ? {} : { hostStats }),
           },
           ctx,
           message,

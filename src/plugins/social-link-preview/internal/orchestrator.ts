@@ -31,6 +31,7 @@ import { isAgeRestrictedChannel } from '../../../infra/discord';
 import { isUnknownMessageReferenceError } from '../../../infra/discord/unknown-message-reference';
 import {
   isGallerySourceName,
+  type HostStats,
   type LinkPreviewProviderRegistry,
   type LinkPreviewResult,
 } from '../../../infra/link-preview';
@@ -68,6 +69,8 @@ interface RunSocialLinkPreviewDeps {
   readonly withdrawal?: ReplyRecorder;
   /** Absent in callers that never re-suppress late auto-embeds. */
   readonly lateEmbeds?: Pick<LateEmbedGuard, 'watch' | 'forget'>;
+  /** Absent in callers that do not report proxy health. */
+  readonly hostStats?: HostStats;
   /** Called once per preview posted: `preview:<provider>` or `gallery:open`. */
   readonly onPosted?: (feature: `preview:${string}` | 'gallery:open') => void;
 }
@@ -140,6 +143,7 @@ export const runSocialLinkPreview = async (
         channelId: message.channelId,
         messageId: message.id,
       }),
+      ...(deps.hostStats === undefined ? {} : { hostStats: deps.hostStats }),
     });
     if (!result.ok) {
       logError(deps.logger, message.guildId, result.error);

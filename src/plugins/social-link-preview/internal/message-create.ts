@@ -6,7 +6,7 @@ import type { GalleryReaderService } from '../../../application/gallery-reader/s
 import type { ReplyRecorder } from '../../../application/reply-withdrawal/reply-withdrawal';
 import type { UsageRecorder } from '../../../application/usage';
 import { ancestorChannelIdsOf } from '../../../infra/discord';
-import type { LinkPreviewProviderRegistry } from '../../../infra/link-preview';
+import type { HostStats, LinkPreviewProviderRegistry } from '../../../infra/link-preview';
 import type { SocialLinkPreviewPluginConfig } from '../config';
 import type { LateEmbedGuard } from './late-embed-guard';
 import { runSocialLinkPreview } from './orchestrator';
@@ -27,6 +27,8 @@ export interface SocialPreviewMessageDeps {
   readonly lateEmbeds?: LateEmbedGuard;
   /** Counts each posted preview as a use by the author. */
   readonly usage?: UsageRecorder;
+  /** Collects what every embed proxy answered, for the hourly report. */
+  readonly hostStats?: HostStats;
 }
 
 /**
@@ -117,6 +119,7 @@ export const handleSocialPreviewMessage = async (
         ...(deps.galleryReader === undefined ? {} : { galleryReader: deps.galleryReader }),
         ...(deps.withdrawal === undefined ? {} : { withdrawal: deps.withdrawal }),
         ...(deps.lateEmbeds === undefined ? {} : { lateEmbeds: deps.lateEmbeds }),
+        ...(deps.hostStats === undefined ? {} : { hostStats: deps.hostStats }),
         ...(deps.usage === undefined || message.guildId === null
           ? {}
           : { onPosted: postedCounter(deps.usage, message.guildId, message) }),

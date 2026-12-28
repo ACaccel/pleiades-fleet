@@ -25,6 +25,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  createHostStats,
   createTwitterProvider,
   createInstagramProvider,
   createThreadsProvider,
@@ -491,6 +492,84 @@ describe('rewrite-provider concurrent probing and host health', () => {
       }),
       'social-link-preview: no proxy offered a usable preview',
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Per-host statistics fed from every answer, read or not
+// ---------------------------------------------------------------------------
+
+describe('rewrite-provider host statistics', () => {
+  const HOSTS = ['mbdinstagram.com', 'kkinstagram.com', 'zzinstagram.com'];
+  const reel = (id: string): string => `https://www.instagram.com/reel/${id}/`;
+  const at = (host: string, id: string): string => `https://${host}/reel/${id}/`;
+  const timedOut: MetaResult = err(translateLinkPreviewError('instagram', { code: 'ETIMEDOUT' }));
+  const notFound: MetaResult = err(translateLinkPreviewError('instagram', { status: 404 }));
+
+  /** Let the verdicts no one awaited settle. */
+  const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+  const rowsOf = (stats: ReturnType<typeof createHostStats>): Record<string, unknown> =>
+    Object.fromEntries((stats.drain()[0]?.hosts ?? []).map((row) => [row.host, row]));
+
+  it('counts the answers a video short-circuit left unread', async () => {
+    const { client } = makeOgClient({
+      [at('mbdinstagram.com', 'a')]: ok(meta({ video: 'v.mp4' })),
+      [at('kkinstagram.com', 'a')]: ok(meta({ images: ['i.jpg'] })),
+      [at('zzinstagram.com', 'a')]: timedOut,
+    });
+    const provider = createInstagramProvider({ proxyHosts: HOSTS, ogClient: client });
+    const hostStats = createHostStats();
+    expect(await buildUrl(provider, reel('a'), { timeoutMs: 1000, hostStats })).toBe(
+      at('mbdinstagram.com', 'a'),
+    );
+    await settle();
+    expect(rowsOf(hostStats)).toMatchObject({
+      'mbdinstagram.com': { asked: 1, video: 1 },
+      'kkinstagram.com': { asked: 1, image: 1 },
+      'zzinstagram.com': { asked: 1, failed: 1 },
+    });
+  });
+
+  it('counts a login wall, a 4xx and a punt to the source as unusable, not failed', async () => {
+    const { client } = makeOgClient({
+      [at('mbdinstagram.com', 'a')]: ok(meta({ title: 'Login • Instagram' })),
+      [at('kkinstagram.com', 'a')]: notFound,
+      [at('zzinstagram.com', 'a')]: ok(meta({ images: ['i.jpg'], finalUrl: reel('a') })),
+    });
+    const provider = createInstagramProvider({ proxyHosts: HOSTS, ogClient: client });
+    const hostStats = createHostStats();
+    expect(await buildUrl(provider, reel('a'), { timeoutMs: 1000, hostStats })).toBeNull();
+    expect(rowsOf(hostStats)).toMatchObject({
+      'mbdinstagram.com': { asked: 1, unusable: 1, failed: 0 },
+      'kkinstagram.com': { asked: 1, unusable: 1, failed: 0 },
+      'zzinstagram.com': { asked: 1, unusable: 1, failed: 0 },
+    });
+  });
+
+  it('counts a benched host as benched without asking it', async () => {
+    const fetch = vi.fn(async (url: string): Promise<MetaResult> =>
+      url.startsWith('https://mbdinstagram.com') ? timedOut : ok(meta({ images: ['i.jpg'] })),
+    );
+    const provider = createInstagramProvider({
+      proxyHosts: ['mbdinstagram.com', 'kkinstagram.com'],
+      ogClient: { fetch } as unknown as OgClient,
+    });
+    const hostStats = createHostStats();
+    const ctx = { timeoutMs: 1000, hostStats };
+    for (const id of ['a', 'b', 'c', 'd']) await buildUrl(provider, reel(id), ctx);
+    expect(rowsOf(hostStats)).toMatchObject({
+      'mbdinstagram.com': { asked: 3, failed: 3, benched: 1 },
+      'kkinstagram.com': { asked: 4, image: 4 },
+    });
+  });
+
+  it('works without a statistics collector', async () => {
+    const { client } = makeOgClient({
+      [at('mbdinstagram.com', 'a')]: ok(meta({ video: 'v.mp4' })),
+    });
+    const provider = createInstagramProvider({ proxyHosts: HOSTS, ogClient: client });
+    expect(await buildUrl(provider, reel('a'))).toBe(at('mbdinstagram.com', 'a'));
   });
 });
 

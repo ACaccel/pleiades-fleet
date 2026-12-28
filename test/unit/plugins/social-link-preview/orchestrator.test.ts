@@ -18,6 +18,7 @@ import type {
 import type { GalleryPageOutcome } from '../../../../src/application/gallery-reader/service';
 import { ok, err, type Result } from '../../../../src/core/result';
 import {
+  createHostStats,
   invalidResponseError,
   LinkPreviewProviderRegistry,
 } from '../../../../src/infra/link-preview';
@@ -116,6 +117,27 @@ describe('runSocialLinkPreview', () => {
       timeoutMs: config.timeoutMs,
       logger: scoped,
     });
+  });
+
+  it('passes the proxy statistics collector on to the provider when it has one', async () => {
+    const { message } = makeMessage('see https://x.com/a/status/1');
+    const provider = stubProvider(ok(null));
+    const hostStats = createHostStats();
+    await runSocialLinkPreview(
+      {
+        registry: registryReturning(provider),
+        config,
+        translator,
+        logger: silentLogger(),
+        hostStats,
+      },
+      message,
+    );
+
+    expect(provider.build).toHaveBeenCalledExactlyOnceWith(
+      expect.any(URL),
+      expect.objectContaining({ hostStats }),
+    );
   });
 
   it('does nothing when no provider matches', async () => {

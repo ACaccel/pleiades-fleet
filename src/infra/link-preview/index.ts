@@ -28,6 +28,7 @@ export { createDefaultLinkPreviewRegistry } from './default-registry';
 export { OgClient, parseOpenGraph, type OpenGraphMeta } from './og-client';
 export { downloadPreviewVideo, type PreviewVideo, type VideoDownloadFailure } from './video-client';
 export { translateLinkPreviewError, invalidResponseError } from './error-translator';
+export { createHostStats, type HostStats, type HostStatsReport } from './host-stats';
 
 export { createRewriteProvider } from './providers/rewrite-provider';
 export { createTwitterProvider } from './providers/twitter';
