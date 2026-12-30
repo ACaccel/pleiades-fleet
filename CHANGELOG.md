@@ -19,6 +19,9 @@ footers.
 
 ### Changed
 
+- The example configs list four Instagram proxies: `toinstagram.com` and
+  `eeinstagram.com` join, and `kkinstagram.com`, which takes 3 to 8 s to answer, leaves.
+  They drop the Bilibili proxy `bembedfix.vercel.app`, which no longer renders a video.
 - X, Facebook, Threads and Bahamut cards show at most 200 characters or 6 lines of post
   text (X showed up to 1500 characters, the others 350) and a quoted X post at most 100
   characters or 3 lines; runs of blank lines collapse to one. This also applies to X

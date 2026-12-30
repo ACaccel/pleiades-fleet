@@ -117,17 +117,17 @@
     ],
     "twitterApiBaseUrls": ["https://api.fxtwitter.com"],
     "twitterGifBaseUrls": ["https://gif.fxtwitter.com"],
-    "instagramProxyHosts": ["oginstagram.com", "zzinstagram.com", "kkinstagram.com"],
+    "instagramProxyHosts": [
+      "oginstagram.com",
+      "toinstagram.com",
+      "eeinstagram.com",
+      "zzinstagram.com"
+    ],
     "pixivProxyHosts": ["phixiv.net", "ppxiv.net"],
     "threadsProxyHosts": ["fzthreads.com", "fixthreads.seria.moe", "viewthreads.com"],
     "facebookProxyHosts": ["facebed.seria.moe", "facebed.com"],
     "redditProxyHosts": ["vxreddit.com", "fxreddit.seria.moe", "redditez.com"],
-    "bilibiliProxyHosts": [
-      "vxbilibili.com",
-      "fxbilibili.seria.moe",
-      "bilibiliez.com",
-      "bembedfix.vercel.app"
-    ]
+    "bilibiliProxyHosts": ["vxbilibili.com", "fxbilibili.seria.moe", "bilibiliez.com"]
   },
   "auto_reply": {
     "globalLuckyProbability": 0.005,
