@@ -236,11 +236,15 @@ interface HarnessInput {
   readonly maxPostsPerPoll?: number;
 }
 
+/** Past the age at which the failure tracker reports an outage. */
+const REPORT_AFTER_MS = 30 * 60 * 1000;
+
 const harness = (
   input: HarnessInput = {},
 ): {
   deps: FeedPassDeps;
   fetchTimeline: ReturnType<typeof vi.fn>;
+  clock: ReturnType<typeof createFakeClock>;
   errorLog: MockInstance;
   warnLog: MockInstance;
   logBindings: Record<string, unknown>[];
@@ -299,6 +303,7 @@ const harness = (
       failures: createFeedFailureTracker({ logger, clock }),
     },
     fetchTimeline: fake.fetchTimeline,
+    clock,
     errorLog: error,
     warnLog: warn,
     logBindings: bindings,
@@ -910,7 +915,7 @@ describe('runFeedPass — failure isolation', () => {
     const { repos, advanceCursor } = makeRepos([
       subscription({ last_seen_id: '5', last_seen_timestamp: 50 }),
     ]);
-    const { deps, errorLog, warnLog } = harness({
+    const { deps, clock, errorLog, warnLog } = harness({
       fetchFails: true,
       repos,
       channel: makeChannel(makeSend()),
@@ -918,7 +923,14 @@ describe('runFeedPass — failure isolation', () => {
 
     await expect(runFeedPass(deps, false)).resolves.toBeUndefined();
     expect(advanceCursor).not.toHaveBeenCalled();
-    // A missing account is an upstream condition, not a bot error.
+    // A missing account is an upstream condition, not a bot error, and a
+    // read that failed once is not yet worth a warning.
+    expect(warnLog).not.toHaveBeenCalled();
+    expect(errorLog).not.toHaveBeenCalled();
+
+    clock.advance(REPORT_AFTER_MS);
+    await runFeedPass(deps, false);
+    expect(advanceCursor).not.toHaveBeenCalled();
     expect(warnLog).toHaveBeenCalledTimes(1);
     expect(errorLog).not.toHaveBeenCalled();
   });
@@ -933,7 +945,7 @@ describe('runFeedPass — failure isolation', () => {
       last_seen_timestamp: 50,
     });
     const { repos } = makeRepos([broken, healthy]);
-    const { deps, fetchTimeline, errorLog, warnLog } = harness({
+    const { deps, clock, fetchTimeline, errorLog, warnLog } = harness({
       posts: [post({ id: '10', authorAccount: 'bbb' })],
       repos,
       channels: new Map([
@@ -941,19 +953,24 @@ describe('runFeedPass — failure isolation', () => {
         ['channel-2', makeChannel(send)],
       ]),
     });
-    fetchTimeline.mockResolvedValueOnce(
-      err(
-        new FeedError({
-          code: 'FEED_NOT_FOUND',
-          messageKey: 'errors:feed.not_found',
-          context: { operation: 'test' },
-        }),
-      ),
+    const notFound = err(
+      new FeedError({
+        code: 'FEED_NOT_FOUND',
+        messageKey: 'errors:feed.not_found',
+        context: { operation: 'test' },
+      }),
     );
+    fetchTimeline.mockResolvedValueOnce(notFound);
 
     await runFeedPass(deps, false);
 
     expect(send).toHaveBeenCalledTimes(1);
+    expect(errorLog).not.toHaveBeenCalled();
+
+    clock.advance(REPORT_AFTER_MS);
+    fetchTimeline.mockResolvedValueOnce(notFound);
+    await runFeedPass(deps, false);
+
     expect(errorLog).not.toHaveBeenCalled();
     expect(warnLog).toHaveBeenCalledTimes(1);
     // The upstream failure must reach the log as itself, not as some
@@ -1143,7 +1160,7 @@ describe('runFeedPass — failure isolation', () => {
     // whose feed went quiet or which subscription to correct.
     const a = makeRepos([subscription({ last_seen_id: '5', last_seen_timestamp: 50 })]);
     const b = makeRepos([subscription({ last_seen_id: '5', last_seen_timestamp: 50 })]);
-    const { deps, warnLog } = harness({
+    const { deps, clock, warnLog } = harness({
       fetchFails: true,
       guilds: new Map([
         ['g-a', a.repos],
@@ -1151,6 +1168,8 @@ describe('runFeedPass — failure isolation', () => {
       ]),
     });
 
+    await runFeedPass(deps, false);
+    clock.advance(REPORT_AFTER_MS);
     await runFeedPass(deps, false);
 
     expect(warnLog).toHaveBeenCalledWith(
@@ -1164,7 +1183,7 @@ describe('runFeedPass — failure isolation', () => {
     );
   });
 
-  it('warns once while an account keeps failing, then logs one recovery line', async () => {
+  it('warns once while an account keeps failing past the report age, then logs one recovery line', async () => {
     const { repos } = makeRepos([subscription({ last_seen_id: '5', last_seen_timestamp: 50 })]);
     const notFound = new FeedError({
       code: 'FEED_NOT_FOUND',
@@ -1172,7 +1191,7 @@ describe('runFeedPass — failure isolation', () => {
       messageParams: { platform: 'Fake', account: ACCOUNT, status: '404' },
       context: { operation: 'test' },
     });
-    const { deps, fetchTimeline, errorLog, warnLog } = harness({
+    const { deps, clock, fetchTimeline, errorLog, warnLog } = harness({
       repos,
       channel: makeChannel(makeSend()),
     });
@@ -1182,7 +1201,10 @@ describe('runFeedPass — failure isolation', () => {
       .mockResolvedValueOnce(err(notFound))
       .mockResolvedValueOnce(err(notFound));
 
-    for (let pass = 0; pass < 4; pass += 1) await runFeedPass(deps, false);
+    for (let pass = 0; pass < 4; pass += 1) {
+      await runFeedPass(deps, false);
+      clock.advance(REPORT_AFTER_MS);
+    }
 
     expect(errorLog).not.toHaveBeenCalled();
     expect(warnLog).toHaveBeenCalledTimes(1);

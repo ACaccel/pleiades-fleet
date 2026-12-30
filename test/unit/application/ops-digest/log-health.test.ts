@@ -123,6 +123,21 @@ describe('LogHealthCollector', () => {
     ]);
   });
 
+  it('dates an open outage from when it began, not from when it was reported', () => {
+    const health = collect([
+      line(40, at('23:30'), 'social-feed: timeline fetch failing; retrying every poll', {
+        component: 'social-feed',
+        platform: 'x',
+        account: 'late',
+        failures: 7,
+        durationMs: 30 * 60_000,
+      }),
+    ]);
+    expect(health.upstream).toEqual([
+      { source: 'feed', episodes: 1, longestMs: 60 * 60_000, open: 1, failingAllDay: [] },
+    ]);
+  });
+
   it('reports an account failing through the whole period', () => {
     const feed = { component: 'social-feed', platform: 'x', account: 'gone' };
     const health = collect([

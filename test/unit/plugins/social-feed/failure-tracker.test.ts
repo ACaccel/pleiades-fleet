@@ -1,7 +1,8 @@
 /**
  * The feed failure tracker turns a per-pass stream of upstream failures
- * into start, daily-reminder and recovery lines, so an intermittent
- * account cannot flood the error log while a genuine fault still does.
+ * into report, daily-reminder and recovery lines for outages that last, so
+ * an intermittent account cannot flood the log while a genuine fault still
+ * shows.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -14,6 +15,8 @@ import {
 import { silentLogger } from '../../../fixtures/runtime';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** The age at which an outage is reported. */
+const REPORT_AFTER_MS = 30 * 60 * 1000;
 /** Local noon, so adding hours never crosses midnight by accident. */
 const START_MS = new Date(2026, 11, 7, 12, 0, 0).getTime();
 
@@ -43,43 +46,56 @@ const setup = () => {
 };
 
 describe('createFeedFailureTracker', () => {
-  it('warns on the first failure and stays silent while the same failure repeats', () => {
+  it('logs nothing for an outage that ends before the report age', () => {
+    const { tracker, clock, warn, info, error } = setup();
+    tracker.failed(ref(), feedError('FEED_UPSTREAM_5XX', '503'));
+    clock.advance(REPORT_AFTER_MS - 1);
+    tracker.failed(ref(), feedError('FEED_NOT_FOUND', '404'));
+    tracker.succeeded(ref());
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(info).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('warns once when an outage reaches the report age and stays silent afterwards', () => {
     const { tracker, clock, warn, error } = setup();
+    tracker.failed(ref(), feedError('FEED_UPSTREAM_5XX', '503'));
+    clock.advance(REPORT_AFTER_MS);
     tracker.failed(ref(), feedError('FEED_UPSTREAM_5XX', '503'));
     clock.advance(60_000);
     tracker.failed(ref(), feedError('FEED_UPSTREAM_5XX', '503'));
-    tracker.failed(ref(), feedError('FEED_UPSTREAM_5XX', '503'));
 
     expect(error).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         component: 'social-feed',
         platform: 'x',
         account: 'alice',
         guildIds: ['g-1'],
         failure: 'FEED_UPSTREAM_5XX 503',
+        failures: 2,
+        durationMs: REPORT_AFTER_MS,
       }),
       'social-feed: timeline fetch failing; retrying every poll',
     );
   });
 
-  it('logs one recovery line with the failure count and duration', () => {
+  it('logs one recovery line with the failure count and duration of a reported outage', () => {
     const { tracker, clock, info } = setup();
     tracker.failed(ref(), feedError('FEED_TIMEOUT', 'ETIMEDOUT'));
-    clock.advance(60_000);
+    clock.advance(REPORT_AFTER_MS);
     tracker.failed(ref(), feedError('FEED_TIMEOUT', 'ETIMEDOUT'));
     clock.advance(60_000);
     tracker.succeeded(ref());
     tracker.succeeded(ref());
 
-    expect(info).toHaveBeenCalledTimes(1);
-    expect(info).toHaveBeenCalledWith(
+    expect(info).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         account: 'alice',
         failure: 'FEED_TIMEOUT ETIMEDOUT',
         failures: 2,
-        durationMs: 120_000,
+        durationMs: REPORT_AFTER_MS + 60_000,
       }),
       'social-feed: timeline fetch recovered',
     );
@@ -92,17 +108,29 @@ describe('createFeedFailureTracker', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('warns again when the failure changes, keeping the original start time', () => {
+  it('treats alternating failures as one outage: one warning, one recovery', () => {
     const { tracker, clock, warn, info } = setup();
-    tracker.failed(ref(), feedError('FEED_TIMEOUT', 'ETIMEDOUT'));
-    clock.advance(30_000);
-    tracker.failed(ref(), feedError('FEED_RATE_LIMITED', '429'));
-    clock.advance(30_000);
+    for (const [code, status] of [
+      ['FEED_NOT_FOUND', '404'],
+      ['FEED_UPSTREAM_5XX', '500'],
+      ['FEED_NOT_FOUND', '404'],
+      ['FEED_UPSTREAM_5XX', '500'],
+    ] as const) {
+      tracker.failed(ref(), feedError(code, status));
+      clock.advance(REPORT_AFTER_MS);
+    }
     tracker.succeeded(ref());
 
-    expect(warn).toHaveBeenCalledTimes(2);
-    expect(warn.mock.calls[1]?.[0]).toMatchObject({ failure: 'FEED_RATE_LIMITED 429' });
-    expect(info.mock.calls[0]?.[0]).toMatchObject({ failures: 2, durationMs: 60_000 });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toMatchObject({ failure: 'FEED_UPSTREAM_5XX 500' });
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        failure: 'FEED_UPSTREAM_5XX 500',
+        failures: 4,
+        durationMs: 4 * REPORT_AFTER_MS,
+      }),
+      'social-feed: timeline fetch recovered',
+    );
   });
 
   it('reminds about a persisting missing account at most once per local day', () => {
@@ -125,24 +153,37 @@ describe('createFeedFailureTracker', () => {
     );
   });
 
-  it('does not repeat other transient failures on a new day', () => {
+  it('reminds daily only while the latest failure is a missing account', () => {
     const { tracker, clock, warn } = setup();
-    tracker.failed(ref(), feedError('FEED_UPSTREAM_5XX', '502'));
+    tracker.failed(ref(), feedError('FEED_UPSTREAM_5XX', '500'));
     clock.advance(DAY_MS);
-    tracker.failed(ref(), feedError('FEED_UPSTREAM_5XX', '502'));
+    tracker.failed(ref(), feedError('FEED_UPSTREAM_5XX', '500'));
+    clock.advance(DAY_MS);
+    tracker.failed(ref(), feedError('FEED_UPSTREAM_5XX', '500'));
     expect(warn).toHaveBeenCalledTimes(1);
+
+    tracker.failed(ref(), feedError('FEED_NOT_FOUND', '404'));
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ failure: 'FEED_NOT_FOUND 404', failures: 4 }),
+      'social-feed: account still not found; check the subscription',
+    );
   });
 
   it('tracks distinct accounts independently', () => {
-    const { tracker, warn, info } = setup();
+    const { tracker, clock, warn, info } = setup();
     tracker.failed(ref('alice'), feedError('FEED_NOT_FOUND', '404'));
+    clock.advance(REPORT_AFTER_MS);
     tracker.failed(ref('bob'), feedError('FEED_NOT_FOUND', '404'));
     tracker.failed(ref('alice'), feedError('FEED_NOT_FOUND', '404'));
     tracker.succeeded(ref('bob'));
+    tracker.succeeded(ref('alice'));
 
-    expect(warn).toHaveBeenCalledTimes(2);
+    // Only alice's outage reached the report age.
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toMatchObject({ account: 'alice' });
     expect(info).toHaveBeenCalledTimes(1);
-    expect(info.mock.calls[0]?.[0]).toMatchObject({ account: 'bob', failures: 1 });
+    expect(info.mock.calls[0]?.[0]).toMatchObject({ account: 'alice', failures: 2 });
   });
 
   it('keeps unexpected errors at error level and out of the failing state', () => {
@@ -162,22 +203,23 @@ describe('createFeedFailureTracker', () => {
   });
 
   it('keys a failure without a status by its code alone', () => {
-    const { tracker, warn } = setup();
+    const { tracker, clock, warn } = setup();
+    tracker.failed(ref(), feedError('FEED_FETCH_FAILED'));
+    clock.advance(REPORT_AFTER_MS);
     tracker.failed(ref(), feedError('FEED_FETCH_FAILED'));
     expect(warn.mock.calls[0]?.[0]).toMatchObject({ failure: 'FEED_FETCH_FAILED' });
   });
 
   it('forgets accounts no subscription follows any more', () => {
-    const { tracker, warn, info } = setup();
+    const { tracker, clock, warn, info } = setup();
     tracker.failed(ref('alice'), feedError('FEED_NOT_FOUND', '404'));
-    tracker.failed(ref('bob'), feedError('FEED_NOT_FOUND', '404'));
     tracker.retain(new Set([ref('bob').key]));
+    clock.advance(REPORT_AFTER_MS);
 
+    // Alice's outage was forgotten, so this failure starts a new one.
+    tracker.failed(ref('alice'), feedError('FEED_NOT_FOUND', '404'));
+    expect(warn).not.toHaveBeenCalled();
     tracker.succeeded(ref('alice'));
     expect(info).not.toHaveBeenCalled();
-
-    tracker.failed(ref('alice'), feedError('FEED_NOT_FOUND', '404'));
-    tracker.failed(ref('bob'), feedError('FEED_NOT_FOUND', '404'));
-    expect(warn).toHaveBeenCalledTimes(3);
   });
 });

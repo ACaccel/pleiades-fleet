@@ -58,6 +58,10 @@ footers.
 
 ### Fixed
 
+- A feed account whose upstream fails logs one warning once the outage has lasted 30
+  minutes, and one recovery line after that; shorter outages log nothing. It used to
+  warn on the first failure and again whenever the error changed (404, then 500), which
+  filled the log and the daily digest's warning count.
 - Requests to hosts slower than 250 ms to connect (Facebook and Threads video CDNs on
   another continent) no longer time out at once on a host without an IPv6 route, so
   their preview videos are attached again.

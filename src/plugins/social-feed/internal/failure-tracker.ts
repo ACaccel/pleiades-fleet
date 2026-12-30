@@ -3,16 +3,21 @@
  *
  * Free upstreams (FxTwitter, RSS endpoints) fail intermittently per account,
  * and the poller retries every pass, so logging each failure buried real
- * errors. Per `(platform, account)` the tracker keeps the active failure
- * key (error code plus HTTP status):
+ * errors. Per `(platform, account)` the tracker keeps one outage, from the
+ * first failed read to the next successful one:
  *
- * - the first failure of a key warns once;
- * - the same key again is silent, except that a persisting
- *   `FEED_NOT_FOUND` warns again at most once per local day, because a
- *   renamed or suspended account needs an operator to fix the subscription;
- * - a different key warns again;
- * - the next successful read logs one info line with the failure count
- *   and how long the account was failing.
+ * - an outage shorter than {@link WARN_AFTER_MS} logs nothing: most end within
+ *   a few passes and delay posts without losing any;
+ * - the first failure at or past that age warns once, with its failure key
+ *   (error code plus HTTP status), the failure count and the duration;
+ * - every other failure is silent, whatever its key: an upstream in trouble
+ *   alternates between answers (FxTwitter between 404 and 500), and that is
+ *   still one outage;
+ * - a reported outage whose latest failure is `FEED_NOT_FOUND` warns again at
+ *   most once per local day, because a renamed or suspended account needs an
+ *   operator to fix the subscription;
+ * - the successful read that ends a reported outage logs one info line with
+ *   the failure count, the latest failure key and the duration.
  *
  * Errors outside the transient {@link FeedError} codes are not tracked and
  * stay `error`. State is in memory only: a restart forgets it, and
@@ -24,6 +29,12 @@ import type { Clock } from '../../../core/time';
 
 /** Component name every line this module emits carries. */
 const COMPONENT = 'social-feed';
+
+/**
+ * Age at which an outage is reported. In production nine in ten FxTwitter
+ * outages ended within 23 minutes, so this reports the ones worth a look.
+ */
+const WARN_AFTER_MS = 30 * 60 * 1000;
 
 /** Codes a later pass can plausibly clear without an operator. */
 const TRANSIENT_CODES: ReadonlySet<FeedErrorCode> = new Set<FeedErrorCode>([
@@ -56,13 +67,14 @@ export interface FeedFailureTracker {
 }
 
 interface FailureState {
-  readonly failure: string;
-  readonly code: FeedErrorCode;
-  /** When the account started failing, across key changes. */
+  /** Key and code of the latest failure; they may change during an outage. */
+  failure: string;
+  code: FeedErrorCode;
+  /** When the outage started. */
   readonly sinceMs: number;
   failures: number;
-  /** Local `YYYY-MM-DD` of the last warning for this failure. */
-  warnedDay: string;
+  /** Local `YYYY-MM-DD` of the last warning; unset until the outage is reported. */
+  warnedDay?: string;
 }
 
 interface FeedFailureTrackerDeps {
@@ -115,32 +127,25 @@ export const createFeedFailureTracker = (deps: FeedFailureTrackerDeps): FeedFail
       const today = localDay(nowMs);
       const failure = failureKey(error as FeedError, code);
       const previous = states.get(ref.key);
-      if (previous === undefined || previous.failure !== failure) {
-        states.set(ref.key, {
-          failure,
-          code,
-          sinceMs: previous?.sinceMs ?? nowMs,
-          failures: (previous?.failures ?? 0) + 1,
-          warnedDay: today,
-        });
+      const state = previous ?? { failure, code, sinceMs: nowMs, failures: 0 };
+      if (previous === undefined) states.set(ref.key, state);
+      state.failures += 1;
+      state.failure = failure;
+      state.code = code;
+      const durationMs = nowMs - state.sinceMs;
+      const fields = { ...bindings(ref), failure, failures: state.failures, durationMs };
+      if (state.warnedDay === undefined) {
+        if (durationMs < WARN_AFTER_MS) return;
+        state.warnedDay = today;
         deps.logger.warn(
-          { ...bindings(ref), failure, err: error },
+          { ...fields, err: error },
           'social-feed: timeline fetch failing; retrying every poll',
         );
         return;
       }
-      previous.failures += 1;
-      if (previous.code === 'FEED_NOT_FOUND' && previous.warnedDay !== today) {
-        previous.warnedDay = today;
-        deps.logger.warn(
-          {
-            ...bindings(ref),
-            failure,
-            failures: previous.failures,
-            durationMs: nowMs - previous.sinceMs,
-          },
-          'social-feed: account still not found; check the subscription',
-        );
+      if (state.code === 'FEED_NOT_FOUND' && state.warnedDay !== today) {
+        state.warnedDay = today;
+        deps.logger.warn(fields, 'social-feed: account still not found; check the subscription');
       }
     },
 
@@ -148,6 +153,7 @@ export const createFeedFailureTracker = (deps: FeedFailureTrackerDeps): FeedFail
       const state = states.get(ref.key);
       if (state === undefined) return;
       states.delete(ref.key);
+      if (state.warnedDay === undefined) return;
       deps.logger.info(
         {
           ...bindings(ref),

@@ -334,7 +334,10 @@ export class LogHealthCollector {
         event.durationMs === undefined ? Math.min(event.at, startMs) : event.at - event.durationMs;
       if (event.type === 'failing') {
         if (current === undefined) {
-          open.set(event.key, { source: event.source, label: event.label, startMs: event.at });
+          // A feed outage is reported only once it has lasted a while, so its
+          // line carries how long it had been failing by then.
+          const reportedStart = event.durationMs === undefined ? event.at : startedAt;
+          open.set(event.key, { source: event.source, label: event.label, startMs: reportedStart });
         }
       } else if (event.type === 'still') {
         if (current === undefined) {
