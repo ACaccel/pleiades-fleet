@@ -56,6 +56,42 @@ describe('buildPostContainer', () => {
     );
   });
 
+  it('cuts long post text at the character limit', () => {
+    const container = buildPostContainer(post({ text: '字'.repeat(500) }), translator, []);
+    expect(headerText(container)).toBe(
+      `**[NASA](https://x.com/NASA)** @NASA\n${'字'.repeat(197)}...`,
+    );
+  });
+
+  it('cuts post text of many short lines at the line limit', () => {
+    const container = buildPostContainer(
+      post({ text: ['1', '2', '3', '4', '5', '6', '7'].join('\n') }),
+      translator,
+      [],
+    );
+    expect(headerText(container)).toBe('**[NASA](https://x.com/NASA)** @NASA\n1\n2\n3\n4\n5\n6...');
+  });
+
+  it('cuts a quoted post at its own, shorter limits', () => {
+    const quote = {
+      authorName: 'ESA',
+      authorHandle: 'esa',
+      url: 'https://x.com/esa/status/2',
+    };
+    const long = buildPostContainer(
+      post({ quote: { ...quote, text: 'q'.repeat(150) } }),
+      translator,
+      [],
+    );
+    expect(headerText(long)).toContain(`\n> ${'q'.repeat(97)}...`);
+    const tall = buildPostContainer(
+      post({ quote: { ...quote, text: 'a\nb\nc\nd' } }),
+      translator,
+      [],
+    );
+    expect(headerText(tall)).toMatch(/\n> a\n> b\n> c\.\.\.$/);
+  });
+
   it('appends the quoted post as a block quote', () => {
     const container = buildPostContainer(
       post({

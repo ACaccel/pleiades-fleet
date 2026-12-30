@@ -17,6 +17,10 @@ footers.
 
 ### Changed
 
+- X, Facebook, Threads and Bahamut cards show at most 200 characters or 6 lines of post
+  text (X showed up to 1500 characters, the others 350) and a quoted X post at most 100
+  characters or 3 lines; runs of blank lines collapse to one. This also applies to X
+  feed posts.
 - Konata exits at startup when `ai.models` names a provider (in `default` or
   `allowed`) whose API key is unset.
 - Gopher's `llm_auto_reply.endpoint` has no default and is required while `enabled`

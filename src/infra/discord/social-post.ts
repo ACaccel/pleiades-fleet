@@ -10,6 +10,7 @@
  * (headings, masked links, spoilers). Counts are compacted (`1.2K`) to match
  * the platform's own display.
  */
+import { POST_TEXT_LIMIT, QUOTE_TEXT_LIMIT, clampPostText } from './post-text';
 import { SOCIAL_COLORS } from './presentation-colors';
 import {
   ContainerBuilder,
@@ -24,8 +25,6 @@ import type { PostClip, PostMedia, PostVideoVariant, SocialPost } from '../link-
 
 /** Discord's item limit for one media gallery; an X post carries at most four. */
 const MAX_GALLERY_ITEMS = 10;
-const MAX_TEXT = 1500;
-const MAX_QUOTE = 300;
 /** Leaves room for container overhead, so an estimate near the cap is not tried. */
 const SIZE_MARGIN = 0.9;
 /** Upload attempts per post; each failed one costs a download. */
@@ -38,11 +37,6 @@ const compactNumber = new Intl.NumberFormat('en', {
 
 const isHttps = (value: string | undefined): value is string =>
   value !== undefined && value.startsWith('https://');
-
-const truncate = (text: string, max: number): string => {
-  const characters = Array.from(text);
-  return characters.length <= max ? text : `${characters.slice(0, max - 3).join('')}...`;
-};
 
 /**
  * Escape upstream text, including the line-start heading and masked-link
@@ -74,14 +68,14 @@ const statsLine = (post: SocialPost, translator: Translator): string =>
 
 /** Escaped post text, followed by the quoted post when there is one. */
 const postBody = (post: SocialPost, translator: Translator): string => {
-  const parts = [escapeText(truncate(post.text, MAX_TEXT))];
+  const parts = [escapeText(clampPostText(post.text, POST_TEXT_LIMIT))];
   if (post.quote !== undefined) {
     const header = translator.t('replies:social_link_preview.post_quote', {
       name: escapeText(post.quote.authorName),
       handle: post.quote.authorHandle,
       url: post.quote.url,
     });
-    const text = escapeText(truncate(post.quote.text, MAX_QUOTE));
+    const text = escapeText(clampPostText(post.quote.text, QUOTE_TEXT_LIMIT));
     parts.push(text.length > 0 ? `${header}\n${quoteLines(text)}` : header);
   }
   return parts.filter((part) => part.length > 0).join('\n\n');

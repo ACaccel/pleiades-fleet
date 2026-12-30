@@ -19,6 +19,7 @@
  * Every reply uses `allowedMentions: { parse: [] }` so preview content
  * can never trigger an @everyone / @role ping (matches `llm-chat`).
  */
+import { POST_TEXT_LIMIT, clampPostText } from './post-text';
 import { EMBED_COLORS, SOCIAL_COLORS } from './presentation-colors';
 import {
   AttachmentBuilder,
@@ -52,7 +53,6 @@ const NO_MENTIONS = { parse: [] as const };
 const DEFAULT_MAX_VIDEO_BYTES = 8 * 1024 * 1024;
 const DEFAULT_VIDEO_TIMEOUT_MS = 15_000;
 const MAX_TITLE = 256;
-const MAX_DESCRIPTION = 350;
 /** Discord's item limit for one Components V2 media gallery. */
 const MAX_GALLERY_ITEMS = 10;
 const COMPACT_COUNT = /^(?:0|[1-9]\d*)(?:\.\d+)?[KMBT]$/i;
@@ -66,13 +66,6 @@ const truncate = (text: string, max: number): string => {
   if (text.length <= max) return text;
   const prefix = text.slice(0, max - 3).replace(/[\uD800-\uDBFF]$/, '');
   return `${prefix}...`;
-};
-
-const truncateDescription = (text: string): string => {
-  const characters = Array.from(text);
-  return characters.length <= MAX_DESCRIPTION
-    ? text
-    : `${characters.slice(0, MAX_DESCRIPTION - 3).join('')}...`;
 };
 
 /** Build a static embed from a neutral preview card. Exported for tests. */
@@ -90,9 +83,8 @@ export const buildCardEmbed = (card: PreviewCard, translator: Translator): Embed
     embed.setTitle(truncate(title, MAX_TITLE));
     embed.setURL(card.url);
   }
-  if (card.description !== undefined && card.description.length > 0) {
-    embed.setDescription(truncateDescription(card.description));
-  }
+  const description = clampPostText(card.description ?? '', POST_TEXT_LIMIT);
+  if (description.length > 0) embed.setDescription(description);
   if (facebook) {
     const statistics = (['likes', 'comments', 'shares'] as const).flatMap((metric) => {
       const count = card.engagement?.[metric];

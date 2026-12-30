@@ -756,7 +756,7 @@ describe('buildCardEmbed', () => {
     expect(embed.data.footer).toBeUndefined();
   });
 
-  it('truncates Facebook post text to 350 Unicode code points without splitting an emoji', () => {
+  it('truncates Facebook post text to 200 Unicode code points without splitting an emoji', () => {
     const embed = buildCardEmbed(
       {
         url: 'https://www.facebook.com/reel/1',
@@ -766,17 +766,37 @@ describe('buildCardEmbed', () => {
       makeTranslator(),
     );
     const text = embed.data.description;
-    expect(text).toBe(`${'😀'.repeat(347)}...`);
-    expect(Array.from(text ?? '')).toHaveLength(350);
+    expect(text).toBe(`${'😀'.repeat(197)}...`);
+    expect(Array.from(text ?? '')).toHaveLength(200);
   });
 
-  it('preserves Facebook post text at the 350-code-point limit', () => {
-    const description = '😀'.repeat(350);
+  it('preserves Facebook post text at the 200-code-point limit', () => {
+    const description = '😀'.repeat(200);
     const embed = buildCardEmbed(
       { url: 'https://www.facebook.com/reel/1', description, siteName: 'Facebook' },
       makeTranslator(),
     );
     expect(embed.data.description).toBe(description);
+  });
+
+  it('cuts card text of many short lines at the line limit', () => {
+    const embed = buildCardEmbed(
+      {
+        url: 'https://www.threads.com/@a/post/1',
+        description: ['1', '2', '3', '4', '5', '6', '7', '8'].join('\n'),
+        siteName: 'Threads',
+      },
+      makeTranslator(),
+    );
+    expect(embed.data.description).toBe('1\n2\n3\n4\n5\n6...');
+  });
+
+  it('sets no description when the card text is only blank lines', () => {
+    const embed = buildCardEmbed(
+      { url: 'https://www.threads.com/@a/post/1', description: ' \n\n', siteName: 'Threads' },
+      makeTranslator(),
+    );
+    expect(embed.data.description).toBeUndefined();
   });
 
   it('keeps emoji titles within the Discord UTF-16 limit', () => {
