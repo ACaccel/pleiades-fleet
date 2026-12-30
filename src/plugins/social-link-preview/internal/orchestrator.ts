@@ -12,6 +12,9 @@
  * debug level, and suppression failures are swallowed inside
  * {@link applyOriginalMessageStrategy}.
  *
+ * A proxy link posted without the video its link promises is handed to
+ * `scheduleVideoRetry`, which probes again later (see `video-retry.ts`).
+ *
  * Gallery links (nhentai, wnacg, E-Hentai) are skipped outside age-restricted
  * channels before any request is made, and otherwise become a paged reader
  * message posted through the shared {@link GalleryReaderService}.
@@ -32,6 +35,7 @@ import { isUnknownMessageReferenceError } from '../../../infra/discord/unknown-m
 import {
   isGallerySourceName,
   type HostStats,
+  type LinkPreviewProvider,
   type LinkPreviewProviderRegistry,
   type LinkPreviewResult,
 } from '../../../infra/link-preview';
@@ -71,6 +75,12 @@ interface RunSocialLinkPreviewDeps {
   readonly lateEmbeds?: Pick<LateEmbedGuard, 'watch' | 'forget'>;
   /** Absent in callers that do not report proxy health. */
   readonly hostStats?: HostStats;
+  /** Receives a proxy link posted without its expected video; absent, it is never retried. */
+  readonly scheduleVideoRetry?: (job: {
+    readonly reply: Message;
+    readonly provider: LinkPreviewProvider;
+    readonly url: URL;
+  }) => void;
   /** Called once per preview posted: `preview:<provider>` or `gallery:open`. */
   readonly onPosted?: (feature: `preview:${string}` | 'gallery:open') => void;
 }
@@ -157,13 +167,24 @@ export const runSocialLinkPreview = async (
         if (deps.galleryReader === undefined) continue;
         if (!(await postGallery(message, preview, deps.galleryReader, deps, onReply))) continue;
       } else {
+        let posted: Message | undefined;
         await renderPreview(message, preview, deps.translator, {
           maxVideoBytes: deps.config.maxVideoBytes,
           videoTimeoutMs: deps.config.videoTimeoutMs,
           videoEnabled: deps.videoEnabled,
           logger: deps.logger,
-          onReply,
+          onReply: (reply) => {
+            posted ??= reply;
+            onReply?.(reply);
+          },
         });
+        if (
+          posted !== undefined &&
+          preview.kind === 'rewritten-url' &&
+          preview.videoExpected === true
+        ) {
+          deps.scheduleVideoRetry?.({ reply: posted, provider, url });
+        }
       }
       deps.onPosted?.(preview.kind === 'gallery' ? 'gallery:open' : `preview:${provider.name}`);
       await applyOriginalMessageStrategy(

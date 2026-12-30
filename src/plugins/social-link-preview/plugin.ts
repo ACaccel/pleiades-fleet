@@ -7,7 +7,8 @@
  * Each preview is handed to `deps.replies`, which deletes it when its
  * original is deleted (see `ReplyWithdrawal`). `messageUpdate` lets
  * {@link LateEmbedGuard} suppress an original again when its auto-embed
- * arrives after the first suppression.
+ * arrives after the first suppression. A proxy link posted without its
+ * expected video is probed again later by {@link VideoRetryQueue}.
  *
  * Per-bot settings are parsed once in the factory. The provider registry is
  * built only when the feature is enabled, because the embed-proxy host lists
@@ -47,6 +48,7 @@ import { parseSocialLinkPreviewConfig } from './config';
 import { HostReporter } from './internal/host-report';
 import { handleSocialPreviewMessage } from './internal/message-create';
 import { LateEmbedGuard } from './internal/late-embed-guard';
+import { VideoRetryQueue } from './internal/video-retry';
 import type { GuildSettingsRuntime } from '../../core/guild-settings';
 
 const PLUGIN_ID = 'social-link-preview';
@@ -82,6 +84,12 @@ export const createSocialLinkPreviewPlugin = (
   let usage: UsageRecorder | undefined;
   const hostStats = config.enabled ? createHostStats() : undefined;
   let hostReporter: HostReporter | undefined;
+  const videoRetry = config.enabled
+    ? new VideoRetryQueue({
+        timeoutMs: config.timeoutMs,
+        ...(hostStats === undefined ? {} : { hostStats }),
+      })
+    : undefined;
   const registry =
     deps.registry ??
     (config.enabled
@@ -163,6 +171,7 @@ export const createSocialLinkPreviewPlugin = (
     async onShutdown(): Promise<void> {
       galleryStaging?.stop();
       hostReporter?.stop();
+      videoRetry?.stop();
     },
 
     events: {
@@ -179,6 +188,7 @@ export const createSocialLinkPreviewPlugin = (
             ...(lateEmbeds === undefined ? {} : { lateEmbeds }),
             ...(usage === undefined ? {} : { usage }),
             ...(hostStats === undefined ? {} : { hostStats }),
+            ...(videoRetry === undefined ? {} : { videoRetry }),
           },
           ctx,
           message,

@@ -84,6 +84,50 @@ const rewritten: LinkPreviewResult = {
 };
 
 describe('runSocialLinkPreview', () => {
+  it('hands a proxy link posted without its expected video to the retry scheduler', async () => {
+    const { message } = makeMessage('see https://x.com/a/status/1');
+    const provider = stubProvider(ok({ ...rewritten, videoExpected: true }));
+    const scheduleVideoRetry = vi.fn();
+    await runSocialLinkPreview(
+      {
+        registry: registryReturning(provider),
+        config,
+        translator,
+        logger: silentLogger(),
+        scheduleVideoRetry,
+      },
+      message,
+    );
+
+    expect(scheduleVideoRetry).toHaveBeenCalledExactlyOnceWith({
+      reply: { id: 'r1' },
+      provider,
+      url: new URL('https://x.com/a/status/1'),
+    });
+  });
+
+  it('schedules no retry for a preview that is complete or was never posted', async () => {
+    const scheduleVideoRetry = vi.fn();
+    const run = async (result: LinkPreviewResult, opts: MessageOpts = {}): Promise<void> => {
+      const { message } = makeMessage('see https://x.com/a/status/1', opts);
+      await runSocialLinkPreview(
+        {
+          registry: registryReturning(stubProvider(ok(result))),
+          config,
+          translator,
+          logger: silentLogger(),
+          scheduleVideoRetry,
+        },
+        message,
+      );
+    };
+
+    await run(rewritten);
+    await run({ ...rewritten, videoExpected: true }, { failReply: () => new Error('send failed') });
+
+    expect(scheduleVideoRetry).not.toHaveBeenCalled();
+  });
+
   it('renders a preview and applies the suppress strategy on a match', async () => {
     const { message, replies, calls } = makeMessage('see https://x.com/a/status/1');
     const registry = registryReturning(stubProvider(ok(rewritten)));

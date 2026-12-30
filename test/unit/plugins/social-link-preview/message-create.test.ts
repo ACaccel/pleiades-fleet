@@ -97,6 +97,50 @@ describe('handleSocialPreviewMessage', () => {
     ]);
   });
 
+  it('retries a video-less preview only while previews stay wanted for the message', async () => {
+    const run = vi.mocked(runSocialLinkPreview);
+    const videoRetry = { schedule: vi.fn() };
+    const provider = (name: 'instagram' | 'reddit') => ({
+      name,
+      canHandle: () => true,
+      build: vi.fn(),
+    });
+    const url = new URL('https://www.instagram.com/reel/abc/');
+    const reply = buildMessage({ id: 'r1' });
+    const original = message();
+    run.mockImplementationOnce(async (options) => {
+      options.scheduleVideoRetry?.({ reply, provider: provider('instagram'), url });
+      options.scheduleVideoRetry?.({ reply, provider: provider('reddit'), url });
+    });
+    let enabled = true;
+    const settings = {
+      get: () => ({
+        settings: {
+          socialPreview: {
+            originalMessageStrategy: 'suppress' as const,
+            maxUrlsPerMessage: 1,
+            providers: ['instagram', 'reddit'],
+            videoEnabled: true,
+          },
+        },
+      }),
+      isEnabled: () => enabled,
+    };
+    await handleSocialPreviewMessage(
+      { ...deps, settings: settings as never, videoRetry },
+      buildPluginContext(),
+      original,
+    );
+
+    const [allowed, notConfigured] = videoRetry.schedule.mock.calls.map((call) => call[0]);
+    expect(allowed).toMatchObject({ reply, url });
+    expect(allowed.stillWanted()).toBe(true);
+    // The operator config does not allow reddit, whatever the guild prefers.
+    expect(notConfigured.stillWanted()).toBe(false);
+    enabled = false;
+    expect(allowed.stillWanted()).toBe(false);
+  });
+
   it('skips a bot that is not allow-listed and a disabled feature', async () => {
     const run = vi.mocked(runSocialLinkPreview);
     run.mockClear();

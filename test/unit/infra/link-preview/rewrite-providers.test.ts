@@ -369,6 +369,58 @@ describe('rewrite-provider validation loop', () => {
 // Concurrent probing and benching of hosts that keep failing
 // ---------------------------------------------------------------------------
 
+describe('instagram provider expected video', () => {
+  const HOSTS = ['og.example', 'kk.example'];
+  const provider = (byUrl: Readonly<Record<string, MetaResult>>) => {
+    const og = makeOgClient(byUrl);
+    return { og, provider: createInstagramProvider({ proxyHosts: HOSTS, ogClient: og.client }) };
+  };
+  const image = ok(meta({ images: ['poster.jpg'] }));
+  const video = ok(meta({ video: 'reel.mp4' }));
+
+  it('flags a reel, TV or share-reel link whose chosen proxy has no video', async () => {
+    for (const path of ['/reel/abc/', '/nasa/reels/abc/', '/tv/abc/', '/share/reel/BAabc/']) {
+      const { provider: p } = provider({ [`https://og.example${path}`]: image });
+      expect(await buildPreview(p, `https://www.instagram.com${path}`)).toEqual({
+        kind: 'rewritten-url',
+        url: `https://og.example${path}`,
+        sourceUrl: `https://www.instagram.com${path}`,
+        videoExpected: true,
+      });
+    }
+  });
+
+  it('does not flag a reel that has its video, nor a post that may be a photo', async () => {
+    const reel = provider({ 'https://kk.example/reel/abc/': video });
+    expect(await buildPreview(reel.provider, 'https://www.instagram.com/reel/abc/')).toEqual({
+      kind: 'rewritten-url',
+      url: 'https://kk.example/reel/abc/',
+      sourceUrl: 'https://www.instagram.com/reel/abc/',
+    });
+    for (const path of ['/p/abc/', '/nasa/p/abc/', '/share/p/BAabc/', '/share/BAabc/']) {
+      const { provider: p } = provider({ [`https://og.example${path}`]: image });
+      const preview = await buildPreview(p, `https://www.instagram.com${path}`);
+      expect(preview).not.toHaveProperty('videoExpected');
+    }
+  });
+
+  it('marks the proxy URLs of a later attempt so no cache answers for them', async () => {
+    const { og, provider: p } = provider({
+      'https://og.example/reel/abc/?r=2': image,
+      'https://kk.example/reel/abc/?r=2': video,
+    });
+    const url = await buildUrl(p, 'https://www.instagram.com/reel/abc/', {
+      timeoutMs: 1000,
+      retry: 2,
+    });
+    expect(url).toBe('https://kk.example/reel/abc/?r=2');
+    expect(og.fetch.mock.calls.map((c) => c[0])).toEqual([
+      'https://og.example/reel/abc/?r=2',
+      'https://kk.example/reel/abc/?r=2',
+    ]);
+  });
+});
+
 describe('rewrite-provider concurrent probing and host health', () => {
   const HOSTS = ['mbdinstagram.com', 'kkinstagram.com'];
   const reel = (id: string): string => `https://www.instagram.com/reel/${id}/`;

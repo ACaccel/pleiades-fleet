@@ -10,6 +10,7 @@ import type { HostStats, LinkPreviewProviderRegistry } from '../../../infra/link
 import type { SocialLinkPreviewPluginConfig } from '../config';
 import type { LateEmbedGuard } from './late-embed-guard';
 import { runSocialLinkPreview } from './orchestrator';
+import type { VideoRetryQueue } from './video-retry';
 
 type SocialPreviewPreferences = GuildSettings['socialPreview'];
 
@@ -29,6 +30,8 @@ export interface SocialPreviewMessageDeps {
   readonly usage?: UsageRecorder;
   /** Collects what every embed proxy answered, for the hourly report. */
   readonly hostStats?: HostStats;
+  /** Asks again for a video a preview was posted without. */
+  readonly videoRetry?: Pick<VideoRetryQueue, 'schedule'>;
 }
 
 /**
@@ -99,6 +102,36 @@ const postedCounter =
     usage.record(guildId, feature, message.author.bot ? undefined : message.author.id);
 
 /**
+ * Hands a video-less preview to the retry queue. Each attempt runs minutes
+ * later, so it reads the guild's settings again: the feature, the channel or
+ * the provider may have been switched off since the preview was posted.
+ */
+const videoRetryScheduler =
+  (
+    deps: SocialPreviewMessageDeps,
+    queue: Pick<VideoRetryQueue, 'schedule'>,
+    logger: PluginEventContext['logger'],
+    message: Message,
+  ): NonNullable<Parameters<typeof runSocialLinkPreview>[0]['scheduleVideoRetry']> =>
+  ({ reply, provider, url }) =>
+    queue.schedule({
+      reply,
+      provider,
+      url,
+      stillWanted: () => {
+        const admission = previewAdmission(deps, message);
+        if (admission === false) return false;
+        const { providers } = previewOptions(deps.config, admission.preferences);
+        return providers === undefined || providers.has(provider.name);
+      },
+      logger: logger.child({
+        guildId: message.guildId,
+        channelId: message.channelId,
+        messageId: message.id,
+      }),
+    });
+
+/**
  * Previews the social links of a new message. Every error is logged and
  * swallowed so a bad link cannot break the channel.
  */
@@ -120,6 +153,11 @@ export const handleSocialPreviewMessage = async (
         ...(deps.withdrawal === undefined ? {} : { withdrawal: deps.withdrawal }),
         ...(deps.lateEmbeds === undefined ? {} : { lateEmbeds: deps.lateEmbeds }),
         ...(deps.hostStats === undefined ? {} : { hostStats: deps.hostStats }),
+        ...(deps.videoRetry === undefined
+          ? {}
+          : {
+              scheduleVideoRetry: videoRetryScheduler(deps, deps.videoRetry, ctx.logger, message),
+            }),
         ...(deps.usage === undefined || message.guildId === null
           ? {}
           : { onPosted: postedCounter(deps.usage, message.guildId, message) }),

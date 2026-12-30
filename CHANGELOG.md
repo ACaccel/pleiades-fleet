@@ -14,6 +14,8 @@ footers.
   reads them: the daily card names proxies that barely work and marks a bot failed when
   a platform has none left, and the weekly card adds a table of every proxy's video,
   usable and unanswered share and average answer time.
+- An Instagram reel whose preview was posted without its video is probed again after 2,
+  5 and 15 minutes, and the preview becomes playable once a proxy has the video.
 
 ### Changed
 

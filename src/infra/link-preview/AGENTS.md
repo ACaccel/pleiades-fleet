@@ -17,6 +17,8 @@ settings schemas are linked from [configuration](../../../docs/configuration.md#
   deadlines and concurrency limits. Only `*.hath.network` image hosts may use a
   non-default port, and only an unprivileged one.
 - When media cannot be delivered, keep the card and add a clickable fallback link.
+- A rewrite provider sets `expectsVideo` only where the link itself proves a video
+  (an Instagram reel); such a preview posted without video is probed again three times.
 - Pixiv is neither loaded nor advertised in guild settings while its proxy-host list
   is empty.
 - Gallery providers (nhentai, wnacg, E-Hentai) act only in age-restricted channels

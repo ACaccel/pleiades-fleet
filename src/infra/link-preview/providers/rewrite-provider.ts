@@ -209,6 +209,13 @@ interface RewriteSpec {
   /** Build the candidate proxy URL for one host (e.g. host-swap, keep/drop query). */
   readonly toProxyUrl: (url: URL, host: string) => string;
   /**
+   * True for a link whose post is a video by definition. A preview chosen
+   * without video is then flagged `videoExpected`, so the consumer can ask
+   * again: proxies lose a post's video intermittently. Omit where a link does
+   * not tell a video from a photo post.
+   */
+  readonly expectsVideo?: (url: URL) => boolean;
+  /**
    * Image URLs matching any of these are stand-ins a proxy serves when it has
    * no post media (e.g. the author's avatar), demoting a candidate offering
    * only such images to `weak-image`. Omit where every image is post media.
@@ -341,6 +348,20 @@ const judge = (
   return { outcome, offer: { preview, quality } };
 };
 
+/**
+ * Query parameter that makes a later attempt's proxy URL differ from the one
+ * already posted. Embed proxies ignore unknown parameters, while the probe
+ * cache and Discord's unfurl cache are both keyed by the whole URL.
+ */
+const RETRY_PARAM = 'r';
+
+const withRetryMarker = (candidate: string, retry: number | undefined): string => {
+  if (retry === undefined) return candidate;
+  const marked = new URL(candidate);
+  marked.searchParams.set(RETRY_PARAM, String(retry));
+  return marked.href;
+};
+
 const walk = async (
   spec: RewriteSpec,
   health: HostHealth,
@@ -362,7 +383,11 @@ const walk = async (
     ctx.hostStats?.record(spec.name, host, 'benched', 0);
   }
   const verdicts = asked.map((host) => {
-    const probe = { host, candidate: spec.toProxyUrl(url, host), startedMs: Date.now() };
+    const probe = {
+      host,
+      candidate: withRetryMarker(spec.toProxyUrl(url, host), ctx.retry),
+      startedMs: Date.now(),
+    };
     const verdict = spec.ogClient
       .fetch(probe.candidate, spec.name, ctx.timeoutMs)
       .then((res) => judge(spec, health, url, ctx, probe, res));
@@ -438,7 +463,15 @@ export const createRewriteProvider = (spec: RewriteSpec): LinkPreviewProvider =>
   return {
     name: spec.name,
     canHandle: (url) => spec.matches(url),
-    build: async (url, ctx): Promise<Result<LinkPreviewResult | null, LinkPreviewFailure>> =>
-      ok((await probeWithRetry(spec, health, url, ctx))?.preview ?? null),
+    build: async (url, ctx): Promise<Result<LinkPreviewResult | null, LinkPreviewFailure>> => {
+      const chosen = await probeWithRetry(spec, health, url, ctx);
+      if (chosen === null) return ok(null);
+      const { preview, quality } = chosen;
+      const videoMissing =
+        quality !== 'video' &&
+        preview.kind === 'rewritten-url' &&
+        spec.expectsVideo?.(url) === true;
+      return ok(videoMissing ? { ...preview, videoExpected: true } : preview);
+    },
   };
 };

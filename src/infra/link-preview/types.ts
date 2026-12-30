@@ -208,7 +208,16 @@ export const isGallerySourceName = (name: string): name is GallerySourceName =>
  * that matched, carried for logging / de-duplication.
  */
 export type LinkPreviewResult =
-  | { readonly kind: 'rewritten-url'; readonly url: string; readonly sourceUrl: string }
+  | {
+      readonly kind: 'rewritten-url';
+      readonly url: string;
+      readonly sourceUrl: string;
+      /**
+       * Set when the link is a video by definition (an Instagram reel) and no
+       * proxy offered the video yet: the consumer may ask again later.
+       */
+      readonly videoExpected?: true;
+    }
   | {
       readonly kind: 'card';
       readonly card: PreviewCard;
@@ -243,6 +252,13 @@ export interface LinkPreviewBuildContext {
   readonly logger?: Logger;
   /** Optional counters a rewrite provider reports every proxy answer to. */
   readonly hostStats?: HostStats;
+  /**
+   * 1-based number of a later attempt at a link whose preview was already
+   * posted without its video. A rewrite provider marks the proxy URL with it,
+   * so neither the probe cache nor Discord's unfurl cache answers with the
+   * earlier, video-less result.
+   */
+  readonly retry?: number;
 }
 
 /**

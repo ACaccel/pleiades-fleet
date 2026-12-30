@@ -13,6 +13,9 @@
  * instagram.com serves this host only its single-page-app shell, so a local
  * redirect chase could not resolve them. A proxy that fails to resolve one
  * answers with a placeholder that the junk-marker filter rejects.
+ *
+ * A reel or TV link is a video by definition, so a preview chosen without one
+ * is flagged for a later attempt; a `/p/` link may be a photo post and is not.
  */
 import { createRewriteProvider } from './rewrite-provider';
 import type { OgClient } from '../og-client';
@@ -37,6 +40,9 @@ const POST_PATH = /^\/(?:(?!share\/)[A-Za-z0-9._]+\/)?(?:p|reel|reels|tv)\/[A-Za
  */
 const SHARE_PATH = /^\/share\/(?:(?:p|reel)\/)?(?!(?:p|reel)\/?$)[A-Za-z0-9_-]+\/?$/;
 
+/** `/reel|reels|tv/<id>`, author-prefixed or as a typed share link (`/share/reel/<token>`). */
+const VIDEO_PATH = /^\/(?:share\/|(?!share\/)[A-Za-z0-9._]+\/)?(?:reel|reels|tv)\/[A-Za-z0-9_-]+/;
+
 export const createInstagramProvider = (opts: {
   proxyHosts: readonly string[];
   ogClient: OgClient;
@@ -50,4 +56,5 @@ export const createInstagramProvider = (opts: {
     proxyHosts: opts.proxyHosts,
     ogClient: opts.ogClient,
     toProxyUrl: (url, host) => `https://${host}${url.pathname}`,
+    expectsVideo: (url) => VIDEO_PATH.test(url.pathname),
   });
