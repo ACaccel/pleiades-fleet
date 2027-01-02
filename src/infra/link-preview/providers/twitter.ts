@@ -10,7 +10,8 @@
  *     quality while a bot can only upload a size-capped copy. A proxy shows a
  *     single media item, so posts with more media always get the card;
  *   - a possibly sensitive post is left to a proxy, so Discord applies each
- *     viewer's sensitive-media setting;
+ *     viewer's sensitive-media setting, and is marked `sensitive` so the
+ *     consumer can hide it;
  *   - when no API answers, the provider behaves as if none were configured.
  * Without `apiBaseUrls`, every tweet is rewritten onto a validated proxy.
  *
@@ -115,7 +116,12 @@ export const createTwitterProvider = (opts: {
         return proxied();
       }
       const { post, sensitive } = status.value;
-      if (sensitive) return proxied();
+      if (sensitive) {
+        const preview = (await probe(url, ctx))?.preview ?? null;
+        return ok(
+          preview?.kind === 'rewritten-url' ? { ...preview, sensitive: true as const } : preview,
+        );
+      }
 
       if (post.media.length === 1 && post.media[0]?.kind === 'video') {
         const candidate = await probe(url, ctx);
