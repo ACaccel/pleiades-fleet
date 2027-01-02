@@ -313,7 +313,7 @@
       "social_preview": {
         "name": "🔗 Social link previews",
         "summary": "Post a link to a post and see it in full",
-        "details": "Post a link to a post on a supported platform and the bot replies with a preview card: author, text, images and video. Delete your message and the preview goes with it."
+        "details": "Post a link to a post on a supported platform and the bot replies with a preview card: author, text, images and video. X posts marked as sensitive are hidden behind a spoiler outside age-restricted channels. Delete your message and the preview goes with it."
       },
       "gallery_reader": {
         "name": "📖 Gallery reader",

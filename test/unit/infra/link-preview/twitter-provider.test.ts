@@ -121,12 +121,17 @@ describe('twitter provider custom card', () => {
     expect(await build(client, ['https://api.example'])).toBeNull();
   });
 
-  it('leaves a possibly sensitive post to the proxy', async () => {
+  it('leaves a possibly sensitive post to the proxy, marked as sensitive', async () => {
     const { client } = makeClient({
       json: status({ possibly_sensitive: true }),
       proxy: { images: ['https://i/1.jpg'] },
     });
-    expect(await build(client, ['https://api.example'])).toEqual(rewritten);
+    expect(await build(client, ['https://api.example'])).toEqual({ ...rewritten, sensitive: true });
+  });
+
+  it('returns null for a sensitive post no proxy can show', async () => {
+    const { client } = makeClient({ json: status({ possibly_sensitive: true }) });
+    expect(await build(client, ['https://api.example'])).toBeNull();
   });
 
   it('renders a post without video as a card, without probing a proxy', async () => {

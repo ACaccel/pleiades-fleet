@@ -488,6 +488,26 @@ describe('renderPreview', () => {
     expect(payload?.embeds).toBeUndefined();
   });
 
+  it('covers a proxy link with a spoiler its URL cannot close', async () => {
+    const { message, replies } = makeMessage();
+    await renderPreview(
+      message,
+      {
+        kind: 'rewritten-url',
+        url: 'https://fxtwitter.com/a||b/status/1',
+        sourceUrl: 'https://x.com/a||b/status/1',
+      },
+      makeTranslator(),
+      { spoiler: true },
+    );
+    expect(replies).toEqual([
+      {
+        content: '||https://fxtwitter.com/a%7C%7Cb/status/1||',
+        allowedMentions: { parse: [] },
+      },
+    ]);
+  });
+
   it('replies with a Components V2 card for a card result', async () => {
     const { message, replies } = makeMessage();
     const result: RenderablePreviewResult = {

@@ -4,7 +4,8 @@
  *
  * This is the one place that branches on the result mechanism:
  *   - `rewritten-url`: reply with the proxy URL as plain content so
- *     Discord unfurls it into a (playable) embed;
+ *     Discord unfurls it into a (playable) embed, inside spoiler bars when
+ *     `spoiler` is set so the embed stays covered until clicked;
  *   - `card`: a Components V2 card from the neutral OpenGraph card, its
  *     images below the metadata, or the video when a bounded download
  *     succeeds;
@@ -161,6 +162,8 @@ export interface PreviewRenderOptions {
     timeoutMs: number,
     onFailure?: (reason: VideoDownloadFailure) => void,
   ) => Promise<{ data: Buffer; name: string } | null>;
+  /** Cover a proxy link's embed with a spoiler until the viewer clicks it. */
+  readonly spoiler?: boolean;
   /** Records why a video was left out of a card; nothing is logged without it. */
   readonly logger?: Logger;
 }
@@ -335,6 +338,9 @@ const renderPost = async (
   await reply(images, [], post.media.some(isStillClip));
 };
 
+/** `url` inside spoiler bars; its own bars are encoded so they cannot close the spoiler. */
+const spoilered = (url: string): string => `||${url.replaceAll('|', '%7C')}||`;
+
 export const renderPreviewTo = async (
   send: PreviewSender,
   result: RenderablePreviewResult,
@@ -342,7 +348,8 @@ export const renderPreviewTo = async (
   options: PreviewRenderOptions = {},
 ): Promise<void> => {
   if (result.kind === 'rewritten-url') {
-    await send({ content: options.announcement ?? result.url, allowedMentions: NO_MENTIONS });
+    const link = options.spoiler === true ? spoilered(result.url) : result.url;
+    await send({ content: options.announcement ?? link, allowedMentions: NO_MENTIONS });
     return;
   }
   if (result.kind === 'post') {

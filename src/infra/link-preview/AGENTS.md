@@ -21,6 +21,8 @@ settings schemas are linked from [configuration](../../../docs/configuration.md#
   (an Instagram reel); such a preview posted without video is probed again three times.
 - Pixiv is neither loaded nor advertised in guild settings while its proxy-host list
   is empty.
+- A post X marks as sensitive (read from `twitterApiBaseUrls`) stays a proxy link flagged
+  `sensitive`, spoilered outside age-restricted channels; unmarked posts show as they are.
 - Gallery providers (nhentai, wnacg, E-Hentai) act only in age-restricted channels
   and make no request elsewhere; E-Hentai reads keep their concurrency limit to avoid
   rate bans.

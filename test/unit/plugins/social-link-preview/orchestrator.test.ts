@@ -142,6 +142,49 @@ describe('runSocialLinkPreview', () => {
     expect(onPosted).toHaveBeenCalledExactlyOnceWith('preview:twitter');
   });
 
+  describe('a post its source marks as sensitive', () => {
+    const post = async (preview: LinkPreviewResult, channel: Record<string, unknown>) => {
+      const { message, replies } = makeMessage('see https://x.com/a/status/1');
+      Object.assign(message, {
+        channel: { permissionsFor: () => ({ has: () => true }), ...channel },
+      });
+      await runSocialLinkPreview(
+        {
+          registry: registryReturning(stubProvider(ok(preview))),
+          config,
+          translator,
+          logger: silentLogger(),
+        },
+        message,
+      );
+      return replies.map((reply) => (reply as { content?: string }).content);
+    };
+    const sensitive: LinkPreviewResult = { ...rewritten, sensitive: true };
+    const spoiler = '||https://fxtwitter.com/a/status/1||';
+    const plain = 'https://fxtwitter.com/a/status/1';
+
+    it.each([
+      ['covers it in an ordinary channel', { isThread: () => false, nsfw: false }, spoiler],
+      ['shows it in an age-restricted channel', { isThread: () => false, nsfw: true }, plain],
+      [
+        'shows it in a thread of an age-restricted channel',
+        { isThread: () => true, parent: { nsfw: true } },
+        plain,
+      ],
+      [
+        'covers it in a thread whose parent is unknown',
+        { isThread: () => true, parent: null },
+        spoiler,
+      ],
+    ])('%s', async (_name, channel, content) => {
+      expect(await post(sensitive, channel)).toEqual([content]);
+    });
+
+    it('shows an unmarked post as it is', async () => {
+      expect(await post(rewritten, { isThread: () => false, nsfw: false })).toEqual([plain]);
+    });
+  });
+
   it('hands the provider a logger bound to the message, so a skip can be looked up', async () => {
     const { message } = makeMessage('see https://x.com/a/status/1');
     const provider = stubProvider(ok(null));

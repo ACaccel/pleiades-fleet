@@ -10,6 +10,9 @@ footers.
 
 ### Added
 
+- Previews of X posts marked as sensitive are hidden behind a spoiler outside
+  age-restricted channels. This needs `twitterApiBaseUrls`, which reports the mark;
+  other platforms' previews are unchanged.
 - Bots with link previews log each embed proxy's results hourly, and Konata's digest
   reads them: the daily card names proxies that barely work and marks a bot failed when
   a platform has none left, and the weekly card adds a table of every proxy's video,

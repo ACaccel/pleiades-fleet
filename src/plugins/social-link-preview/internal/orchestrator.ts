@@ -15,6 +15,9 @@
  * A proxy link posted without the video its link promises is handed to
  * `scheduleVideoRetry`, which probes again later (see `video-retry.ts`).
  *
+ * A post its source marks as sensitive is posted behind a spoiler, except in
+ * an age-restricted channel. Unmarked posts are shown as they are.
+ *
  * Gallery links (nhentai, wnacg, E-Hentai) are skipped outside age-restricted
  * channels before any request is made, and otherwise become a paged reader
  * message posted through the shared {@link GalleryReaderService}.
@@ -172,6 +175,10 @@ export const runSocialLinkPreview = async (
           maxVideoBytes: deps.config.maxVideoBytes,
           videoTimeoutMs: deps.config.videoTimeoutMs,
           videoEnabled: deps.videoEnabled,
+          spoiler:
+            preview.kind === 'rewritten-url' &&
+            preview.sensitive === true &&
+            !isAgeRestrictedChannel(message.channel),
           logger: deps.logger,
           onReply: (reply) => {
             posted ??= reply;

@@ -217,6 +217,11 @@ export type LinkPreviewResult =
        * proxy offered the video yet: the consumer may ask again later.
        */
       readonly videoExpected?: true;
+      /**
+       * Set when the source itself marks the post as possibly sensitive (X).
+       * Absent means "not marked", not "known to be safe".
+       */
+      readonly sensitive?: true;
     }
   | {
       readonly kind: 'card';
